@@ -12,7 +12,7 @@
 | 表格上方 | Scaffold Web 的 `TableResultsToolbar` | `hint` 放结果提示，可留空，`actions` 放已有结果操作 |
 | 表格操作菜单 | Scaffold Web 的 `TableActionsMenu` | `label` 是触发按钮文字，默认插槽接受 Element Plus 下拉项，`command` 沿用 Element Plus 的命令事件 |
 | 查询和表格组合 | Scaffold Web 的 `CrudPage` | `search`、`toolbar-left`、`toolbar` 和 `columns` 用于接入现有筛选、提示、操作和列 |
-| 多组设置 | Element Plus 的 `el-tabs` 和 `el-tab-pane` | 页面级标签使用 `pa-page-tabs-layout` 与 `pa-page-tabs`，每个标签的表单和保存状态由页面负责 |
+| 多组设置 | Element Plus 的 `el-tabs` 和 `el-tab-pane` | 使用 `pa-page-stack` 排列页头和内容，`pa-page-tabs` 将标签与对应正文放在同一张卡片中，状态和保存由页面负责 |
 
 列表也可以只使用表格上方的两个组件，自行选择普通表格、树表或卡片结果。表格操作菜单里的导出、导入和回收站接入该页面已有的权限和接口。带回收站的页面切换到现有软删除列表，恢复动作按其业务合同执行。
 
