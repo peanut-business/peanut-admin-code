@@ -334,7 +334,9 @@
         "SECURITY.md",
         "server/config/peanut.php",
         "web/src/peanut.overrides.ts",
+        "web/src/assets/style/application.less",
         "platform/src/peanut.overrides.ts",
+        "platform/src/application.css",
         "resources/project-resources.json"
       ],
       "prefixes": [

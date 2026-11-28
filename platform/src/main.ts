@@ -5,4 +5,12 @@ import 'element-plus/dist/index.css';
 import App from './App.vue';
 import './style.css';
 
-createApp(App).use(ElementPlus, { locale: zhCn }).mount('#app');
+const applicationStyles = import.meta.glob('./application.css');
+
+async function mount() {
+  await applicationStyles['./application.css']?.();
+
+  createApp(App).use(ElementPlus, { locale: zhCn }).mount('#app');
+}
+
+void mount();

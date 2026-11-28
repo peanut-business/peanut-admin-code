@@ -11,14 +11,19 @@ import App from './App.vue';
 import '@/assets/style/global.less';
 import '@/api/interceptor';
 
-const app = createApp(App);
+const applicationStyles = import.meta.glob('./assets/style/application.less');
 
-app.use(ElementPlus);
+async function mount() {
+  await applicationStyles['./assets/style/application.less']?.();
 
-app.use(router);
-app.use(store);
-app.use(i18n);
-app.use(globalComponents);
-app.use(directive);
+  const app = createApp(App);
+  app.use(ElementPlus);
+  app.use(router);
+  app.use(store);
+  app.use(i18n);
+  app.use(globalComponents);
+  app.use(directive);
+  app.mount('#app');
+}
 
-app.mount('#app');
+mount();
