@@ -1,5 +1,7 @@
 # 管理界面设计与开发准则
 
+查找组件、可定制插槽和完整列表组合示例，参见[管理端组件](ui-components.md)。
+
 本准则适用于管理端及模块页面，也是 Agent 修改 UI 前的必读入口。目标是清晰、舒展、克制的企业界面：用信息顺序、对齐、留白和规律的颜色建立层次。
 
 ## 设计参考与组件边界
@@ -12,7 +14,7 @@
 
 **继续使用 Vue、Element Plus 和现有 PageContent / PageHeader / PageToolbar。** 不引入 Ant 组件、CSS reset、第二套主题或 Schema 页面引擎。Element Plus 拥有控件交互、尺寸及状态；Web Core 拥有无业务组件和 Shell 主题合同；Code 拥有应用视觉装配与官方业务样板；模块拥有业务内容及局部样式。
 
-应用默认样式位于 `web/src/assets/style/global.less`。只针对明确的 Page 类和已有 `.general-card` 装配样式，不能全局覆盖 `.el-*`；不增加 `!important` 压过应用定制。先核实际 CSS 加载顺序与选择器优先级，新增默认样式不能抢占模块自有布局。应用保留有效品牌与业务布局定制；旧默认中的固定面包屑定位、依赖旧侧栏宽度的偏移、Shell与页面重复padding须按实际冲突原位移除，不能仅因位于应用override中而继续保留。
+管理端默认样式在 `web/src/assets/style/global.less`，Platform 默认在 `platform/src/style.css`。只给明确采用 Page 类的区域和已有 `.general-card` 设置公共样式。两个客户端分别在默认样式后加载应用自有的 `web/src/assets/style/application.less` 和 `platform/src/application.css`，原生模板升级保留应用修改。页面用业务 class 标记需要的局部覆盖，统一写入应用样式文件。通过 `--pa-table-header-bg`、`--pa-table-row-hover-bg` 和 `--pa-table-section-border` 覆盖表头、悬停和分隔线。沿用界面主题变量，避免全局覆盖 `.el-*` 或用 `!important` 抢占定制。旧默认中与 Shell 冲突的固定位置及重复内边距在原处修正。
 
 公共视觉规则集中维护在本准则及既有公共装配入口，不散落复制到业务页面或模块。页面样式只表达业务结构和必要的局部布局，不重复定义公共颜色、标题、间距或卡片规则；新模块优先采用现有 Page 组件，并沿用 Element Plus 语义 tokens。应用品牌与主题 override 保留，由原生三方审阅处理。
 
@@ -70,7 +72,7 @@
 | 工作台 | 标题/刷新 → 关键状态 → 指标/待办 → 入口 | 仅展示真实数据；演示或不可用状态明确标识 |
 | 复杂工作区 | 标题/工具 → 画布/编辑区 → 属性/检查 | 保留独立分栏与滚动；窄屏工具换行、侧栏按真实能力切换；不强套列表卡片 |
 
-PageHeader 标题插槽包含 h1；PageToolbar 使用准确的本地化 label。Shell 已提供面包屑，业务页不重复创建；移除旧面包屑时须核对页面仍有可见标题，不能用隐藏路径代替页头。优先用 Element Plus 表格、表单、描述、空态、弹窗及已有领域组件。
+PageHeader 标题插槽包含 h1；PageToolbar 使用准确的本地化 label。Shell 面包屑从带图标的首页开始，手机端显示在内容区上方。业务页复用现有导航；移除旧面包屑时须核对页面仍有可见标题，不能用隐藏路径代替页头。优先用 Element Plus 表格、表单、描述、空态、弹窗及已有领域组件。
 
 面包屑优先使用当前可见菜单的层级与名称；菜单是授权后的导航来源，路由元数据是无菜单页面的回退。面包屑放在桌面顶栏折叠按钮之后，说明当前位置；内容区不再占一行重复路径。多页签是独立的工作区导航，位于顶栏之下、内容标题之前，启用时独占44px表面，保留横向滚动与明确活动态。窄屏隐藏顶栏路径，用页面单h1保留当前任务名称；菜单使用触控抽屉。列表按下文固定区域组织，查询标签与控件行内对齐，查询/重置属于筛选，导出属于结果操作；通用排版集中在 `global.less`，不复制到各模块。分组平铺菜单保留清楚的组标题、条目缩进和选中状态，不把多级条目挤成连续文字。
 
@@ -95,13 +97,13 @@ PageHeader 标题插槽包含 h1；PageToolbar 使用准确的本地化 label。
 | 侧栏主导航 | 授权后的真实菜单，分组弱化；子项相对根入口轻缩进 | 套餐、重复账户入口、页面说明 |
 | 侧栏辅助区 | 固定底部辅助菜单：页面设置、授权信息、最后关于应用；已有贡献槽 | 第二套主导航或无实际目标的帮助链接 |
 | 标签区 | 已打开页面与工作项切换、溢出滚动、统一管理菜单 | 筛选值、重复页面标题说明 |
-| 页头区 | 独立主题表面、底部分隔；单h1、可选说明／状态、页面主操作 | 再放面包屑、查询控件或嵌套卡片 |
+| 页头区 | 独立主题表面、底部分隔；单 h1、标题下一句任务说明、右侧页面主操作 | 再放面包屑、查询控件或嵌套卡片 |
 | 内容区 | 下文九类职责按实际页面组合；统一内边距和面板节奏 | 再叠整页padding或额外导航壳 |
 | 浮层区 | Element Plus的弹窗／抽屉／下拉；继承应用主题，正文有界滚动 | 另一套颜色、遮挡操作区的整窗滚动 |
 
-根PageContent的第一个PageHeader沿用同一组件，以独立表面衔接标签区，桌面上下20px、窄屏16px，横向和Shell内容边距一致。Shell只定义一次`--pa-page-inset`，页头和内容共用；存在page-tools贡献时保留其位置，不让页头负边距覆盖贡献。该默认仅匹配Shell中的根PageContent，不改嵌套工作区或应用自有容器。页头用24px主标题与16px结果标题形成层级，不能只靠持续放大字号建立层次。
+根 PageContent 的第一个 PageHeader 沿用同一组件。普通列表使用 `pa-list-page`，独立页头下方放内容卡片。属于同一结果集的查询、操作、表格和分页放在同一张卡片内。具有独立职责的内容可分卡。页头与卡片的间距桌面 16px、窄屏 12px，内部共用 Shell 的 `--pa-page-inset`。主标题桌面 20px、窄屏 18px，结果标题 16px。
 
-顶栏、根页头、侧栏、独立内容面板的轻阴影分别消费 Web Core `--pa-shell-header-shadow`、`--pa-shell-page-header-shadow`、`--pa-shell-sidebar-shadow`、`--pa-shell-panel-shadow`，由当前主题生成并允许应用 token 覆盖。根页头使用4%主色与当前表面色的极浅过渡，保留文字对比与应用品牌；不另设固定蓝／白。分隔沿 Element Plus extra-light 边框；不在嵌套卡片、每层菜单和每个字段重复投影。层次由背景、独立表面、轻投影和留白共同表达。
+顶栏、根页头、侧栏、独立内容面板的轻阴影分别消费 Web Core `--pa-shell-header-shadow`、`--pa-shell-page-header-shadow`、`--pa-shell-sidebar-shadow`、`--pa-shell-panel-shadow`，由当前主题生成并允许应用 token 覆盖。根页头使用主题表面色。标题与说明放左侧，操作与标题顶部对齐，页面级标签紧接页头底边。分隔沿 Element Plus extra-light 边框；不在嵌套卡片、每层菜单和每个字段重复投影。层次由背景、独立表面、轻投影和留白共同表达。
 
 页面配置复用既有Block分组组件：外观负责预设／主题／品牌色／密度；布局与导航负责布局／导航方式／既有菜单来源及宽度；区域显示负责顶栏／侧栏／页脚／标签；辅助功能保留已有色弱选项。统一使用应用允许选项与固定品牌优先级，不新增一套配置存储。抽屉桌面400px、窄屏不超过100vw，主体滚动、关闭和复制操作固定在底部；哪些选项持久化仍按原状态合同说明，不宣称所有选项都会跨会话保存。
 
@@ -113,21 +115,28 @@ PageHeader 标题插槽包含 h1；PageToolbar 使用准确的本地化 label。
 
 列表表格仍只用 Element Plus 内部横滚；长表按实际空间预算使用其 `max-height`，不能把整页和表格绑定同一个横滚容器。普通详情随主内容纵滚；编辑器／画布已有独立滚动合同继续保留。弹窗 Teleport 到原有浮层层级，不以 Shell 的 overflow 裁掉浮层。应用已有 sticky 导航与品牌定制由原生三方采用审阅保留，不复制覆盖。
 
-区域是页面的组合职责，不是新增九个组件。使用已有PageContent、PageHeader、PageToolbar和Element Plus，省略无业务内容的可选区，不为填满模板虚构说明、统计或操作。普通列表采用成员页的现有样板，公共样式集中在global.less：
+使用已有 PageContent、PageHeader、PageToolbar 和 Element Plus，按页面实际需要组合。普通列表以成员页或字典页为样板，在现有 PageContent 上使用 `pa-list-page`。标题使用独立表面。筛选、结果和分页使用内容卡片，公共样式由 global.less 维护。
 
 | 区域 | 内容与交互 | 现有承载及样式 |
 | --- | --- | --- |
 | 页面容器 | 继承Shell内容宽度；workspace仅限制内容容器最大宽度，标签栏占主区域全宽；统一纵向节奏，页面不再叠padding | PageContent、`pa-page-stack` |
-| 页头 | 单h1、可选一句任务说明；创建等页面级主操作靠右，窄屏可另起一行；外边缘与内容面板对齐，保留Shell上方留白，不用负margin扩宽 | PageHeader、`pa-page-header__description`、actions插槽 |
-| 查询 | 只含查询条件与查询／重置；默认紧凑、标签与输入同行，Enter提交；普通3项不做无意义折叠 | 独立general-card、PageToolbar、el-form、`pa-page-filters` |
-| 结果工具栏 | 数据集名称h2、真实总数／选择数；导出和批量动作在右；批量动作仅在已有选择能力与权限时展示 | `pa-page-results-toolbar--standalone`、`pa-page-results-title` |
-| 数据主体 | 表格、树、列表或画布；包含自己的加载／空／失败状态 | el-table、`pa-page-table`；不套第二个横滚容器 |
+| 页头 | 单 h1，下一行保留一句具体任务说明。创建等页面级主操作靠右，窄屏可另起一行；外边缘与内容面板对齐，保留Shell上方留白，不用负margin扩宽 | PageHeader、`pa-page-header__description`、actions插槽 |
+| 查询 | 筛选区只保留下分隔线，与标题文字共用横向内边距，查询控件与线之间至少留 16px。控件水平排列，空间不足时换行，查询／重置保持同行，Enter 提交 | PageToolbar、el-form、`pa-page-query` 或 `pa-page-filter-panel`、`pa-page-filters`、`pa-page-filters__actions` |
+| 结果工具栏 | 左侧保留提示位置，可为空。右侧以功能菜单汇集现有导入、导出、回收站等结果集操作。创建归页头，空间不足时工具栏可换行 | CrudPage `toolbar-left`／`toolbar` 插槽，或 `pa-page-results-toolbar` 搭配 `pa-page-results-actions pa-page-results-actions--right` |
+| 数据主体 | 表格默认使用浅底表头、轻量的横向行分隔和悬停反馈。默认行高优先由内容和统一内边距决定，长名称优先使用完整内容提示。有明确列对照需求时使用边框。保留加载、空态和失败状态 | CrudPage 或 el-table `pa-page-table`。由 Element Plus 负责表内滚动 |
 | 行内操作 | 固定列内低权重编辑等高频动作；危险动作有名称与原确认流程 | el-button link、el-popconfirm；超过合理宽度才使用已有el-dropdown |
 | 分页 | 独立于表格横滚；总数、页码和每页数对应同一真实查询 | el-pagination、nav及`pa-page-pagination` |
 | 反馈 | 加载、失败、无权限、空数据区分；通知靠近操作，原错误拦截继续工作 | Element Plus既有loading、empty、alert、message；保留有效数据 |
 | 编辑／详情 | 表单按业务分组；页级或弹窗底部只有一处提交操作；只读详情使用字段组而非伪表单 | el-form、el-descriptions、el-dialog；下述表单合同 |
 
-筛选与结果各自一张面板，靠区域标题和留白说明关系，不在每个区再嵌卡片。无筛选的列表直接开始结果面板；复杂工作区不强加查询、表格或分页。普通内容标题24px／窄屏20px，结果标题16px，任务说明13px次级色；不能把结果总数或提示提升为第二个页面标题。
+筛选和结果按职责分区，普通列表共用卡片表面。无筛选的列表直接开始结果面板；复杂工作区不强加查询、表格或分页。普通内容标题 20px／窄屏 18px，结果标题16px，任务说明13px次级色；不能把结果总数或提示提升为第二个页面标题。
+
+### 样式层与内容页签
+
+- 脚手架 Web 的 `web/src/assets/style/global.less` 定义页头、查询、结果、分页等公共类。使用现有 Less 编译器、主题变量与 Shell 内边距。Platform 同类约定由 `platform/src/style.css` 维护。优先在类上调整多页共用规则。
+- 应用自有覆盖分别从 `web/src/assets/style/application.less` 和 `platform/src/application.css` 在基础样式之后加载。应用在业务作用域内覆盖主题参数或公共类。单页表单、画布和预览的特有样式留在组件内。
+- 多组可独立浏览或保存的设置可以用页内标签页切换，例如默认头像与密码策略。各标签保留原表单状态、权限和独立保存。使用 `pa-page-tabs-layout` 与 `pa-page-tabs` 将页面级标签接到页头底边，正文仍使用独立表面。
+- 回收站只在页面已有原生软删除数据入口时出现在结果菜单。开启后从该入口读取已软删除记录，分页、恢复及权限沿其既有合同。停用或归档列表仍按领域自身生命周期展示。
 
 ### 查询与结果状态
 
@@ -142,7 +151,7 @@ PageHeader 标题插槽包含 h1；PageToolbar 使用准确的本地化 label。
 - 表格宽度为容器100%。横滚只由Element Plus原生scrollbar承担；页头、查询、结果工具栏和分页不随表格横滚。左右固定列必须位于对应连续边界并给宽度。
 - 宽屏可固定左侧必要标识和右侧操作；390px默认释放左侧固定，右侧操作缩到实际动作所需宽度，确保中间仍能读取与横滚。没有必要固定的表格不强制固定列；不新增另一套表格组件。
 - 长结果用Element Plus height／max-height及内部纵滚保留表头。样板max-height为`max(320px, calc(100dvh - 440px))`；这是本样板的可视窗口预算，不是所有页面硬编码标准。其他查询区高度不同须按实际布局选择；不以CSS sticky叠加原生固定表头。
-- 分页在表格下方独立横线分区，桌面右对齐；窄屏保留总数、前后页和有限页码，省略拥挤的每页数选择。仍能换行，不要求用户横滚才能翻页。当前数据不足时明确不宣称已验多页／长表纵滚。
+- 分页和表格以留白区分，桌面右对齐；窄屏保留总数、前后页和有限页码，省略拥挤的每页数选择。仍能换行，不要求用户横滚才能翻页。当前数据不足时明确不宣称已验多页／长表纵滚。
 - 行操作使用真实权限，编辑与删除保持原确认／loading。固定列与表头继承主题背景和Element Plus阴影，不用硬编码白底掩盖重叠；需实际横滚核对左右固定和操作点击。
 
 ### 常用列表扩展的采用边界
@@ -161,7 +170,7 @@ ProComponents 的[工具栏、筛选与列设置](https://next-procomponents.ant
 - 编辑弹窗宽度不超过视口减24px，长表单只滚动body，标题和取消／保存保持可见；使用`pa-page-form-dialog`。复杂编辑器按自身工作区合同，不套表单滚动。独立长表单只设一处操作区；需要吸底时占位并避免遮挡最后字段。
 - ng-alain动态表单的可借鉴点是分离：数据定义负责类型、required、范围与后端校验；UI定义负责label、widget、布局、help、顺序；选项／依赖负责加载、联动、错误。不能把UI schema当作任意代码执行、权限或数据库定义。
 - Peanut现有配置驱动表单包括网站配置的本地fields清单，以及peanut-settings运行时对布尔、枚举、数字、文本、密钥的受限schema编辑；复合schema仍按其原合同只读。模块设置继续采用它，不把单一业务设置runtime冒充通用表单引擎。
-- 当前未提供通用拖拽表单设计器，不能宣称采用Delon即已获得该能力。普通业务继续Element Plus显式表单；只有实际消费者确需动态字段时，先在现有业务字段清单中定义typed配置。显隐后是否保留值、异步选项依赖、只读／密钥不回显、清空／未提交的语义必须与原API一致，不为设计参考新增JSONSchema引擎、eval、依赖或服务端结构。
+- 查询字段较多时可用 TypeScript 字段清单驱动同一组 Element Plus 控件。通知日志采用文本、选择和日期区间三种字段，字段定义负责顺序、文案和选项来源，页面保留提交、重置和接口参数转换。`DynamicFormList` 用于可增删的重复表单行。需要复杂联动或通用 Schema 时，再按实际需求比较 [Vben Form](https://doc.vben.pro/components/common-ui/vben-form.html) 与 [FormCreate](https://www.form-create.com/en/v3/guide/)。
 - 详情按el-descriptions或实际字段分组呈现，摘要、状态、关联数据和历史各有含义；页头动作与内容动作分开。复杂工作区保留画布／正文／属性区域和自身滚动，不强制套上述列表布局。
 
 ## 侧栏区域与辅助入口
