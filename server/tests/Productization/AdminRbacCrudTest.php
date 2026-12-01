@@ -73,6 +73,15 @@ try {
         'owner@example.test', 'OwnerPassword2026', 'Owner', 'rbac-owner');
     $bootstrap->activateTenantOwner($operator->operatorId, $owner->tenantId, $owner->memberId, 'rbac-owner-active');
     $bootstrap->activateTenant($operator->operatorId, $owner->tenantId, 'rbac-tenant-active');
+    $now = (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d H:i:s.v');
+    $planId = (int) Db::name('plan')->insertGetId([
+        'code' => 'rbac-fixture', 'name' => 'RBAC fixture plan', 'created_at' => $now, 'updated_at' => $now,
+    ]);
+    Db::name('tenant_license')->insert([
+        'tenant_id' => $owner->tenantId, 'plan_id' => $planId, 'status' => 'active',
+        'effective_at' => $now, 'created_at' => $now, 'updated_at' => $now,
+    ]);
+    Db::name('plan_permission')->insert(['plan_id' => $planId, 'permission_key' => 'core.member.read']);
     $authorization = $app->make(AdminAuthorizationService::class);
     // Reload revisions and the server-derived principal after each preceding IAM mutation.
     $run = static function (Closure $operation, ?int $memberId = null) use ($owner, $authorization, $contexts): mixed {
@@ -90,28 +99,28 @@ try {
     $admins = $app->make(AdminApplicationService::class);
     $roles = $app->make(RoleApplicationService::class);
     $roleCommands = $app->make(RoleAdminService::class);
-    $menus = $app->make(MenuApplicationService::class);
+    $menus = static fn() => $app->make(MenuApplicationService::class, [], true);
     $departments = $app->make(DeptApplicationService::class);
     $jobs = $app->make(JobsApplicationService::class);
 
     $parentInput = ['name' => 'RBAC directory', 'type' => 'M', 'parent_key' => null,
         'paths' => '/rbac', 'component' => '', 'perms' => '', 'sort' => 0, 'is_show' => 1, 'is_disable' => 0];
-    expectCrud($menus->add($parentInput), 'Parent menu creation failed');
-    $parentKey = (string) Db::name('system_menu')->where('name', 'RBAC directory')->value('menu_key');
+    expectCrud($run(static fn(TenantContext $context) => $menus()->add($context, $parentInput)), 'Parent menu creation failed');
+    $parentKey = (string) Db::name('system_menu')->where('name', 'RBAC directory')->value('key');
     $childInput = ['name' => 'RBAC members', 'type' => 'C', 'parent_key' => $parentKey,
         'paths' => '/rbac/members', 'component' => 'rbac/members', 'perms' => 'core.member.read',
         'sort' => 0, 'is_show' => 1, 'is_disable' => 0];
-    expectCrud($menus->add($childInput), 'Child menu creation failed');
-    $childKey = (string) Db::name('system_menu')->where('name', 'RBAC members')->value('menu_key');
-    expectCrudFailure(static fn() => $menus->delete($parentKey), 'ADMIN_MENU_HAS_CHILDREN');
-    expectCrudFailure(static fn() => $menus->edit(array_replace($parentInput,
-        ['menu_key' => $parentKey, 'parent_key' => $childKey])), 'ADMIN_MENU_PARENT_INVALID');
+    expectCrud($run(static fn(TenantContext $context) => $menus()->add($context, $childInput)), 'Child menu creation failed');
+    $childKey = (string) Db::name('system_menu')->where('name', 'RBAC members')->value('key');
+    expectCrudFailure(static fn() => $run(static fn(TenantContext $context) => $menus()->delete($parentKey, $context)), 'ADMIN_MENU_HAS_CHILDREN');
+    expectCrudFailure(static fn() => $run(static fn(TenantContext $context) => $menus()->edit($context,
+        array_replace($parentInput, ['menu_key' => $parentKey, 'parent_key' => $childKey]))), 'ADMIN_MENU_PARENT_INVALID');
 
     $run(static fn(TenantContext $context) => $roles->add($context, ['name' => 'RBAC reader', 'desc' => 'Read only']));
     $roleId = (int) Db::name('role')->where('tenant_id', $owner->tenantId)->where('name', 'RBAC reader')->value('id');
     $run(static fn(TenantContext $context) => $roleCommands->replacePermissions($context, $roleId,
         ['core.member.read'], (int) Db::name('role')->where('id', $roleId)->value('authorization_revision')));
-    expectCrudFailure(static fn() => $menus->delete($childKey), 'ADMIN_MENU_IN_USE');
+    expectCrudFailure(static fn() => $run(static fn(TenantContext $context) => $menus()->delete($childKey, $context)), 'ADMIN_MENU_IN_USE');
     $run(static fn(TenantContext $context) => $departments->add($context,
         ['name' => 'RBAC department', 'pid' => 0, 'code' => 'rbac.department', 'status' => 1]));
     $departmentId = (int) Db::name('department')->where('tenant_id', $owner->tenantId)->where('code', 'rbac.department')->value('id');
@@ -125,11 +134,16 @@ try {
     expectCrud(Db::name('member_role')->where('tenant_id', $owner->tenantId)->where('tenant_member_id', $memberId)->where('role_id', $roleId)->count() === 1, 'Member role relation missing');
     expectCrud((int) Db::name('tenant_member')->where('id', $memberId)->value('primary_department_id') === $departmentId, 'Primary department missing');
     expectCrud(Db::name('member_job')->where('tenant_id', $owner->tenantId)->where('tenant_member_id', $memberId)->where('job_id', $jobId)->count() === 1, 'Member job relation missing');
+    $run(static function (TenantContext $context) use ($authorization): void {
+        expectCrud($authorization->decide($context, $authorization->principal($context), 'core.member.read')->allowed,
+            'Assigned role did not grant read access');
+    }, $memberId);
 
     expectCrudFailure(static fn() => $run(static fn(TenantContext $context) => $admins->delete($context, $owner->memberId, $owner->memberId)), 'ADMIN_SELF_OPERATION_FORBIDDEN');
     expectCrudFailure(static fn() => $run(static fn(TenantContext $context) => $admins->updateStatus($context, $owner->memberId, 1, $owner->memberId)), 'ADMIN_SELF_OPERATION_FORBIDDEN');
-    expectCrudFailure(static fn() => $run(static fn(TenantContext $context) => $admins->delete($context, $owner->memberId)), 'LAST_ACTIVE_OWNER_REQUIRED');
-    expectCrudFailure(static fn() => $run(static fn(TenantContext $context) => $admins->updateStatus($context, $owner->memberId, 1)), 'LAST_ACTIVE_OWNER_REQUIRED');
+    expectCrudFailure(static fn() => $run(static fn(TenantContext $context) => $admins->delete($context, $owner->memberId)), 'TENANT_OWNER_STATUS_REQUIRES_PLATFORM_FLOW');
+    expectCrudFailure(static fn() => $run(static fn(TenantContext $context) => $admins->updateStatus($context, $owner->memberId, 1)), 'TENANT_OWNER_STATUS_REQUIRES_PLATFORM_FLOW');
+    expectCrud(Db::name('tenant_member')->where('id', $owner->memberId)->value('status') === 'active', 'Owner status changed after rejected operations');
     expectCrudFailure(static fn() => $run(static fn(TenantContext $context) => $departments->delete($context, $departmentId)), 'DEPARTMENT_NOT_EMPTY');
     expectCrudFailure(static fn() => $run(static fn(TenantContext $context) => $jobs->delete($context, $jobId)), 'ADMIN_JOB_IN_USE');
     $ownerRoleId = (int) Db::name('role')->where('tenant_id', $owner->tenantId)->where('key', 'core.tenant-owner')->value('id');
@@ -156,9 +170,11 @@ try {
     }, $memberId);
     $run(static fn(TenantContext $context) => $admins->delete($context, $memberId));
     expectCrud(Db::name('tenant_member')->where('id', $memberId)->value('status') === 'left', 'Administrator departure failed');
-    expectCrud($menus->edit(array_replace($childInput, ['menu_key' => $childKey, 'perms' => ''])), 'Menu binding edit failed');
-    expectCrud($menus->delete($childKey) && $menus->delete($parentKey), 'Custom menu deletion failed');
-    expectCrud(Db::name('system_menu')->whereIn('menu_key', [$parentKey, $childKey])->count() === 0, 'Custom menu rows remained');
+    expectCrud($run(static fn(TenantContext $context) => $menus()->edit($context,
+        array_replace($childInput, ['menu_key' => $childKey, 'perms' => '']))), 'Menu binding edit failed');
+    expectCrud($run(static fn(TenantContext $context) => $menus()->delete($childKey, $context))
+        && $run(static fn(TenantContext $context) => $menus()->delete($parentKey, $context)), 'Custom menu deletion failed');
+    expectCrud(Db::name('system_menu')->whereIn('key', [$parentKey, $childKey])->count() === 0, 'Custom menu rows remained');
 } catch (Throwable $exception) {
     $failure = $exception;
 } finally {
