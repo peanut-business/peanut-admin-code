@@ -155,8 +155,9 @@ $memberAdmin = (string) file_get_contents(
     $serverRoot . '/app/modules/peanut/identity/src/Membership/Application/MemberAdminService.php',
 );
 ownerInvitationExpect(
-    substr_count($memberAdmin, 'assertOwnerRemovalAllowed') >= 3
-        && substr_count($memberAdmin, 'activeOwnerMemberIdsForUpdate') >= 3
+    substr_count($memberAdmin, '$this->assertOwnerRemovalAllowed($actor->tenantId, $memberId)') === 2
+        && str_contains($memberAdmin, '$this->activeOwnerMemberIdsForUpdate($tenantId)')
+        && str_contains($memberAdmin, 'in_array($memberId, $activeOwnerMemberIds, true) && count($activeOwnerMemberIds) <= 1')
         && str_contains($memberAdmin, 'LAST_ACTIVE_OWNER_REQUIRED'),
     'core final active Owner guard is missing',
 );
