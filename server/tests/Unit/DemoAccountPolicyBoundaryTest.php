@@ -93,6 +93,17 @@ final class DemoAccountPolicyBoundaryTest extends TestCase
         $policy->assertPasswordChangeAllowed(101);
     }
 
+    public function testTenantHostChecksTheResolvedPathAndDeclaredPermission(): void
+    {
+        $middleware = new \ReflectionClass(\app\adminapi\http\middleware\AuthMiddleware::class);
+        $source = (string) file_get_contents($middleware->getFileName());
+        self::assertStringContainsString(
+            "mutationLocked(\$adminInfo, substr(\$path, strlen('adminapi/v1/')))",
+            $source,
+        );
+        self::assertStringContainsString('mutationLocked($adminInfo, $permission)', $source);
+    }
+
     public function testExplicitDemoBootstrapUpdatesOnlySelectedActiveEmailCredentials(): void
     {
         $policy = new DemoAccountPolicy(true, ['demo@example.test']);

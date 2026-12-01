@@ -79,9 +79,12 @@ class AuthMiddleware
             throw \app\common\http\ApiProblem::fromEnvelope('暂无访问权限', null, 40300);
         }
 
-        if (in_array(strtoupper((string) $request->method()), ['POST', 'PUT', 'PATCH', 'DELETE'], true)
-            && $this->demoAccounts->mutationLocked($adminInfo, (string) ($request->rule()?->getOption('peanut_permission') ?? substr($path, strlen('adminapi/v1/'))))) {
-            throw \app\common\http\ApiProblem::fromEnvelope('演示账号已锁定关键配置和权限操作', null, 40300);
+        if (in_array(strtoupper((string) $request->method()), ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
+            $permission = $request->rule()?->getOption('peanut_permission');
+            if ($this->demoAccounts->mutationLocked($adminInfo, substr($path, strlen('adminapi/v1/')))
+                || (is_string($permission) && $this->demoAccounts->mutationLocked($adminInfo, $permission))) {
+                throw \app\common\http\ApiProblem::fromEnvelope('演示账号已锁定关键配置和权限操作', null, 40300);
+            }
         }
 
         return $next($request);
