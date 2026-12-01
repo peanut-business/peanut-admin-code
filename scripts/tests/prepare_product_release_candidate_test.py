@@ -119,36 +119,6 @@ class PrepareProductReleaseCandidateTest(unittest.TestCase):
             "@peanut-admin/uniapp": "uniapp",
             "@peanut-admin/testing": "testing",
         }
-        for client, names in candidate.CLIENT_CORE_PACKAGES.items():
-            if client == "web":
-                continue
-            self.write_json(
-                f"{client}/package-lock.json",
-                {
-                    "lockfileVersion": 3,
-                    "packages": {
-                        "": {"dependencies": {name: "4.0.0-rc.4" for name in names}},
-                        **{
-                            f"node_modules/{name}": {
-                                "version": "4.0.0-rc.4",
-                                "resolved": f"https://registry.npmjs.org/{name.replace('/', '%2f')}/-/{versions[name]}-4.0.0-rc.4.tgz",
-                                "integrity": sri(name),
-                            }
-                            for name in names
-                        },
-                    },
-                },
-            )
-        pnpm_packages = "\n".join(
-            f"  '{name}@4.0.0-rc.4':\n"
-            f"    resolution: {{integrity: '{sri(name)}'}}"
-            for name in candidate.CLIENT_CORE_PACKAGES['web']
-        )
-        importer = "".join(
-            f"      '{name}':\n        specifier: 4.0.0-rc.4\n        version: 4.0.0-rc.4\n"
-            for name in candidate.CLIENT_CORE_PACKAGES['web']
-        )
-        (self.root / "web/pnpm-lock.yaml").write_text("importers:\n  .:\n    dependencies:\n" + importer + "packages:\n" + pnpm_packages + "\n", encoding="utf-8")
         self.registry = {
             name: {
                 "version": "4.0.0-rc.4",
@@ -161,12 +131,19 @@ class PrepareProductReleaseCandidateTest(unittest.TestCase):
         }
         candidate.npm_registry_package = lambda name, version: self.registry[name]
         for client, names in candidate.CLIENT_CORE_PACKAGES.items():
-            if client == "web":
-                continue
-            lock = candidate.read_json(self.root / client / "package-lock.json")
-            for name in names:
-                lock["packages"][f"node_modules/{name}"]["resolved"] = self.registry[name]["resolved"]
-            self.write_json(f"{client}/package-lock.json", lock)
+            path = self.root / client / "pnpm-lock.yaml"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            importer = "".join(
+                f"      '{name}':\n        specifier: 4.0.0-rc.4\n        version: 4.0.0-rc.4\n"
+                for name in names
+            )
+            packages = "".join(
+                f"  '{name}@4.0.0-rc.4':\n"
+                f"    resolution: {{integrity: '{sri(name)}', tarball: '{self.registry[name]['resolved']}'}}\n"
+                for name in names
+            )
+            path.write_text("importers:\n  .:\n    dependencies:\n" + importer + "packages:\n" + packages,
+                            encoding="utf-8")
 
     def write_web_evidence(self, mutate=None) -> tuple[Path, str]:
         self.evidence_counter += 1
@@ -274,9 +251,8 @@ class PrepareProductReleaseCandidateTest(unittest.TestCase):
         registry = candidate.read_web_package_evidence(
             path, evidence_sha, "4.0.0-rc.4", "e7e00110b999d5f91ecf7b5861415810a5fcb14c"
         )
-        lock = candidate.read_json(self.root / "platform/package-lock.json")
-        lock["packages"]["node_modules/@peanut-admin/vue"]["integrity"] = sri("different")
-        self.write_json("platform/package-lock.json", lock)
+        lock = self.root / "platform/pnpm-lock.yaml"
+        lock.write_text(lock.read_text().replace(sri("@peanut-admin/vue"), sri("different")))
         with self.assertRaisesRegex(SystemExit, "native locks disagree"):
             candidate.read_core_web(
                 "4.0.0-rc.4", "e7e00110b999d5f91ecf7b5861415810a5fcb14c", registry
@@ -321,9 +297,8 @@ class PrepareProductReleaseCandidateTest(unittest.TestCase):
 
     def test_rejects_native_lock_disagreement(self) -> None:
         self.write_native_locks()
-        lock = json.loads((self.root / "platform/package-lock.json").read_text(encoding="utf-8"))
-        lock["packages"]["node_modules/@peanut-admin/vue"]["integrity"] = sri("different")
-        self.write_json("platform/package-lock.json", lock)
+        lock = self.root / "platform/pnpm-lock.yaml"
+        lock.write_text(lock.read_text().replace(sri("@peanut-admin/vue"), sri("different")))
         with self.assertRaisesRegex(SystemExit, "native locks disagree with npm registry"):
             candidate.read_core_web("4.0.0-rc.4", "e7e00110b999d5f91ecf7b5861415810a5fcb14c")
 
@@ -559,10 +534,10 @@ class PrepareProductReleaseCandidateTest(unittest.TestCase):
 
     def test_rejects_fake_registry_host_and_stale_importer(self) -> None:
         self.write_native_locks()
-        lock = candidate.read_json(self.root / "pc/package-lock.json")
-        lock["packages"]["node_modules/@peanut-admin/client"]["resolved"] = "https://registry.npmjs.org.evil.test/client.tgz"
-        self.write_json("pc/package-lock.json", lock)
-        with self.assertRaisesRegex(SystemExit, "registry tarball"):
+        lock = self.root / "pc/pnpm-lock.yaml"
+        lock.write_text(lock.read_text().replace(self.registry["@peanut-admin/client"]["resolved"],
+                                                 "https://registry.npmjs.org.evil.test/client.tgz"))
+        with self.assertRaisesRegex(SystemExit, "tarball is not a registry URL"):
             candidate.read_core_web("4.0.0-rc.4", "e7e00110b999d5f91ecf7b5861415810a5fcb14c")
         self.write_native_locks()
         target = self.root / "web/pnpm-lock.yaml"
@@ -572,7 +547,10 @@ class PrepareProductReleaseCandidateTest(unittest.TestCase):
 
     def test_pnpm_without_tarball_uses_registry_url(self) -> None:
         self.write_native_locks()
-        observed = candidate.pnpm_lock_package("@peanut-admin/vue", "4.0.0-rc.4")
+        target = self.root / "web/pnpm-lock.yaml"
+        original = ", tarball: '" + self.registry["@peanut-admin/vue"]["resolved"] + "'"
+        target.write_text(target.read_text().replace(original, "", 1))
+        observed = candidate.pnpm_lock_package("web", "@peanut-admin/vue", "4.0.0-rc.4")
         self.assertNotIn("resolved", observed)
         result = candidate.read_core_web("4.0.0-rc.4", "e7e00110b999d5f91ecf7b5861415810a5fcb14c")
         self.assertEqual(result["packages"]["@peanut-admin/vue"]["resolved"],
@@ -589,7 +567,8 @@ class PrepareProductReleaseCandidateTest(unittest.TestCase):
                 original = f"integrity: '{sri('@peanut-admin/vue')}'"
                 text = target.read_text()
                 if replacement.startswith("tarball"):
-                    text = text.replace(original, original + ", " + replacement, 1)
+                    tarball = "tarball: '" + self.registry["@peanut-admin/vue"]["resolved"] + "'"
+                    text = text.replace(tarball, replacement, 1)
                 else:
                     text = text.replace(original, replacement, 1)
                 target.write_text(text)
@@ -722,7 +701,56 @@ class PrepareProductReleaseCandidateTest(unittest.TestCase):
                 self.assertEqual((self.root / "RELEASE_METADATA.json").read_bytes(), before)
 
     def test_resume_workspace_reuses_completed_native_stages_and_rejects_drift(self) -> None:
-        self.write_json('release-versions.json', {'scaffold_template': '1.0.0'})
+        self.check_release_workspace('public')
+
+    def test_locked_core_keeps_original_archives_and_locks_on_resume(self) -> None:
+        self.check_release_workspace('archives')
+
+    def test_locked_php_core_rejects_missing_archive_before_native_install(self) -> None:
+        self.check_release_workspace('missing', 'missing locked PHP Core archive')
+
+    def test_locked_php_core_rejects_corrupt_archive_before_native_install(self) -> None:
+        self.check_release_workspace('corrupt', 'locked PHP Core archive checksum mismatch')
+
+    def test_explicit_public_core_selection_can_replace_locked_archives(self) -> None:
+        self.check_release_workspace('explicit-public')
+
+    def test_explicit_local_core_selection_can_replace_locked_archives(self) -> None:
+        self.check_release_workspace('explicit-local')
+
+    def check_release_workspace(self, mode: str, rejection: str | None = None) -> None:
+        versions = {'scaffold_template': '1.0.0'}
+        retained = {}
+        if mode != 'public':
+            version = '5.1.3-rc.23'
+            php_archive = f'packages/core-php/peanut-admin-core-{version}.zip'
+            retained[php_archive] = b'original PHP Core'
+            versions['core_php'] = {'resolved_version': version}
+            versions['core_web'] = {'packages': {}}
+            for name in candidate.CORE_WEB_PACKAGES:
+                suffix = name.split('/')[-1]
+                archive = f'packages/core-web/peanut-admin-{suffix}-{version}.tgz'
+                retained[archive] = suffix.encode()
+                versions['core_web']['packages'][name] = {
+                    'version': version, 'archive': archive, 'sha256': hashlib.sha256(retained[archive]).hexdigest(),
+                }
+            self.write_json('server/composer.lock', {'packages': [{
+                'name': 'peanut-admin/core', 'version': version, 'dist': {
+                    'url': '../' + php_archive, 'type': 'zip', 'shasum': hashlib.sha1(retained[php_archive]).hexdigest(),
+                },
+            }]})
+            retained['server/composer.lock'] = (self.root / 'server/composer.lock').read_bytes()
+            for client in candidate.CLIENT_CORE_PACKAGES:
+                retained[f'{client}/pnpm-lock.yaml'] = f'# original {client} lock\n'.encode()
+            for relative, contents in retained.items():
+                path = self.root / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(contents)
+            if mode == 'missing':
+                (self.root / php_archive).unlink()
+            elif mode == 'corrupt':
+                (self.root / php_archive).write_bytes(b'corrupted PHP Core')
+        self.write_json('release-versions.json', versions)
         self.write_json('server/composer.json', {'name': 'fixture/native'})
         self.write_json('web/package.json', {'name': 'fixture-web'})
         self.write_json('uniapp/package.json', {'name': 'fixture-uniapp'})
@@ -731,7 +759,14 @@ class PrepareProductReleaseCandidateTest(unittest.TestCase):
         output = self.root.parent / (self.root.name + '-unused-release-output')
         snapshot = workspace / 'source'
         calls = []
-        fail_web = [True]
+        fail_web = [mode != 'explicit-local']
+        php_version = '5.1.2' if mode == 'explicit-public' else None
+        local_core = None
+        if mode == 'explicit-local':
+            local_core = [workspace.parent / 'php-source', workspace.parent / 'web-source']
+            for directory in local_core:
+                directory.mkdir()
+                (directory / 'source.txt').write_text(directory.name)
 
         def files(root):
             return [p for p in sorted(root.rglob('*')) if p.is_file()
@@ -752,19 +787,30 @@ class PrepareProductReleaseCandidateTest(unittest.TestCase):
         def native(args, **kwargs):
             if any(str(value).startswith('--prepare-core-snapshot=') for value in args):
                 calls.append('core-projection')
+            elif any(str(value).startswith('--prepare-local-core-snapshot=') for value in args):
+                calls.append('local-projection')
+            elif any(str(value).endswith('/freeze-core-release') for value in args):
+                calls.append('freeze-local-core')
+                frozen = Path(next(value.split('=', 1)[1] for value in args if value.startswith('--output=')))
+                frozen.mkdir()
+                (frozen / 'release-core-inputs.json').write_text('{}')
+            elif args[0] == 'node':
+                self.assertEqual(args[1:], [str(snapshot / 'scripts/release-dependency-locks.mjs'),
+                                            str(snapshot), '--native-locks'])
+                calls.append('lock-verification')
             elif args[0] == 'composer':
                 calls.append('composer')
                 write('server/vendor/autoload.php', '<?php // fixture')
                 write('server/vendor/composer/installed.json', '{}')
-            elif args[0] == 'pnpm':
+            elif args[0] == 'pnpm' and Path(args[2]).name == 'web':
                 calls.append('web-install')
                 if fail_web[0]:
                     fail_web[0] = False
                     raise SystemExit('fixture web dependency installation failed')
                 write('web/node_modules/.modules.yaml', 'fixture: true')
-            elif args[0] == 'npm':
+            elif args[0] == 'pnpm' and Path(args[2]).name == 'uniapp':
                 calls.append('uniapp-install')
-                write('uniapp/node_modules/.package-lock.json', '{}')
+                write('uniapp/node_modules/.modules.yaml', 'fixture: true')
             elif str(args[1]).endswith('/generate-api-contracts.php'):
                 calls.append('api')
                 write('server/generated/api-catalog.json', '{}')
@@ -777,25 +823,50 @@ class PrepareProductReleaseCandidateTest(unittest.TestCase):
         with patch.dict(os.environ), patch.object(candidate.subprocess, 'check_output', side_effect=source_identity), \
                 patch.object(candidate, 'run', side_effect=native), patch.object(candidate, 'npm_command', return_value='npm'), \
                 patch.object(candidate, 'resolve_core_release', return_value={'fixture': True}) as resolve:
+            def prepare(resume=False):
+                candidate.prepare_release_workspace(workspace, output, local_core, php_version, None, resume)
+
+            if rejection:
+                with self.assertRaisesRegex(SystemExit, rejection):
+                    prepare()
+                with self.assertRaisesRegex(SystemExit, rejection):
+                    prepare(True)
+                self.assertEqual(calls, [])
+                resolve.assert_not_called()
+                return
+            if local_core:
+                prepare()
+                self.assertEqual(calls, ['web-install', 'freeze-local-core', 'local-projection', 'composer',
+                                         'web-install', 'uniapp-install', 'api', 'inventory'])
+                resolve.assert_not_called()
+                return
             with self.assertRaisesRegex(SystemExit, 'fixture web'):
-                candidate.prepare_release_workspace(workspace, output, False, None, None)
+                prepare()
             state = json.loads((workspace / 'preparation.json').read_text())
             self.assertEqual(state['stages']['composer-lock-install']['status'], 'done')
             self.assertEqual(state['stages']['web-lock-install']['status'], 'failed')
-            candidate.prepare_release_workspace(workspace, output, False, None, None, True)
-            self.assertEqual(calls, ['core-projection', 'composer', 'web-install', 'web-install', 'uniapp-install', 'api', 'inventory'])
-            resolve.assert_called_once()
+            prepare(True)
+            if mode == 'archives':
+                self.assertEqual(calls, ['composer', 'web-install', 'web-install', 'lock-verification', 'uniapp-install',
+                                         'api', 'inventory'])
+                resolve.assert_not_called()
+                for relative, contents in retained.items():
+                    self.assertEqual((snapshot / relative).read_bytes(), contents, relative)
+            else:
+                self.assertEqual(calls, ['core-projection', 'composer', 'web-install', 'web-install', 'uniapp-install',
+                                         'api', 'inventory'])
+                resolve.assert_called_once_with(php_version, None)
             before = list(calls)
-            candidate.prepare_release_workspace(workspace, output, False, None, None, True)
+            prepare(True)
             self.assertEqual(calls, before)
             write('server/vendor/autoload.php', 'tampered')
             with self.assertRaisesRegex(SystemExit, 'completed preparation output changed: composer-lock-install'):
-                candidate.prepare_release_workspace(workspace, output, False, None, None, True)
+                prepare(True)
             self.assertEqual(calls, before)
             write('server/vendor/autoload.php', '<?php // fixture')
             (self.root / 'changed.php').write_text('<?php return 1;')
             with self.assertRaisesRegex(SystemExit, 'inputs changed'):
-                candidate.prepare_release_workspace(workspace, output, False, None, None, True)
+                prepare(True)
             self.assertEqual(calls, before)
 
     def test_rejects_fixed_candidate_artifacts_and_local_repository_before_writes(self) -> None:

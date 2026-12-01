@@ -39,82 +39,63 @@ body {
   box-shadow: var(--pa-shell-panel-shadow);
 }
 
-// Application defaults for the existing public page primitives. All colors
-// inherit the owning Shell, including brand overrides and dark mode.
-.pa-page-content {
+.pa-page-tabs {
   min-width: 0;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  background: var(--el-bg-color-overlay);
+  box-shadow: var(--pa-shell-panel-shadow);
+
+  > .el-tabs__header {
+    margin: 0;
+    padding-inline: var(--pa-page-inset);
+  }
+
+  > .el-tabs__content {
+    padding: var(--pa-page-inset);
+  }
 }
 
-.pa-page-stack {
+.tenant-content > .pa-list-page {
   display: grid;
-  gap: var(--pa-shell-spacing);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pa-page-section-gap);
 
-  > .pa-page-header {
+  > .pa-page-header:first-child {
     margin-bottom: 0;
   }
-}
 
-.pa-page-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px 24px;
-  margin-bottom: var(--pa-shell-spacing);
-}
-
-// Align the title surface with content panels and keep the Shell's top inset.
-:where(.tenant-content > .pa-page-content) > .pa-page-header:first-child {
-  margin-top: 0;
-  margin-inline: 0;
-  padding: 20px var(--pa-page-inset);
-  border: 1px solid var(--el-border-color-extra-light);
-  border-radius: 8px;
-  background: linear-gradient(
-    110deg,
-    color-mix(in srgb, var(--el-color-primary) 4%, var(--el-bg-color)),
-    var(--el-bg-color) 70%
-  );
-  box-shadow: var(--pa-shell-page-header-shadow);
-  position: relative;
-}
-
-.pa-page-header__title {
-  min-width: 0;
-  color: var(--el-text-color-primary);
-  font-size: 24px;
-  font-weight: 600;
-  line-height: 32px;
-  overflow-wrap: anywhere;
-
-  > h1 {
+  > .el-card {
     margin: 0;
-    font: inherit;
+  }
+
+  > .el-card > .el-card__body {
+    padding: var(--pa-page-inset);
   }
 }
 
-.pa-page-header__actions,
-.pa-page-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+.pa-page-panel {
   min-width: 0;
+  padding: var(--pa-page-inset);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  background: var(--el-bg-color-overlay);
+  box-shadow: var(--pa-shell-panel-shadow);
 }
 
-.pa-page-header__description {
-  margin: 8px 0 0;
-  color: var(--el-text-color-secondary);
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 22px;
+// Keep one inset divider below the query controls.
+.pa-page-query,
+.pa-page-filter-panel > .el-card__body > .pa-page-toolbar {
+  margin-block-end: var(--pa-space-md);
+  padding-block-end: var(--pa-space-md);
+  border-block-end: 1px solid var(--el-border-color-lighter);
 }
 
 // Queries keep compact inline controls; editor forms follow Shell density.
 .pa-page-filters {
   --el-component-size: 28px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(160px, 1fr)) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px 20px;
   width: 100%;
@@ -122,6 +103,13 @@ body {
   .el-form-item {
     min-width: 0;
     margin: 0;
+  }
+  > .el-form-item:not(.pa-page-filters__actions) {
+    flex: 0 1 var(--pa-filter-field-width, 240px);
+    max-width: 100%;
+  }
+  > .el-form-item.pa-page-filter-range {
+    flex-basis: var(--pa-filter-range-width, 340px);
   }
   .el-form-item__label {
     height: auto;
@@ -132,12 +120,33 @@ body {
     font-size: 13px;
   }
   .el-form-item__content,
-  .el-select {
+  .el-select,
+  .el-range-editor {
     min-width: 0;
     width: 100%;
   }
   .el-form-item__content {
     line-height: 28px;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    gap: 8px;
+    white-space: nowrap;
+
+    .el-form-item__content,
+    .el-space {
+      flex-wrap: nowrap;
+    }
+    .el-form-item__content {
+      gap: 8px;
+    }
+
+    .el-button + .el-button {
+      margin-left: 0;
+    }
   }
 }
 
@@ -161,6 +170,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: var(--pa-shell-gap);
+  flex-wrap: wrap;
   margin-top: var(--pa-shell-spacing);
   padding-block: var(--pa-shell-gap);
   border-top: 1px solid var(--el-border-color-lighter);
@@ -169,9 +179,36 @@ body {
 
 .pa-page-results-toolbar--standalone {
   margin-top: 0;
-  padding-block: 0 var(--pa-shell-gap);
+  margin-block-end: var(--pa-space-sm);
+  padding: 0;
+  min-block-size: 40px;
   border-top: 0;
   flex-wrap: wrap;
+}
+
+.pa-page-results-hint {
+  min-width: 0;
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.pa-page-results-toolbar > .el-button + .el-button,
+.pa-page-results-actions > .el-button + .el-button {
+  margin-inline-start: 0;
+}
+
+.pa-page-results-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+
+.pa-page-results-toolbar > .pa-page-results-actions--right {
+  margin-inline-start: auto;
+  justify-content: flex-end;
 }
 
 .pa-page-results-title {
@@ -190,36 +227,8 @@ body {
   }
 }
 
-// Element Plus owns the only table scroll container and sticky columns.
-.pa-page-table.el-table {
-  width: 100%;
-  min-width: 0;
-
-  th.el-table__cell {
-    background: var(--el-fill-color-light);
-    color: var(--el-text-color-regular);
-    font-weight: 500;
-  }
-  th.el-table-fixed-column--left,
-  th.el-table-fixed-column--right {
-    background: var(--el-fill-color-light);
-  }
-  .el-table__cell {
-    padding-block: 12px;
-  }
-  .cell {
-    line-height: 22px;
-  }
-}
-
-.pa-page-pagination {
-  display: flex;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding-top: var(--pa-shell-gap);
-  margin-top: var(--pa-shell-gap);
-  border-top: 1px solid var(--el-border-color-lighter);
+.pa-page-list-error {
+  margin-bottom: var(--pa-shell-gap);
 }
 
 .pa-page-form-section {
@@ -256,9 +265,31 @@ body {
   }
 }
 
-.pa-page-form-dialog .el-dialog__body {
-  max-height: calc(88dvh - 140px);
-  overflow-y: auto;
+.el-dialog {
+  max-width: calc(100vw - 24px);
+  overflow-wrap: anywhere;
+}
+
+.pa-page-form-dialog {
+  display: flex;
+  max-height: calc(100dvh - var(--el-dialog-margin-top, 15vh) - 16px);
+  flex-direction: column;
+  margin-bottom: 16px;
+
+  &.is-align-center {
+    max-height: calc(100dvh - 32px);
+    margin-bottom: auto;
+  }
+
+  > .el-dialog__body {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  > .el-dialog__header,
+  > .el-dialog__footer {
+    flex-shrink: 0;
+  }
 }
 
 .pa-page-form-help {
@@ -272,36 +303,18 @@ body {
   padding: var(--pa-shell-spacing);
 }
 
-@media (max-width: 1200px) {
-  .pa-page-filters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 768px) {
   :where(.tenant-content > .pa-page-content) > .pa-page-header:first-child {
     padding-block: 16px;
-  }
-  .pa-page-stack {
-    gap: 16px;
-  }
-  .pa-page-pagination {
-    justify-content: flex-start;
   }
   .pa-page-form-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .pa-page-filters {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-  .pa-page-header {
     gap: 12px;
-    margin-bottom: 16px;
-  }
-  .pa-page-header__title {
-    font-size: 20px;
-    line-height: 28px;
+    > .el-form-item:not(.pa-page-filters__actions) {
+      flex-basis: 100%;
+    }
   }
   .general-card {
     & > .el-card__header {

@@ -5,30 +5,54 @@ declare(strict_types=1);
 namespace app\adminapi\services;
 
 use app\common\services\authorization\AdminAuthorizationService;
+use app\common\validation\instance\InstanceToolAccessGuard;
 use PeanutAdmin\Modules\File\Contract\FileReferences;
+use PeanutAdmin\Modules\Identity\Module\TenantEntitlementService;
 use PeanutAdmin\Modules\Settings\Service\WebsiteConfigService;
 use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Modules\Settings\Contract\TenantSettingsQuery;
 
 class WorkbenchApplicationService
 {
+    /**
+     * Resolve optional module services only when the tenant can use the commercial workbench.
+     * @param \Closure(): FileReferences $fileReferences
+     * @param \Closure(): WebsiteConfigService $websiteConfig
+     * @param \Closure(): TenantSettingsQuery $tenantSettings
+     */
     public function __construct(
         private readonly AdminAuthorizationService $authorization,
-        private readonly FileReferences $files,
-        private readonly WebsiteConfigService $website,
+        private readonly \Closure $fileReferences,
+        private readonly \Closure $websiteConfig,
         private readonly string $projectVersion,
         private readonly string $projectBased,
         private readonly array $defaultImages,
-        private readonly TenantSettingsQuery $settings,
+        private readonly \Closure $tenantSettings,
+        private readonly TenantEntitlementService $entitlements,
     ) {}
 
     public function index(TenantContext $context): array
     {
-        $website = $this->website->get($context);
-        $demo = $this->settings->get($context, 'application.workbench-demo')->document;
+        $commercial = TenantEntitlementService::effectivePlanIds($this->entitlements->licenses($context->tenantId, fresh: true)) !== [];
+        if (!$commercial || !$this->entitlements->moduleDeployed('peanut.settings')) {
+            return [
+                'version' => $this->versionInfo($context, ['name' => '', 'official_url' => '', 'github_url' => '']),
+                'commercial_components_available' => $commercial,
+                'statistics_state' => 'unavailable',
+                'today' => $this->today(),
+                'menu' => [],
+                'visitor' => ['date' => [], 'list' => []],
+                'support' => [],
+                'sale' => ['date' => [], 'list' => []],
+            ];
+        }
+
+        $website = ($this->websiteConfig)()->get($context);
+        $demo = ($this->tenantSettings)()->get($context, 'application.workbench-demo')->document;
         $available = ($demo['preset'] ?? null) === 'workbench';
         return [
             'version' => $this->versionInfo($context, $website),
+            'commercial_components_available' => true,
             'statistics_state' => $available ? 'demo' : 'unavailable',
             'today'   => $available ? $demo['today'] : self::today(),
             'menu'    => self::menu($context),
@@ -40,7 +64,7 @@ class WorkbenchApplicationService
 
     public function versionInfo(TenantContext $context, ?array $website = null): array
     {
-        $website ??= $this->website->get($context);
+        $website ??= ($this->websiteConfig)()->get($context);
         return [
             'version' => $this->projectVersion,
             'website' => $website['official_url'],
@@ -71,49 +95,51 @@ class WorkbenchApplicationService
     public function menu(TenantContext $context): array
     {
         $items = [
-            ['name' => '管理员', 'image' => 'menu_admin', 'url' => '/app/members'],
-            ['name' => '角色管理', 'image' => 'menu_role', 'url' => '/app/roles'],
-            ['name' => '部门管理', 'image' => 'menu_dept', 'url' => '/app/departments'],
-            ['name' => '字典管理', 'image' => 'menu_dict', 'url' => '/system/dict'],
-            ['name' => '素材中心', 'image' => 'menu_file', 'url' => '/system/file'],
-            ['name' => '菜单权限', 'image' => 'menu_auth', 'url' => '/system/menu'],
-            ['name' => '网站信息', 'image' => 'menu_web', 'url' => '/app-setting/website'],
+            ['name' => '管理员', 'image' => 'menu_admin', 'url' => '/app/members', 'permission' => 'core.member.read'],
+            ['name' => '角色管理', 'image' => 'menu_role', 'url' => '/app/roles', 'permission' => 'core.role.read'],
+            ['name' => '部门管理', 'image' => 'menu_dept', 'url' => '/app/departments', 'permission' => 'core.department.read'],
+            ['name' => '字典管理', 'image' => 'menu_dict', 'url' => '/system/dict', 'permission' => 'peanut.reference-codes.read'],
+            ['name' => '素材中心', 'image' => 'menu_file', 'url' => '/system/file', 'permission' => 'peanut.file.list'],
+            ['name' => '菜单权限', 'image' => 'menu_auth', 'url' => '/system/menu', 'permission' => 'core.menu.read'],
+            ['name' => '网站信息', 'image' => 'menu_web', 'url' => '/app-setting/website', 'permission' => 'peanut.settings.read'],
         ];
-        $authorizedMenus = $this->authorization->menusForAdminId($context, $context->memberId);
-        $items = array_values(array_filter(
-            $items,
-            static fn(array $item): bool => self::menuContainsPath($authorizedMenus, $item['url']),
+        $granted = array_flip($this->authorization->grantedPermissions($context, array_column($items, 'permission')));
+        $allowInstanceTools = InstanceToolAccessGuard::fromConfiguredValue(config('deployment.mode'))->allows();
+        $items = array_values(array_map(
+            static fn(array $item): array => [
+                'name' => $item['name'],
+                'image' => $item['image'],
+                'url' => $item['url'],
+            ],
+            array_filter(
+                $items,
+                static fn(array $item): bool => isset($granted[$item['permission']])
+                    && ($item['url'] !== '/system/menu' || $allowInstanceTools),
+            ),
         ));
 
-        return array_map(function (array $item): array {
-            $item['image'] = $this->files->getFileUrl(
-                (string) ($this->defaultImages[$item['image']] ?? ''),
-            );
+        $imageRefs = [];
+        foreach ($items as $item) {
+            $ref = trim((string) ($this->defaultImages[$item['image']] ?? ''));
+            if ($ref !== '') {
+                $imageRefs[] = $ref;
+            }
+        }
+        $resolvedUrls = $imageRefs === [] ? [] : ($this->fileReferences)()->getFileUrls($imageRefs);
+
+        return array_map(function (array $item) use ($resolvedUrls): array {
+            $ref = trim((string) ($this->defaultImages[$item['image']] ?? ''));
+            $item['image'] = $ref === '' ? '' : ($resolvedUrls[$ref] ?? '');
             return $item;
         }, $items);
     }
 
-    /** @param list<array<string,mixed>> $menus */
-    private static function menuContainsPath(array $menus, string $path): bool
-    {
-        foreach ($menus as $menu) {
-            if (($menu['paths'] ?? null) === $path) {
-                return true;
-            }
-            $children = $menu['children'] ?? [];
-            if (is_array($children) && self::menuContainsPath($children, $path)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     public function support(TenantContext $context, ?array $website = null): array
     {
-        $website ??= $this->website->get($context);
+        $website ??= ($this->websiteConfig)()->get($context);
         return [
             [
-                'image' => $this->files->getFileUrl(
+                'image' => ($this->fileReferences)()->getFileUrl(
                     (string) ($this->defaultImages['project_docs'] ?? ''),
                 ),
                 'title' => '项目文档',
@@ -121,7 +147,7 @@ class WorkbenchApplicationService
                 'url'   => (string) $website['official_url'],
             ],
             [
-                'image' => $this->files->getFileUrl(
+                'image' => ($this->fileReferences)()->getFileUrl(
                     (string) ($this->defaultImages['technical_support'] ?? ''),
                 ),
                 'title' => '技术支持',

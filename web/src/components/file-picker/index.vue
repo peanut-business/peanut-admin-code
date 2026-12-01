@@ -115,7 +115,7 @@
     Upload,
     VideoPlay,
   } from '@element-plus/icons-vue';
-  import { hasPermission } from '@/hooks/permission';
+  import { hasApiAccess } from '@/hooks/permission';
   import {
     defaultFileUploadAccept,
     resolveFileProvider,
@@ -156,19 +156,32 @@
   const canBrowse = computed(
     () =>
       Boolean(fileProvider) &&
-      hasPermission('peanut.file.list', route.path) &&
-      hasPermission('peanut.file.category.list', route.path)
+      hasApiAccess('GET', '/adminapi/v1/file/file/lists', 'peanut.file.list') &&
+      hasApiAccess(
+        'GET',
+        '/adminapi/v1/file/file/list-cate',
+        'peanut.file.category.list'
+      )
   );
-  const uploadPermissionMap: Record<FileType, string> = {
-    10: 'peanut.file.upload.image',
-    20: 'peanut.file.upload.video',
-    30: 'peanut.file.upload.file',
+  const uploadTargetMap: Record<FileType, { path: string; legacy: string }> = {
+    10: {
+      path: '/adminapi/v1/file/upload/image',
+      legacy: 'peanut.file.upload.image',
+    },
+    20: {
+      path: '/adminapi/v1/file/upload/video',
+      legacy: 'peanut.file.upload.video',
+    },
+    30: {
+      path: '/adminapi/v1/file/upload/file',
+      legacy: 'peanut.file.upload.file',
+    },
   };
-  const canUpload = computed(
-    () =>
-      Boolean(fileProvider) &&
-      hasPermission(uploadPermissionMap[props.type], route.path)
-  );
+  const canUpload = computed(() => {
+    if (!fileProvider) return false;
+    const target = uploadTargetMap[props.type];
+    return hasApiAccess('POST', target.path, target.legacy);
+  });
   const loading = ref(false);
   const categories = ref<FileCateRecord[]>([]);
   const files = ref<FileRecord[]>([]);
@@ -224,7 +237,8 @@
     }
   };
   const handleUpload = (options: UploadRequestOptions) => {
-    if (!fileProvider) return Promise.reject(new Error('FILE_MODULE_UNAVAILABLE'));
+    if (!fileProvider)
+      return Promise.reject(new Error('FILE_MODULE_UNAVAILABLE'));
     return fileProvider.uploadFile(props.type, options);
   };
   const refresh = () => fetchFiles(1);

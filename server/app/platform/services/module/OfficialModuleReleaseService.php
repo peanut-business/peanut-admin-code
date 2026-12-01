@@ -4,8 +4,15 @@ declare(strict_types=1);
 
 namespace app\platform\services\module;
 
+use app\common\execution\CurrentExecutionContext;
+use app\common\value\http\OutboundHttpAttemptObservation;
 use Composer\Semver\Comparator;
 use GuzzleHttp\ClientInterface;
+use GuzzleHttp\Exception\GuzzleException;
+use GuzzleHttp\Exception\RequestException;
+use GuzzleHttp\Promise\PromiseInterface;
+use GuzzleHttp\Psr7\FnStream;
+use GuzzleHttp\Psr7\Utils as StreamUtils;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\UriInterface;
@@ -17,17 +24,42 @@ final class OfficialModuleReleaseService
     private const MODULE_REPO = 'peanut-opensource/peanut-module-code';
     private const SCAFFOLD_REPO = 'peanut-business/peanut-admin-code';
     private const INDEX = 'module-release-index.json';
+    private const CATALOG_BUDGET_NS = 12_000_000_000;
     private const TAG = '/^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-rc\.(0|[1-9][0-9]*))?$/D';
     private const KEY = '/^peanut\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/D';
     private const SHA = '/^[a-f0-9]{64}$/D';
     private const SEMVER = '/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-((?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/D';
     private array $catalogs = [];
     private array $releases = [];
+    private ?int $catalogDeadline = null;
+    /** @var array<string, PromiseInterface> */
+    private array $catalogDownloads = [];
 
-    public function __construct(private readonly string $projectRoot, private readonly ClientInterface $http) {}
+    public function __construct(
+        private readonly string $projectRoot,
+        private readonly ClientInterface $http,
+        private readonly ?CurrentExecutionContext $executionContext = null,
+    ) {}
 
     /** Source lock versions are not misrepresented as successful runtime installation. */
     public function updates(string $channel = 'stable'): array
+    {
+        $this->catalogDeadline = hrtime(true) + self::CATALOG_BUDGET_NS;
+        try {
+            return $this->discoverUpdates($channel);
+        } catch (GuzzleException $exception) {
+            $this->catalogTimeRemaining();
+            throw new ModulePackageException('MODULE_RELEASE_CATALOG_UNAVAILABLE', 'Official catalog transport is unavailable.');
+        } finally {
+            foreach ($this->catalogDownloads as $download) {
+                $download->cancel();
+            }
+            $this->catalogDownloads = [];
+            $this->catalogDeadline = null;
+        }
+    }
+
+    private function discoverUpdates(string $channel): array
     {
         $this->channel($channel);
         $application = $this->local('.peanut/application-manifest.json');
@@ -45,26 +77,59 @@ final class OfficialModuleReleaseService
             $this->ensure(!isset($current[$key]) && $this->version($row['version'] ?? null), 'SOURCE_LOCK_INVALID');
             $current[$key] = $row['version'];
         }
+        $releases = $this->moduleReleases();
+        $this->prefetchCatalogInputs($releases);
+        $currentIndex = $releases === [] ? null : $this->catalog($releases[0]);
+        $withdrawn = $currentIndex['withdrawn_by_identity'] ?? [];
+        $hasPolicy = ($currentIndex['schema_version'] ?? null) === 3;
         $latest = [];
+        $discovery = [];
         $identities = [];
-        foreach ($this->listReleases(self::MODULE_REPO) as $release) {
-            if (($release['draft'] ?? null) !== false || empty($release['published_at'])
-                || !in_array(self::INDEX, array_column($release['assets'] ?? [], 'name'), true)) {
+        foreach ($releases as $release) {
+            if ($hasPolicy && $channel === 'stable' && $release['prerelease']) {
+                continue;
+            }
+            if (!$hasPolicy && !in_array(self::INDEX, array_column($release['assets'] ?? [], 'name'), true)) {
                 continue;
             }
             $index = $this->catalog($release);
+            $this->ensure($hasPolicy || $index['schema_version'] !== 3, 'POLICY_REGRESSION');
+            $this->assertPolicyHistory($index, $withdrawn);
             foreach ($index['modules'] as $row) {
                 $identity = $row['key'] . '@' . $row['version'];
                 $this->ensure(!isset($identities[$identity]) || $this->identity($row) === $identities[$identity], 'VERSION_IDENTITY_CONFLICT');
                 $identities[$identity] = $this->identity($row);
-                if (!isset($current[$row['key']]) || !in_array($edition, $row['editions'], true)
-                    || ($channel === 'stable' && ($release['prerelease'] || str_contains(explode('+', $row['version'])[0], '-')))) {
+                if ($channel === 'stable' && ($release['prerelease'] || str_contains(explode('+', $row['version'])[0], '-'))) {
                     continue;
                 }
-                if (!isset($latest[$row['key']]) || Comparator::greaterThan($row['version'], $latest[$row['key']]['version'])) {
-                    $latest[$row['key']] = $row + ['catalog_tag' => $index['tag']];
+                $key = $row['key'];
+                $target = $row + ['catalog_tag' => $index['tag']];
+                if (!isset($discovery[$key]) || Comparator::greaterThan($row['version'], $discovery[$key]['version'])) {
+                    $discovery[$key] = $target;
+                }
+                if (isset($withdrawn[$identity]) || !in_array($edition, $row['editions'], true)) {
+                    continue;
+                }
+                if (!isset($latest[$key]) || Comparator::greaterThan($row['version'], $latest[$key]['version'])) {
+                    $latest[$key] = $target;
                 }
             }
+            if ($hasPolicy) {
+                break;
+            }
+        }
+        ksort($discovery, SORT_STRING);
+        $catalog = [];
+        foreach ($discovery as $key => $row) {
+            $revoked = isset($withdrawn[$key . '@' . $row['version']]);
+            $compatible = in_array($edition, $row['editions'], true);
+            $catalog[] = array_intersect_key($row, array_flip([
+                'key', 'version', 'sha256', 'catalog_tag', 'editions', 'dependencies', 'kernel_constraint',
+            ])) + [
+                'channel' => $channel, 'source_version' => $current[$key] ?? null,
+                'availability' => $revoked ? 'withdrawn' : ($compatible ? 'available' : 'incompatible'),
+                'reason' => $revoked ? 'MODULE_RELEASE_WITHDRAWN' : ($compatible ? null : 'EDITION_UNSUPPORTED'),
+            ];
         }
         ksort($current, SORT_STRING);
         $modules = [];
@@ -99,7 +164,8 @@ final class OfficialModuleReleaseService
             $scaffold['status'] = Comparator::greaterThan($scaffold['available_version'], $scaffold['current_version']) ? 'update_available' : 'current';
         }
         return ['schema_version' => 1, 'channel' => $channel, 'edition' => $edition,
-            'modules' => $modules, 'scaffold' => $scaffold, 'changed' => false,
+            'modules' => $modules, 'catalog' => $catalog, 'scaffold' => $scaffold, 'changed' => false,
+            'withdrawal_policy' => $hasPolicy ? 'verified-current' : 'legacy-index',
             'scope' => 'published version discovery and source lock; runtime admission and tests not run'];
     }
 
@@ -116,8 +182,22 @@ final class OfficialModuleReleaseService
         $this->ensure(is_string($key) && preg_match(self::KEY, $key) === 1 && $this->version($version)
             && is_string($sha) && preg_match(self::SHA, $sha) === 1
             && is_string($tag) && preg_match(self::TAG, $tag) === 1, 'SELECTION_INVALID');
+        $releases = $this->moduleReleases();
+        $this->ensure($releases !== [], 'POLICY_UNAVAILABLE');
+        $currentIndex = $this->catalog($releases[0]);
+        $withdrawn = $currentIndex['withdrawn_by_identity'];
+        if ($currentIndex['schema_version'] !== 3) {
+            foreach ($releases as $historical) {
+                if (in_array(self::INDEX, array_column($historical['assets'] ?? [], 'name'), true)) {
+                    $this->ensure($this->catalog($historical)['schema_version'] !== 3, 'POLICY_REGRESSION');
+                }
+            }
+        }
+        $this->ensure(!isset($withdrawn[$key . '@' . $version]), 'WITHDRAWN');
         $release = $this->release($tag);
         $index = $this->catalog($release);
+        $this->ensure($currentIndex['schema_version'] === 3 || $index['schema_version'] !== 3, 'POLICY_REGRESSION');
+        $this->assertPolicyHistory($index, $withdrawn);
         $this->ensure($channel === 'prerelease' || (!$release['prerelease'] && !str_contains(explode('+', $version)[0], '-')), 'PRERELEASE_OPT_IN_REQUIRED');
         $matches = array_values(array_filter($index['modules'], static fn(array $row): bool => $row['key'] === $key));
         $this->ensure(count($matches) === 1 && $matches[0]['version'] === $version && $matches[0]['sha256'] === $sha, 'SELECTION_CHANGED');
@@ -159,14 +239,16 @@ final class OfficialModuleReleaseService
         if (isset($this->catalogs[$tag])) {
             return $this->catalogs[$tag];
         }
-        $index = $this->json($this->asset($release, self::MODULE_REPO, self::INDEX, 4194304));
+        $bytes = $this->asset($release, self::MODULE_REPO, self::INDEX, 4194304);
+        $index = $this->json($bytes);
         $schema = $index['schema_version'] ?? null;
-        $this->ensure(in_array($schema, [1, 2], true) && ($index['protocol'] ?? null) === 'peanut.module-release-index.v' . $schema
+        $this->ensure(in_array($schema, [1, 2, 3], true) && ($index['protocol'] ?? null) === 'peanut.module-release-index.v' . $schema
             && ($index['repository'] ?? null) === self::MODULE_REPO && ($index['tag'] ?? null) === $tag
             && is_string($index['commit'] ?? null) && preg_match('/^[a-f0-9]{40}$/D', $index['commit']) === 1
             && is_array($index['modules'] ?? null) && array_is_list($index['modules'])
             && count($index['modules']) > 0 && count($index['modules']) <= 100, 'INDEX_INVALID');
-        $this->ensure($schema !== 2 || ($release['immutable'] ?? null) === true, 'IMMUTABLE_RELEASE_REQUIRED');
+        $this->ensure($schema === 1 || ($release['immutable'] ?? null) === true, 'IMMUTABLE_RELEASE_REQUIRED');
+        $index['withdrawn_by_identity'] = self::withdrawalPolicy($index, $bytes);
         $seen = [];
         foreach ($index['modules'] as $row) {
             $this->ensure(is_array($row), 'INDEX_ROW_INVALID');
@@ -190,7 +272,7 @@ final class OfficialModuleReleaseService
                     && preg_match(self::KEY, $dependency['module_key']) === 1
                     && is_string($dependency['version'] ?? null) && $dependency['version'] !== '', 'INDEX_DEPENDENCY_INVALID');
             }
-            $this->ensure($schema === 2
+            $this->ensure($schema >= 2
                 ? (is_string($row['artifact_tag'] ?? null) && preg_match(self::TAG, $row['artifact_tag']) === 1
                     && is_string($row['source_sha256'] ?? null) && preg_match(self::SHA, $row['source_sha256']) === 1)
                 : !array_key_exists('artifact_tag', $row), 'INDEX_REFERENCE_INVALID');
@@ -202,11 +284,59 @@ final class OfficialModuleReleaseService
         return $this->catalogs[$tag] = $index;
     }
 
+    public static function withdrawalPolicy(array $index, string $bytes): array
+    {
+        if (($index['schema_version'] ?? null) !== 3) {
+            self::ensure(!array_key_exists('withdrawn', $index), 'POLICY_INVALID');
+            return [];
+        }
+        // JSON arrays and objects must remain distinct even for an empty policy.
+        $document = json_decode($bytes, false, 512, JSON_THROW_ON_ERROR);
+        self::ensure(is_array($document->withdrawn ?? null), 'POLICY_INVALID');
+        return self::withdrawals($index['withdrawn']);
+    }
+
+    public static function withdrawals(mixed $rows): array
+    {
+        self::ensure(is_array($rows) && array_is_list($rows) && count($rows) <= 10000, 'POLICY_INVALID');
+        $withdrawn = [];
+        foreach ($rows as $row) {
+            self::ensure(is_array($row) && count($row) === 3
+                && is_string($row['key'] ?? null) && preg_match(self::KEY, $row['key']) === 1
+                && self::version($row['version'] ?? null) && is_string($row['reason'] ?? null)
+                && strlen($row['reason']) <= 240 && preg_match('/\S/u', $row['reason']) === 1
+                && preg_match('/[\x00-\x1f\x7f]/', $row['reason']) === 0, 'POLICY_INVALID');
+            $identity = $row['key'] . '@' . $row['version'];
+            self::ensure(!isset($withdrawn[$identity]), 'POLICY_INVALID');
+            $withdrawn[$identity] = $row['reason'];
+        }
+        return $withdrawn;
+    }
+
+    private function assertPolicyHistory(array $index, array $withdrawn): void
+    {
+        foreach ($index['withdrawn_by_identity'] as $identity => $reason) {
+            $this->ensure(($withdrawn[$identity] ?? null) === $reason, 'POLICY_REGRESSION');
+        }
+    }
+
+    private function moduleReleases(): array
+    {
+        $releases = array_values(array_filter($this->listReleases(self::MODULE_REPO), static fn(array $release): bool =>
+            ($release['draft'] ?? null) === false && !empty($release['published_at'])));
+        foreach ($releases as $release) {
+            $this->releaseIdentity($release, self::MODULE_REPO);
+        }
+        usort($releases, static fn(array $a, array $b): int =>
+            strcmp($b['published_at'], $a['published_at']) ?: $b['id'] <=> $a['id']);
+        return $releases;
+    }
+
     private function listReleases(string $repository): array
     {
         $all = [];
         for ($page = 1; $page <= 20; $page++) {
-            $rows = json_decode($this->request('https://api.github.com/repos/' . $repository . '/releases?per_page=100&page=' . $page, 8388608), true, 512, JSON_THROW_ON_ERROR);
+            $rows = json_decode($this->request($this->releaseListUrl($repository, $page), 8388608), true, 512, JSON_THROW_ON_ERROR);
             $this->ensure(is_array($rows) && array_is_list($rows) && count($rows) <= 100
                 && count(array_filter($rows, 'is_array')) === count($rows), 'RELEASE_LIST_INVALID');
             array_push($all, ...$rows);
@@ -221,47 +351,177 @@ final class OfficialModuleReleaseService
     {
         $tag = $release['tag_name'] ?? null;
         $this->ensure(is_string($tag) && preg_match(self::TAG, $tag) === 1
-            && ($release['draft'] ?? null) === false && !empty($release['published_at'])
+            && ($release['draft'] ?? null) === false && is_string($release['published_at'] ?? null) && $release['published_at'] !== ''
             && is_bool($release['prerelease'] ?? null) && is_int($release['id'] ?? null) && $release['id'] > 0
             && ($release['url'] ?? null) === 'https://api.github.com/repos/' . $repository . '/releases/' . $release['id']
             && ($release['html_url'] ?? null) === 'https://github.com/' . $repository . '/releases/tag/' . rawurlencode($tag)
             && is_array($release['assets'] ?? null), 'RELEASE_IDENTITY_INVALID');
     }
 
+    private function releaseListUrl(string $repository, int $page): string
+    {
+        return 'https://api.github.com/repos/' . $repository . '/releases?per_page=100&page=' . $page;
+    }
+
     private function asset(array $release, string $repository, string $name, int $limit): string
+    {
+        [$url, $digest] = $this->assetIdentity($release, $repository, $name);
+        $data = $this->request($url, $limit);
+        $this->ensure(hash_equals($digest, 'sha256:' . hash('sha256', $data)), 'ASSET_DIGEST_MISMATCH');
+        return $data;
+    }
+
+    private function assetIdentity(array $release, string $repository, string $name): array
     {
         $this->releaseIdentity($release, $repository);
         $matches = array_values(array_filter($release['assets'], static fn($asset): bool => is_array($asset) && ($asset['name'] ?? null) === $name));
         $url = 'https://github.com/' . $repository . '/releases/download/' . rawurlencode($release['tag_name']) . '/' . rawurlencode($name);
         $this->ensure(count($matches) === 1 && ($matches[0]['browser_download_url'] ?? null) === $url
             && is_string($matches[0]['digest'] ?? null) && preg_match('/^sha256:[a-f0-9]{64}$/D', $matches[0]['digest']) === 1, 'ASSET_IDENTITY_INVALID');
-        $data = $this->request($url, $limit);
-        $this->ensure(hash_equals($matches[0]['digest'], 'sha256:' . hash('sha256', $data)), 'ASSET_DIGEST_MISMATCH');
-        return $data;
+        return [$url, $matches[0]['digest']];
+    }
+
+    private function prefetchCatalogInputs(array $releases): void
+    {
+        $scaffoldUrl = $this->releaseListUrl(self::SCAFFOLD_REPO, 1);
+        $this->catalogDownloads[$scaffoldUrl] = $this->downloadCatalog($scaffoldUrl, 8388608);
+        foreach (array_slice($releases, 0, 3) as $release) {
+            // Speculative reads must not change which releases are admitted by the policy below.
+            try {
+                [$url] = $this->assetIdentity($release, self::MODULE_REPO, self::INDEX);
+            } catch (ModulePackageException) {
+                continue;
+            }
+            $this->catalogDownloads[$url] ??= $this->downloadCatalog($url, 4194304);
+        }
+    }
+
+    private function downloadCatalog(string $url, int $limit): PromiseInterface
+    {
+        $startedAt = hrtime(true);
+        $sink = StreamUtils::streamFor();
+        $written = 0;
+        $boundedSink = FnStream::decorate($sink, [
+            'write' => function (string $bytes) use ($sink, $limit, &$written): int {
+                if ($written + strlen($bytes) > $limit) {
+                    return 0;
+                }
+                $count = $sink->write($bytes);
+                $written += $count;
+                return $count;
+            },
+        ]);
+        $options = $this->downloadOptions($url) + ['sink' => $boundedSink];
+        $deadline = $this->catalogDeadline;
+        if ($deadline !== null && defined('CURLOPT_XFERINFOFUNCTION')) {
+            $options['curl'] = [
+                CURLOPT_NOPROGRESS => false,
+                CURLOPT_XFERINFOFUNCTION => static fn(): int => hrtime(true) >= $deadline ? 1 : 0,
+            ];
+        }
+        return $this->http->requestAsync('GET', $url, $options)
+            ->then(
+                function (ResponseInterface $response) use ($url, $startedAt): string {
+                    if ($this->executionContext !== null) {
+                        OutboundHttpAttemptObservation::response(
+                            $this->executionContext, 'GET', $url, 1, $startedAt, $response->getStatusCode(), 'body',
+                        );
+                    }
+                    $this->catalogTimeRemaining();
+                    $this->ensure($response->getStatusCode() === 200, 'DOWNLOAD_FAILED');
+                    return (string) $response->getBody();
+                },
+                function (\Throwable $error) use ($url, $startedAt): never {
+                    if ($this->executionContext !== null) {
+                        OutboundHttpAttemptObservation::failure($this->executionContext, 'GET', $url, 1, $startedAt, $error, 'body');
+                    }
+                    throw $error;
+                },
+            );
+    }
+
+    private function catalogTimeRemaining(): float
+    {
+        if ($this->catalogDeadline === null) {
+            return 35.0;
+        }
+        $remaining = ($this->catalogDeadline - hrtime(true)) / 1_000_000_000;
+        $this->ensure($remaining >= 0.01, 'CATALOG_TIMEOUT');
+        return $remaining;
+    }
+
+    private function downloadOptions(string $url): array
+    {
+        $remaining = $this->catalogTimeRemaining();
+        return [
+            'connect_timeout' => min(10.0, $remaining),
+            'timeout' => $remaining,
+            'headers' => [
+                'Accept' => str_starts_with($url, 'https://api.github.com/') ? 'application/vnd.github+json' : 'application/octet-stream',
+                'User-Agent' => 'Peanut-Developer-Updates',
+            ],
+            'allow_redirects' => [
+                'max' => 5, 'protocols' => ['https'], 'strict' => true,
+                'on_redirect' => function (RequestInterface $request, ResponseInterface $response, UriInterface $uri): void {
+                    $this->catalogTimeRemaining();
+                    if (!in_array($uri->getHost(), ['github.com', 'api.github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com'], true)) {
+                        throw new ModulePackageException('MODULE_RELEASE_REDIRECT_DENIED', 'Release redirect left the official distribution hosts.');
+                    }
+                },
+            ],
+        ];
     }
 
     private function request(string $url, int $limit): string
     {
-        $response = $this->http->request('GET', $url, ['connect_timeout' => 10, 'timeout' => 35, 'read_timeout' => 35, 'stream' => true,
-            'headers' => ['Accept' => str_starts_with($url, 'https://api.github.com/') ? 'application/vnd.github+json' : 'application/octet-stream', 'User-Agent' => 'Peanut-Developer-Updates'],
-            'allow_redirects' => ['max' => 5, 'protocols' => ['https'], 'strict' => true,
-                'on_redirect' => static function (RequestInterface $request, ResponseInterface $response, UriInterface $uri): void {
-                    if (!in_array($uri->getHost(), ['github.com', 'api.github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com'], true)) {
-                        throw new ModulePackageException('MODULE_RELEASE_REDIRECT_DENIED', 'Release redirect left the official distribution hosts.');
-                    }
-                }]]);
+        if ($this->catalogDeadline !== null) {
+            return ($this->catalogDownloads[$url] ?? $this->downloadCatalog($url, $limit))->wait();
+        }
+
+        $startedAt = hrtime(true);
+        try {
+            $response = $this->http->request('GET', $url, $this->downloadOptions($url) + ['read_timeout' => 35, 'stream' => true]);
+        } catch (\Throwable $exception) {
+            if ($this->executionContext !== null) {
+                if ($exception instanceof RequestException && $exception->hasResponse()) {
+                    OutboundHttpAttemptObservation::response(
+                        $this->executionContext, 'GET', $url, 1, $startedAt,
+                        $exception->getResponse()->getStatusCode(), 'headers',
+                    );
+                } else {
+                    OutboundHttpAttemptObservation::failure(
+                        $this->executionContext, 'GET', $url, 1, $startedAt, $exception, 'headers',
+                    );
+                }
+            }
+            throw $exception;
+        }
+        if ($this->executionContext !== null) {
+            OutboundHttpAttemptObservation::response($this->executionContext, 'GET', $url, 1, $startedAt, $response->getStatusCode(), 'headers');
+        }
         $this->ensure($response->getStatusCode() === 200, 'DOWNLOAD_FAILED');
         $stream = $response->getBody();
         $data = '';
+        $readStartedAt = hrtime(true);
         try {
-            while (!$stream->eof()) {
-                $chunk = $stream->read(min(65536, $limit + 1 - strlen($data)));
-                $this->ensure($chunk !== '' || $stream->eof(), 'DOWNLOAD_STALLED');
-                $data .= $chunk;
-                $this->ensure(strlen($data) <= $limit, 'DOWNLOAD_TOO_LARGE');
+            try {
+                while (!$stream->eof()) {
+                    $chunk = $stream->read(min(65536, $limit + 1 - strlen($data)));
+                    $this->ensure($chunk !== '' || $stream->eof(), 'DOWNLOAD_STALLED');
+                    $data .= $chunk;
+                    $this->ensure(strlen($data) <= $limit, 'DOWNLOAD_TOO_LARGE');
+                }
+            } finally {
+                $stream->close();
             }
-        } finally {
-            $stream->close();
+        } catch (\Throwable $exception) {
+            if ($this->executionContext !== null) {
+                OutboundHttpAttemptObservation::failure($this->executionContext, 'GET', $url, 1, $readStartedAt, $exception, 'body');
+            }
+            throw $exception;
+        }
+        if ($this->executionContext !== null) {
+            OutboundHttpAttemptObservation::response($this->executionContext, 'GET', $url, 1, $readStartedAt, 200, 'body');
         }
         return $data;
     }
@@ -285,12 +545,12 @@ final class OfficialModuleReleaseService
         $this->ensure(in_array($channel, ['stable', 'prerelease'], true), 'CHANNEL_INVALID');
     }
 
-    private function version(mixed $value): bool
+    private static function version(mixed $value): bool
     {
         return is_string($value) && preg_match(self::SEMVER, $value) === 1;
     }
 
-    private function ensure(bool $valid, string $code): void
+    private static function ensure(bool $valid, string $code): void
     {
         if (!$valid) {
             throw new ModulePackageException('MODULE_RELEASE_' . $code, 'Official release verification failed: ' . $code);

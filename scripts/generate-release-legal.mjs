@@ -8,20 +8,19 @@ import { fileURLToPath } from 'node:url';
 import { lockedYamlParser } from './release-dependency-locks.mjs';
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
-const rootDir = resolve(scriptDir, '..');
+const sourceDir = resolve(scriptDir, '..');
+const applicationArgument = process.argv.slice(2).find((argument) => argument.startsWith('--application-root='));
+const application = applicationArgument !== undefined;
+const rootDir = application ? resolve(applicationArgument.slice('--application-root='.length)) : sourceDir;
 const checkOnly = process.argv.includes('--check');
 
 const readJson = (relativePath) =>
   JSON.parse(readFileSync(resolve(rootDir, relativePath), 'utf8'));
-const parseYaml = lockedYamlParser(rootDir);
+const parseYaml = lockedYamlParser(sourceDir);
 const composerLockCount = (relativePath) => {
   const lock = readJson(relativePath);
   return lock.packages.length + lock['packages-dev'].length;
 };
-const npmLockCount = (relativePath) =>
-  Object.entries(readJson(relativePath).packages).filter(
-    ([packagePath, pkg]) => packagePath && pkg.version
-  ).length;
 const pnpmLockCount = (relativePath) =>
   Object.keys(
     parseYaml(readFileSync(resolve(rootDir, relativePath), 'utf8')).packages
@@ -29,9 +28,9 @@ const pnpmLockCount = (relativePath) =>
 const expectedCounts = {
   'composer': composerLockCount('server/composer.lock'),
   'web': pnpmLockCount('web/pnpm-lock.yaml'),
-  'platform': npmLockCount('platform/package-lock.json'),
-  'pc': npmLockCount('pc/package-lock.json'),
-  'uniapp': npmLockCount('uniapp/package-lock.json'),
+  'platform': pnpmLockCount('platform/pnpm-lock.yaml'),
+  'pc': pnpmLockCount('pc/pnpm-lock.yaml'),
+  'uniapp': pnpmLockCount('uniapp/pnpm-lock.yaml'),
   'quality-composer': composerLockCount('tools/quality/composer.lock'),
   'quality-js': pnpmLockCount('tools/quality/pnpm-lock.yaml'),
 };
@@ -39,7 +38,7 @@ const versionContract = readJson('release-versions.json');
 const releaseMetadata = readJson('RELEASE_METADATA.json');
 const currentVersionContract = [2, 3].includes(versionContract.schema_version);
 const releaseVersion = currentVersionContract
-  ? versionContract.source_product_version
+  ? versionContract.instance_version ?? versionContract.source_product_version
   : versionContract.product_release;
 const metadataVersion =
   [2, 3].includes(releaseMetadata.schema_version) &&
@@ -50,9 +49,10 @@ const metadataVersion =
 if (
   metadataVersion !== releaseVersion ||
   (currentVersionContract &&
-    (releaseMetadata.source_product_version !== releaseVersion ||
-      releaseMetadata.instance_version !== null)) ||
-  releaseMetadata.expected_tag !== `v${releaseVersion}`
+    (releaseMetadata.source_product_version !== versionContract.source_product_version ||
+      releaseMetadata.instance_version !== versionContract.instance_version)) ||
+  (application ? typeof releaseMetadata.application_identity !== 'string'
+    : releaseMetadata.expected_tag !== `v${releaseVersion}`)
 ) {
   throw new Error(
     `RELEASE_METADATA version contract mismatch: expected ${releaseVersion}`
@@ -60,6 +60,24 @@ if (
 }
 const releaseTag = releaseMetadata.expected_tag;
 const releaseDate = releaseMetadata.release_date;
+const applicationProduct = application ? releaseMetadata.product : 'Peanut Admin';
+const applicationRepository = application ? releaseMetadata.source_repository : 'peanut-business/peanut-admin-code';
+const applicationIdentity = application ? releaseMetadata.application_identity : 'peanut-business/peanut-admin-code';
+const validRepository = (value) => typeof value === 'string' && /^[A-Za-z\d_.-]+\/[A-Za-z\d_.-]+$/.test(value);
+const validDate = (value) => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
+};
+if (application && (typeof applicationProduct !== 'string' || applicationProduct.trim() === '' ||
+    typeof applicationIdentity !== 'string' || !/^[A-Za-z\d_.-]+\/[A-Za-z\d_.-]+$/.test(applicationIdentity) ||
+    (applicationRepository != null && !validRepository(applicationRepository)) ||
+    (releaseDate != null && !validDate(releaseDate)))) {
+  throw new Error('application SBOM requires a valid product and application_identity; provided source_repository/release_date must be valid');
+}
+const repositoryUrl = applicationRepository == null
+  ? undefined
+  : `https://github.com/${applicationRepository}`;
 if (versionContract.schema_version !== 3 || versionContract.protocol !== 'peanut.release-versions.v3') {
   throw new Error('RELEASE_LEGAL_VERSION_CONTRACT_UNSUPPORTED: expected peanut.release-versions.v3');
 }
@@ -179,6 +197,213 @@ const lockedLicenseDeclarations = new Map([
   ['strip-ansi@7.2.0', 'MIT'],
   ['tslib@2.8.1', '0BSD'],
   ['wrap-ansi@8.1.0', 'MIT'],
+  ['@esbuild/aix-ppc64@0.28.1', 'MIT'],
+  ['@esbuild/android-arm64@0.28.1', 'MIT'],
+  ['@esbuild/android-arm@0.28.1', 'MIT'],
+  ['@esbuild/android-x64@0.28.1', 'MIT'],
+  ['@esbuild/darwin-arm64@0.25.12', 'MIT'],
+  ['@esbuild/darwin-arm64@0.28.1', 'MIT'],
+  ['@esbuild/darwin-x64@0.28.1', 'MIT'],
+  ['@esbuild/freebsd-arm64@0.28.1', 'MIT'],
+  ['@esbuild/freebsd-x64@0.28.1', 'MIT'],
+  ['@esbuild/linux-arm64@0.28.1', 'MIT'],
+  ['@esbuild/linux-arm@0.28.1', 'MIT'],
+  ['@esbuild/linux-ia32@0.28.1', 'MIT'],
+  ['@esbuild/linux-loong64@0.28.1', 'MIT'],
+  ['@esbuild/linux-mips64el@0.28.1', 'MIT'],
+  ['@esbuild/linux-ppc64@0.28.1', 'MIT'],
+  ['@esbuild/linux-riscv64@0.28.1', 'MIT'],
+  ['@esbuild/linux-s390x@0.28.1', 'MIT'],
+  ['@esbuild/linux-x64@0.28.1', 'MIT'],
+  ['@esbuild/netbsd-arm64@0.28.1', 'MIT'],
+  ['@esbuild/netbsd-x64@0.28.1', 'MIT'],
+  ['@esbuild/openbsd-arm64@0.28.1', 'MIT'],
+  ['@esbuild/openbsd-x64@0.28.1', 'MIT'],
+  ['@esbuild/openharmony-arm64@0.28.1', 'MIT'],
+  ['@esbuild/sunos-x64@0.28.1', 'MIT'],
+  ['@esbuild/win32-arm64@0.28.1', 'MIT'],
+  ['@esbuild/win32-ia32@0.28.1', 'MIT'],
+  ['@esbuild/win32-x64@0.28.1', 'MIT'],
+  ['@oxc-minify/binding-android-arm-eabi@0.143.0', 'MIT'],
+  ['@oxc-minify/binding-android-arm64@0.143.0', 'MIT'],
+  ['@oxc-minify/binding-darwin-arm64@0.143.0', 'MIT'],
+  ['@oxc-minify/binding-darwin-x64@0.143.0', 'MIT'],
+  ['@oxc-minify/binding-freebsd-x64@0.143.0', 'MIT'],
+  ['@oxc-minify/binding-linux-arm-gnueabihf@0.143.0', 'MIT'],
+  ['@oxc-minify/binding-linux-arm-musleabihf@0.143.0', 'MIT'],
+  ['@oxc-minify/binding-linux-arm64-gnu@0.143.0', 'MIT'],
+  ['@oxc-minify/binding-linux-arm64-musl@0.143.0', 'MIT'],
+  ['@oxc-minify/binding-linux-ppc64-gnu@0.143.0', 'MIT'],
+  ['@oxc-minify/binding-linux-riscv64-gnu@0.143.0', 'MIT'],
+  ['@oxc-minify/binding-linux-riscv64-musl@0.143.0', 'MIT'],
+  ['@oxc-minify/binding-linux-s390x-gnu@0.143.0', 'MIT'],
+  ['@oxc-minify/binding-linux-x64-gnu@0.143.0', 'MIT'],
+  ['@oxc-minify/binding-linux-x64-musl@0.143.0', 'MIT'],
+  ['@oxc-minify/binding-openharmony-arm64@0.143.0', 'MIT'],
+  ['@oxc-minify/binding-win32-arm64-msvc@0.143.0', 'MIT'],
+  ['@oxc-minify/binding-win32-ia32-msvc@0.143.0', 'MIT'],
+  ['@oxc-minify/binding-win32-x64-msvc@0.143.0', 'MIT'],
+  ['@oxc-parser/binding-android-arm-eabi@0.143.0', 'MIT'],
+  ['@oxc-parser/binding-android-arm64@0.143.0', 'MIT'],
+  ['@oxc-parser/binding-darwin-arm64@0.143.0', 'MIT'],
+  ['@oxc-parser/binding-darwin-x64@0.143.0', 'MIT'],
+  ['@oxc-parser/binding-freebsd-x64@0.143.0', 'MIT'],
+  ['@oxc-parser/binding-linux-arm-gnueabihf@0.143.0', 'MIT'],
+  ['@oxc-parser/binding-linux-arm-musleabihf@0.143.0', 'MIT'],
+  ['@oxc-parser/binding-linux-arm64-gnu@0.143.0', 'MIT'],
+  ['@oxc-parser/binding-linux-arm64-musl@0.143.0', 'MIT'],
+  ['@oxc-parser/binding-linux-ppc64-gnu@0.143.0', 'MIT'],
+  ['@oxc-parser/binding-linux-riscv64-gnu@0.143.0', 'MIT'],
+  ['@oxc-parser/binding-linux-riscv64-musl@0.143.0', 'MIT'],
+  ['@oxc-parser/binding-linux-s390x-gnu@0.143.0', 'MIT'],
+  ['@oxc-parser/binding-linux-x64-gnu@0.143.0', 'MIT'],
+  ['@oxc-parser/binding-linux-x64-musl@0.143.0', 'MIT'],
+  ['@oxc-parser/binding-openharmony-arm64@0.143.0', 'MIT'],
+  ['@oxc-parser/binding-win32-arm64-msvc@0.143.0', 'MIT'],
+  ['@oxc-parser/binding-win32-ia32-msvc@0.143.0', 'MIT'],
+  ['@oxc-parser/binding-win32-x64-msvc@0.143.0', 'MIT'],
+  ['@oxc-transform/binding-android-arm-eabi@0.143.0', 'MIT'],
+  ['@oxc-transform/binding-android-arm64@0.143.0', 'MIT'],
+  ['@oxc-transform/binding-darwin-arm64@0.143.0', 'MIT'],
+  ['@oxc-transform/binding-darwin-x64@0.143.0', 'MIT'],
+  ['@oxc-transform/binding-freebsd-x64@0.143.0', 'MIT'],
+  ['@oxc-transform/binding-linux-arm-gnueabihf@0.143.0', 'MIT'],
+  ['@oxc-transform/binding-linux-arm-musleabihf@0.143.0', 'MIT'],
+  ['@oxc-transform/binding-linux-arm64-gnu@0.143.0', 'MIT'],
+  ['@oxc-transform/binding-linux-arm64-musl@0.143.0', 'MIT'],
+  ['@oxc-transform/binding-linux-ppc64-gnu@0.143.0', 'MIT'],
+  ['@oxc-transform/binding-linux-riscv64-gnu@0.143.0', 'MIT'],
+  ['@oxc-transform/binding-linux-riscv64-musl@0.143.0', 'MIT'],
+  ['@oxc-transform/binding-linux-s390x-gnu@0.143.0', 'MIT'],
+  ['@oxc-transform/binding-linux-x64-gnu@0.143.0', 'MIT'],
+  ['@oxc-transform/binding-linux-x64-musl@0.143.0', 'MIT'],
+  ['@oxc-transform/binding-openharmony-arm64@0.143.0', 'MIT'],
+  ['@oxc-transform/binding-win32-arm64-msvc@0.143.0', 'MIT'],
+  ['@oxc-transform/binding-win32-ia32-msvc@0.143.0', 'MIT'],
+  ['@oxc-transform/binding-win32-x64-msvc@0.143.0', 'MIT'],
+  ['@rollup/rollup-android-arm-eabi@4.62.3', 'MIT'],
+  ['@rollup/rollup-android-arm-eabi@4.62.4', 'MIT'],
+  ['@rollup/rollup-android-arm64@4.62.3', 'MIT'],
+  ['@rollup/rollup-android-arm64@4.62.4', 'MIT'],
+  ['@rollup/rollup-darwin-arm64@4.62.3', 'MIT'],
+  ['@rollup/rollup-darwin-arm64@4.62.4', 'MIT'],
+  ['@rollup/rollup-darwin-x64@4.62.3', 'MIT'],
+  ['@rollup/rollup-darwin-x64@4.62.4', 'MIT'],
+  ['@rollup/rollup-freebsd-arm64@4.62.3', 'MIT'],
+  ['@rollup/rollup-freebsd-arm64@4.62.4', 'MIT'],
+  ['@rollup/rollup-freebsd-x64@4.62.3', 'MIT'],
+  ['@rollup/rollup-freebsd-x64@4.62.4', 'MIT'],
+  ['@rollup/rollup-linux-arm-gnueabihf@4.62.3', 'MIT'],
+  ['@rollup/rollup-linux-arm-gnueabihf@4.62.4', 'MIT'],
+  ['@rollup/rollup-linux-arm-musleabihf@4.62.3', 'MIT'],
+  ['@rollup/rollup-linux-arm-musleabihf@4.62.4', 'MIT'],
+  ['@rollup/rollup-linux-arm64-gnu@4.62.3', 'MIT'],
+  ['@rollup/rollup-linux-arm64-gnu@4.62.4', 'MIT'],
+  ['@rollup/rollup-linux-arm64-musl@4.62.3', 'MIT'],
+  ['@rollup/rollup-linux-arm64-musl@4.62.4', 'MIT'],
+  ['@rollup/rollup-linux-loong64-gnu@4.62.3', 'MIT'],
+  ['@rollup/rollup-linux-loong64-gnu@4.62.4', 'MIT'],
+  ['@rollup/rollup-linux-loong64-musl@4.62.3', 'MIT'],
+  ['@rollup/rollup-linux-loong64-musl@4.62.4', 'MIT'],
+  ['@rollup/rollup-linux-ppc64-gnu@4.62.3', 'MIT'],
+  ['@rollup/rollup-linux-ppc64-gnu@4.62.4', 'MIT'],
+  ['@rollup/rollup-linux-ppc64-musl@4.62.3', 'MIT'],
+  ['@rollup/rollup-linux-ppc64-musl@4.62.4', 'MIT'],
+  ['@rollup/rollup-linux-riscv64-gnu@4.62.3', 'MIT'],
+  ['@rollup/rollup-linux-riscv64-gnu@4.62.4', 'MIT'],
+  ['@rollup/rollup-linux-riscv64-musl@4.62.3', 'MIT'],
+  ['@rollup/rollup-linux-riscv64-musl@4.62.4', 'MIT'],
+  ['@rollup/rollup-linux-s390x-gnu@4.62.3', 'MIT'],
+  ['@rollup/rollup-linux-s390x-gnu@4.62.4', 'MIT'],
+  ['@rollup/rollup-linux-x64-gnu@4.62.3', 'MIT'],
+  ['@rollup/rollup-linux-x64-gnu@4.62.4', 'MIT'],
+  ['@rollup/rollup-linux-x64-musl@4.62.3', 'MIT'],
+  ['@rollup/rollup-linux-x64-musl@4.62.4', 'MIT'],
+  ['@rollup/rollup-openbsd-x64@4.62.3', 'MIT'],
+  ['@rollup/rollup-openbsd-x64@4.62.4', 'MIT'],
+  ['@rollup/rollup-openharmony-arm64@4.62.3', 'MIT'],
+  ['@rollup/rollup-openharmony-arm64@4.62.4', 'MIT'],
+  ['@rollup/rollup-win32-arm64-msvc@4.62.3', 'MIT'],
+  ['@rollup/rollup-win32-arm64-msvc@4.62.4', 'MIT'],
+  ['@rollup/rollup-win32-ia32-msvc@4.62.3', 'MIT'],
+  ['@rollup/rollup-win32-ia32-msvc@4.62.4', 'MIT'],
+  ['@rollup/rollup-win32-x64-gnu@4.62.3', 'MIT'],
+  ['@rollup/rollup-win32-x64-gnu@4.62.4', 'MIT'],
+  ['@rollup/rollup-win32-x64-msvc@4.62.3', 'MIT'],
+  ['@rollup/rollup-win32-x64-msvc@4.62.4', 'MIT'],
+  ['fsevents@2.3.3', 'MIT'],
+  // Nuxt 4 locked optional packages: npm name/version/integrity verified.
+  ['@emnapi/core@2.0.0-beta.2', 'MIT'],
+  ['@emnapi/runtime@2.0.0-beta.2', 'MIT'],
+  ['@emnapi/wasi-threads@2.2.0', 'MIT'],
+  ['@esbuild/aix-ppc64@0.28.2', 'MIT'],
+  ['@esbuild/android-arm@0.28.2', 'MIT'],
+  ['@esbuild/android-arm64@0.28.2', 'MIT'],
+  ['@esbuild/android-x64@0.28.2', 'MIT'],
+  ['@esbuild/darwin-x64@0.28.2', 'MIT'],
+  ['@esbuild/freebsd-arm64@0.28.2', 'MIT'],
+  ['@esbuild/freebsd-x64@0.28.2', 'MIT'],
+  ['@esbuild/linux-arm@0.28.2', 'MIT'],
+  ['@esbuild/linux-arm64@0.28.2', 'MIT'],
+  ['@esbuild/linux-ia32@0.28.2', 'MIT'],
+  ['@esbuild/linux-loong64@0.28.2', 'MIT'],
+  ['@esbuild/linux-mips64el@0.28.2', 'MIT'],
+  ['@esbuild/linux-ppc64@0.28.2', 'MIT'],
+  ['@esbuild/linux-riscv64@0.28.2', 'MIT'],
+  ['@esbuild/linux-s390x@0.28.2', 'MIT'],
+  ['@esbuild/linux-x64@0.28.2', 'MIT'],
+  ['@esbuild/netbsd-arm64@0.28.2', 'MIT'],
+  ['@esbuild/netbsd-x64@0.28.2', 'MIT'],
+  ['@esbuild/openbsd-arm64@0.28.2', 'MIT'],
+  ['@esbuild/openbsd-x64@0.28.2', 'MIT'],
+  ['@esbuild/openharmony-arm64@0.28.2', 'MIT'],
+  ['@esbuild/sunos-x64@0.28.2', 'MIT'],
+  ['@esbuild/win32-arm64@0.28.2', 'MIT'],
+  ['@esbuild/win32-ia32@0.28.2', 'MIT'],
+  ['@esbuild/win32-x64@0.28.2', 'MIT'],
+  ['@napi-rs/wasm-runtime@1.2.6', 'MIT'],
+  ['@rolldown/binding-android-arm-eabi@1.2.19', 'MIT'],
+  ['@rolldown/binding-android-arm64@1.2.19', 'MIT'],
+  ['@rolldown/binding-darwin-x64@1.2.19', 'MIT'],
+  ['@rolldown/binding-freebsd-x64@1.2.19', 'MIT'],
+  ['@rolldown/binding-linux-arm-gnueabihf@1.2.19', 'MIT'],
+  ['@rolldown/binding-linux-arm64-gnu@1.2.19', 'MIT'],
+  ['@rolldown/binding-linux-arm64-musl@1.2.19', 'MIT'],
+  ['@rolldown/binding-linux-ppc64-gnu@1.2.19', 'MIT'],
+  ['@rolldown/binding-linux-s390x-gnu@1.2.19', 'MIT'],
+  ['@rolldown/binding-linux-x64-gnu@1.2.19', 'MIT'],
+  ['@rolldown/binding-linux-x64-musl@1.2.19', 'MIT'],
+  ['@rolldown/binding-openharmony-arm64@1.2.19', 'MIT'],
+  ['@rolldown/binding-wasm32-wasi@1.2.19', 'MIT'],
+  ['@rolldown/binding-win32-arm64-msvc@1.2.19', 'MIT'],
+  ['@rolldown/binding-win32-x64-msvc@1.2.19', 'MIT'],
+  ['@rollup/rollup-android-arm-eabi@4.68.8', 'MIT'],
+  ['@rollup/rollup-android-arm64@4.68.8', 'MIT'],
+  ['@rollup/rollup-android-x64@4.68.8', 'MIT'],
+  ['@rollup/rollup-darwin-x64@4.68.8', 'MIT'],
+  ['@rollup/rollup-freebsd-arm64@4.68.8', 'MIT'],
+  ['@rollup/rollup-freebsd-x64@4.68.8', 'MIT'],
+  ['@rollup/rollup-linux-arm-gnueabihf@4.68.8', 'MIT'],
+  ['@rollup/rollup-linux-arm-musleabihf@4.68.8', 'MIT'],
+  ['@rollup/rollup-linux-arm64-gnu@4.68.8', 'MIT'],
+  ['@rollup/rollup-linux-arm64-musl@4.68.8', 'MIT'],
+  ['@rollup/rollup-linux-loong64-gnu@4.68.8', 'MIT'],
+  ['@rollup/rollup-linux-loong64-musl@4.68.8', 'MIT'],
+  ['@rollup/rollup-linux-ppc64-gnu@4.68.8', 'MIT'],
+  ['@rollup/rollup-linux-ppc64-musl@4.68.8', 'MIT'],
+  ['@rollup/rollup-linux-riscv64-gnu@4.68.8', 'MIT'],
+  ['@rollup/rollup-linux-riscv64-musl@4.68.8', 'MIT'],
+  ['@rollup/rollup-linux-s390x-gnu@4.68.8', 'MIT'],
+  ['@rollup/rollup-linux-x64-gnu@4.68.8', 'MIT'],
+  ['@rollup/rollup-linux-x64-musl@4.68.8', 'MIT'],
+  ['@rollup/rollup-openbsd-x64@4.68.8', 'MIT'],
+  ['@rollup/rollup-openharmony-arm64@4.68.8', 'MIT'],
+  ['@rollup/rollup-win32-arm64-msvc@4.68.8', 'MIT'],
+  ['@rollup/rollup-win32-ia32-msvc@4.68.8', 'MIT'],
+  ['@rollup/rollup-win32-x64-gnu@4.68.8', 'MIT'],
+  ['@rollup/rollup-win32-x64-msvc@4.68.8', 'MIT'],
+  ['@tybys/wasm-util@0.10.5', 'MIT'],
+  ['tslib@2.9.1', '0BSD'],
 ]);
 
 const normalizeLicense = (license, name, version) => {
@@ -271,45 +496,12 @@ return [
     license: Array.isArray(pkg.license)
       ? pkg.license.join(' AND ')
       : pkg.license,
-    source: pkg.source?.url || pkg.dist?.url,
+    source: pkg.source?.url || (pkg.dist?.type === 'path' ? undefined : pkg.dist?.url),
     scope: developmentOnly ? 'development-tool-input' : scope,
   })
 );
 };
 const composerPackages = readComposerLock('composer', 'server/composer.lock');
-
-const npmNameFromPath = (packagePath) => {
-  const marker = 'node_modules/';
-  const offset = packagePath.lastIndexOf(marker);
-  const relative = packagePath.slice(offset + marker.length);
-  const parts = relative.split('/');
-  return parts[0].startsWith('@') ? `${parts[0]}/${parts[1]}` : parts[0];
-};
-
-const readNpmLock = (ecosystem, relativePath) => {
-  const lock = readJson(relativePath);
-  return Object.entries(lock.packages)
-    .filter(([packagePath, pkg]) => packagePath && pkg.version)
-    .map(([packagePath, pkg]) => {
-      const name = npmNameFromPath(packagePath);
-      return makePackage({
-        ecosystem,
-        name,
-        version: pkg.version,
-        location: packagePath,
-        license: pkg.license,
-        source: pkg.resolved,
-        scope: pkg.dev ? 'development-or-build' : 'static-build-input',
-      });
-    });
-};
-
-const yamlUnquote = (value) => {
-  if (value.startsWith("'") && value.endsWith("'")) {
-    return value.slice(1, -1).replace(/''/g, "'");
-  }
-  return value;
-};
 
 const readPnpmLicenses = (relativeDir) => {
   const cwd = resolve(rootDir, relativeDir);
@@ -357,34 +549,31 @@ const readPnpmLock = (ecosystem, relativeDir) => {
     resolve(rootDir, relativeDir, 'pnpm-lock.yaml'),
     'utf8'
   );
-  const packageBlock = lockText
-    .split('\npackages:\n', 2)[1]
-    ?.split('\nsnapshots:\n', 1)[0];
-  if (!packageBlock)
+  const packages = parseYaml(lockText).packages;
+  if (!packages)
     throw new Error(
       `packages block not found in ${relativeDir}/pnpm-lock.yaml`
     );
   const licenseMap = readPnpmLicenses(relativeDir);
-  const specs = packageBlock
-    .split('\n')
-    .map((line) => line.match(/^  ([^ ].+):$/)?.[1])
-    .filter(Boolean)
-    .map(yamlUnquote);
-  return specs.map((spec) => {
-    const separator = spec.lastIndexOf('@');
+  return Object.entries(packages).map(([spec, locked]) => {
+    const separator = spec.indexOf('@', 1);
     if (separator <= 0)
       throw new Error(`unsupported pnpm package key: ${spec}`);
     const name = spec.slice(0, separator);
-    const version = spec.slice(separator + 1);
+    const locator = spec.slice(separator + 1);
+    const core = versionContract.core_web.packages[name];
+    if (locator.startsWith('file:') && (!core?.archive || !locator.endsWith(`/${core.archive}`))) {
+      throw new Error(`undeclared pnpm file dependency: ${spec}`);
+    }
+    const version = locator.startsWith('file:') ? core.version : locator;
     return makePackage({
       ecosystem,
       name,
       version,
       location: spec,
       license: licenseMap.get(`${name}@${version}`),
-      source: `https://registry.npmjs.org/${encodeURIComponent(
-        name
-      )}/${encodeURIComponent(version)}`,
+      source: locator.startsWith('file:') ? undefined :
+        (locked.resolution?.tarball || `https://registry.npmjs.org/${encodeURIComponent(name)}/${encodeURIComponent(version)}`),
       scope:
         ecosystem === 'quality-js'
           ? 'development-tool-input'
@@ -396,9 +585,9 @@ const readPnpmLock = (ecosystem, relativeDir) => {
 const allPackages = [
   ...composerPackages,
   ...readPnpmLock('web', 'web'),
-  ...readNpmLock('platform', 'platform/package-lock.json'),
-  ...readNpmLock('pc', 'pc/package-lock.json'),
-  ...readNpmLock('uniapp', 'uniapp/package-lock.json'),
+  ...readPnpmLock('platform', 'platform'),
+  ...readPnpmLock('pc', 'pc'),
+  ...readPnpmLock('uniapp', 'uniapp'),
   ...readComposerLock('quality-composer', 'tools/quality/composer.lock', true),
   ...readPnpmLock('quality-js', 'tools/quality'),
 ].sort(
@@ -431,10 +620,10 @@ if (unresolved.length > 0) {
 }
 
 const rootPackage = {
-  name: 'Peanut Admin',
+  name: applicationProduct,
   SPDXID: 'SPDXRef-Package-Peanut-Admin',
   versionInfo: releaseVersion,
-  downloadLocation: 'https://github.com/peanut-business/peanut-admin-code',
+  downloadLocation: repositoryUrl || 'NOASSERTION',
   filesAnalyzed: false,
   licenseConcluded: 'Apache-2.0',
   licenseDeclared: 'Apache-2.0',
@@ -444,20 +633,46 @@ const rootPackage = {
     {
       referenceCategory: 'PACKAGE-MANAGER',
       referenceType: 'purl',
-      referenceLocator: `pkg:github/peanut-business/peanut-admin-code@${releaseVersion}`,
+      referenceLocator: applicationRepository
+        ? `pkg:github/${applicationRepository}@${releaseVersion}`
+        : `pkg:generic/${applicationIdentity.split('/').map(encodeURIComponent).join('/')}@${encodeURIComponent(releaseVersion)}`,
     },
   ],
 };
 
 const sbomPackages = allPackages.map(({ _ecosystem, _scope, ...pkg }) => pkg);
+let existingCreated;
+if (application && releaseDate == null && checkOnly) {
+  try {
+    const existing = JSON.parse(readFileSync(resolve(rootDir, 'RELEASE_SBOM.spdx.json'), 'utf8'));
+    const created = existing.creationInfo?.created;
+    if (typeof created === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(created)) {
+      const parsed = new Date(created);
+      const normalized = created.replace(/\.(\d{1,3})Z$/, (_, fraction) => `.${fraction.padEnd(3, '0')}Z`);
+      if (!Number.isNaN(parsed.valueOf()) &&
+          (parsed.toISOString() === normalized || parsed.toISOString().replace('.000Z', 'Z') === normalized)) {
+        existingCreated = created;
+      }
+    }
+  } catch {
+    // Missing or invalid existing SBOM is reported by the normal --check comparison.
+  }
+}
+const sbomCreated = releaseDate != null
+  ? `${releaseDate}T00:00:00Z`
+  : existingCreated || new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 const sbom = {
   spdxVersion: 'SPDX-2.3',
   dataLicense: 'CC0-1.0',
   SPDXID: 'SPDXRef-DOCUMENT',
-  name: `Peanut Admin ${releaseVersion} release dependency SBOM`,
-  documentNamespace: `https://github.com/peanut-business/peanut-admin-code/releases/tag/${releaseTag}/sbom`,
+  name: `${applicationProduct} ${releaseVersion} dependency SBOM`,
+  documentNamespace: application
+    ? (repositoryUrl && releaseDate != null
+      ? `${repositoryUrl}/sbom/${releaseVersion}`
+      : '')
+    : `${repositoryUrl}/releases/tag/${releaseTag}/sbom`,
   creationInfo: {
-    created: `${releaseDate}T00:00:00Z`,
+    created: sbomCreated,
     creators: [
       'Organization: 花生科技',
       'Tool: scripts/generate-release-legal.mjs',
@@ -481,6 +696,11 @@ const sbom = {
     comment: `${pkg._ecosystem}; ${pkg._scope}`,
   })),
 };
+if (application && (repositoryUrl == null || releaseDate == null)) {
+  const { documentNamespace: ignoredNamespace, ...documentContent } = sbom;
+  const documentDigest = createHash('sha256').update(JSON.stringify(documentContent)).digest('hex');
+  sbom.documentNamespace = `https://spdx.org/spdxdocs/${documentDigest}`;
+}
 
 const licenseCounts = new Map();
 for (const pkg of allPackages) {
@@ -534,17 +754,32 @@ const notableRows = notablePackages
   )
   .join('\n');
 
-const notices = `# Peanut Admin Third-Party Notices
+const applicationLockRows = application
+  ? Object.entries(expectedCounts).map(([ecosystem, count]) => `| ${ecosystem} | ${count} |`).join('\n')
+  : '';
+const notices = `# ${applicationProduct} Third-Party Notices
 
-Generated for Peanut Admin ${releaseVersion} on ${releaseDate}.
+${application && releaseDate == null
+  ? `Prepared for ${applicationProduct} ${releaseVersion}; release date not declared.`
+  : `Generated for ${applicationProduct} ${releaseVersion} on ${releaseDate}.`}
 
-Peanut Admin is licensed under Apache-2.0: Copyright 2026 花生科技. Third-party components remain governed by their own licenses.
+${application
+  ? (repositoryUrl
+    ? `Application source: ${repositoryUrl}. See the application's LICENSE and NOTICE for its own terms and attribution. Third-party components remain governed by their own licenses.`
+    : `Application source repository: not declared (local application source). See the application's LICENSE and NOTICE for its own terms and attribution. Third-party components remain governed by their own licenses.`)
+  : 'Peanut Admin is licensed under Apache-2.0: Copyright 2026 花生科技. Third-party components remain governed by their own licenses.'}
 
 ## Distribution boundary
 
-- The normative GitHub Release distributes this repository's source. It does not attach prebuilt PHP/Nginx images; the fixed core packages are published separately in their public registries.
+${application ? `- This inventory covers the application source and components resolved in the locks listed below. It does not describe the contents of a particular deployed image or archive.
+- The application Composer lock includes production and development dependencies. The four client locks cover static build inputs. The two quality-tool locks cover development tooling.
+- Exact package versions, licenses and sources for all seven dependency graphs are listed in \`RELEASE_SBOM.spdx.json\` (SPDX 2.3).
+
+| Dependency graph | Lock entries |
+|---|---:|
+${applicationLockRows}` : `- The normative GitHub Release distributes this repository's source. It does not attach prebuilt PHP/Nginx images; the fixed core packages are published separately in their public registries.
 - Production Compose builds static management, PC and H5 assets and installs the ${composerRuntime.length} Composer production packages listed below. No \`node_modules\` directory is copied into the final images.
-- The exhaustive package/version/license/source inventory for the seven locked dependency graphs is \`RELEASE_SBOM.spdx.json\` (SPDX 2.3). The two quality-tool graphs are development inputs, separate from product runtime. Build-only entries are retained there so source-release recipients can reproduce the build and its notices.
+- The exhaustive package/version/license/source inventory for the seven locked dependency graphs is \`RELEASE_SBOM.spdx.json\` (SPDX 2.3). The two quality-tool graphs are development inputs, separate from product runtime. Build-only entries are retained there so source-release recipients can reproduce the build and its notices.`}
 - Each installed dependency may include additional license or notice files. Those files remain authoritative for that dependency and must not be removed from redistributed dependency archives.
 
 ## Material source and framework attributions
@@ -560,10 +795,11 @@ Peanut Admin is licensed under Apache-2.0: Copyright 2026 花生科技. Third-pa
 ## License handling
 
 - MIT, ISC, BSD, 0BSD, MIT-0, Apache-2.0 and Zlib notices are preserved through this file, the SPDX inventory and the upstream package sources recorded there.
-- MPL-2.0 entries are build inputs in the current Nuxt and development-tool lock graphs; no standalone package or modified MPL source is shipped as a release attachment. If a future release distributes those files, it must add the MPL source/notice obligations for that artifact.
+${application ? `- License expressions and attributions in the inventory apply to the locked versions listed there. Preserve applicable attributions and follow upstream license terms for the components included in any redistribution.
+- For components offered under multiple licenses, the SPDX inventory preserves the alternatives declared by the upstream package.` : `- MPL-2.0 entries are build inputs in the current Nuxt and development-tool lock graphs; no standalone package or modified MPL source is shipped as a release attachment. If a future release distributes those files, it must add the MPL source/notice obligations for that artifact.
 - CC0, CC-BY, BlueOak-1.0.0 and Python-2.0 entries are identified below and in the SPDX inventory; attribution-bearing data must keep its upstream credit when redistributed.
 - Compound expressions retain the upstream choice exactly. \`node-forge@1.4.0\` is recorded as \`BSD-3-Clause OR GPL-2.0\`; this release relies on the permissive BSD-3-Clause option and does not claim a GPL grant for Peanut Admin.
-- \`@tybys/wasm-util@0.10.3\` and \`@napi-rs/lzma-linux-x64-gnu@1.5.1\` publish MIT metadata but no separate copyright line or NOTICE in the inspected upstream artifact. Their package/version/source is recorded without inventing an attribution.
+- \`@tybys/wasm-util@0.10.3\` and \`@napi-rs/lzma-linux-x64-gnu@1.5.1\` publish MIT metadata but no separate copyright line or NOTICE in the inspected upstream artifact. Their package/version/source is recorded without inventing an attribution.`}
 
 ## Locked-license summary
 
@@ -573,7 +809,8 @@ ${licenseRows}
 
 ## Composer production packages
 
-These ${composerRuntime.length} packages are installed with \`composer install --no-dev\` in the production PHP image.
+${application ? `The application Composer lock lists ${composerRuntime.length} production packages. Development dependencies are reported separately in the SBOM.`
+  : `These ${composerRuntime.length} packages are installed with \`composer install --no-dev\` in the production PHP image.`}
 
 | Package | Version | License | Source |
 |---|---|---|---|
@@ -598,6 +835,7 @@ const outputs = new Map([
 ]);
 
 let different = false;
+releaseMetadata.legal_files ??= {};
 for (const [relativePath, content] of outputs) {
   const outputPath = resolve(rootDir, relativePath);
   if (checkOnly) {

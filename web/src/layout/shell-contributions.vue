@@ -1,5 +1,5 @@
 <template>
-  <component v-for="entry in visible" :is="entry.component" :key="entry.key" />
+  <component :is="entry.component" v-for="entry in visible" :key="entry.key" />
 </template>
 
 <script setup lang="ts">

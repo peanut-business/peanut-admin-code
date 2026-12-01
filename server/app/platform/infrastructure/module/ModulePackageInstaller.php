@@ -16,7 +16,7 @@ use app\common\persistence\AdvisoryLockUnavailable;
 use think\facade\Config;
 use think\facade\Db;
 
-/** Promotes one verified package overlay, rebuilds the canonical lock, then invokes the shared lifecycle. */
+/** Promotes one verified package overlay, updates its lock entry, then invokes the shared lifecycle. */
 final class ModulePackageInstaller
 {
     /**
@@ -107,6 +107,9 @@ final class ModulePackageInstaller
             $recoveryRoot = null;
             $lockPath = $this->projectRoot() . '/modules.lock';
             $lockBefore = is_file($lockPath) ? file_get_contents($lockPath) : null;
+            if ($lockBefore === false) {
+                throw new ModuleLifecycleException('PLUGIN_LOCK_INVALID', 'Unable to read modules.lock before package promotion.');
+            }
             $lifecycleStarted = false;
             $plan = null;
             $lockName = 'pa:module-runtime:' . substr(hash('sha256', $package->packageKey), 0, 40);
@@ -122,6 +125,7 @@ final class ModulePackageInstaller
                     &$lifecycleStarted,
                     &$plan,
                 ): array {
+                    $lifecycleCompleted = false;
                     try {
                         $current = $this->currentDescriptors();
                         $plan = $operation === 'update' ? $this->updatePlan($package, $current) : $this->installPlan($package, $current);
@@ -167,11 +171,13 @@ final class ModulePackageInstaller
                             $promoted[] = $target;
                         }
 
-                        (new ModuleArtifactWriter($this->serverRoot))->writeLock();
+                        $this->writeAtomic($lockPath, ModulePackageSourcePromoter::lockWithPackage($package, $lockBefore));
                         $resolver = new ModuleLockResolver($this->serverRoot, '../modules.lock');
+                        $resolver->require($package->packageKey);
+                        $registries = new \app\platform\composition\module\ModuleDefinitionRegistryFactory($this->serverRoot);
                         $lifecycle = new ModuleLifecycleService(
                             $resolver,
-                            new \app\platform\composition\module\ModuleDefinitionRegistryFactory($this->serverRoot),
+                            $registries,
                             $this->moduleConfig,
                             $this->catalogs,
                             new \PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries(),
@@ -180,6 +186,58 @@ final class ModulePackageInstaller
                         $result = $operation === 'update'
                             ? $lifecycle->upgrade($package->packageKey, false)
                             : $lifecycle->install($package->packageKey);
+                        $lifecycleCompleted = true;
+                        $runtimeLock = (string) ($this->moduleConfig['module_lock'] ?? '');
+                        $runtimeLockPath = str_starts_with($runtimeLock, '/') ? $runtimeLock : $this->serverRoot . '/' . $runtimeLock;
+                        // Source HTTP consumes this canonical lock; published server projections retain their own publisher.
+                        if (!is_file($this->serverRoot . '/.peanut/release-identity.json')
+                            && realpath($runtimeLockPath) === realpath($lockPath)) {
+                            $coldCatalogSync = $operation === 'update'
+                                && PHP_SAPI === 'cli'
+                                && strtolower(trim((string) Config::get('peanut.environment'))) === 'development'
+                                && app()->isDebug();
+                            try {
+                                $registries->publishCompiled(
+                                    $registries->fromModuleLock($resolver, $this->moduleConfig, false),
+                                    $this->moduleConfig,
+                                    $resolver->all(),
+                                );
+                            } catch (\Throwable $exception) {
+                                throw new ModulePackageException(
+                                    'MODULE_REGISTRY_PUBLICATION_REQUIRED',
+                                    $coldCatalogSync
+                                        ? 'Module lifecycle completed. Preserve the applied state, run peanut module compile, then peanut module sync --module=' . $package->packageKey . ' before serving HTTP.'
+                                        : 'Module lifecycle completed. Preserve the applied state and run peanut module compile before serving HTTP.',
+                                    0,
+                                    $exception,
+                                    ['lifecycle_state' => 'completed', 'lifecycle_operation' => $result['operation'] ?? null,
+                                        'recovery_operation' => 'compile', 'recovery_arguments' => [],
+                                        'recovery_steps' => [
+                                            ['operation' => 'compile', 'arguments' => []],
+                                            ...($coldCatalogSync ? [['operation' => 'sync', 'arguments' => ['--module=' . $package->packageKey]]] : []),
+                                        ],
+                                        'publication_error_code' => $exception instanceof \PeanutAdmin\Kernel\Module\ModuleException
+                                            ? $exception->errorCode : 'MODULE_REGISTRY_COMPILE_FAILED'],
+                                );
+                            }
+                            if ($coldCatalogSync) {
+                                try {
+                                    // PHP cannot replace classes already loaded before source promotion.
+                                    // The native scoped sync uses the adopted code after the lifecycle transaction commits.
+                                    $result['catalog_synchronization'] = (new \app\common\module\Dependencies($this->serverRoot))
+                                        ->synchronizeRuntimeCatalog($package->packageKey);
+                                } catch (\Throwable $exception) {
+                                    throw new ModulePackageException(
+                                        'MODULE_CATALOG_SYNC_REQUIRED',
+                                        'Module lifecycle completed. Preserve the applied state and run peanut module sync --module=' . $package->packageKey . '.',
+                                        0,
+                                        $exception,
+                                        ['lifecycle_state' => 'completed', 'lifecycle_operation' => $result['operation'] ?? null,
+                                            'recovery_operation' => 'sync', 'recovery_arguments' => ['--module=' . $package->packageKey]],
+                                    );
+                                }
+                            }
+                        }
                         if ($operation === 'install') {
                             $this->clearQuarantine($package->packageKey);
                         }
@@ -201,6 +259,10 @@ final class ModulePackageInstaller
                             'plan' => $plan,
                         ];
                     } catch (\Throwable $exception) {
+                        if ($lifecycleCompleted) {
+                            // Post-activation recovery must retain the adopted source, lock, DB and any old-source backup.
+                            throw $exception;
+                        }
                         if (!$lifecycleStarted) {
                             if (is_string($lockBefore)) {
                                 $this->writeAtomic($lockPath, $lockBefore);
@@ -258,7 +320,7 @@ final class ModulePackageInstaller
             $connection = (string) Config::get('database.default', 'mysql');
             $prefix = Config::get("database.connections.{$connection}.prefix", '');
             if (!is_string($prefix) || preg_match('/^[A-Za-z0-9_]*$/D', $prefix) !== 1) {
-                throw new RuntimeException('Database table prefix is invalid.');
+                throw new \RuntimeException('Database table prefix is invalid.');
             }
             $expected = [
                 $prefix . 'module_installation',
@@ -443,6 +505,7 @@ final class ModulePackageInstaller
             && !(($installation['status'] ?? null) === 'maintenance' && $installation['last_error_code'] === null)) {
             throw new ModulePackageException('PLUGIN_STATE_INVALID', 'Package cannot be updated from its current state.');
         }
+        $installedIsActive = ($installation['status'] ?? null) === 'active';
         $comparison = version_compare($package->packageVersion, (string) $installation['installed_version']);
         if ($comparison < 0) {
             throw new ModulePackageException('PLUGIN_DOWNGRADE_REJECTED', 'Package update cannot install an older version.');
@@ -482,7 +545,7 @@ final class ModulePackageInstaller
                 'artifact_sha256' => (string) $package->descriptor->source['sha256'],
                 'modules' => $targetModules,
             ],
-            'unchanged' => $comparison === 0 && $sameContents && $installation['status'] === 'active',
+            'unchanged' => $comparison === 0 && $installedIsActive,
         ];
     }
 
@@ -598,7 +661,7 @@ final class ModulePackageInstaller
     private function writeAtomic(string $path, string $contents): void
     {
         $temporary = $path . '.tmp-' . bin2hex(random_bytes(8));
-        if (file_put_contents($temporary, $contents, LOCK_EX) === false || !rename($temporary, $path)) {
+        if (file_put_contents($temporary, $contents, LOCK_EX) !== strlen($contents) || !rename($temporary, $path)) {
             if (is_file($temporary)) {
                 unlink($temporary);
             }

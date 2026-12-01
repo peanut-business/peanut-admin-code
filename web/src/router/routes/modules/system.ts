@@ -1,5 +1,20 @@
+import type { RouteRecordRaw } from 'vue-router';
 import { DEFAULT_LAYOUT } from '../base';
 import { AppRouteRecordRaw } from '../types';
+
+export const tenantMenuCatalogRoute = {
+  path: '/app/menus',
+  name: 'TenantMenuCatalog',
+  component: () => import('@/views/system/menu/index.vue'),
+  props: { readOnly: true },
+  meta: {
+    locale: 'menu.system.menu',
+    requiresAuth: true,
+    requiredPermissions: ['core.menu.read'],
+    hideInMenu: true,
+    activeMenu: 'tenant.roles.list',
+  },
+} satisfies RouteRecordRaw;
 
 const SYSTEM: AppRouteRecordRaw = {
   path: '/system',
@@ -16,12 +31,14 @@ const SYSTEM: AppRouteRecordRaw = {
       path: 'menu',
       name: 'SystemMenu',
       component: () => import('@/views/system/menu/index.vue'),
+      props: { readOnly: import.meta.env.VITE_DEPLOYMENT_MODE === 'multi-tenant' },
       meta: {
         locale: 'menu.system.menu',
         requiresAuth: true,
         requiredPermissions: ['core.menu.read'],
       },
     },
+    tenantMenuCatalogRoute,
     {
       path: '/app/roles',
       name: 'tenant.roles.list',

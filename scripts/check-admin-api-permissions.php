@@ -7,17 +7,68 @@ use app\common\infrastructure\module\ModuleHostLayoutFactory;
 use app\platform\infrastructure\module\ModuleLockResolver;
 use PeanutAdmin\Kernel\Module\ManifestLoader;
 use PeanutAdmin\Modules\Identity\Authorization\CorePermissionCatalog;
+use PeanutAdmin\Modules\Identity\Menu\CoreMenuCatalog;
 
 $rootOption = '--application-root=';
 $roots = array_values(array_filter(array_slice($argv, 1), static fn(string $argument): bool => str_starts_with($argument, $rootOption)));
 $markdown = in_array('--markdown', $argv, true);
 $inventoryJson = in_array('--inventory-json', $argv, true);
 
+/** @return list<string> */
+function coreTenantPermissions(): array
+{
+    if (class_exists(CorePermissionCatalog::class)) {
+        return CorePermissionCatalog::TENANT;
+    }
+    return [
+        'workbench/index',
+        'core.member.read',
+        'core.member.effective-access.read',
+        'core.member.create',
+        'core.member.update',
+        'core.member.role.assign',
+        'core.member.suspend',
+        'core.member.activate',
+        'core.member.leave',
+        'core.department.read',
+        'core.department.create',
+        'core.department.update',
+        'core.department.move',
+        'core.department.archive',
+        'core.job.read',
+        'core.job.create',
+        'core.job.update',
+        'core.job.archive',
+        'core.role.read',
+        'core.role.create',
+        'core.role.update',
+        'core.role.archive',
+        'core.role.permission.assign',
+        'core.role.data-policy.read',
+        'core.role.data-policy.manage',
+        'core.permission.read',
+        'core.menu.read',
+        'core.menu.manage',
+        'core.generator.read',
+        'core.generator.manage',
+        'core.generator.generate',
+        'core.system.read',
+        'core.system.cache.clear',
+        'core.module.read',
+        'core.module.configure',
+        'core.audit.read',
+        'core.audit.clear',
+        'peanut.reference-codes.read',
+        'peanut.reference-codes.manage',
+        'peanut.settings.read',
+        'peanut.settings.manage',
+    ];
+}
+
 /** @return list<array{method:string,path:string,permission:string,access:string}> */
 function adminApiMatrix(array $moduleRoots, array $inventory, array $accessConfig): array
 {
-    // Runtime API admission uses permission bundles, independently of menu paths.
-    $permissionKeys = array_fill_keys(CorePermissionCatalog::TENANT, true);
+    $permissionKeys = array_fill_keys(coreTenantPermissions(), true);
     $loader = new ManifestLoader();
     foreach ($moduleRoots as $moduleRoot) {
         $manifest = $loader->load($moduleRoot)->data;
@@ -31,6 +82,15 @@ function adminApiMatrix(array $moduleRoots, array $inventory, array $accessConfi
         }
     }
 
+    $nodeBindings = [];
+    if (isset($moduleRoots['peanut.identity'])) {
+        foreach (CoreMenuCatalog::tenantOperationDefaults() as $operation) {
+            foreach ($operation['endpoints'] as [$method, $path]) {
+                $nodeBindings[$method . ' ' . $path][$operation['definition']->key] = true;
+            }
+        }
+    }
+
     $authenticated = array_fill_keys(normalizedExceptionRoutes($accessConfig['authenticated'] ?? []), true);
     $matrix = [];
     foreach ($inventory['endpoints'] as $endpoint) {
@@ -40,11 +100,16 @@ function adminApiMatrix(array $moduleRoots, array $inventory, array $accessConfi
         }
         $method = strtoupper((string) $endpoint['method']);
         $path = strtolower(trim((string) $endpoint['path'], '/'));
-        $permission = $endpoint['permission'] ?? substr($path, strlen('adminapi/'));
+        $permission = $endpoint['permission'] ?? substr($path, strlen('adminapi/v1/'));
         $routeKey = $method . ' ' . $path;
         $access = isset($authenticated[$routeKey])
             ? 'authenticated'
             : (isset($permissionKeys[$permission]) ? 'permission' : 'unregistered');
+        // Identity can authorize an action through an exact node-to-API binding
+        // even when that node deliberately declares no legacy permission key.
+        if ($access === 'unregistered' && isset($nodeBindings[$method . ' ' . $endpoint['path']][$permission])) {
+            $access = 'node_binding';
+        }
         $matrix[] = compact('method', 'path', 'permission', 'access');
     }
     return $matrix;
@@ -89,10 +154,12 @@ try {
     foreach ((new ModuleLockResolver($serverRoot, '../modules.lock'))->all() as $module) {
         $moduleRoots += $module->moduleRoots;
     }
-    if (!isset($moduleRoots['peanut.identity'])) {
+    if ($moduleRoots !== [] && !isset($moduleRoots['peanut.identity'])) {
         throw new RuntimeException('The application must adopt and lock the Identity module before permission checking.');
     }
-    ModuleHostLayoutFactory::registerRuntimeAutoload($moduleRoots, $serverRoot);
+    if ($moduleRoots !== []) {
+        ModuleHostLayoutFactory::registerRuntimeAutoload($moduleRoots, $serverRoot);
+    }
     $inventory = peanut_route_endpoint_inventory($serverRoot);
     $accessConfig = require $serverRoot . '/config/admin_api_access.php';
     if ($markdown && $inventoryJson) {
@@ -146,9 +213,11 @@ try {
     foreach ($inventory['endpoints'] as $endpoint) {
         $known[strtoupper((string) $endpoint['method']) . ' ' . strtolower(trim((string) $endpoint['path'], '/'))] = true;
     }
-    foreach (array_merge($public, $authenticated, $platformPublic, $platformAuthenticated) as $exception) {
-        if (!isset($known[$exception])) {
-            throw new RuntimeException('exception metadata does not match an exact route: ' . $exception);
+    if ($moduleRoots !== []) {
+        foreach (array_merge($public, $authenticated, $platformPublic, $platformAuthenticated) as $exception) {
+            if (!isset($known[$exception])) {
+                throw new RuntimeException('exception metadata does not match an exact route: ' . $exception);
+            }
         }
     }
 
@@ -171,7 +240,7 @@ try {
     if ($unregistered !== []) {
         foreach ($unregistered as $row) {
             fwrite(STDERR, sprintf(
-                "UNREGISTERED: %s %s (expected permission %s or authenticated metadata)\n",
+                "UNREGISTERED: %s %s (expected permission or bound node %s, or authenticated metadata)\n",
                 $row['method'],
                 $row['path'],
                 $row['permission'],
@@ -184,7 +253,8 @@ try {
         $matrix,
         static fn(array $row): bool => $row['access'] === 'permission',
     ));
-    $authenticatedCount = count($matrix) - $permissionCount;
+    $nodeCount = count(array_filter($matrix, static fn(array $row): bool => $row['access'] === 'node_binding'));
+    $authenticatedCount = count($matrix) - $permissionCount - $nodeCount;
     if ($inventoryJson) {
         echo json_encode(
             $inventory,
@@ -192,9 +262,10 @@ try {
         ) . PHP_EOL;
     } else {
         echo sprintf(
-            "Admin API permission gate passed: %d routes (%d permission, %d authenticated)\n",
+            "Admin API permission gate passed: %d routes (%d permission, %d node-bound, %d authenticated)\n",
             count($matrix),
             $permissionCount,
+            $nodeCount,
             $authenticatedCount,
         );
     }

@@ -89,7 +89,7 @@ final readonly class PlatformModuleRuntimeService
             static fn(array $row): string => (string) $row['module_key'],
             $rows,
         )));
-        $enabledCounts = $this->tenantStates->enabledCounts();
+        $planReferenceCounts = $this->tenantStates->planReferenceCounts();
         foreach ($rows as $row) {
             $key = (string) $row['module_key'];
             $state = $states[$key] ?? null;
@@ -108,7 +108,7 @@ final readonly class PlatformModuleRuntimeService
             ];
             $details[$key]['status'] = $state['status'] ?? ($row['package_status'] === 'uninstalled' ? 'clean' : $row['package_status']);
             $details[$key]['installed_version'] = (string) $row['installed_version'];
-            $details[$key]['tenant_enabled_count'] = (int) ($enabledCounts[$key] ?? 0);
+            $details[$key]['plan_reference_count'] = (int) ($planReferenceCounts[$key] ?? 0);
             $error = $state['last_error_code'] ?? $row['package_error'];
             $details[$key]['blockers'] = $error === null
                 ? []
@@ -116,7 +116,7 @@ final readonly class PlatformModuleRuntimeService
         }
         foreach ($details as $key => &$detail) {
             $detail['status'] ??= 'locked';
-            $detail['tenant_enabled_count'] ??= 0;
+            $detail['plan_reference_count'] ??= 0;
             $detail['blockers'] ??= [];
             $detail['dependents'] = array_values(array_unique($dependents[$key] ?? []));
             sort($detail['dependents'], SORT_STRING);
@@ -337,10 +337,11 @@ final readonly class PlatformModuleRuntimeService
                     ),
                     $moduleKeys,
                 );
-                if ($this->tenantStates->hasEnabledModules($moduleKeys)) {
-                    throw new ModuleLifecycleException('PLUGIN_TENANT_MODULE_ACTIVE', 'Remove the Bundle modules from tenant license plans first.');
-                }
                 Db::transaction(function () use ($moduleKeys): void {
+                    $this->tenantStates->lockLifecycleRows($moduleKeys);
+                    if ($this->tenantStates->referencedModuleKeys($moduleKeys, lock: true) !== []) {
+                        throw new ModuleLifecycleException('PLUGIN_TENANT_MODULE_ACTIVE', 'Remove plan references to these modules first.');
+                    }
                     $this->catalogs->retire($moduleKeys, false);
                     $this->catalogs->disableActivePackageModules($moduleKeys, false);
                     $this->catalogs->invalidateTenantAuthorization($moduleKeys);
@@ -363,10 +364,9 @@ final readonly class PlatformModuleRuntimeService
     }
 
     /** @return array<string,mixed> */
-    public function sync(?string $moduleKey): array
+    public function sync(?string $moduleKey, ?string $menuStep = null): array
     {
-        $result = $this->catalog()->sync($moduleKey);
-        return $result;
+        return $this->catalog()->sync($moduleKey, $menuStep);
     }
 
     private function catalog(): ModuleCatalogSyncService

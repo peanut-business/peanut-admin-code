@@ -97,7 +97,13 @@
           JSON.stringify(packageTask.recovery_pointer, null, 2)
         }}</pre>
       </el-card>
-      <el-table :data="rows" :loading="busy" row-key="module_key" border>
+      <el-table
+        class="pa-page-table"
+        :data="rows"
+        :loading="busy"
+        row-key="module_key"
+        border
+      >
         <el-table-column prop="module_key" label="Module key" min-width="210" />
         <el-table-column prop="name" label="名称" min-width="150" />
         <el-table-column label="版本 / Package" min-width="220">
@@ -157,8 +163,8 @@
           </template>
         </el-table-column>
         <el-table-column
-          prop="tenant_enabled_count"
-          label="已开通租户"
+          prop="plan_reference_count"
+          label="引用套餐数"
           width="110"
         />
         <el-table-column label="操作" width="300" fixed="right">
@@ -192,6 +198,7 @@
             </el-space>
           </template>
         </el-table-column>
+        <template #empty><el-empty :image-size="64" /></template>
       </el-table>
       <el-pagination
         v-model:current-page="page"
@@ -312,7 +319,7 @@
   async function perform<T>(
     operation: () => Promise<T>,
     success?: string,
-    pending = '正在处理模块治理请求…'
+    pending = '正在处理模块治理请求…',
   ) {
     busy.value = true;
     operationLabel.value = pending;
@@ -337,7 +344,7 @@
       const result = await perform(
         () => listModules({ page: page.value, page_size: pageSize }),
         undefined,
-        '正在刷新模块、依赖与安装状态…'
+        '正在刷新模块、依赖与安装状态…',
       );
       if (!result) return;
       rows.value = result.lists;
@@ -352,7 +359,7 @@
       await perform(
         () => loginPlatform(credentials.email, credentials.password),
         undefined,
-        '正在验证 Platform 身份…'
+        '正在验证 Platform 身份…',
       );
       credentials.password = '';
       authenticated.value = true;
@@ -377,7 +384,7 @@
     if (!packageTask.value) return;
     try {
       packageTask.value = await perform(() =>
-        moduleOperationTask(packageTask.value!.task_key)
+        moduleOperationTask(packageTask.value!.task_key),
       );
       if (packageTask.value.status === 'succeeded') await load();
     } catch {
@@ -398,12 +405,12 @@
     try {
       packageIdempotency ||= `module-${Array.from(
         crypto.getRandomValues(new Uint8Array(16)),
-        (byte) => byte.toString(16).padStart(2, '0')
+        (byte) => byte.toString(16).padStart(2, '0'),
       ).join('')}`;
       packageTask.value = await perform(
         () => installPackage(form, packageIdempotency, packageOperation.value),
         '模块任务已提交，请刷新任务状态查看结果',
-        '正在校验模块包并提交任务…'
+        '正在校验模块包并提交任务…',
       );
       uploadVisible.value = false;
     } catch {
@@ -421,13 +428,13 @@
       const result = await perform(
         () => createModule(moduleKey),
         'Module 前后端骨架已生成',
-        `正在通过统一生成器创建 ${moduleKey}…`
+        `正在通过统一生成器创建 ${moduleKey}…`,
       );
       if (!result) return;
       createVisible.value = false;
       createInput.moduleKey = '';
       ElMessage.info(
-        `后端：${result.backend_path}；前端：${result.frontend_path}。编辑 module.json 后执行同步。`
+        `后端：${result.backend_path}；前端：${result.frontend_path}。编辑 module.json 后执行同步。`,
       );
     } catch {
       // The visible error is set by perform.
@@ -439,7 +446,7 @@
       await perform(
         () => syncModules(),
         '模块目录同步完成',
-        '正在同步全部开发模块 catalog…'
+        '正在同步全部开发模块 catalog…',
       );
       await load();
     } catch {
@@ -452,7 +459,7 @@
       await perform(
         () => syncModules(moduleKey),
         '模块目录同步完成',
-        `正在同步 ${moduleKey} catalog…`
+        `正在同步 ${moduleKey} catalog…`,
       );
       await load();
     } catch {
@@ -472,12 +479,12 @@
           : '';
       const { value } = await ElMessageBox.prompt(
         `${scopeNotice}请输入停用原因（至少 3 个字符）`,
-        packageModules.length > 1 ? '停用 Bundle' : '停用模块'
+        packageModules.length > 1 ? '停用 Bundle' : '停用模块',
       );
       await perform(
         () => disableModule(moduleKey, value),
         '模块已停用',
-        `正在停用 ${moduleKey}…`
+        `正在停用 ${moduleKey}…`,
       );
       await load();
     } catch (cause) {
@@ -497,7 +504,7 @@
       }
       const packageKey = String(preview.confirm_plan.package_key || moduleKey);
       const affectedModules = preview.affected_modules.map(
-        (module) => module.module_key
+        (module) => module.module_key,
       );
       const bundleNotice =
         affectedModules.length > 1
@@ -520,16 +527,17 @@
         purge
           ? `确认 Purge ${affectedModules.length > 1 ? 'Bundle' : '模块'}`
           : `确认退役 ${affectedModules.length > 1 ? 'Bundle' : '模块'}`,
-        { type: purge ? 'error' : 'warning' }
+        { type: purge ? 'error' : 'warning' },
       );
       const idempotencyKey = `module-remove-${Array.from(
         crypto.getRandomValues(new Uint8Array(16)),
-        (byte) => byte.toString(16).padStart(2, '0')
+        (byte) => byte.toString(16).padStart(2, '0'),
       ).join('')}`;
       packageTask.value = await perform(
-        () => executeUninstall(moduleKey, purge, preview, value, idempotencyKey),
+        () =>
+          executeUninstall(moduleKey, purge, preview, value, idempotencyKey),
         '模块卸载任务已提交，请刷新任务状态查看结果',
-        `正在提交 ${packageKey} 卸载任务…`
+        `正在提交 ${packageKey} 卸载任务…`,
       );
       await load(1);
     } catch (cause) {

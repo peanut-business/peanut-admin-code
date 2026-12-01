@@ -44,6 +44,7 @@ export interface SupportItem {
 }
 
 export interface WorkbenchData {
+  commercial_components_available: boolean;
   statistics_state: 'demo' | 'unavailable';
   version: VersionInfo;
   today: TodayMetrics;
@@ -54,5 +55,5 @@ export interface WorkbenchData {
 }
 
 export function getWorkbench() {
-  return axios.get<WorkbenchData>('/adminapi/workbench/index');
+  return axios.get<WorkbenchData>('/adminapi/v1/workbench/index');
 }

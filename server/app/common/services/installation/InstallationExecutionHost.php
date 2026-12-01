@@ -171,7 +171,7 @@ final class InstallationExecutionHost
             'official_modules' => $this->officialModules(!$this->isInstalled() && !is_file($this->progressMarker())),
         ];
         $complete = $this->isInstalled();
-        if (($preflight['status'] ?? null) !== 'ready') {
+        if ($preflight['status'] !== 'ready') {
             return [
                 ...$base,
                 'state' => 'blocked',
@@ -395,7 +395,11 @@ final class InstallationExecutionHost
                     if ($database['state'] === 'uninstalled') {
                         @unlink($this->progressMarker());
                     }
-                } catch (Throwable) {
+                } catch (Throwable $cleanupError) {
+                    \think\facade\Log::warning('INSTALLATION_PROGRESS_CLEANUP_FAILED', [
+                        'stage' => $stage,
+                        'error' => $cleanupError->getMessage(),
+                    ]);
                 }
                 throw $failure;
             }
@@ -414,6 +418,12 @@ final class InstallationExecutionHost
         $modules = $this->installModules($moduleKeys, $bootstrap);
         $stage = 'tenant_application_bootstrap';
         $this->provisionDefaultApplicationTenant($bootstrap['code']);
+        $stage = 'platform_authorization_bootstrap';
+        $platformSource = app(\app\platform\query\PlatformRoleNodeSource::class);
+        app(\PeanutAdmin\Modules\Identity\Platform\Bootstrap\BootstrapService::class)
+            ->initializePlatformAuthorization(
+                fn(): array => $platformSource->authoritativeCandidate(['role_ids' => [], 'role_assignments' => []])['nodes'],
+            );
         $stage = 'health'; $health = $this->health($moduleKeys);
         $stage = 'completion_marker'; $receipt = $this->writeCompletionMarker($moduleKeys);
         @unlink($this->progressMarker());
@@ -627,7 +637,7 @@ SQL);
             $result = $prepared['packages'][$moduleKey];
             $operations[] = ['key' => $moduleKey, 'operation' => (string) ($result['operation'] ?? '')];
         }
-        $license = $this->licenses->initializeInstallation($moduleKeys, $tenantBootstrap['code']);
+        $license = $this->licenses->initializeInstallation($tenantBootstrap['code']);
         return ['operations' => $operations, 'license' => $license];
     }
 
@@ -635,22 +645,12 @@ SQL);
     private function health(array $moduleKeys): array
     {
         $pdo = $this->pdo();
-        $tenantBootstrap = \installationTenantBootstrapContract($this->serverRoot);
         $health = \assertCurrentDatabase($pdo);
         if ($moduleKeys !== []) {
             if ($this->moduleStates->activeInstallationCount($moduleKeys) !== count($moduleKeys)) {
                 throw new RuntimeException('Official Module installation is incomplete.');
             }
             $definitions = $this->definitionRegistry();
-            $tenantManaged = array_values(array_filter(
-                $moduleKeys,
-                fn(string $moduleKey): bool => !$definitions->isRequiredTenantFoundation($moduleKey),
-            ));
-            if ($tenantManaged !== []) {
-                if ($this->moduleStates->enabledTenantSelectionCount($tenantBootstrap['code'], $tenantManaged) !== count($tenantManaged)) {
-                    throw new RuntimeException('Default Tenant Module selection is incomplete.');
-                }
-            }
             $ownedTables = [];
             foreach ($moduleKeys as $moduleKey) {
                 foreach ($definitions->requireManifest($moduleKey)->data['database']['owned_tables'] ?? [] as $table) {
@@ -677,7 +677,7 @@ SQL);
 
     private function pdo(): PDO
     {
-        $connection = Db::connect();
+        $connection = \think\Container::getInstance()->make(\think\DbManager::class)->connect();
         if (!$connection instanceof PDOConnection) {
             throw new RuntimeException('INSTALL_DATABASE_DRIVER_UNAVAILABLE');
         }
@@ -755,9 +755,8 @@ SQL);
         $modules = $progress['official_modules'];
         $this->installationSource();
         $pdo = $this->pdo();
-        // This is the existing native post-initialization health check, including the
-        // migration ledger, selected tables, seeded catalogs and active owner identity.
-        $health = \assertCurrentDatabase($pdo);
+        // Module activation synchronizes its catalogs after the native schema and Host seed.
+        $health = \assertCurrentDatabase($pdo, requireModuleCatalogs: false);
         if (\coreIdentityCounts($pdo, \installationTenantBootstrapContract($this->serverRoot)['code'])
             !== ['tenant_count' => 1, 'owner_count' => 1, 'operator_count' => 1]) {
             throw new RuntimeException('INSTALL_RESUME_IDENTITY_INCOMPLETE');
@@ -958,7 +957,7 @@ SQL);
             }
         }
         $source = $receipt['source'];
-        $required = match (is_array($source) ? ($source['kind'] ?? null) : null) {
+        $required = match ($source['kind'] ?? null) {
             'development-runtime' => ['development_runtime_identity_sha256', 'application_manifest_sha256'],
             'server-release' => ['server_release_identity_sha256', 'application_manifest_sha256'],
             'generated-application' => ['application_manifest_sha256'],

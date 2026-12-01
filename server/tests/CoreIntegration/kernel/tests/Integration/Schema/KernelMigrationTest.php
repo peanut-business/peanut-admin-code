@@ -32,30 +32,23 @@ final class KernelMigrationTest extends DatabaseTestCase
         'pa_platform_session',
         'pa_platform_session_token',
         'pa_auth_security_event',
-        'pa_protected_resource',
-        'pa_target_type',
-        'pa_resource_operation',
-        'pa_resource_operation_target_type',
-        'pa_resource_operation_permission',
-        'pa_data_condition_definition',
-        'pa_resource_operation_condition',
         'pa_module_installation',
         'pa_module_migration',
-        'pa_menu_definition',
+        'pa_system_menu',
         'pa_tenant_idempotency_record',
         'pa_platform_idempotency_record',
         'pa_system_menu',
-        'pa_jobs',
+        'pa_job',
         'pa_member_job',
         'pa_source_read_grant',
         'pa_tenant_owner_invitation',
         'pa_tenant_entry_binding',
-        'pa_data_permission_policy',
+        'pa_data_permission',
         'pa_data_permission_target_set',
         'pa_data_permission_group',
         'pa_data_permission_target',
         'pa_data_permission_condition',
-        'pa_api_endpoint',
+        'pa_system_api',
         'pa_permission_api_config',
         'pa_permission_api',
         'pa_plan',
@@ -84,6 +77,13 @@ final class KernelMigrationTest extends DatabaseTestCase
             self::assertTrue($this->tableExists($table), "Missing migrated table {$table}");
         }
         self::assertFalse($this->tableExists('pa_tenant_module'));
+        self::assertFalse($this->tableExists('pa_protected_resource'));
+        self::assertFalse($this->tableExists('pa_resource_operation'));
+        self::assertFalse($this->tableExists('pa_resource_operation_permission'));
+        self::assertFalse($this->tableExists('pa_resource_operation_target_type'));
+        self::assertFalse($this->tableExists('pa_resource_operation_condition'));
+        self::assertFalse($this->tableExists('pa_target_type'));
+        self::assertFalse($this->tableExists('pa_data_condition_definition'));
 
         $challengeClient = $this
             ->query("SHOW COLUMNS FROM `pa_login_challenge` WHERE Field = 'client_key'")

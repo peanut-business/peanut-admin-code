@@ -16,6 +16,21 @@
 
 预检查从供应商读取 Bucket 的公开属性、region 和 `versioning=false`，分别查询自定义源站域名及按 Bucket 筛选的 CDN 域名。当前源站关闭适配要求这两组域名为空且分页完整；已有绑定、未知状态、启用版本管理、其他未支持区域/供应商都拒绝整批准入，不能用一项配置布尔值宣布合格。这与七牛目前[不支持文件版本管理](https://developer.qiniu.com/kodo/kb/12957/kodo-nomarl-faq?category=kb)的合同一致，不把“不支持版本列举”推断成其他供应商没有历史版本。
 
+## 云驱动依赖边界
+
+空宿主的 `server/composer.json` 只声明框架及宿主源码直接调用的依赖。仅由模块使用的 SDK、JWT、Cron 或支付库由调用模块的 `composer.json` 声明。模块采用入口解析模块依赖并更新 Composer 锁，空宿主安装保持独立。
+
+Core FileMedia 提供 `StorageDriver`、本地驱动及云驱动适配器。File 模块拥有供应商的启用与装配。其 `StorageDriverFactory` 根据空间配置解析当前账号凭据，只构建选中的 SDK 客户端。本地驱动无需创建云客户端。
+
+| Composer 包 | 运行调用方 | 声明归属 |
+| --- | --- | --- |
+| `aws/aws-sdk-php` | File 的 `QiniuS3DownloadTransport` 使用 SigV4 | `peanut.file` |
+| `aliyuncs/oss-sdk-php` | File 的 `AliyunStorageClientFactory` 与 Core 的 `AliyunStorageDriver` | `peanut.file` |
+| `qcloud/cos-sdk-v5` | File 的 `QcloudStorageClientFactory` 与 Core 的 `QcloudStorageDriver` | `peanut.file` |
+| `qiniu/php-sdk` | File 的七牛工厂、可见性源站及 Core 的 `QiniuStorageDriver` | `peanut.file` |
+
+采用 File 后必须保留已有存储账号的驱动能力。依赖改动通过原生生产入口更新 Composer 锁、模板依赖和 SBOM，验收覆盖空宿主的依赖缺席、采用后的 SDK 装配和原有驱动行为。
+
 ## 批次与恢复
 
 上传拒绝外层数据库事务；先保留带原请求身份的审计意图及 `pending_write` 对象账本，再调用供应商写入。供应商未返回确定成功，或成功后账本确认失败时，保留同一 key、大小和 SHA-256，能记录时进入 `write_failed`；不自动删除或重传。数据库不可用时，原意图和预留记录仍是对账依据，不能把未知结果当作对象不存在。先只读核对原 key；新的上传会生成另一个 key，不能用它代替恢复原上传。已确定成功后的交付或素材元数据失败补偿是另一条路径，只针对同请求的新对象，仍须遵守实际资源的精确删除授权。

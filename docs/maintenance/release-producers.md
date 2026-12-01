@@ -27,6 +27,12 @@
 
 本路径不改变已发布的 5.1.10 原件或历史运行记录。正式发布仍用唯一 scripts/publish-github-release 发布器，短期 GitHub Token 和原校验器；不引入第二条上传本地包、私有任务平台、自动化重试器或隐藏审批。
 
+## 开发候选与消费者交接
+
+日常功能和修复先累积在开发来源，跨应用需要固定制品时选独立本地/RC 版本，收敛后再按授权发行正式 patch。模板继续复用 `peanut release` 的现有 local 来源与显式版本合同；模块候选通过[模块开发入口](../public/module-development.md#本地模块候选)的 `module pack --prepare-candidate [--plan-only]` 准备同号声明，沿原生模块锁及 Composer/workspace 入口收敛，再普通 pack。该准备动作不制包、不改宿主依赖/锁，不以它代替最终锁准备或正式资格。不同源码使用新 RC 的 N，已固定归档与失败证据不覆盖；未变化依赖不跟随升版。
+
+生产者分别交接 source-complete、candidate-ready、published，消费者记录 adopted 或 deferred。每次只在原任务结果更新固定来源、变化对象/范围、版本与制品 SHA（尚无制品时明确无）、原生入口、已验证/未执行及实际依赖消费者。源码消息不能表述为可安装；candidate-ready 须已完成适用原生锁准备和归档验证；published 须实际核公开渠道。正式发布完成后由原 owner 通知相关消费者审阅升级，不能只更新一个 APP，也不能替消费者自动采用或另建消息队列/后台监控。正式发布流程及人工 Gate 不因此改变。
+
 ## 数据库维护输入
 
 普通开发、启动和原生迁移不要求自写租约或候选证明；共享开发库仍核对实际部署目标、登记 endpoint、数据库名和应用凭据。
@@ -56,7 +62,7 @@ seed 与受控迁移维护的资源选择使用独立进程输入，不从普通
 | 用途 | 入口与实际消费者 | 交付 |
 | --- | --- | --- |
 | 应用开发环境 | `project-env`、`project-composer`、`run-with-environment-file`；原生安装/开发/构建调用 | 保留；不包含本机host或依赖目录 |
-| 本地Core联调 | `core-dev`、`local-core-composer`、`local-core-web`、`local-core-links.mjs`；应用开发者显式选择Core | 保留；不隐式冻结发行 |
+| 本地Core联调 | `core-dev`、`local-core-composer`、`local-core-web`；应用开发者显式选择Core | 保留；不隐式冻结发行 |
 | 原生产品生成物 | `generate-api-contracts.php`、`module-frontend-entries.mjs`、`release-dependency-locks.mjs`、`sync-brand-assets.mjs`；API、模块、锁和品牌生成入口 | 保留 |
 | 安装/升级/部署 | `scaffold-doctor`、`scaffold-upgrade`与`scaffold-runtime/`、`deploy-update.sh`；应用生命周期入口 | 保留 |
 | 运维数据保护 | `ops-backup-worker`、`ops-restore-worker`；APP登记的备份/隔离恢复与生成后的`environment-guard.php` | 保留产品所需guard；剥离资格及私有lease工具 |
@@ -69,7 +75,7 @@ seed 与受控迁移维护的资源选择使用独立进程输入，不从普通
 职责按阶段划分：
 
 - 配置：CLI绑定已安装工具、本地Core与输出路径，保存于`.local/toolchain`；Code的`project-env`提供登记环境。
-- 输入准备：CLI 调用 Code 的 `scripts/prepare-product-release-candidate --prepare-release-workspace=<操作目录> --release-output-root=<输出根>`。用户指定 `peanut release --with-local-core` 时，CLI 解析本机选择并计算输入摘要，再通过原生参数 `--with-local-core <PHP绝对目录> <Web绝对目录>` 传递同一对目录。Code 直接复制这两个来源、按原生锁冻结包；不再从 host 或兄弟目录重新选择。未指定本地 Core 时仍由 Code 解析正式 Core。
+- 输入准备：CLI 调用 Code 的 `scripts/prepare-product-release-candidate --prepare-release-workspace=<操作目录> --release-output-root=<输出根>`。用户指定 `peanut release --with-local-core` 时，CLI 解析本机选择并计算输入摘要，再通过原生参数 `--with-local-core <PHP绝对目录> <Web绝对目录>` 传递同一对目录。Code 直接复制这两个来源、按原生锁冻结包；不再从 host 或兄弟目录重新选择。未指定源码或明确 Core 版本时，Code 优先复用快照已声明的固定 PHP ZIP、六个 Web TGZ 及原生锁，并核对既有归档契约；声明的包缺失或损坏即失败，不回退公开包。没有本地归档声明，或用户明确选择公开 Core 版本时，沿公开固定版本解析入口准备。
 - 派生生成：同一Code准备入口在源码副本安装锁定依赖，生成API和inventory。CLI不维护这组内部执行顺序。
 - 封装：CLI调用Code的`scripts/build-scaffold-release`生成两Edition，核对原生来源身份与输出，原子采用最终版本目录。
 
@@ -144,6 +150,10 @@ CI 的 `scaffold-release.yml` 可显式选 `publish=false, pack_only=true` 并�
 候选首装与独立 APP 派生先用 `freeze-core-release --php-core-dir=<固定干净PHP仓> --web-core-dir=<固定干净Web仓> --version=<Core默认精确版本> --php-version=<PHP候选精确版本> --web-version=<Web候选精确版本> --output=<不存在的绝对目录>` 生成一个 PHP ZIP、六个 Web TGZ 及实际 `release-core-inputs.json`，记录来源 commit/tree、各自版本与摘要；两Core与脚手架版本可不同，Web六包内部仍同号，无需先公开发布Core。随后固定同一Code源码，依次为MT、ST调用 `build-scaffold-release --version=<脚手架版本> --source-commit=<固定Code提交> --edition=multi-tenant|standalone --workflow=full --internal-core-inputs=<冻结回执绝对路径> --output=<各自不存在的绝对目录>`，或由 `peanut release --internal-core-inputs=<同一冻结回执> --path=<固定Code源码> --source-commit=<固定Code提交> --output=<不存在的绝对目录>` 串行生成两形态。该候选通过原生Composer/pnpm/npm投影双Core声明及锁，携带七包，将真实投影文件与归档纳入受管清单及baseline；非Core锁定版本与来源保持不变。候选同样输出 `peanut.template-package.v1` 的TGZ/JSON，可由CLI显式本地 `create --archive ... --manifest ...` 消费；保持development/null来源与 `scaffold_candidate.formal_release_eligible=false`。正式发行生产者拒绝 `internal_core_projection`，不从本地候选直接发布。
 
 再从所选形态的真实 `scaffold-manifest.json` 生成 APP：现有 `create-app` 使用 `--source-channel=development --source-commit=<同一固定Code提交> --source-tree=<对应tree> --scaffold-manifest=<候选清单绝对路径> --profile=full --workflow=full` 及正常产品名称、slug、package、target、edition 参数。候选受管程序和固定归档直接取自该产物，复用安全路径读取、文件摘要、品牌 token 与 Composer content-hash 渲染；五个 app-owned 初始默认仍由同一固定生成器生成。严格核固定来源、inventory、形态、完整受管集合及七包摘要，不接受候选新增路径抢占 app-owned、excluded 或未知文件。品牌相关 Plugin/API 元数据按最终 APP 字节由既有生成器重建，记录真实 baseline 和所消费候选清单摘要。`generation_source` 保留 development/null，`scaffold_candidate.formal_release_eligible=false`，不把未公开候选标成已发布版本。APP 的 Composer/npm/pnpm 依赖通过自身携带的 packages 相对路径与原生锁安装；不得依赖维护者 Core checkout、私有 Project 或临时外部 file 路径。候选生成、APP 自有依赖安装与实际首装分别记录结果，生成源码不等于运行或资格通过。
+
+PHP Core 由 Composer 原生局部更新时，可新增该 Core 所需的传递依赖；原锁中每个第三方包的版本、source 和 dist 必须保持不变且不能移除。回执记录更新后完整第三方集合的摘要，`--check` 使用相同合同。
+
+只替换 PHP Core 时，直接把 `freeze-core-release --php-only` 的 `release-core-inputs.json` 传给 `--internal-core-inputs`。候选携带 PHP ZIP，六个 Web Core 包沿用 Code 源的已发行版本、Git 来源及 registry 锁。`build-scaffold-release --check` 使用同一 Code 源和原构建选项，从输出目录的 `scaffold-build-inputs.json` 读取原始冻结回执，并核对输出中的归档，无需再传 `--internal-core-inputs`。
 
 内部组合转正式组合时，先选取适用的已发行Core，或按独立授权发行所需Core，核公开渠道各自精确版本、内容/摘要与来源，再收敛正式依赖、原生锁和派生结果；输入变化仅使对应证据失效。固定最终 S 后，按当前正式消费者合同完成必要一次模板生产及资格，再由 tag 发布消费原件，不在发布阶段重做上述准备。不因脚手架升版重复发行未变化的Core；main/tag、正式发布及生产授权保持独立，内部候选不代替正式资格。
 

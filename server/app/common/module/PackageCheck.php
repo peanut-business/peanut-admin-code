@@ -68,7 +68,6 @@ final readonly class PackageCheck
             'target_types' => ['resources/target-types.json', 'file'],
             'data_conditions' => ['resources/data-conditions.json', 'file'],
             'setting_definitions' => ['resources/setting-definitions.json', 'file'],
-            'reference_code_sets' => ['resources/reference-code-sets.json', 'file'],
             'system_actors' => ['resources/system-actors.json', 'file'],
         ];
         if ($backend === null || array_key_exists('routes', $backend)) {
@@ -117,7 +116,7 @@ final readonly class PackageCheck
             $configStat = lstat($configReal);
             if (realpath($configModuleRoot) !== $configModuleRoot || $configReal !== $configCursor
                 || !str_starts_with($configReal, $configModuleRoot . DIRECTORY_SEPARATOR)
-                || !is_array($configStat) || ($configStat['nlink'] ?? 0) !== 1) {
+                || !is_array($configStat) || $configStat['nlink'] !== 1) {
                 throw new ModulePackageException('MODULE_PACKAGE_PATH_MISMATCH', 'Module backend.config_schema is outside its ordinary Module files.');
             }
         }
@@ -262,7 +261,12 @@ final readonly class PackageCheck
                 $name === 'php' => Semver::satisfies(PHP_VERSION, $range),
                 str_starts_with($name, 'ext-') => extension_loaded(substr($name, 4)) && is_string(phpversion(substr($name, 4)))
                     && Semver::satisfies(phpversion(substr($name, 4)), $range),
-                default => InstalledVersions::isInstalled($name) && InstalledVersions::satisfies($parser, $name, $range),
+                default => (InstalledVersions::isInstalled($name) && InstalledVersions::satisfies($parser, $name, $range))
+                    || ($name === 'peanut-admin/core'
+                        && function_exists('env')
+                        && env('APP_ENV', false) === 'development'
+                        && InstalledVersions::isInstalled($name)
+                        && str_starts_with((string) InstalledVersions::getPrettyVersion($name), 'dev-')),
             };
             if (!$satisfied) {
                 throw new ModulePackageException('MODULE_RELEASE_PREPARATION_REQUIRED', "{$name} {$range} requires native dependency preparation through the deployment CLI.");
@@ -273,9 +277,10 @@ final readonly class PackageCheck
     /**
      * @param array<string,array{version:string,dependencies:list<array{module_key:string,version:string}>}> $modules
      * @param array<string,string> $availableVersions
+     * @param list<string> $preferredRoots Selected roots to visit first, without changing dependency edges.
      * @return list<string>
      */
-    public function dependencyOrder(array $modules, array $availableVersions): array
+    public function dependencyOrder(array $modules, array $availableVersions, array $preferredRoots = []): array
     {
         $matcher = new StrictVersionConstraintMatcher();
         $visiting = [];
@@ -314,8 +319,11 @@ final readonly class PackageCheck
         };
         $keys = array_keys($modules);
         sort($keys, SORT_STRING);
-        foreach ($keys as $key) {
-            $visit($key);
+        // Root priority never overrides the prerequisite edges visited inside the DFS.
+        foreach (array_unique([...$preferredRoots, ...$keys]) as $key) {
+            if (isset($modules[$key])) {
+                $visit($key);
+            }
         }
         return $ordered;
     }

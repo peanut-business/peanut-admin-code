@@ -55,9 +55,7 @@ export interface FileListResult {
 
 export interface FileProvider {
   fileUploadAccept?: Record<FileType, string>;
-  getFileCateList: (
-    type: FileType
-  ) => Promise<{ data: FileCateRecord[] }>;
+  getFileCateList: (type: FileType) => Promise<{ data: FileCateRecord[] }>;
   getFileList: (
     params: FileListParams,
     signal?: AbortSignal
@@ -70,10 +68,6 @@ export interface FileProvider {
 
 /** Resolve the installed File capability from locked module contributions, if any. */
 export function resolveFileProvider(): FileProvider | null {
-  for (const contribution of contributions) {
-    if (contribution.fileProvider) {
-      return contribution.fileProvider;
-    }
-  }
-  return null;
+  const contribution = contributions.find((entry) => entry.fileProvider);
+  return contribution?.fileProvider ?? null;
 }

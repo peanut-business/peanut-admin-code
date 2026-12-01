@@ -378,7 +378,7 @@ test(
     }
     for (const path of [
       '/api',
-      '/api/index/config',
+      '/api/v1/index/config',
       '/adminapi',
       '/platformapi',
       '/installapi',
@@ -514,7 +514,7 @@ test(
     assert.ok(
       upstream.requests.some(
         (item) =>
-          item.path.startsWith('/api/article/detail') &&
+          item.path.startsWith('/api/v1/article/consumer-article/detail') &&
           (item.token || item.authorization)
       )
     );

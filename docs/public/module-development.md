@@ -1,14 +1,16 @@
 # 模块开发与交付
 
+模块 HTTP 地址按[控制器目录、作者与模块前缀规则](../development/controller-access-and-namespaces.md#http-路由与控制器对应关系)登记。
+
 可选 CLI 由模块自己的 `backend.provider` 承担：Provider 在实现 `ModuleProvider` 的同时继承 `think\Service`，在原生 `register()` 中调用 `ModuleConsoleCommands::register($this->app, $this->moduleKey(), ['vendor:action' => Command::class])`。宿主仅为已选模块执行该生命周期；登记拒绝命令类型和名称不符，控制台完成原生装配后再拒绝与框架、宿主或 Service 的重名；装配不执行业务。命令实现放在模块自己的 `src/Console`，支持无参数构造以供控制台读取元数据，运行时身份和依赖仍由正常入口建立。CLI 登记不授予租户调度权限；当前仅 `peanut.payment` 的 `refund:reconcile` 获准，Workflow 安装仍要求当前人工会话，导入导出清理仍要求顶层平台维护 CLI。
 
 使用新版宿主装配（模块命令及自有绑定迁移）的模块，在自己的 Composer require 中声明 `peanut-admin/module-composition-host`。具备该装配的宿主提供 `1.0.0`；模板计划按实际采用的宿主 Composer 声明校验，运行编译在加载 Provider 前拒绝缺失或不兼容的能力。采用新版模块前先更新宿主，或在同一源码计划中更新两者；旧计划工具须先更新，不能依据相同的产品版本推断兼容。
 
-模块是交付单元。后端实现、各客户端贡献、权限、事件、迁移和公开合同可以位于不同源码目录，但由同一个稳定模块 key 和版本汇集。模块之间只能使用公开 Query、Command、Event、Job 或 DTO 合同；不要读取别的模块私表、导入其 Model，或调用内部 Controller。
+模块是交付单元。后端实现、各客户端贡献、权限、事件、迁移和公开合同可以位于不同源码目录，但由同一个稳定模块 key 和版本汇集。跨模块写入由所属模块的公开 Command、Event 或 Job 合同承担；只读查询优先使用公开 Query/DTO。当前同库模块按[模块调用规则](../architecture/module-development-delivery.md#3-模块之间怎样调用)允许有租户隔离、最小字段的模型关联、预加载和 JOIN，不把来源模块的可写 ORM 对象或敏感字段作为公开能力，也不调用内部 Controller。
 
 模块包至少应声明负责人、版本、依赖、兼容产品范围、迁移、权限、菜单与客户端贡献。安装前核验可信来源、许可、归档摘要及逐文件清单。当前实现允许可信外部SHA-256作为来源证明；签名是另一个可选的可信证明分支，不要求每个模块作者配置私钥。没有可信摘要或有效签名时拒绝。PHP模块在应用进程内运行，不是安全沙箱；普通租户不能上传任意PHP、Shell、类名或路径执行。
 
-模块自己的 `composer.json` 依赖也必须与目标应用相容；宿主的 Composer 安装成功，不代表其未参与依赖解析的模块声明已经验证。`module.json` 与 Composer 的版本约束使用 Composer SemVer 语义，按实际使用的公开 API 声明最低所需版本与兼容范围。稳定 `1.x` 合同可用 `^1.0.1` 表达至少 `1.0.1`、小于 `2.0.0` 的兼容版本，不逐个枚举补丁；真实不兼容的公开 API 变更须升 major，再由消费者适配约束，不能把所有依赖无条件改成 caret。约束声明兼容范围，实际采用仍由审阅的固定归档、`modules.lock` 与 `composer.lock` 锁定。源码联合开发可沿用当前开发 Core，发行构建则需在隔离副本中同步宿主和模块的实际发布依赖，再用原生包管理器验证。源码接收返回 `source_declarations`、`dependencies_installed=false` 和后续待办，只表示源码已采用。完整安装/升级共用原生依赖执行：Composer 将模块作为 path 包参与宿主求解，模块开发依赖由原生开发 metapackage 参与；Web 使用 pnpm workspace，其余端使用 npm workspace，保留各依赖类别。原生失败阻止整体可用并保留原因、退出码及恢复状态。
+模块自己的 `composer.json` 依赖也必须与目标应用相容；宿主的 Composer 安装成功，不代表其未参与依赖解析的模块声明已经验证。`module.json` 与 Composer 的版本约束使用 Composer SemVer 语义，按实际使用的公开 API 声明最低所需版本与兼容范围。稳定 `1.x` 合同可用 `^1.0.1` 表达至少 `1.0.1`、小于 `2.0.0` 的兼容版本，不逐个枚举补丁；真实不兼容的公开 API 变更须升 major，再由消费者适配约束，不能把所有依赖无条件改成 caret。约束声明兼容范围，实际采用仍由审阅的固定归档、`modules.lock` 与 `composer.lock` 锁定。源码联合开发可沿用当前开发 Core，发行构建则需在隔离副本中同步宿主和模块的实际发布依赖，再用原生包管理器验证。源码接收返回 `source_declarations`、`dependencies_installed=false` 和后续待办，只表示源码已采用。完整安装/升级共用原生依赖执行：Composer 将模块作为 path 包参与宿主求解，模块开发依赖由原生开发 metapackage 参与；各客户端使用自己的 pnpm workspace 和原生锁，保留各依赖类别。原生失败阻止整体可用并保留原因、退出码及恢复状态。
 
 打包收集模块后端及已声明客户端的完整源码与资源，包括生成的 API 声明；递归前跳过 `vendor`、`node_modules`、`.cache`、`.vite`、`.nuxt`、`.output`、`.next`、`.turbo`、`.parcel-cache`、`coverage`、`tmp`、`temp` 和 `unpackage` 目录。普通 `build`、`dist` 目录可能被源码、包入口或资源引用，因此保留。作者无需为打包删除本地依赖；路径越界、符号链接、环境配置和凭据仍拒绝交付。
 
@@ -25,6 +27,13 @@
 
 完整调用是 `peanut module reconcile --release-locked --plan-only`，审阅后再按实际准备状态采用。该命令由 CLI 经 `server/module` 桥接，不登记为 `php think module:reconcile`；`ops-module:request` / `ops-module:task` 管理制品交付任务，不代替锁定源码采用。源码更新后须先按应用原生锁准备实际依赖，再编译声明并完成已安装模块采用；仅更新 Git 或运行 compile 不会更新数据库安装身份。具体 Git 更新顺序见[产品更新入口](application-release.md)。
 
+### Admin Web 模块静态资源
+
+- 页面使用的图片、字体和样式放在模块的 Admin Web 贡献目录内，由 TypeScript、Vue 或 CSS 引入。Vite 按构建配置内联小文件或生成带内容摘要的文件名，并处理 `/admin/` 子路径。
+- 需要保留文件名和路径的随包资源放在 `web/src/modules/<vendor>-<module>/public/`。Vite 开发服务和生产构建读取 `modules.lock` 所选的 Admin Web 贡献，在 `/admin/module-assets/<vendor>.<module>/<relative-path>` 提供文件原始字节，例如通过 `${import.meta.env.BASE_URL}module-assets/acme.delivery-record/catalog.json` 引用。文件名和目录名使用字母、数字、下划线、点或连字符，首字符使用字母、数字或下划线。两种入口都拒绝链接、重名路径和 PHP 文件。
+- `module-assets/` 由锁定模块拥有。应用自己的 `web/public/` 文件仍走宿主发布路径，新模块资源不得覆盖应用已拥有的路径。开发服务和部署配置对该命名空间返回 `Cache-Control: no-store`，缺失文件返回 404。升级替换同一 URL 的字节，从组合移除模块后通过完整重建移除其文件。模块实例或租户的启用状态控制业务访问，已交付静态文件是公开内容。
+- 用户上传、租户私有附件和历史文件引用继续通过 File 模块、对象存储和访问授权管理。不要把用户数据放进模块源树或这条公开发布路径。
+
 ## 可用的开发与交付入口
 
 日常开发先判断哪些输入发生变化，只执行对应行；同一原生入口已完成的准备不再手工重复。正式候选先固定实际模块组合、原生依赖和模块锁，再生成受影响的 API、inventory 等派生结果；核对最终版本及来源摘要，不在后续源码或锁变化后沿用旧结果。下表不授权自动测试、公开发行或生产部署。
@@ -35,11 +44,37 @@
 | API metadata、路由或权限目录 | 原生 API 生成；同包同版本的目录变化使用 `module sync --module=<key>`，不重装模块 |
 | module.json/包版本/依赖或迁移 | `module lock --write`；仅准备变化的原生依赖，再 `reconcile --selected-installed=<key>` 采用受影响的已安装图。准备已完成时加 `--prepared-release` |
 | Web 或其他客户端源码/API 类型 | 只构建有实际变化的客户端；后端采用复用该次准备，不在每个模块生命周期重复构建 |
-| Core 源码联调 | 用既有 `core-dev` 选择并链接实际修改的 Core；开发修改直接生效，定版再冻结，不反复发行 Core |
+| Core 变更交付 | 相关修改收敛并通过 Core 自身验证后，用既有冻结入口发行一个固定本地开发版本；脚手架通过归档和原生锁采用，再进行必要消费者验证。Core 未变时复用原包 |
+| 显式 Core 源码联调 | 用既有 `core-dev` 选择并链接实际修改的 Core，仅用于同批定位；跨层交付恢复固定发行包，不把源码链接结果作为包验收 |
 | 本地模板供其他应用升级 | 汇总通用修改后一次 `peanut release`；其内部已准备锁、依赖、API、inventory 和双 Edition，不先手工重跑相同步骤 |
 | 已有应用采用模板 | 完整保全已有 WIP；当前模块源码与锁有差异时，先用 `module lock --write` 固定实际源码，再 `peanut upgrade --plan` 审阅精确写集并决定真实冲突，最后 `--apply-plan`；CLI 已执行 verify。仅按采用后的实际变化补依赖、模块或客户端准备 |
 
-模块生产应用先采用脚手架升级，再检查、优化模块对当前 Core、宿主及公开合同的使用，收敛模块版本、依赖和派生结果后，按独立授权通过 `peanut module pack <module-key>` 等既有发行入口正式交付模块。消费应用先采用脚手架升级，再选择并升级实际采用的模块，更新对应模块锁及 Composer／workspace 原生依赖锁，最后按实际变化完成迁移、客户端构建和业务确认。脚手架升级不等于模块升级；升级前为保全当前源码而刷新旧模块锁，也不代表已采用目标模块。非业务能力优先引用 Core／脚手架标准实现及既有扩展点，保留应用真实业务定制；三方 baseline 冲突沿原计划审阅，不覆盖定制或伪造摘要。
+模块作者在原有 `resources/menus.json` 中登记租户按钮（`action`）或操作（`operation`），指定稳定 `key`、`parent_key` 和 `api_bindings`。每条关联写为 `["方法", "/adminapi/v1/路径模板"]`，引用同一模块已登记的受控租户 API。设置 `api_bindings: []` 可清除作者默认。同步保留各租户的显式关联及显式清空。按钮和操作进入菜单管理目录，侧栏仅展示可导航节点。
+
+开发实例已采用对应 Core 和 Identity 菜单迁移后，可先执行 `peanut module sync --module=<key> --menu-step=menus` 登记菜单。核实菜单并确认 API 已登记后，执行 `peanut module sync --module=<key> --menu-step=api-defaults` 采用作者默认关联。两个步骤都沿用已安装包身份校验，角色授权由角色管理处理。普通 `peanut module sync` 及安装、升级继续完整同步。
+
+模块作者在原有 `resources/menus.json` 中登记租户按钮（`action`）或操作（`operation`），指定稳定 `key`、`parent_key` 和 `api_bindings`。每条关联写为 `["方法", "/adminapi/路径模板"]`，引用同一模块已登记的受控租户 API。设置 `api_bindings: []` 可清除作者默认。同步保留各租户的显式关联及显式清空。按钮和操作进入菜单管理目录，侧栏仅展示可导航节点。
+
+开发实例已采用对应 Core 和 Identity 菜单迁移后，可先执行 `peanut module sync --module=<key> --menu-step=menus` 登记菜单。核实菜单并确认 API 已登记后，执行 `peanut module sync --module=<key> --menu-step=api-defaults` 采用作者默认关联。两个步骤都沿用已安装包身份校验，角色授权由角色管理处理。普通 `peanut module sync` 及安装、升级继续完整同步。
+
+**仅在 Scaffold 底座或兼容合同实际变化时**，模块作者应用才先按原生计划升级脚手架；共用 Module 功能/组件的日常增量直接在 `peanut-module-code` 作者源维护、收敛受影响模块版本/依赖/派生结果，按授权通过 `peanut module pack <module-key>` 独立交付。消费业务 APP 只有在需采用新版 Scaffold 时先走模板三方升级，之后按业务实际需要安装或升级其选择的 Module 与依赖闭包，在自身业务模块实现行业需求，最后按真实变化执行迁移、客户端构建和业务验收。仅 Module 变化不得强制重发 Core/Scaffold 或升级所有应用；脚手架升级与模块升级、实例激活与租户授权各自独立。非业务能力优先引用 Core／脚手架标准实现及既有扩展点，保留应用真实业务定制；三方 baseline 冲突沿原计划审阅，不覆盖定制或伪造摘要。
+
+### 本地模块候选
+
+本地开发累积功能和修复，使用独立 RC，收敛后再按授权发行正式 patch。沿原有 pack 入口显式准备选中模块的候选声明：
+
+```sh
+peanut module pack custom.example --prepare-candidate --plan-only
+peanut module pack custom.example --prepare-candidate
+```
+
+使用上述 `peanut module pack` 入口，由应用自己的原生模块命令执行候选准备。只读计划返回旧版、下一版和精确文件清单；不写源码、锁或归档。执行准备要求原有 development/debug 本地 CLI 身份，将 `module.json`、同模块 `composer.json` 和各已声明客户端 `package.json` 同步到下一待发 patch 的 `rc.1`：例如 `1.2.3` → `1.2.4-rc.1`，已有 `1.2.4-rc.1` → `1.2.4-rc.2`。三类声明须事先同号；其他预发行格式须由作者先明确目标，不猜正式版本。准备不接受归档或签名参数，不生成归档；普通 pack 不修改源码或升版。
+
+准备后审阅差异，沿 `peanut module lock --write` 刷新原生模块锁，再准备下一个模块候选。所有候选声明就绪后，用应用已有 Composer/workspace 入口统一准备受影响依赖；若本次使用 `scripts/deploy-update.sh --prepare-release`，由它统一更新宿主精确依赖、原生锁和客户端产物，无需提前重复执行单包依赖准备。例如宿主确实消费该 path 包时，在 `server` 目录执行 `composer update <计划返回的composer_package> --no-scripts --no-plugins`，审阅原生锁差异；宿主精确约束若仍指旧版，先按候选选择更新对应声明。workspace 依赖声明变化时用其原生包管理器更新锁；仅包自身版本变化且锁不编码该版本时无需空跑。不得手改锁摘要，也不把尚未完成的锁/依赖准备称为候选可采用。
+
+最终固定源码与原生锁后执行普通 `peanut module pack custom.example`，使用版本派生的默认输出路径；再按原生只读安装计划验证固定归档和 SHA。同版本内容不可变，修改来源后重新准备下一个 N，不换目录或文件名复用已占版本；同号同内容可复用原件，不能只改 tar 名或加 `+local` 掩盖变化。已经使用稳定号的本地包继续保留，后续不同内容使用更高 patch。正式发布不得覆盖本地已占用的稳定号。`custom.*` 本地候选不进入官方 `peanut.*` 发行索引；本地 RC、官方 prerelease、正式 published 和应用 adopted 分别记录。
+
+源码功能完成时向实际依赖消费者说明固定来源、变化范围和当前状态；候选可用后补充版本、归档 SHA、采用入口及验证限制，源码通知不表示已可安装。正式渠道核验为 published 后再通知相关消费者升级，各应用 owner 审阅并记录 adopted 或延期原因；不自动强升，未受影响者明确无需升级。
 
 失败后保留原计划和恢复句柄，修复直接原因，只重做受影响步骤；已知问题集中闭合，不以每次修复重新制包试错。源码采用、运行可用和发行资格分别报告；fail-fast 未执行部分不算通过，环境失败与业务断言失败分记。版本或依赖身份真的变化时由原生入口重新准入，不能用关闭 HTTP 校验替代准备。
 
@@ -56,7 +91,7 @@ peanut module pack <vendor.module> --output=<absolute-release-path>/<name>.tar
 
 迁移编号和迁移类名在同一应用组合内唯一。制包时检查待交付模块与作者工作区其他模块之间的冲突。安装和升级包在写入前还会对照目标应用的模块、宿主迁移和已执行账本；升级预案会提前报告冲突。已执行迁移保留原编号和类名，后续变化以新迁移交付。
 
-源码 HTTP 请求只读取已编译模块注册表，不逐请求校验插件目录、编译声明或扫描 PHP 源码边界。`peanut module compile` 在 CLI 中校验锁定声明和后端模块并写入 ThinkPHP 原生 File 缓存，不运行迁移或访问业务数据库；缓存只含模块声明，不含租户、用户或权限快照。`think run` 启动前自动生成，直接使用 `php -S` 的调用方须先执行该命令。`peanut module lock --write` 同步刷新编译结果；锁文件、依赖身份或编译配置改变后，其他采用入口须重新执行 `peanut module compile`。缺失或输入不匹配时 HTTP 返回 503，不在请求中自动重编译。使用原生 Docker 单文件只读挂载时，原子替换锁文件后须通过原生容器重启刷新挂载；仅重载 FPM 不更新挂载的文件身份，HTTP 会以 `INSTALL_RUNTIME_RELOADING` 拒绝旧输入。编译结果位于 `runtime/module-registry`，普通业务缓存清理不删除它；清空整个 runtime 后须重新编译。正式部署继续使用既有 VerifiedServerDeployment 发布/读取流程。
+源码 HTTP 请求只读取已编译模块注册表，不逐请求校验插件目录、编译声明或扫描 PHP 源码边界。`peanut module compile` 在 CLI 中校验锁定声明和后端模块并写入 ThinkPHP 原生 File 缓存，不运行迁移或访问业务数据库；缓存只含模块声明，不含租户、用户或权限快照。`think run` 启动前自动生成，直接使用 `php -S` 的调用方须先执行该命令。`peanut module lock --write` 同步刷新编译结果；锁文件、依赖身份或编译配置改变后，其他采用入口须重新执行 `peanut module compile`。缺失或输入不匹配时 HTTP 返回 503，不在请求中自动重编译。编译结果位于 `runtime/module-registry`，普通业务缓存清理不删除它；清空整个 runtime 后须重新编译。
 
 Identity 升级若变更核心权限目录，升级完成后须在新的 CLI 进程执行 `peanut module sync --module=peanut.identity`，再执行 `peanut module compile`。PHP 已加载的类不能在同一进程内由新源码替换；升级进程中的目录同步可能仍读取旧权限目录。新进程同步通过原有目录生产链采用新定义；目录生成不授予成员或角色权限，已有租户权益仍由套餐/许可控制。
 
@@ -84,7 +119,7 @@ php think module:install-package /absolute/module.tar --sha256=<trusted-64-hex> 
 
 `source-preflight-ready` 只证明源码预检：`runtime.status=not-checked` 明确保留安装表、依赖 active/disabled 状态、迁移账本和备份的执行期检查。已锁源码不等于已安装或 active；需要替换旧源码的安装恢复返回 `runtime-recovery-check-required`，仅既有 failed/installing 恢复规则可在执行时批准。普通已安装模块应使用原生升级入口。首次应用建库、准备依赖/前端/API、执行迁移、激活和租户授权仍由各原生入口分别承担。CLI 对该新预检参数的转发与线上模块选择需由相应 CLI 版本提供，不能用旧版 CLI 的升级失败替代安装计划。
 
-租户开通使用套餐与许可证：套餐包含已安装模块及明确权限组合，租户的唯一当前许可证引用套餐并记录期限和状态。平台通过 plans 和 tenants/license 管理，逐租户模块 enable/disable 接口与命令已退出。安装包不会自动改已有套餐或授予成员权限；升级许可证只改变可用上限。成员权限沿应用的角色、成员管理入口办理，并核对实际权限键及租户 Scope；平台 operators/roles/replace 是平台操作员角色入口，不等同租户成员授权。
+平台在套餐中勾选租户菜单，通过许可证为租户开通套餐。每张许可证有独立的生效时间、到期时间和状态，同一租户可同时持有多个套餐或同一套餐的多张许可证。普通成员可以使用的商业菜单取其角色菜单与租户所有有效许可证菜单并集的交集，同时受模块安装状态、菜单启用状态和接口绑定约束。平台可在租户套餐授权抽屉查看每张许可证的菜单树和合并结果。
 
 Standalone 实例的部署 owner（应用 server 目录的本地系统 owner 或 root）通过 Identity 包内原生 CLI 维护其唯一 default 租户现有 application-default 套餐：
 
@@ -92,7 +127,7 @@ Standalone 实例的部署 owner（应用 server 目录的本地系统 owner 或
 php server/app/modules/peanut/identity/bin/standalone-entitlements --application=<native-app-slug> --selection-file=/absolute/selection.json
 ```
 
-selection.json 显式提供 `expected_plan_revision`、`expected_license_revision`、`module_keys`、`permission_keys` 和 `change_reason`。模块必须已安装且 active，选择继续执行套餐的依赖和权限校验。命令校验当前原生应用身份为 standalone，只替换该默认套餐的选择并推进授权 revision，保留现有许可证的 status、effective_at 和 expires_at，不创建或激活许可、不授予成员角色。多租户实例、其他租户、共享给其他租户的套餐和嵌套任务调用均拒绝。系统审计使用已有 nullable operator/account 投影，记录真实 local CLI uid、username、host、原因及前后值，不构造平台操作员身份。
+selection.json 显式提供 `expected_plan_revision`、`expected_license_revision`、`api_ids`、`capability_keys` 和 `change_reason`。所选后台接口与独立操作须属于已部署并启用的模块，接口所需的独立操作也须在选择中。命令校验当前原生应用身份为 standalone，只替换该默认套餐的选择并推进授权 revision，保留现有许可证的 status、effective_at 和 expires_at，不创建或激活许可、不授予成员角色。多租户实例、其他租户、共享给其他租户的套餐和嵌套任务调用均拒绝。系统审计使用已有 nullable operator/account 投影，记录真实 local CLI uid、username、host、原因及前后值，不构造平台操作员身份。
 
 以下动作彼此独立：
 

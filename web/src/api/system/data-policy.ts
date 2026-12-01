@@ -33,13 +33,13 @@ export interface PolicyLocation {
 }
 export function getPolicyOperations(page: number) {
   return axios.get<{ items: PolicyOperation[]; total: number }>(
-    '/adminapi/role/data-policy/catalog',
+    '/adminapi/v1/auth/data-policy/catalog',
     { params: { page_no: page, page_size: 20 } }
   );
 }
 export function getPolicyConditions(location: PolicyLocation) {
   return axios.get<{ conditions: PolicyConditionOption[] }>(
-    '/adminapi/role/data-policy/catalog',
+    '/adminapi/v1/auth/data-policy/catalog',
     {
       params: {
         resource_key: location.resource_key,
@@ -50,7 +50,7 @@ export function getPolicyConditions(location: PolicyLocation) {
 }
 export function getDataPolicy(location: PolicyLocation) {
   return axios.get<DataPolicy & { revision: number | string }>(
-    '/adminapi/role/data-policy',
+    '/adminapi/v1/auth/data-policy/detail',
     { params: location }
   );
 }
@@ -60,7 +60,7 @@ export function replaceDataPolicy(
   revision: number | null
 ) {
   return axios.put<DataPolicy & { revision: number | string }>(
-    '/adminapi/role/data-policy',
+    '/adminapi/v1/auth/data-policy/replace',
     { ...location, policy, expected_revision: revision }
   );
 }

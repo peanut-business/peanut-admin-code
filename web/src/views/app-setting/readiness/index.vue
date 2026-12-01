@@ -1,43 +1,54 @@
 <template>
-  <div class="container">
-    <Breadcrumb :items="['menu.appSetting', 'menu.appSetting.readiness']" />
-    <el-alert
-      class="boundary-alert"
-      :title="$t('readiness.boundary.title')"
-      :description="$t('readiness.boundary.description')"
-      type="info"
-      show-icon
-      :closable="false"
-    />
-
-    <el-card v-loading="loading" class="general-card">
-      <template #header>
-        <div class="card-header">
-          <div>
-            <div class="card-title">{{ $t('readiness.title') }}</div>
-            <div class="card-description">{{
-              $t('readiness.description')
-            }}</div>
-          </div>
-          <el-tag
-            v-if="!error"
-            :type="checklist.production_ready ? 'success' : 'danger'"
-            size="large"
-          >
-            {{
-              checklist.production_ready
-                ? $t('readiness.summary.ready')
-                : $t('readiness.summary.blocked', {
-                    count: checklist.summary.production_blockers,
-                  })
-            }}
-          </el-tag>
-        </div>
+  <PageContent class="pa-list-page">
+    <PageHeader>
+      <h1>{{ $t('readiness.title') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('readiness.description') }}
+      </p>
+      <template #actions>
+        <el-tag
+          v-if="!loading && !error"
+          :type="checklist.production_ready ? 'success' : 'danger'"
+          size="large"
+        >
+          {{
+            checklist.production_ready
+              ? $t('readiness.summary.ready')
+              : $t('readiness.summary.blocked', {
+                  count: checklist.summary.production_blockers,
+                })
+          }}
+        </el-tag>
       </template>
-
-      <el-alert v-if="error" type="error" :closable="false" :title="error" />
-      <el-table v-else :data="checklist.items" row-key="key" border>
-        <el-table-column :label="$t('readiness.columns.item')" min-width="170">
+    </PageHeader>
+    <el-card v-loading="loading" class="general-card">
+      <el-alert
+        class="boundary-alert"
+        :title="$t('readiness.boundary.title')"
+        :description="$t('readiness.boundary.description')"
+        type="info"
+        show-icon
+        :closable="false"
+      />
+      <el-alert
+        v-if="error"
+        class="pa-page-list-error"
+        type="error"
+        :closable="false"
+        :title="error"
+      >
+        <el-button link type="danger" @click="fetchChecklist">
+          {{ $t('page.retry') }}
+        </el-button>
+      </el-alert>
+      <el-table
+        v-else
+        class="pa-page-table"
+        :data="checklist.items"
+        row-key="key"
+        border
+      >
+        <el-table-column :label="$t('readiness.columns.item')" min-width="125">
           <template #default="{ row }">
             <div v-if="row.key" class="item-title">
               {{ $t(`readiness.items.${row.key}.title`) }}
@@ -47,7 +58,7 @@
             </el-text>
           </template>
         </el-table-column>
-        <el-table-column :label="$t('readiness.columns.status')" width="145">
+        <el-table-column :label="$t('readiness.columns.status')" width="100">
           <template #default="{ row }">
             <el-tag :type="statusType(row.status)">
               {{ $t(`readiness.status.${row.status}`) }}
@@ -56,7 +67,7 @@
         </el-table-column>
         <el-table-column
           :label="$t('readiness.columns.impact')"
-          min-width="260"
+          min-width="170"
         >
           <template #default="{ row }">
             {{ $t(row.impact_key) }}
@@ -64,7 +75,7 @@
         </el-table-column>
         <el-table-column
           :label="$t('readiness.columns.productionBlocking')"
-          width="130"
+          width="96"
           align="center"
         >
           <template #default="{ row }">
@@ -79,7 +90,7 @@
         </el-table-column>
         <el-table-column
           :label="$t('readiness.columns.action')"
-          min-width="280"
+          min-width="204"
         >
           <template #default="{ row }">
             <div>{{ $t(row.action_key) }}</div>
@@ -99,13 +110,15 @@
             </el-text>
           </template>
         </el-table-column>
+        <template #empty><el-empty :image-size="64" /></template>
       </el-table>
     </el-card>
-  </div>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
   import { reactive, ref } from 'vue';
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { useRouter } from 'vue-router';
   import { useI18n } from 'vue-i18n';
   import { ArrowRight } from '@element-plus/icons-vue';
@@ -165,41 +178,16 @@
 </script>
 
 <style scoped lang="less">
-  .container {
-    padding: 0 20px 20px;
-  }
-
   .boundary-alert {
     margin-bottom: 16px;
   }
 
-  .card-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-  }
-
-  .card-title,
   .item-title {
     font-weight: 600;
-  }
-
-  .card-description {
-    margin-top: 6px;
-    color: var(--color-text-3);
-    font-size: 13px;
   }
 
   .entry-button,
   .entry-owner {
     margin-top: 6px;
-  }
-
-  @media (max-width: 768px) {
-    .card-header {
-      align-items: flex-start;
-      flex-direction: column;
-    }
   }
 </style>

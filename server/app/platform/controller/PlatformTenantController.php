@@ -110,6 +110,27 @@ final class PlatformTenantController extends BasePlatformController
         return $this->dataLists(new PageResult($result['items'], $result['total'], $page, $pageSize));
     }
 
+    public function updateProfile()
+    {
+        if ($this->platformContext === null) {
+            throw \app\common\http\ApiProblem::fromEnvelope('Platform authentication is required.', null, 40100);
+        }
+
+        $params = $this->request->put();
+        $this->validate($params, PlatformTenantLifecycleValidate::class . '.profile');
+
+        return $this->data($this->tenantGovernance->updateProfile(
+            $this->platformContext,
+            (int) $params['tenant_id'],
+            (int) $params['expected_revision'],
+            $params['name'],
+            $params['display_name'],
+            $params['locale'],
+            $params['timezone'],
+            $params['change_reason'],
+        ));
+    }
+
     public function detail()
     {
         if ($this->platformContext === null) {

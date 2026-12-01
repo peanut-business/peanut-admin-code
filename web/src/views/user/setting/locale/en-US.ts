@@ -1,4 +1,6 @@
 export default {
+  'userSetting.page.description':
+    'Update your profile and manage account security settings.',
   'menu.user.setting': 'User Setting',
   'userSetting.menu.title.info': 'Personal Information',
   'userSetting.menu.title.account': 'Account Setting',

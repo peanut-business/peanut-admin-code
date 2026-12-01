@@ -8,11 +8,9 @@ use app\common\execution\CurrentExecutionContext;
 use app\common\execution\AdminExecutionContext;
 use app\common\execution\ConsumerExecutionContext;
 use app\common\execution\SystemExecutionContext;
-use DateTimeImmutable;
-use DateTimeZone;
-use PeanutAdmin\Kernel\Auth\TenantContext;
-use PeanutAdmin\Kernel\Context\AuthenticatedMemberContext;
-use PeanutAdmin\Kernel\Context\TenantSystemContext;
+use app\common\contract\authorization\ConsumerMemberAccessPolicy;
+use app\common\contract\authorization\ConsumerTenantAccessPolicy;
+use app\common\http\ApiProblem;
 use PeanutAdmin\Kernel\Module\ModuleExecutionContext;
 use PeanutAdmin\Kernel\Module\ModuleGuard;
 use PeanutAdmin\Kernel\Module\ModuleException;
@@ -34,14 +32,36 @@ final readonly class ModuleExecutionBoundary
         private CurrentExecutionContext $execution,
         ModuleRuntimeRepository $modules,
         private AdminDirectoryQuery $tenants,
+        private ConsumerTenantAccessPolicy $tenantPolicy,
+        private ConsumerMemberAccessPolicy $memberPolicy,
     ) {
         $this->guard = new ModuleGuard($modules);
     }
 
     public function assertHttp(string $moduleKey, ?string $operation = null): void
     {
-        $context = $this->moduleContext($moduleKey, $operation);
-        $this->assertEnabled($context);
+        $execution = $this->execution->get();
+        // Grouped member routes declare the generic operation; CheckToken supplies the actual action.
+        if ($execution instanceof ConsumerExecutionContext && $operation === 'http.member') {
+            $operation = $execution->operation();
+        }
+        // Public Host routes have no Module installation record.
+        $hostRoute = $moduleKey === '' && $execution instanceof ConsumerExecutionContext && $execution->publicTenant !== null;
+        $context = $this->moduleContext($hostRoute ? 'core' : $moduleKey, $operation);
+        if (!$hostRoute) {
+            $this->guard->assertDeployment($moduleKey);
+        }
+        $this->assertActiveTenant($context->tenantId);
+        if ($execution instanceof ConsumerExecutionContext) {
+            $action = $operation ?? $execution->operation();
+            if (!$this->tenantPolicy->allows($context->tenantId, $moduleKey, $action)) {
+                throw ApiProblem::fromEnvelope('租户未开放此操作', null, 40300);
+            }
+            if ($execution->member !== null && $action !== $execution->operation()
+                && !$this->memberPolicy->allows($execution->member, $action)) {
+                throw ApiProblem::fromEnvelope('暂无操作权限', null, 40300);
+            }
+        }
     }
 
     public function assertExternalCallback(string $moduleKey): void
@@ -92,7 +112,6 @@ final readonly class ModuleExecutionBoundary
                     $execution->member,
                     $operation,
                 ),
-            // 公开入口已由 Host 绑定建立受限系统身份，仍经过相同的模块部署和租户许可校验。
             $execution instanceof ConsumerExecutionContext
                 && $execution->publicTenant !== null => ModuleExecutionContext::system(
                     $moduleKey,
@@ -106,23 +125,18 @@ final readonly class ModuleExecutionBoundary
         };
     }
 
-    private function assertEnabled(ModuleExecutionContext $context): void
+    private function assertActiveTenant(int $tenantId): void
     {
-        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
-        $this->guard->assertDeployment($context->moduleKey);
-        $execution = $this->execution->get();
-        $admin = $execution instanceof AdminExecutionContext ? $execution->tenant : null;
-        $this->guard->assertTenant($context->tenantId, $context->moduleKey, $now, $admin);
+        if ($this->tenants->tenantStatus($tenantId) !== 'active') {
+            throw new ModuleException('CONTEXT_TENANT_REQUIRED', 'Tenant is not active.');
+        }
     }
 
     private function assertBackgroundTenant(ModuleExecutionContext $context): void
     {
-        if (in_array($context->moduleKey, ['core', 'platform'], true)) {
-            if ($this->tenants->tenantStatus($context->tenantId) !== 'active') {
-                throw new ModuleException('CONTEXT_TENANT_REQUIRED', 'Tenant is not active.');
-            }
-            return;
+        if (!in_array($context->moduleKey, ['core', 'platform'], true)) {
+            $this->guard->assertDeployment($context->moduleKey);
         }
-        $this->assertEnabled($context);
+        $this->assertActiveTenant($context->tenantId);
     }
 }

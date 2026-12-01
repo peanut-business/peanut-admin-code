@@ -40,6 +40,9 @@ final class DepartmentHostStatusBoundaryTest extends TestCase
 
     protected function setUp(): void
     {
+        if (!interface_exists(\PeanutAdmin\Modules\Identity\Contract\TenantMemberDirectory::class)) {
+            self::markTestSkipped('Requires official module Identity.');
+        }
         $root = (getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3));
         require_once $root . '/server/vendor/topthink/framework/src/helper.php';
         new App($root . '/.local/tmp/department-host-status');
@@ -97,7 +100,7 @@ final class DepartmentHostStatusBoundaryTest extends TestCase
             in_array($uri, [...$registered], true) && in_array($uri, [...$granted], true));
         $this->owner = new DepartmentAdminService(new AuditService());
         $this->host = new DeptApplicationService($this->owner, $current, new AdminAuthorizationService(
-            $bridge, $policy, new AdminDirectoryQuery($current), $identity,
+            $bridge, $policy, new AdminDirectoryQuery($current),
             new \app\common\services\authorization\EndpointPermissionGrant(new \think\Request()),
             $current,
         ));

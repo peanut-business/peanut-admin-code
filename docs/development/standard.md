@@ -1,8 +1,12 @@
 # Peanut 开发规范 v1.0
 
+**最高研发基准条款：Core 提供底层依赖、Scaffold 提供通用底座、Module 应用开发并发行共用能力、业务应用基于脚手架安装模块后实现业务。**
+
+本条优先于本规范所有业务归属、源码位置、模块打包和交付流程。共用模块与业务应用的行业专属模块均可实现明确的业务操作，但作者不同：共用能力归 Module 应用独立维护发行，行业专属规则归对应 Scaffold 派生 APP；Scaffold 仅拥有通用宿主，Core 仅拥有技术底层。需要修改的仅是实际变化的责任层，不自动触发全链升级。
+
 状态：已批准。适用 ThinkPHP 8 / PHP 8.3、Vue 3 / TypeScript、uni-app（Vue 3）。
 
-本版执行一次性全量迁移：所有现行自有源码、生成器、有效测试和开发说明共同遵守，不仅约束新增文件。旧 Model / Repository 公开导出立即收回，不建立兼容别名或永久白名单。公开开发规范的唯一正文随 Code 交付，Project 仅保留内部治理、批准记录、执行状态及引用。规范生效不等于实现和验收完成。
+本规范适用于现行自有源码、生成器、测试和开发说明。模块的现行公开面由 `contracts.exports` 定义，跨模块调用见第 5 节。公开开发规范随 Code 交付，内部治理与批准记录由 Project 维护。
 
 ## 1. 范围与事实源
 
@@ -28,7 +32,7 @@ Agent 通用执行约定与项目规则分开维护：`AGENTS.md` 只承载可�
 
 复用优先级：现有公开能力 → 模块内复用 → 有真实共享需要时提取公共能力 → 确实缺少时新增。非业务功能优先引用 Core 或脚手架的标准实现，通过既有配置、原生绑定和扩展点表达差异，不复制一份默认实现长期维护；真实业务定制仍由应用或所属模块持有，不能为复用而覆盖。具体入口见[Core与应用覆盖](../architecture/core-capabilities-and-application-overrides.md)。简单纯函数不套接口 / 工厂；接口只用于真实替换、跨模块协议或必要测试边界。不机械为每类加 Repository，不以未来可能用到为由生成空包和空层。
 
-新增业务能力默认在所属 Module 中完成表/迁移、用例、公开 API/权限、菜单及客户端贡献；多个应用需要相同完整业务时通过该 Module 分发、独立升级，不向技术 Core 搬整套业务，也不向脚手架 `app/common` 或启动装配类直接写业务逻辑。脚手架默认只承担启动、配置、原生绑定、模块装配、安装及三方升级。发现业务开发必须修改脚手架时，先确认是确有缺失的宿主扩展点，还是模块未正确使用既有绑定；公共技术缺口优先修到 PHP/Web Core，已有能力先修消费者调用。Core 提交、发行和应用安装依赖版本锁各自独立；升级 Core 不等于既有应用自动采用。
+新增**共用业务能力**由独立 Module 作者应用维护其表/迁移、用例、公开 API/权限、菜单、组件和正式发行包；**应用自己的行业业务**由该业务 APP 的自有业务模块实现，不擅自变成共用官方 Module。多个应用确需相同完整能力时，在明确稳定公开合同后由 Module 作者独立发行，消费者按需采用；不得向技术 Core 或脚手架 `app/common`、启动装配类直接塞入业务逻辑。脚手架默认只承担启动、配置、原生绑定、模块装配、安装及三方升级。发现业务开发必须修改脚手架时，先确认是确有缺失的宿主扩展点，还是模块未正确使用既有绑定；公共技术缺口优先修到 PHP/Web Core，已有能力先修消费者调用。Core 提交、发行和应用安装依赖版本锁各自独立；升级 Core 不等于既有应用自动采用。
 
 ## 3. 文件、命名和格式
 
@@ -55,6 +59,8 @@ PHP 格式固定 PER-CS 2.0、PSR-4；UTF-8、LF、末尾换行，PHP 四空格�
 Code四端共用根 `.prettierrc.cjs`，Web入口仅引用；Prettier版本和PHP格式工具在 `tools/quality` 原生锁中固定，跨仓检查使用明确根目录与仓内配置。编辑器读取 `.editorconfig`，前端格式检查/受控写入统一走 `scripts/format-source.mjs`，PHP走既定PER-CS入口；准备和具体命令见[质量工具](../../tools/quality/README.md)。配置存在、保存自动格式化、实际全范围检查通过是三个不同状态，须分别核实。纯格式归一化与业务修改分开提交，历史/生成字节不重排；后续按变更范围检查，不能仅靠口头要求减少冲突。
 
 控制器 XxxController，验证器 XxxValidate，业务动作 XxxService，模型实体名，公开纯查询 XxxQueries，命令合同 XxxCommands。拒绝用新的 CommonService、Helper、Manager 掩盖职责；已有确有语义的名称不机械替换。不按行数强拆文件。
+
+宿主 `server/config/` 和 `scripts/` 仅保留框架启动、宿主、已登记模块、生成或交付入口实际消费的文件。保留的模块配置须标明消费者。移除孤立配置、模板和废弃脚本时同步更新直接入口、共享清单与模板清单。
 
 ## 4. ThinkPHP 实现合同
 
@@ -84,6 +90,8 @@ contracts.exports 是模块公开面，不是所有可 autoload 类的目录。�
 
 列表、详情、关联、计数与导出共用获准范围。筛选、操作符、排序和字段投影显式声明；分页用既有有界公共合同，排序需要稳定键。导出可有独立获准字段集，但不能扩权限；超出同步范围走既有任务，不静默截断。
 
+采用宿主 `CrudTrait` 的入口沿既有路由、权限与响应合同。请求字段校验失败返回 HTTP 422。先执行授权查询，再按需用 `assembleListItems()` 对当前页批量装配关联字段，保留分页元数据，并让关联查询使用同一授权上下文。详情用 `assembleDetail()` 装配已授权的记录。
+
 平台级保留期维护与普通租户业务分开：ImportExport仅处理已结束且到期的任务，标记expired并清文件引用，不删物理文件；Integration保留payload/evidence截止语义，使用固定有上限批次，每批独立事务，可中断后安全继续。两者复用既有可信系统维护上下文和审计，不授予普通租户/普通HTTP调用权，不自动启用HTTP或定时入口。清理审计只写必要元数据及处理数量，不含业务正文；当前不要求另建归档备份系统。
 
 现行维护入口为部署管理员显式执行的顶层CLI：`php think import-export:expire --limit=100`，以及 `php think integration:purge-expired --payload-cutoff=2031-01-01T00:00:00.000Z --evidence-cutoff=2030-01-01T00:00:00.000Z --limit=100`（日期必须由维护策略确定，示例不可直接用于业务环境）。每次只执行一批，默认100、上限1000；Integration对载荷、子尝试、父投递分别限额，子记录未删完时保留父记录，相同截止时间再次调用继续，三个计数全零表示当前无可处理项。复用ContextualCommand建立的实例系统身份，拒绝已存在的租户/平台HTTP上下文、无关命令和非CLI环境；不注册租户调度入口。成功审计与该批数据变更同事务，失败回滚并记录安全原因/零处理数；Integration拒绝外层事务，不能以大事务包住多批。
@@ -96,6 +104,8 @@ contracts.exports 是模块公开面，不是所有可 autoload 类的目录。�
 
 ## 7. Vue 与 TypeScript
 
+Web、Platform、PC、UniApp 统一使用 pnpm 和 `pnpm-lock.yaml`，各端以 `pnpm install --frozen-lockfile` 安装并通过 `pnpm run type:check` 执行类型检查。四端采用一致的 TypeScript 和 vue-tsc 主版本基线，准确版本由各端原生锁固定。模板生成、CI、容器构建及 SBOM 使用同一包管理器合同。
+
 页面组合路由、状态和展示，不重复拼 URL、令牌、刷新或重试。展示组件显式 props / emits / slots，不偷读租户或硬编码业务 API。有状态复用使用 composable，纯转换用函数，UI 复用用组件；不新增 mixin。Pinia 只保存真实跨页共享状态，不容纳所有临时表单。
 
 现行 Vue 统一 Composition API 和 TypeScript，普通 SFC 用 script setup lang=ts；真实 JSX 渲染组件可用类型化 setup/render，不以形式转换破坏渲染。computed 只派生值，watch 才做明确副作用；不改 props，使用稳定 key，富文本走清洗边界。API 类型优先使用生成 SDK；unknown 先校验后收窄，禁止 as any、双重断言、ts-ignore / ts-nocheck、降低 strict 或排除现行业务目录隐藏错误。对象合同用 interface，组合 / 联合类型用 type，不造空接口。
@@ -105,6 +115,8 @@ contracts.exports 是模块公开面，不是所有可 autoload 类的目录。�
 PC 普通业务 CSR，已登记公开展示页才 SSR；公开 HTML / payload 无个人凭据。SSR 按请求隔离，不用模块级单例存个人状态。SPA 使用完整静态产物和同一 PHP API，不运行 PC Node，不能拆 hybrid/public 冒充 SPA。现行根路径、admin / platform 等边界保留，主版本不因规范迁移升级。
 
 沿现有 UI 和主题，不替换 Element Plus。优先 token / 变量，样式 scoped、CSS Modules 或模块前缀，不污染全局。业务文件 / 组织选择器留业务模块，纯控件可入公共 UI。交互提供清楚标签、禁用、焦点和错误状态，按平台验证可访问性。
+
+普通 CRUD 页面用 `useCrudTable` 管理查询、分页与删除，用 `useCrudModal` 管理新建、编辑与查看。选择器数据在有权限且弹窗当前模式需要时加载。关闭弹窗、切换标签页或失去权限时取消相关请求，过期结果不得回写；后端照常执行授权。
 
 ### 管理内容区与页面布局
 
@@ -173,7 +185,7 @@ function readInstallationState(value: unknown): InstallationState {
 
 代码恢复与数据恢复分开；重复或未知结果先核现场，不伪造不可逆DDL的down，不盲切不兼容旧代码。激活前按同计划恢复数据库、公共/私有文件及受管代码，activation_started后不得自动回灌旧备份。SSR运行依赖由目标环境按锁安装和构建，不能删除.output中的依赖后声称SSR仍完整可运行。当前实现入口及配置区别见[源码导读](current-code-lifecycle.md#9-应用生成安装与升级)。
 
-维护者负责固定产品、包、模块、API/事件及迁移身份，按各自发行合同交付；Code 顺序为开发收敛 → 本地必要运行确认/按需测试 → 固定 dev 来源 S → 一次按需 CI 生产双版与 CLI 消费 → 受保护 PR 合入同树 main → 注释 tag 登记 S → main 手动发布复用原件 → 独立应用采用/首装。本地确认后才安排正式生产；已有有效同源 CI 原件直接复用，不为发行重复完整测试，不在发布阶段继续开发、重包或重跑测试。缺失或失效部分按实际输入处理，未运行项如实记录。脚手架、PHP Core、Web Core各自独立发行和升版，分别按自身变化决定SemVer；脚手架更新不要求Core跟随发版。Web Core六包及其内部依赖仍使用同一个Web Core发行版本。生成 APP 自有版本、模块/API/事件/schema 身份仍按各自合同维护，不重写历史发行。日常联合开发直接使用显式选择的本地Core源码与所需watch，详见[日常入口](current-code-lifecycle.md#9-应用生成安装与升级)；本地包与阶段候选用于开发，不上传为正式发行输入，不因dirty快照已打包或本地检查通过就取得正式资格。Composer与npm按各自版本语义验证，不手改锁摘要、不覆写既有版本/tag。公开使用说明不授予发包、生产或客户数据操作权限，也不把完整产品资格附加成每次纯规范整理的任务。
+维护者负责固定产品、包、模块、API/事件及迁移身份，按各自发行合同交付；Code 顺序为开发收敛 → 本地必要运行确认/按需测试 → 固定 dev 来源 S → 一次按需 CI 生产双版与 CLI 消费 → 受保护 PR 合入同树 main → 注释 tag 登记 S → main 手动发布复用原件 → 独立应用采用/首装。本地确认后才安排正式生产；已有有效同源 CI 原件直接复用，不为发行重复完整测试，不在发布阶段继续开发、重包或重跑测试。缺失或失效部分按实际输入处理，未运行项如实记录。脚手架、PHP Core、Web Core各自独立发行和升版，分别按自身变化决定SemVer；脚手架更新不要求Core跟随发版。Web Core六包及其内部依赖仍使用同一个Web Core发行版本。生成 APP 自有版本、模块/API/事件/schema 身份仍按各自合同维护，不重写历史发行。跨层开发按 Core 本地开发包 → 脚手架本地模板 → 官方模块开发应用 → 模块本地包顺序交付。每批相关修改收敛后使用独立版本，消费者通过原生依赖和升级入口采用固定包；Core 未变时复用原包和有效验证，各层只运行自身责任范围及受影响消费者的必要验证。显式源码联调与 watch 用于同批开发定位，跨层采用和验收仍以固定包为输入，详见[日常入口](current-code-lifecycle.md#9-应用生成安装与升级)；本地包与阶段候选用于开发，不上传为正式发行输入，不因dirty快照已打包或本地检查通过就取得正式资格。Composer与npm按各自版本语义验证，不手改锁摘要、不覆写既有版本/tag。公开使用说明不授予发包、生产或客户数据操作权限，也不把完整产品资格附加成每次纯规范整理的任务。
 
 PHP Core与Web Core由其维护者按固定main来源、注释tag、已获准渠道和实际发布结果正式交付；下游APP正式交付只消费适用的已发布依赖，不需要执行上游发包任务。Code维护[Core独立发行流程](https://github.com/peanut-business/peanut-admin-code/blob/main/docs/development/core-release.md)及[发行生产者合同](https://github.com/peanut-business/peanut-admin-code/blob/main/docs/maintenance/release-producers.md)：Core tag 消费 `CORE_QUALIFICATION_RUN_ID` 指定的成功 production 或 qualification 原件，完整测试范围单独记录；Code 正常稳定版和 RC 发行由 dev 精确来源 S 的一次 workflow_dispatch 生产 ST/MT 双版模板，按需通过同源完整 CI，并经受保护 PR 合入同树 main、注释 tag 登记 S 后，由 main 手动 publish=true 消费原 CI transport 和 artifact；publish 核 producing job 当前 attempt 已完成成功，不将仍运行的整个 run 冒充成功完整 CI。`run_tests=false` 默认不跑完整应用测试，`true` 复用既有 `ci.yml` 并要求成功，失败、取消或缺失结果均阻断该次生产或发布。该参数只控制 CI，不改变本地开发期按需测试政策。普通分支不自动 CI；正式包由 dev 固定来源的 CI 生产一次，既有发布器在实时 main checkout 消费同次原件与实际测试结果，稳定版标 latest、RC 标 prerelease 且不标 latest，独立手动恢复保留原成功生产 run 检查，不在发布阶段重建或补测，不接入本地包或草稿上传路径，不造 runner 或未知测试 PASS。联合开发可引用本地 Core；正式采用顺序为有变化的 Core 发行 → 脚手架采用正式 Core、开发及发行 → 模块应用升级脚手架、开发并独立发行受影响模块 → 其他应用升级脚手架及实际使用模块；未变化对象不重发，模块作者不以消费升级覆盖自己的作者源码。源级操作细节不作为APP开发前置。缺少公开固定依赖时只停止相应正式交付；开发冻结候选继续按源码仓维护入口使用，不以内部压缩包冒充渠道已发布。
 

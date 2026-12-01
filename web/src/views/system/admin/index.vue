@@ -1,12 +1,14 @@
 <template>
-  <PageContent class="pa-page-stack">
+  <PageContent class="pa-list-page">
     <PageHeader>
       <h1>{{ $t('menu.system.admin') }}</h1>
-      <p class="pa-page-header__description">{{ $t('systemAdmin.page.description') }}</p>
+      <p class="pa-page-header__description">{{
+        $t('systemAdmin.page.description')
+      }}</p>
       <template #actions>
         <el-button
           v-permission="['core.member.create']"
-          :disabled="!canAssignRoles || !canReadRoles"
+          :disabled="!directAuthorization && (!canAssignRoles || !canReadRoles)"
           type="primary"
           @click="handleAdd"
         >
@@ -17,65 +19,100 @@
     </PageHeader>
 
     <el-card class="general-card">
-      <PageToolbar :label="$t('systemAdmin.region.filters')">
-        <el-form class="pa-page-filters" :model="queryParams" label-position="left" label-width="80px" @submit.prevent="search">
-        <el-form-item prop="account" :label="$t('systemAdmin.search.account')">
-          <el-input
-            v-model="queryParams.account"
-            clearable
-            :placeholder="$t('systemAdmin.search.account.placeholder')"
-            @keyup.enter="search"
-          />
-        </el-form-item>
-        <el-form-item prop="name" :label="$t('systemAdmin.search.name')">
-          <el-input
-            v-model="queryParams.name"
-            clearable
-            :placeholder="$t('systemAdmin.search.name.placeholder')"
-            @keyup.enter="search"
-          />
-        </el-form-item>
-        <el-form-item prop="role_id" :label="$t('systemAdmin.search.role')">
-          <el-select
-            v-model="queryParams.role_id"
-            :disabled="!canReadRoles"
-            clearable
-            :placeholder="$t('systemAdmin.search.role.all')"
-            ><el-option
-              v-for="option in roleOptions"
-              :key="option.value"
-              :label="option.label"
-              :value="option.value"
-          /></el-select>
-        </el-form-item>
-        <el-form-item class="pa-page-filters__actions" label-width="0">
-          <el-space>
-            <el-button type="primary" @click="search">
-              <template #icon><Search /></template>
-              {{ $t('systemAdmin.operation.search') }}
-            </el-button>
-            <el-button @click="resetQuery">
-              <template #icon><Refresh /></template>
-              {{ $t('systemAdmin.operation.reset') }}
-            </el-button>
-          </el-space>
-        </el-form-item>
+      <PageToolbar
+        class="pa-page-query"
+        :label="$t('systemAdmin.region.filters')"
+      >
+        <el-form
+          class="pa-page-filters"
+          :model="queryParams"
+          label-position="left"
+          label-width="80px"
+          @submit.prevent="search"
+        >
+          <el-form-item
+            prop="account"
+            :label="$t('systemAdmin.search.account')"
+          >
+            <el-input
+              v-model="queryParams.account"
+              clearable
+              :placeholder="$t('systemAdmin.search.account.placeholder')"
+              @keyup.enter="search"
+            />
+          </el-form-item>
+          <el-form-item prop="name" :label="$t('systemAdmin.search.name')">
+            <el-input
+              v-model="queryParams.name"
+              clearable
+              :placeholder="$t('systemAdmin.search.name.placeholder')"
+              @keyup.enter="search"
+            />
+          </el-form-item>
+          <el-form-item prop="role_id" :label="$t('systemAdmin.search.role')">
+            <el-select
+              v-model="queryParams.role_id"
+              :disabled="!canReadRoles"
+              clearable
+              :placeholder="$t('systemAdmin.search.role.all')"
+              @visible-change="
+              (visible: boolean) => {
+                if (visible) ensureRoleOptions();
+              }
+            "
+              ><el-option
+                v-for="option in roleOptions"
+                :key="option.value"
+                :label="option.label"
+                :value="option.value"
+            /></el-select>
+          </el-form-item>
+          <el-form-item class="pa-page-filters__actions" label-width="0">
+            <el-space>
+              <el-button type="primary" @click="search">
+                <template #icon><Search /></template>
+                {{ $t('systemAdmin.operation.search') }}
+              </el-button>
+              <el-button @click="resetQuery">
+                <template #icon><Refresh /></template>
+                {{ $t('systemAdmin.operation.reset') }}
+              </el-button>
+            </el-space>
+          </el-form-item>
         </el-form>
       </PageToolbar>
-    </el-card>
-
-    <el-card class="general-card">
-      <div class="pa-page-results-toolbar pa-page-results-toolbar--standalone">
-        <div class="pa-page-results-title">
-          <h2>{{ $t('systemAdmin.region.results') }}</h2>
-          <span aria-live="polite">{{ $t('systemAdmin.pagination.total', { total: pagination.total }) }}</span>
-        </div>
-        <el-button @click="openExport">
-          <template #icon><Download /></template>
-          {{ $t('systemAdmin.operation.export') }}
+      <TableResultsToolbar>
+        <template #actions>
+          <TableActionsMenu
+            :label="$t('page.tableActions')"
+            @command="openExport"
+          >
+            <el-dropdown-item command="export" :icon="Download">
+              {{ $t('systemAdmin.operation.export') }}
+            </el-dropdown-item>
+          </TableActionsMenu>
+        </template>
+      </TableResultsToolbar>
+      <el-alert
+        v-if="loadFailed && !loading"
+        class="pa-page-list-error"
+        :title="$t('page.listError')"
+        type="error"
+        :closable="false"
+        show-icon
+      >
+        <el-button link type="danger" @click="retryList">
+          {{ $t('page.retry') }}
         </el-button>
-      </div>
-        <el-table class="pa-page-table" row-key="id" v-loading="loading" :data="renderData" max-height="max(320px, calc(100dvh - 440px))">
+      </el-alert>
+      <el-table
+        v-if="!loadFailed"
+        v-loading="loading"
+        class="pa-page-table"
+        row-key="id"
+        :data="renderData"
+        max-height="max(320px, calc(100dvh - 440px))"
+      >
         <el-table-column
           prop="id"
           :label="$t('systemAdmin.columns.id')"
@@ -85,13 +122,14 @@
         <el-table-column
           prop="account"
           :label="$t('systemAdmin.columns.account')"
+          class-name="pa-table-key"
           width="240"
           :fixed="desktopTable ? 'left' : false"
           show-overflow-tooltip
         />
-        <el-table-column :label="$t('systemAdmin.columns.avatar')" width="80"
+        <el-table-column :label="$t('systemAdmin.columns.avatar')" width="68"
           ><template #default="{ row }"
-            ><el-avatar :size="42" :src="row.avatar">{{
+            ><el-avatar :size="32" :src="row.avatar">{{
               row.name?.slice(0, 1)
             }}</el-avatar></template
           ></el-table-column
@@ -99,7 +137,8 @@
         <el-table-column
           prop="name"
           :label="$t('systemAdmin.columns.name')"
-          width="130"
+          min-width="146"
+          show-overflow-tooltip
         />
         <el-table-column
           prop="role_name"
@@ -130,23 +169,22 @@
             row.login_ip || '-'
           }}</template></el-table-column
         >
-        <el-table-column :label="$t('systemAdmin.columns.status')" width="130"
-          ><template #default="{ row }"
-            ><el-switch
-              v-permission="['core.member.update']"
-              :model-value="row.disable === 0"
-              :disabled="isProtected(row) || !canChangeStatus(row.disable)"
-              @change="(value: string | number | boolean) => handleStatus(row, value as boolean)"
-            /><span>{{ row.disable_desc }}</span
-            ><el-tag
-              v-if="row.root === 1"
-              type="warning"
-              size="small"
-              style="margin-left: 6px"
-              >{{ $t('systemAdmin.root.yes') }}</el-tag
-            ></template
-          ></el-table-column
-        >
+        <el-table-column :label="$t('systemAdmin.columns.status')" width="180">
+          <template #default="{ row }">
+            <el-space size="small">
+              <el-switch
+                v-if="canToggleRecord()"
+                :model-value="row.disable === 0"
+                :disabled="isProtected(row) || !canChangeStatus(row.disable)"
+                @change="(value: string | number | boolean) => handleStatus(row, value as boolean)"
+              />
+              <span>{{ row.disable_desc }}</span>
+              <el-tag v-if="row.root === 1" type="warning" size="small">
+                {{ $t('systemAdmin.root.yes') }}
+              </el-tag>
+            </el-space>
+          </template>
+        </el-table-column>
         <el-table-column
           :label="$t('systemAdmin.columns.multipoint')"
           width="120"
@@ -165,7 +203,7 @@
           ><template #default="{ row }"
             ><el-space
               ><el-button
-                v-permission="['core.member.update']"
+                v-if="canEditRecord()"
                 link
                 size="small"
                 @click="handleEdit(row)"
@@ -187,18 +225,27 @@
             ></template
           ></el-table-column
         >
-        </el-table>
-      <nav class="pa-page-pagination" :aria-label="$t('systemAdmin.region.pagination')">
-      <el-pagination
-        v-model:current-page="pagination.current"
-        v-model:page-size="pagination.pageSize"
-        :total="pagination.total"
-        :page-sizes="[10, 15, 30, 50]"
-        :layout="desktopTable ? 'total, sizes, prev, pager, next' : 'total, prev, pager, next'"
-        :pager-count="5"
-        @current-change="onPageChange"
-        @size-change="onPageSizeChange"
-      />
+        <template #empty><el-empty :image-size="64" /></template>
+      </el-table>
+      <nav
+        v-if="!loadFailed"
+        class="pa-page-pagination"
+        :aria-label="$t('systemAdmin.region.pagination')"
+      >
+        <el-pagination
+          v-model:current-page="pagination.current"
+          v-model:page-size="pagination.pageSize"
+          :total="pagination.total"
+          :page-sizes="[10, 15, 30, 50]"
+          :layout="
+            desktopTable
+              ? 'total, sizes, prev, pager, next'
+              : 'total, prev, pager, next'
+          "
+          :pager-count="5"
+          @current-change="onPageChange"
+          @size-change="onPageSizeChange"
+        />
       </nav>
     </el-card>
 
@@ -218,136 +265,151 @@
         <fieldset class="pa-page-form-section">
           <legend>{{ $t('systemAdmin.section.identity') }}</legend>
           <div class="pa-page-form-grid">
-        <el-form-item prop="account" :label="$t('systemAdmin.field.account')">
-          <el-input
-            v-model="form.account"
-            :disabled="isEdit || form.root === 1"
-            maxlength="255"
-            :placeholder="$t('systemAdmin.field.account.placeholder')"
-          />
-        </el-form-item>
+            <el-form-item
+              prop="account"
+              :label="$t('systemAdmin.field.account')"
+            >
+              <el-input
+                v-model="form.account"
+                :disabled="isEdit || form.root === 1"
+                maxlength="255"
+                :placeholder="$t('systemAdmin.field.account.placeholder')"
+              />
+            </el-form-item>
 
-        <el-form-item prop="name" :label="$t('systemAdmin.field.name')">
-          <el-input
-            v-model="form.name"
-            maxlength="120"
-            :placeholder="$t('systemAdmin.field.name.placeholder')"
-          />
-        </el-form-item>
-
+            <el-form-item prop="name" :label="$t('systemAdmin.field.name')">
+              <el-input
+                v-model="form.name"
+                maxlength="120"
+                :placeholder="$t('systemAdmin.field.name.placeholder')"
+              />
+            </el-form-item>
           </div>
-          <p class="pa-page-form-help">{{ $t('systemAdmin.field.avatar.ownerTip') }}</p>
+          <p class="pa-page-form-help">{{
+            $t('systemAdmin.field.avatar.ownerTip')
+          }}</p>
         </fieldset>
         <fieldset class="pa-page-form-section">
           <legend>{{ $t('systemAdmin.section.organization') }}</legend>
           <div class="pa-page-form-grid">
-        <el-form-item prop="dept_id" :label="$t('systemAdmin.field.dept')">
-          <DepartmentPicker
-            v-model="form.dept_id"
-            :key="departmentPickerRevision"
-            :root-label="$t('systemAdmin.field.dept.unassigned')"
-          />
-        </el-form-item>
+            <el-form-item prop="dept_id" :label="$t('systemAdmin.field.dept')">
+              <DepartmentPicker
+                :key="departmentPickerRevision"
+                v-model="form.dept_id"
+                :root-label="$t('systemAdmin.field.dept.unassigned')"
+              />
+            </el-form-item>
 
-        <el-form-item prop="jobs_id" :label="$t('systemAdmin.field.jobs')">
-          <el-select
-            v-model="form.jobs_id"
-            :disabled="!canReadJobs"
-            multiple
-            clearable
-            :placeholder="$t('systemAdmin.field.jobs.placeholder')"
-            ><el-option
-              v-for="option in jobsOptions"
-              :key="option.value"
-              :label="option.label"
-              :value="option.value"
-          /></el-select>
-        </el-form-item>
+            <el-form-item prop="jobs_id" :label="$t('systemAdmin.field.jobs')">
+              <el-select
+                v-model="form.jobs_id"
+                :disabled="!canReadJobs"
+                multiple
+                clearable
+                :placeholder="$t('systemAdmin.field.jobs.placeholder')"
+                ><el-option
+                  v-for="option in jobsOptions"
+                  :key="option.value"
+                  :label="option.label"
+                  :value="option.value"
+              /></el-select>
+            </el-form-item>
 
-        <el-form-item
-          class="pa-page-form-wide"
-          prop="role_id"
-          :label="$t('systemAdmin.field.roles')"
-        >
-          <el-select
-            :model-value="form.role_id"
-            @update:model-value="updateRoleSelection"
-            :disabled="!canReadRoles || !canAssignRoles || (editingOwnerRoles && ownerRoleId === null)"
-            multiple
-            :clearable="!editingOwnerRoles"
-            :placeholder="$t('systemAdmin.field.roles.placeholder')"
-            ><el-option
-              v-for="option in roleOptions"
-              :key="option.value"
-              :label="option.label"
-              :value="option.value"
-              :disabled="option.key === 'core.tenant-owner'"
-          /></el-select>
-          <p v-if="editingOwnerRoles" class="pa-page-form-help">
-            {{ $t('systemAdmin.field.roles.ownerFixed') }}
-          </p>
-        </el-form-item>
-
+            <el-form-item
+              class="pa-page-form-wide"
+              prop="role_id"
+              :label="$t('systemAdmin.field.roles')"
+            >
+              <el-select
+                :model-value="form.role_id"
+                :disabled="
+                  !canReadRoles ||
+                  !canAssignRoles ||
+                  (editingOwnerRoles && ownerRoleId === null)
+                "
+                multiple
+                :clearable="isEdit || directAuthorization"
+                :placeholder="$t(!isEdit && directAuthorization
+                  ? 'systemAdmin.field.roles.defaultMember' : 'systemAdmin.field.roles.placeholder')"
+                @update:model-value="updateRoleSelection"
+                ><el-option
+                  v-for="option in roleOptions"
+                  :key="option.value"
+                  :label="option.label"
+                  :value="option.value"
+                  :disabled="
+                    option.key === 'core.tenant-owner' && !editingOwnerRoles
+                  "
+              /></el-select>
+              <p v-if="editingOwnerRoles" class="pa-page-form-help">
+                {{ $t('systemAdmin.field.roles.ownerDemotionHint') }}
+              </p>
+            </el-form-item>
           </div>
         </fieldset>
         <fieldset class="pa-page-form-section">
           <legend>{{ $t('systemAdmin.section.security') }}</legend>
           <div class="pa-page-form-grid">
-        <el-form-item prop="password" :label="$t('systemAdmin.field.password')">
-          <el-input
-            type="password"
-            show-password
-            v-model="form.password"
-            clearable
-            :placeholder="
-              isEdit
-                ? $t('systemAdmin.field.password.editPlaceholder')
-                : passwordHint
-            "
-          />
-        </el-form-item>
+            <el-form-item
+              prop="password"
+              :label="$t('systemAdmin.field.password')"
+            >
+              <el-input
+                v-model="form.password"
+                type="password"
+                show-password
+                clearable
+                :placeholder="
+                  isEdit
+                    ? $t('systemAdmin.field.password.editPlaceholder')
+                    : passwordHint
+                "
+              />
+            </el-form-item>
 
-        <el-form-item
-          prop="password_confirm"
-          :label="$t('systemAdmin.field.passwordConfirm')"
-        >
-          <el-input
-            type="password"
-            show-password
-            v-model="form.password_confirm"
-            clearable
-            :placeholder="$t('systemAdmin.field.passwordConfirm.placeholder')"
-          />
-        </el-form-item>
+            <el-form-item
+              prop="password_confirm"
+              :label="$t('systemAdmin.field.passwordConfirm')"
+            >
+              <el-input
+                v-model="form.password_confirm"
+                type="password"
+                show-password
+                clearable
+                :placeholder="
+                  $t('systemAdmin.field.passwordConfirm.placeholder')
+                "
+              />
+            </el-form-item>
 
-        <el-form-item
-          v-if="form.root !== 1"
-          prop="disable"
-          :label="$t('systemAdmin.field.status')"
-        >
-          <el-switch
-            v-model="form.disable"
-            :disabled="!canEditStatus"
-            :active-value="0"
-            :inactive-value="1"
-          />
-        </el-form-item>
+            <el-form-item
+              v-if="form.root !== 1"
+              prop="disable"
+              :label="$t('systemAdmin.field.status')"
+            >
+              <el-switch
+                v-model="form.disable"
+                :disabled="!canEditStatus"
+                :active-value="0"
+                :inactive-value="1"
+              />
+            </el-form-item>
 
-        <el-form-item
-          prop="multipoint_login"
-          :label="$t('systemAdmin.field.multipoint')"
-        >
-          <div>
-            <el-switch
-              v-model="form.multipoint_login"
-              :active-value="1"
-              :inactive-value="0"
-            />
-            <div class="form-tip">
-              {{ $t('systemAdmin.field.multipoint.tip') }}
-            </div>
-          </div>
-        </el-form-item>
+            <el-form-item
+              prop="multipoint_login"
+              :label="$t('systemAdmin.field.multipoint')"
+            >
+              <div>
+                <el-switch
+                  v-model="form.multipoint_login"
+                  :active-value="1"
+                  :inactive-value="0"
+                />
+                <div class="form-tip">
+                  {{ $t('systemAdmin.field.multipoint.tip') }}
+                </div>
+              </div>
+            </el-form-item>
           </div>
         </fieldset>
       </el-form>
@@ -445,9 +507,11 @@
   import { ElMessage } from 'element-plus';
   import type { FormInstance } from 'element-plus';
   import { PageContent, PageHeader, PageToolbar } from '@peanut-admin/ui-vue';
+  import TableActionsMenu from '@/components/crud/TableActionsMenu.vue';
+  import TableResultsToolbar from '@/components/crud/TableResultsToolbar.vue';
   import { Download, Plus, Refresh, Search } from '@element-plus/icons-vue';
   import useLoading from '@/hooks/loading';
-  import { hasPermission } from '@/hooks/permission';
+  import { hasMenuAction, hasPermission } from '@/hooks/permission';
   import { useAppStore, useUserStore } from '@/store';
   import {
     getPasswordPolicy,
@@ -479,6 +543,11 @@
   const appStore = useAppStore();
   const desktopTable = computed(() => appStore.device === 'desktop');
   const route = useRoute();
+  const canEditRecord = () =>
+    hasMenuAction('core.member.update', route.path, 'core.member.update');
+  const canToggleRecord = () =>
+    hasMenuAction('core.member.status', route.path, 'core.member.update');
+  const directAuthorization = computed(() => userStore.authorization_source === 'direct');
   const canAssignRoles = computed(() =>
     hasPermission('core.member.role.assign', route.path)
   );
@@ -504,7 +573,9 @@
   };
   const roleOptions = ref<{ value: number; label: string; key: string }[]>([]);
   const ownerRoleId = computed(
-    () => roleOptions.value.find((role) => role.key === 'core.tenant-owner')?.value ?? null
+    () =>
+      roleOptions.value.find((role) => role.key === 'core.tenant-owner')
+        ?.value ?? null
   );
   const editingOwnerRoles = computed(() => isEdit.value && form.root === 1);
   const updateRoleSelection = (value: number[]) => {
@@ -540,37 +611,77 @@
     page_size: pagination.pageSize,
   });
 
-  const fetchData = async (page = 1) => {
+  const loadFailed = ref(false);
+  let failedQuery: AdminListParams | undefined;
+  let latestListRequest = 0;
+  const fetchData = async (page = 1, params = listParams(page)) => {
+    latestListRequest += 1;
+    const requestId = latestListRequest;
     setLoading(true);
+    loadFailed.value = false;
     try {
-      const { data } = await getAdminList(listParams(page));
+      const { data } = await getAdminList(params);
+      if (requestId !== latestListRequest) return;
       renderData.value = data.lists;
       pagination.current = data.pageNo;
       pagination.total = data.count;
     } catch {
-      // The shared interceptor shows the error; retain the current rows and pagination.
+      if (requestId !== latestListRequest) return;
+      failedQuery = params;
+      renderData.value = [];
+      pagination.total = 0;
+      loadFailed.value = true;
     } finally {
-      setLoading(false);
+      if (requestId === latestListRequest) setLoading(false);
     }
   };
 
-  const loadOptions = async () => {
-    if (canReadRoles.value) {
-      const { data } = await getRoleAll();
-      roleOptions.value = data.map((item) => ({
-        value: item.id,
-        label: item.name,
-        key: item.key || '',
-      }));
-    }
-    if (canReadJobs.value) {
-      const { data } = await getJobsAll();
-      jobsOptions.value = data.map((item) => ({
-        value: item.id,
-        label: item.name,
-      }));
-    }
+  const retryList = () => {
+    if (failedQuery) fetchData(failedQuery.page_no, failedQuery);
   };
+
+  let rolesLoadingPromise: Promise<void> | null = null;
+  let jobsLoadingPromise: Promise<void> | null = null;
+
+  const ensureRoleOptions = () => {
+    if (!canReadRoles.value) return Promise.resolve();
+    if (roleOptions.value.length > 0) return Promise.resolve();
+    if (!rolesLoadingPromise) {
+      rolesLoadingPromise = getRoleAll()
+        .then(({ data }) => {
+          roleOptions.value = data.map((item) => ({
+            value: item.id,
+            label: item.name,
+            key: item.key || '',
+          }));
+        })
+        .catch(() => {
+          rolesLoadingPromise = null;
+        });
+    }
+    return rolesLoadingPromise;
+  };
+
+  const ensureJobsOptions = () => {
+    if (!canReadJobs.value) return Promise.resolve();
+    if (jobsOptions.value.length > 0) return Promise.resolve();
+    if (!jobsLoadingPromise) {
+      jobsLoadingPromise = getJobsAll()
+        .then(({ data }) => {
+          jobsOptions.value = data.map((item) => ({
+            value: item.id,
+            label: item.name,
+          }));
+        })
+        .catch(() => {
+          jobsLoadingPromise = null;
+        });
+    }
+    return jobsLoadingPromise;
+  };
+
+  const loadOptions = () =>
+    Promise.all([ensureRoleOptions(), ensureJobsOptions()]);
 
   const search = () => fetchData(1);
   const resetQuery = () => {
@@ -664,7 +775,7 @@
           value: number[],
           callback: (message?: string | Error) => void
         ) => {
-          if (form.root !== 1 && (!value || value.length === 0)) {
+          if (!isEdit.value && !directAuthorization.value && (!value || value.length === 0)) {
             callback(new Error(t('systemAdmin.field.roles.required')));
             return;
           }
@@ -739,6 +850,7 @@
 
   const handleAdd = () => {
     departmentPickerRevision.value += 1;
+    loadOptions();
     loadPasswordPolicy();
     isEdit.value = false;
     resetForm();
@@ -746,7 +858,8 @@
   };
 
   const handleEdit = async (record: AdminRecord) => {
-    await loadPasswordPolicy();
+    if (!canEditRecord()) return;
+    await Promise.all([loadOptions(), loadPasswordPolicy()]);
     isEdit.value = true;
     const { data } = await getAdminDetail(record.id);
     originalDisable.value = data.disable;
@@ -768,19 +881,13 @@
   };
 
   const handleSubmit = async () => {
+    if (isEdit.value && !canEditRecord()) return false;
     if (!passwordPolicy.value) {
       await loadPasswordPolicy();
       if (!passwordPolicy.value) {
         ElMessage.error(passwordPolicyError.value);
         return false;
       }
-    }
-    if (
-      editingOwnerRoles.value &&
-      (ownerRoleId.value === null || !form.role_id.includes(ownerRoleId.value))
-    ) {
-      ElMessage.error(t('systemAdmin.field.roles.ownerFixed'));
-      return false;
     }
     const valid = await formRef.value?.validate().catch(() => false);
     if (!valid) return false;
@@ -811,6 +918,7 @@
   };
 
   const handleStatus = async (record: AdminRecord, enabled: boolean) => {
+    if (!canToggleRecord() || isProtected(record) || !canChangeStatus(record.disable)) return;
     const disable = enabled ? 0 : 1;
     await updateAdminStatus(record.id, disable);
     record.disable = disable;
@@ -892,7 +1000,7 @@
     }
   };
 
-  Promise.all([fetchData(1), loadOptions()]);
+  fetchData(1);
 </script>
 
 <script lang="ts">
@@ -907,5 +1015,4 @@
     color: var(--color-text-3);
     font-size: 12px;
   }
-
 </style>

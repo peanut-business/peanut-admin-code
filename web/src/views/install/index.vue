@@ -23,8 +23,10 @@
     gap: 16px;
     min-height: 100vh;
     padding: 24px;
-    color: #17243c;
-    background: #f5f7fb;
+    min-height: 100dvh;
+    color: var(--el-text-color-primary);
+    background: var(--el-bg-color-page);
+    text-align: center;
   }
   h1 {
     margin: 0;
@@ -32,9 +34,9 @@
   }
   p {
     margin: 0;
-    color: #69778d;
+    color: var(--el-text-color-secondary);
   }
   a {
-    color: #2563eb;
+    color: var(--el-color-primary);
   }
 </style>

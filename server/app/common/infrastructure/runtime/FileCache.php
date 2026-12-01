@@ -6,10 +6,42 @@ namespace app\common\infrastructure\runtime;
 
 use RuntimeException;
 use think\cache\driver\File;
+use think\facade\Cache;
 
 /** File-driver read fix for ThinkPHP 8.1.4's path-based mtime race. */
 final class FileCache extends File
 {
+    /**
+     * Only explicitly marked, reconstructible data is stored in these directories.
+     * The configured file prefix continues to isolate the database and environment.
+     */
+    public function getCacheKey(string $name): string
+    {
+        if (str_starts_with($name, 'rebuildable:instance:')) {
+            return $this->inRebuildableScope('instance')->getCacheKey(substr($name, strlen('rebuildable:instance:')));
+        }
+        if (preg_match('/^rebuildable:tenant:([1-9][0-9]*):(.+)$/D', $name, $scope) === 1) {
+            return $this->inRebuildableScope('tenant/' . $scope[1])->getCacheKey($scope[2]);
+        }
+        return parent::getCacheKey($name);
+    }
+
+    public static function clearRebuildable(?int $tenantId = null): void
+    {
+        $store = Cache::store('file');
+        if (!$store instanceof self || ($tenantId !== null && $tenantId < 1)) {
+            throw new RuntimeException('APPLICATION_CACHE_SCOPE_INVALID');
+        }
+        $store->inRebuildableScope($tenantId === null ? '' : 'tenant/' . $tenantId)->clear();
+    }
+
+    private function inRebuildableScope(string $scope): self
+    {
+        $store = clone $this;
+        $store->options['prefix'] .= '/rebuildable' . ($scope === '' ? '' : '/' . $scope);
+        return $store;
+    }
+
     protected function getRaw(string $name)
     {
         $filename = $this->getCacheKey($name);

@@ -26,6 +26,13 @@ use PeanutAdmin\Kernel\Module\ModuleException;
 use think\facade\Db;
 
 /** Deployment-scoped retire/purge state machine; tenant licenses remain a separate boundary. */
+/**
+ * @phpstan-type RuntimeScope array{
+ *   package_key:string, package_manifest_digest:string|false, affected_modules:list<array<string,mixed>>,
+ *   descriptor?:ModuleDescriptor, manifests?:array, source_matches_installed?:bool,
+ *   installed_identity?:array, source_identity?:array
+ * }
+ */
 final class ModuleRuntimeGovernanceService
 {
     /** @param array<string,mixed> $moduleConfig @param null|callable(string):void $faultInjector */
@@ -184,7 +191,7 @@ final class ModuleRuntimeGovernanceService
         }
     }
 
-    /** @param array{package_key:string,package_manifest_digest:string,descriptor:ModuleDescriptor,affected_modules:list<array<string,mixed>>} $scope @return array<string,mixed> */
+    /** @param RuntimeScope $scope @return array<string,mixed> */
     private function buildPlan(array $scope, bool $purge): array
     {
         $moduleKeys = array_column($scope['affected_modules'], 'module_key');
@@ -227,7 +234,7 @@ final class ModuleRuntimeGovernanceService
         ];
     }
 
-    /** @return array{package_key:string,package_manifest_digest:string,affected_modules:list<array<string,mixed>>}|null */
+    /** @return RuntimeScope|null */
     private function scope(string $moduleOrPackageKey): ?array
     {
         return $this->lockedScope($moduleOrPackageKey)
@@ -332,7 +339,7 @@ final class ModuleRuntimeGovernanceService
         return ['package_key' => $descriptor->key, 'package_manifest_digest' => $descriptor->manifestDigest, 'descriptor' => $descriptor, 'affected_modules' => $affected];
     }
 
-    /** @return array{package_key:string,package_manifest_digest:string,affected_modules:list<array<string,mixed>>}|null */
+    /** @return RuntimeScope|null */
     private function quarantinedScope(string $moduleOrPackageKey): ?array
     {
         $installation = Db::name('module_installation')->where('module_key', $moduleOrPackageKey)
@@ -449,9 +456,9 @@ final class ModuleRuntimeGovernanceService
                 'identifiers' => $protected,
             ];
         }
-        $enabled = $this->tenantStates->enabledModuleReferences($moduleKeys);
+        $enabled = $this->tenantStates->referencedModuleKeys($moduleKeys);
         if ($enabled !== []) {
-            $blockers[] = ['code' => 'PLUGIN_TENANT_MODULE_ACTIVE', 'kind' => 'tenant_enablement', 'identifiers' => $enabled];
+            $blockers[] = ['code' => 'PLUGIN_TENANT_MODULE_ACTIVE', 'kind' => 'plan_reference', 'identifiers' => $enabled];
         }
 
         $states = $this->tenantStates->installationStates($moduleKeys);
@@ -625,7 +632,7 @@ final class ModuleRuntimeGovernanceService
                 throw new ModuleLifecycleException('MODULE_DEPENDENT_INSTALLED', 'Installed Module dependencies must be removed before uninstall.');
             }
             ModuleLifecyclePolicy::assertNoOutstandingWorkflow($moduleKeys);
-            if ($this->tenantStates->enabledReferencesForUpdate($moduleKeys) !== []) {
+            if ($this->tenantStates->referencedModuleKeys($moduleKeys, lock: true) !== []) {
                 throw new ModuleLifecycleException('PLUGIN_TENANT_MODULE_ACTIVE', 'Tenant license plan references block Module uninstall.');
             }
             $this->catalogs->markPackageModulesForRecovery($moduleKeys, $marker, $now);

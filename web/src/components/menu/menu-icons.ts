@@ -26,7 +26,7 @@ import {
   User,
 } from '@element-plus/icons-vue';
 
-const iconMap: Record<string, Component> = {
+export const menuIcons: Record<string, Component> = {
   'icon-apps': Grid,
   'icon-bar-chart': DataAnalysis,
   'icon-brush': Brush,
@@ -56,9 +56,12 @@ const iconMap: Record<string, Component> = {
   'icon-user': User,
   'icon-user-group': Briefcase,
   'icon-book': Notebook,
+  Network: Connection,
+  Shield: Key,
+  UserRound: User,
 };
 
 const resolveMenuIcon = (name: unknown): Component =>
-  iconMap[String(name)] || MenuIcon;
+  Object.prototype.hasOwnProperty.call(menuIcons, String(name)) ? menuIcons[String(name)] : MenuIcon;
 
 export default resolveMenuIcon;

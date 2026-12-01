@@ -95,7 +95,7 @@ function createPlatformFixture(build, port) {
         cookiePresent: Boolean(request.headers.cookie),
       });
       if (
-        url.pathname === '/platformapi/session/login' &&
+        url.pathname === '/platformapi/v1/session/login' &&
         request.method === 'POST'
       ) {
         request.resume();
@@ -130,7 +130,7 @@ function createPlatformFixture(build, port) {
         );
       }
       if (
-        url.pathname === '/platformapi/session/info' &&
+        url.pathname === '/platformapi/v1/session/info' &&
         request.method === 'GET'
       ) {
         return send(401, 40100, 'Platform session is invalid.', {
@@ -138,7 +138,7 @@ function createPlatformFixture(build, port) {
         });
       }
       if (
-        url.pathname === '/adminapi/tenant/owner-invitations/inspect' &&
+        url.pathname === '/adminapi/v1/tenant-owner-invitation-public/inspect' &&
         request.method === 'GET'
       ) {
         const token = url.searchParams.get('token');
@@ -156,7 +156,7 @@ function createPlatformFixture(build, port) {
         );
       }
       if (
-        url.pathname === '/adminapi/tenant/owner-invitations/accept' &&
+        url.pathname === '/adminapi/v1/tenant-owner-invitation-public/accept' &&
         request.method === 'POST'
       ) {
         violations.push({
@@ -454,7 +454,7 @@ test(
         assert.equal(await appShell.count(), 0);
         assert.equal(
           fixture.requests.filter(
-            (request) => request.path === '/platformapi/session/login'
+            (request) => request.path === '/platformapi/v1/session/login'
           ).length,
           1
         );
@@ -498,7 +498,7 @@ test(
           .waitFor();
         const delta = fixture.requests
           .slice(beforeCount)
-          .filter((request) => request.path === '/platformapi/session/login');
+          .filter((request) => request.path === '/platformapi/v1/session/login');
         assert.equal(delta.length, 1);
         assert.equal(await appShell.count(), 0);
         fixture.state.loginMode = 'invalid';
@@ -554,7 +554,7 @@ test(
         );
         assert.equal(
           fixture.requests.filter((request) =>
-            request.path.startsWith('/adminapi/tenant/owner-invitations/accept')
+            request.path.startsWith('/adminapi/v1/tenant-owner-invitation-public/accept')
           ).length,
           0
         );

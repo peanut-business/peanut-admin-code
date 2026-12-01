@@ -7,7 +7,17 @@ declare(strict_types=1);
  * 生命周期工具返回可扩展部分使用递归有类型值，不用无约束 object 伪装完整合同。
  */
 $h = require __DIR__ . '/common.php';
-extract($h, EXTR_SKIP);
+$ref = $h['ref'];
+$parameterRef = $h['parameterRef'];
+$error = $h['error'];
+$jsonBody = $h['jsonBody'];
+$multipartBody = $h['multipartBody'];
+$success = $h['success'];
+$emptySuccess = $h['emptySuccess'];
+$query = $h['query'];
+$header = $h['header'];
+$path = $h['path'];
+$operation = $h['operation'];
 
 $nullableString = ['type' => 'string', 'nullable' => true];
 $nullableInteger = ['type' => 'integer', 'nullable' => true];
@@ -15,6 +25,11 @@ $dynamicMap = ['type' => 'object', 'additionalProperties' => $ref('ApplicationDy
 $nullableDynamicMap = ['type' => 'object', 'additionalProperties' => $ref('ApplicationDynamicValue'), 'nullable' => true];
 $stringList = ['type' => 'array', 'items' => ['type' => 'string']];
 $positiveId = ['type' => 'integer', 'minimum' => 1];
+$entryBindingChangeReason = [
+    'type' => 'string',
+    'minLength' => 1,
+    'maxLength' => 96,
+];
 $dateTime = ['type' => 'string', 'format' => 'date-time'];
 
 $schemas = [
@@ -44,13 +59,27 @@ $schemas = [
             'password' => ['type' => 'string', 'minLength' => 1],
         ],
     ],
+    'PlatformNavigationLink' => [
+        'type' => 'object', 'additionalProperties' => false,
+        'required' => ['key', 'parent_key', 'name', 'icon', 'route_path', 'navigation_mode'],
+        'properties' => [
+            'key' => ['type' => 'string', 'pattern' => '^platform\.'],
+            'parent_key' => ['type' => 'string', 'nullable' => true],
+            'name' => ['type' => 'string'],
+            'icon' => ['type' => 'string'],
+            'route_path' => ['type' => 'string', 'minLength' => 1],
+            'navigation_mode' => ['type' => 'string', 'enum' => ['internal', 'external', 'external-new-window', 'iframe']],
+        ],
+    ],
     'PlatformSessionInfo' => [
         'type' => 'object', 'additionalProperties' => false,
-        'required' => ['audience', 'account_id', 'platform_operator_id', 'permissions', 'api_access', 'navigation'],
+        'required' => ['audience', 'account_id', 'platform_operator_id', 'authorization_source', 'permissions', 'api_access', 'navigation', 'navigation_links'],
         'properties' => [
             'audience' => ['type' => 'string', 'enum' => ['platform']],
             'account_id' => ['type' => 'string', 'pattern' => '^[1-9][0-9]*$'],
+            'account_email' => ['type' => 'string', 'format' => 'email', 'nullable' => true],
             'platform_operator_id' => ['type' => 'string', 'pattern' => '^[1-9][0-9]*$'],
+            'authorization_source' => ['type' => 'string', 'enum' => ['legacy', 'direct']],
             'permissions' => $stringList,
             'api_access' => [
                 'type' => 'array',
@@ -64,6 +93,27 @@ $schemas = [
                 ],
             ],
             'navigation' => ['type' => 'array', 'items' => ['type' => 'string', 'pattern' => '^/platform/']],
+            'navigation_links' => [
+                'type' => 'array',
+                'description' => 'Active Platform link nodes explicitly assigned to the current operator through an active role.',
+                'items' => ['$ref' => '#/components/schemas/PlatformNavigationLink'],
+            ],
+            'menu_presentation' => [
+                'type' => 'array',
+                'description' => 'Display settings for registered views. API access remains authoritative.',
+                'items' => [
+                    'type' => 'object', 'additionalProperties' => false,
+                    'required' => ['key', 'route_path', 'name', 'icon', 'sort_order', 'is_show'],
+                    'properties' => [
+                        'key' => ['type' => 'string'],
+                        'route_path' => ['type' => 'string', 'nullable' => true],
+                        'name' => ['type' => 'string', 'nullable' => true],
+                        'icon' => ['type' => 'string'],
+                        'sort_order' => ['type' => 'integer'],
+                        'is_show' => ['type' => 'boolean'],
+                    ],
+                ],
+            ],
         ],
     ],
     'PlatformTenant' => [
@@ -78,6 +128,18 @@ $schemas = [
             'revision' => ['type' => 'string', 'pattern' => '^[1-9][0-9]*$'],
             'activated_at' => $nullableString, 'suspended_at' => $nullableString, 'closed_at' => $nullableString,
             'created_at' => ['type' => 'string'], 'updated_at' => ['type' => 'string'],
+        ],
+    ],
+    'PlatformTenantProfileRequest' => [
+        'type' => 'object', 'additionalProperties' => false,
+        'required' => ['tenant_id', 'expected_revision', 'name', 'display_name', 'locale', 'timezone', 'change_reason'],
+        'properties' => [
+            'tenant_id' => $positiveId, 'expected_revision' => $positiveId,
+            'name' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 160],
+            'display_name' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 160],
+            'locale' => ['type' => 'string', 'pattern' => '^[a-z]{2,3}(?:-[A-Z]{2})?$'],
+            'timezone' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 64],
+            'change_reason' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 255],
         ],
     ],
     'PlatformTenantTransitionRequest' => [
@@ -206,14 +268,14 @@ $schemas = [
     ],
     'PlatformModuleDescriptor' => [
         'type' => 'object', 'additionalProperties' => false,
-        'required' => ['module_key', 'name', 'version', 'manifest_digest', 'package_key', 'package_version', 'dependencies', 'package_modules', 'lifecycle_protected', 'status', 'tenant_enabled_count', 'blockers', 'dependents', 'tenant'],
+        'required' => ['module_key', 'name', 'version', 'manifest_digest', 'package_key', 'package_version', 'dependencies', 'package_modules', 'lifecycle_protected', 'status', 'plan_reference_count', 'blockers', 'dependents', 'tenant'],
         'properties' => [
             'module_key' => ['type' => 'string'], 'name' => ['type' => 'string'], 'version' => ['type' => 'string'],
             'manifest_digest' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'], 'package_key' => ['type' => 'string'],
             'package_version' => ['type' => 'string'],
             'dependencies' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['module_key', 'version'], 'properties' => ['module_key' => ['type' => 'string'], 'version' => ['type' => 'string']]]],
             'package_modules' => $stringList, 'lifecycle_protected' => ['type' => 'boolean'], 'status' => ['type' => 'string'],
-            'tenant_enabled_count' => ['type' => 'integer', 'minimum' => 0], 'blockers' => $stringList, 'dependents' => $stringList,
+            'plan_reference_count' => ['type' => 'integer', 'minimum' => 0], 'blockers' => $stringList, 'dependents' => $stringList,
             'tenant' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['enableable','required','requires'], 'properties' => ['enableable' => ['type' => 'boolean'], 'required' => ['type' => 'boolean'], 'requires' => $stringList]],
         ],
     ],
@@ -226,6 +288,22 @@ $schemas = [
             'modules' => ['type' => 'array', 'items' => $ref('ApplicationDynamicValue')],
             'plan' => $dynamicMap, 'plan_digest' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'],
         ],
+    ],
+    'PlatformDeveloperCacheCatalog' => [
+        'type' => 'object', 'additionalProperties' => false,
+        'required' => ['default_store', 'items'],
+        'properties' => [
+            'default_store' => ['type' => 'string'],
+            'items' => ['type' => 'array', 'items' => $ref('PlatformDeveloperCacheEntry')],
+        ],
+    ],
+    'PlatformDeveloperCacheEntry' => [
+        'type' => 'object', 'additionalProperties' => false,
+        'required' => ['key_template', 'name', 'owner', 'scope', 'storage', 'ttl', 'dependencies', 'invalidation', 'read_entry'],
+        'properties' => array_fill_keys(
+            ['key_template', 'name', 'owner', 'scope', 'storage', 'ttl', 'dependencies', 'invalidation', 'read_entry'],
+            ['type' => 'string'],
+        ),
     ],
     'PlatformDeveloperCatalog' => [
         'type' => 'object', 'additionalProperties' => false,
@@ -331,37 +409,90 @@ $schemas = [
     ],
 ];
 
+$officialModuleKey = ['type' => 'string', 'pattern' => '^peanut\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'];
+$officialVersion = ['type' => 'string', 'pattern' => '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-((?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$',
+    'description' => '精确的 SemVer 版本，不接受版本范围。'];
+$officialCatalogTag = ['type' => 'string', 'pattern' => '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-rc\.(0|[1-9][0-9]*))?$'];
+$officialSha256 = ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'];
+$officialChannel = ['type' => 'string', 'enum' => ['stable', 'prerelease']];
+$officialEditions = ['type' => 'string', 'enum' => ['standalone', 'multi-tenant']];
 $schemas['PlatformOfficialModuleUpdate'] = [
     'type' => 'object', 'additionalProperties' => false,
     'required' => ['key', 'source_version', 'available_version', 'sha256', 'catalog_tag', 'status', 'compatibility'],
     'properties' => [
-        'key' => ['type' => 'string'], 'source_version' => ['type' => 'string'],
-        'available_version' => $nullableString, 'sha256' => $nullableString, 'catalog_tag' => $nullableString,
+        'key' => $officialModuleKey, 'source_version' => $officialVersion,
+        'available_version' => $officialVersion + ['nullable' => true],
+        'sha256' => $officialSha256 + ['nullable' => true], 'catalog_tag' => $officialCatalogTag + ['nullable' => true],
         'status' => ['type' => 'string', 'enum' => ['update_available', 'current', 'source_newer', 'no_published_candidate']],
         'compatibility' => ['type' => 'string', 'enum' => ['native_preflight_required']],
     ],
 ];
+$officialCatalogProperties = [
+    'key' => $officialModuleKey, 'version' => $officialVersion,
+    'sha256' => $officialSha256, 'catalog_tag' => $officialCatalogTag, 'channel' => $officialChannel,
+    'editions' => ['type' => 'array', 'items' => $officialEditions],
+    'dependencies' => ['type' => 'array', 'items' => [
+        'type' => 'object', 'additionalProperties' => false, 'required' => ['module_key', 'version'],
+        'properties' => ['module_key' => $officialModuleKey, 'version' => ['type' => 'string', 'description' => '依赖版本约束。']],
+    ]],
+    'kernel_constraint' => ['type' => 'string'],
+    'source_version' => $officialVersion + ['nullable' => true],
+    'availability' => ['type' => 'string', 'enum' => ['available', 'incompatible', 'withdrawn']],
+    'reason' => ['type' => 'string', 'nullable' => true, 'enum' => ['EDITION_UNSUPPORTED', 'MODULE_RELEASE_WITHDRAWN', null]],
+];
+$schemas['PlatformOfficialModuleCatalogEntry'] = [
+    'type' => 'object', 'additionalProperties' => false,
+    'required' => array_keys($officialCatalogProperties), 'properties' => $officialCatalogProperties,
+];
 $schemas['PlatformOfficialUpdateSnapshot'] = [
     'type' => 'object', 'additionalProperties' => false,
-    'required' => ['schema_version', 'channel', 'edition', 'modules', 'scaffold', 'changed', 'scope'],
+    'required' => ['schema_version', 'channel', 'edition', 'modules', 'catalog', 'scaffold', 'changed', 'withdrawal_policy', 'scope'],
     'properties' => [
         'schema_version' => ['type' => 'integer', 'enum' => [1]],
-        'channel' => ['type' => 'string', 'enum' => ['stable', 'prerelease']],
-        'edition' => ['type' => 'string', 'enum' => ['standalone', 'multi-tenant']],
-        'modules' => ['type' => 'array', 'items' => $ref('PlatformOfficialModuleUpdate')],
+        'channel' => $officialChannel, 'edition' => $officialEditions,
+        'modules' => ['type' => 'array', 'items' => $ref('PlatformOfficialModuleUpdate'),
+            'description' => '按源码锁列出的版本；不表示运行时安装状态。'],
+        'catalog' => ['type' => 'array', 'items' => $ref('PlatformOfficialModuleCatalogEntry'),
+            'description' => '所选渠道的官方候选，含未锁定的模块。availability 仅反映撤回及 Edition，采用前仍需原生预检。'],
+        'withdrawal_policy' => ['type' => 'string', 'enum' => ['verified-current', 'legacy-index'],
+            'description' => 'verified-current 表示校验了全渠道最新 v3 撤回政策；legacy-index 表示使用兼容的历史目录协议。'],
         'changed' => ['type' => 'boolean', 'enum' => [false]], 'scope' => ['type' => 'string'],
         'scaffold' => ['type' => 'object', 'additionalProperties' => false,
             'required' => ['current_version', 'available_version', 'status', 'upgrade_method'],
-            'properties' => ['current_version' => ['type' => 'string'], 'available_version' => $nullableString,
-                'status' => ['type' => 'string'], 'upgrade_method' => ['type' => 'string', 'enum' => ['native_cli_plan']]]],
+            'properties' => ['current_version' => $officialVersion, 'available_version' => $officialVersion + ['nullable' => true],
+                'status' => ['type' => 'string', 'enum' => ['no_published_candidate', 'update_available', 'current']],
+                'upgrade_method' => ['type' => 'string', 'enum' => ['native_cli_plan']]]],
     ],
 ];
-$schemas['PlatformOfficialUpdatePreview'] = [
-    'type' => 'object', 'additionalProperties' => false, 'required' => ['dry_run', 'plan', 'selection_sha256'],
-    'properties' => ['dry_run' => ['type' => 'boolean', 'enum' => [true]], 'plan' => $dynamicMap,
-        'selection_sha256' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$']],
+$officialSelection = [
+    'module_key' => $officialModuleKey, 'version' => $officialVersion, 'sha256' => $officialSha256,
+    'catalog_tag' => $officialCatalogTag,
+    'channel' => ['type' => 'string', 'enum' => ['stable', 'prerelease', null], 'nullable' => true, 'default' => 'stable'],
+    'confirm_selection_sha256' => $officialSha256 + [
+        'description' => '提交时原样返回同一接口预检给出的 selection_sha256。摘要绑定归档选择及由接口决定的操作。',
+    ],
 ];
-$schemas['PlatformOfficialUpdateResult'] = ['oneOf' => [$ref('PlatformOfficialUpdatePreview'), $ref('PlatformOpsTask')]];
+$officialSelectionRequired = ['module_key', 'version', 'sha256', 'catalog_tag', 'dry_run'];
+$schemas['PlatformOfficialPackageRequest'] = [
+    'oneOf' => [
+        ['type' => 'object', 'additionalProperties' => false,
+            'required' => $officialSelectionRequired,
+            'properties' => $officialSelection + ['dry_run' => ['type' => 'boolean', 'enum' => [true]]]],
+        ['type' => 'object', 'additionalProperties' => false,
+            'required' => [...$officialSelectionRequired, 'confirm_selection_sha256'],
+            'properties' => $officialSelection + ['dry_run' => ['type' => 'boolean', 'enum' => [false]]]],
+    ],
+];
+$schemas['PlatformOfficialPackagePreview'] = [
+    'type' => 'object', 'additionalProperties' => false, 'required' => ['dry_run', 'operation', 'plan', 'selection_sha256'],
+    'properties' => [
+        'dry_run' => ['type' => 'boolean', 'enum' => [true]],
+        'operation' => ['type' => 'string', 'enum' => ['install', 'update']],
+        'plan' => $dynamicMap + ['description' => '原生预检的可扩展对象，内容随操作和现场状态变化。'],
+        'selection_sha256' => $officialSha256,
+    ],
+];
+$schemas['PlatformOfficialPackageResult'] = ['oneOf' => [$ref('PlatformOfficialPackagePreview'), $ref('PlatformOpsTask')]];
 
 $pageData = static fn(string $item): array => [
     'type' => 'object', 'additionalProperties' => false, 'required' => ['lists', 'count', 'pageNo', 'pageSize'],
@@ -376,33 +507,46 @@ $add = static function (array &$paths, string $method, string $pathName, array $
 };
 
 // Platform 会话和只读控制面。
-$add($paths, 'POST', '/platformapi/session/login', $operation(
+$add($paths, 'POST', '/platformapi/v1/session/login', $operation(
     'platformSessionLogin',
     'PlatformSession',
     ['200' => $success($ref('PlatformAuthentication')), '401' => $error, '403' => $error, '422' => $error],
     requestBody: $jsonBody($ref('PlatformLoginRequest')),
     errors: ['PLATFORM_AUTHENTICATION_REJECTED'],
 ));
-$add($paths, 'POST', '/platformapi/session/refresh', $operation(
+$add($paths, 'POST', '/platformapi/v1/session/refresh', $operation(
     'platformSessionRefresh',
     'PlatformSession',
     ['200' => $success($ref('PlatformAuthentication')), '401' => $error, '403' => $error],
     errors: ['PLATFORM_REFRESH_CREDENTIAL_INVALID'],
 ));
-$add($paths, 'POST', '/platformapi/session/logout', $operation(
+$add($paths, 'POST', '/platformapi/v1/session/logout', $operation(
     'platformSessionLogout',
     'PlatformSession',
     ['200' => $emptySuccess, '401' => $error, '403' => $error],
 ));
-$add($paths, 'GET', '/platformapi/session/info', $operation('getPlatformSessionInfo', 'PlatformSession', $responses('PlatformSessionInfo')));
-$add($paths, 'GET', '/platformapi/tenants/capabilities', $operation('getPlatformTenantCapabilities', 'PlatformTenants', $responses('PlatformCapabilities')));
+$add($paths, 'GET', '/platformapi/v1/session/info', $operation('getPlatformSessionInfo', 'PlatformSession', $responses('PlatformSessionInfo')));
+$add($paths, 'POST', '/platformapi/v1/platform-system/clear-cache', $operation(
+    'clearPlatformSystemCache',
+    'PlatformSystem',
+    ['200' => $emptySuccess, '401' => $error, '403' => $error],
+    description: 'Refreshes reconstructible application caches for the current instance.',
+));
+$add($paths, 'GET', '/platformapi/v1/platform-tenant-boundary/capabilities', $operation('getPlatformTenantCapabilities', 'PlatformTenants', $responses('PlatformCapabilities')));
 
-$add($paths, 'GET', '/platformapi/tenants', $operation('listPlatformTenants', 'PlatformTenants', $pageResponses('PlatformTenant'), $pageParams));
-$add($paths, 'GET', '/platformapi/tenants/detail', $operation(
+$add($paths, 'GET', '/platformapi/v1/platform-tenant/lists', $operation('listPlatformTenants', 'PlatformTenants', $pageResponses('PlatformTenant'), $pageParams));
+$add($paths, 'GET', '/platformapi/v1/platform-tenant/detail', $operation(
     'getPlatformTenant',
     'PlatformTenants',
     $responses('PlatformTenant'),
     [$query('id', $positiveId, true)],
+));
+$add($paths, 'PUT', '/platformapi/v1/platform-tenant/update-profile', $operation(
+    'updatePlatformTenantProfile',
+    'PlatformTenants',
+    $responses('PlatformTenant') + ['404' => $error, '409' => $error, '412' => $error],
+    requestBody: $jsonBody($ref('PlatformTenantProfileRequest')),
+    errors: ['RESOURCE_NOT_FOUND', 'TENANT_CLOSED', 'REVISION_MISMATCH', 'TENANT_NAME_INVALID', 'TENANT_LOCALE_INVALID', 'TENANT_TIMEZONE_INVALID', 'CHANGE_REASON_REQUIRED'],
 ));
 $tenantTransitionBody = $jsonBody($ref('PlatformTenantTransitionRequest'));
 foreach ([
@@ -410,7 +554,7 @@ foreach ([
     'suspend' => ['suspendPlatformTenant', 'TENANT_SUSPENSION_REJECTED'],
     'close' => ['closePlatformTenant', 'TENANT_CLOSURE_REJECTED'],
 ] as $route => [$operationId, $errorCode]) {
-    $add($paths, 'POST', '/platformapi/tenants/' . $route, $operation(
+    $add($paths, 'POST', '/platformapi/v1/platform-tenant/' . $route, $operation(
         $operationId,
         'PlatformTenants',
         $responses('PlatformTenant'),
@@ -419,38 +563,43 @@ foreach ([
     ));
 }
 
-$add($paths, 'GET', '/platformapi/operators', $operation('listPlatformOperators', 'PlatformAccess', $pageResponses('PlatformOperator'), $pageParams));
-$add($paths, 'GET', '/platformapi/roles', $operation('listPlatformRoles', 'PlatformAccess', $pageResponses('PlatformRole'), $pageParams));
-$add($paths, 'GET', '/platformapi/permissions', $operation('listPlatformPermissions', 'PlatformAccess', $pageResponses('PlatformPermission'), $pageParams));
-$add($paths, 'GET', '/platformapi/audit', $operation('listPlatformAuditEvents', 'PlatformAudit', $pageResponses('PlatformAuditEvent'), $pageParams));
-$add($paths, 'GET', '/platformapi/tenants/modules', $operation(
+$add($paths, 'GET', '/platformapi/v1/platform-control-plane-query/operators', $operation('listPlatformOperators', 'PlatformAccess', $pageResponses('PlatformOperator'), $pageParams));
+$add($paths, 'GET', '/platformapi/v1/platform-control-plane-query/roles', $operation('listPlatformRoles', 'PlatformAccess', $pageResponses('PlatformRole'), $pageParams));
+$add($paths, 'GET', '/platformapi/v1/platform-control-plane-query/permissions', $operation('listPlatformPermissions', 'PlatformAccess', $pageResponses('PlatformPermission'), $pageParams));
+$add($paths, 'GET', '/platformapi/v1/platform-control-plane-query/audit', $operation('listPlatformAuditEvents', 'PlatformAudit', $pageResponses('PlatformAuditEvent'), [
+    ...$pageParams,
+    $query('keyword', ['type' => 'string', 'maxLength' => 160]),
+    $query('outcome', ['type' => 'string', 'enum' => ['success', 'non-success']]),
+    $query('from', $dateTime),
+    $query('until', $dateTime),
+]));
+$add($paths, 'GET', '/platformapi/v1/platform-control-plane-query/module-states', $operation(
     'listPlatformTenantModules',
     'PlatformTenants',
     $pageResponses('PlatformTenantModuleState'),
     [...$pageParams, $query('tenant_id', $positiveId, true)],
 ));
-$add($paths, 'GET', '/platformapi/tenants/owner', $operation(
+$add($paths, 'GET', '/platformapi/v1/platform-control-plane-query/owner', $operation(
     'getPlatformTenantOwner',
     'PlatformTenants',
     $responses('PlatformTenantOwner'),
     [$query('tenant_id', $positiveId, true)],
 ));
-
 // Platform operator 与角色写入；请求字段严格对应 PlatformAccessValidate scenes。
 $operatorRequests = [
-    'create' => [
+    'create-operator' => [
         'operationId' => 'createPlatformOperator', 'schema' => [
             'type' => 'object', 'additionalProperties' => false, 'required' => ['email', 'display_name'],
             'properties' => ['email' => ['type' => 'string', 'format' => 'email', 'maxLength' => 255], 'display_name' => ['type' => 'string', 'maxLength' => 120], 'initial_password' => ['type' => 'string', 'description' => 'Effective UTF-8 byte bounds from getPasswordPolicy.']],
         ],
     ],
-    'update' => [
+    'update-operator' => [
         'operationId' => 'updatePlatformOperator', 'schema' => [
             'type' => 'object', 'additionalProperties' => false, 'required' => ['operator_id', 'expected_revision', 'display_name', 'change_reason'],
             'properties' => ['operator_id' => $positiveId, 'expected_revision' => $positiveId, 'display_name' => ['type' => 'string', 'maxLength' => 120], 'change_reason' => ['type' => 'string', 'maxLength' => 500]],
         ],
     ],
-    'roles/replace' => [
+    'replace-operator-roles' => [
         'operationId' => 'replacePlatformOperatorRoles', 'schema' => [
             'type' => 'object', 'additionalProperties' => false, 'required' => ['operator_id', 'role_ids', 'expected_revision', 'change_reason'],
             'properties' => ['operator_id' => $positiveId, 'role_ids' => ['type' => 'array', 'maxItems' => 100, 'items' => $positiveId], 'expected_revision' => $positiveId, 'change_reason' => ['type' => 'string', 'maxLength' => 500]],
@@ -458,7 +607,7 @@ $operatorRequests = [
     ],
 ];
 foreach ($operatorRequests as $route => $definition) {
-    $add($paths, 'POST', '/platformapi/operators/' . $route, $operation(
+    $add($paths, 'POST', '/platformapi/v1/platform-access/' . $route, $operation(
         $definition['operationId'],
         'PlatformAccess',
         $responses('PlatformOperator'),
@@ -470,7 +619,7 @@ $operatorTransition = [
     'properties' => ['operator_id' => $positiveId, 'expected_revision' => $positiveId, 'change_reason' => ['type' => 'string', 'maxLength' => 500]],
 ];
 foreach (['activate', 'suspend', 'close'] as $route) {
-    $add($paths, 'POST', '/platformapi/operators/' . $route, $operation(
+    $add($paths, 'POST', '/platformapi/v1/platform-access/' . $route . '-operator', $operation(
         $route . 'PlatformOperator',
         'PlatformAccess',
         $responses('PlatformOperator'),
@@ -478,25 +627,25 @@ foreach (['activate', 'suspend', 'close'] as $route) {
     ));
 }
 $roleRequests = [
-    'create' => [
+    'create-role' => [
         'operationId' => 'createPlatformRole', 'schema' => [
             'type' => 'object', 'additionalProperties' => false, 'required' => ['key', 'name'],
             'properties' => ['key' => ['type' => 'string', 'pattern' => '^platform(?:\.[a-z][a-z0-9-]*)+$', 'maxLength' => 96], 'name' => ['type' => 'string', 'maxLength' => 120], 'description' => ['type' => 'string', 'maxLength' => 500]],
         ],
     ],
-    'update' => [
+    'update-role' => [
         'operationId' => 'updatePlatformRole', 'schema' => [
             'type' => 'object', 'additionalProperties' => false, 'required' => ['role_id', 'expected_revision', 'name', 'change_reason'],
             'properties' => ['role_id' => $positiveId, 'expected_revision' => $positiveId, 'name' => ['type' => 'string', 'maxLength' => 120], 'description' => ['type' => 'string', 'maxLength' => 500], 'change_reason' => ['type' => 'string', 'maxLength' => 500]],
         ],
     ],
-    'archive' => [
+    'archive-role' => [
         'operationId' => 'archivePlatformRole', 'schema' => [
             'type' => 'object', 'additionalProperties' => false, 'required' => ['role_id', 'expected_revision', 'change_reason'],
             'properties' => ['role_id' => $positiveId, 'expected_revision' => $positiveId, 'change_reason' => ['type' => 'string', 'maxLength' => 500]],
         ],
     ],
-    'permissions/replace' => [
+    'replace-role-permissions' => [
         'operationId' => 'replacePlatformRolePermissions', 'schema' => [
             'type' => 'object', 'additionalProperties' => false, 'required' => ['role_id', 'permission_keys', 'expected_revision', 'change_reason'],
             'properties' => ['role_id' => $positiveId, 'permission_keys' => ['type' => 'array', 'maxItems' => 100, 'items' => ['type' => 'string']], 'expected_revision' => $positiveId, 'change_reason' => ['type' => 'string', 'maxLength' => 500]],
@@ -504,13 +653,306 @@ $roleRequests = [
     ],
 ];
 foreach ($roleRequests as $route => $definition) {
-    $add($paths, 'POST', '/platformapi/roles/' . $route, $operation(
+    $add($paths, 'POST', '/platformapi/v1/platform-access/' . $route, $operation(
         $definition['operationId'],
         'PlatformAccess',
         $responses('PlatformRole'),
         requestBody: $jsonBody($definition['schema']),
     ));
 }
+
+// Identity owns the direct role-node/API contract. A live host without its
+// independent migration must reject direct writes and keep legacy grants.
+$schemas['PlatformRoleNodePrepareRequest'] = [
+    'type' => 'object', 'additionalProperties' => false,
+    'required' => ['role_id', 'node_keys'],
+    'properties' => [
+        'role_id' => ['oneOf' => [$positiveId, ['type' => 'string', 'pattern' => '^[1-9][0-9]*$']]],
+        'node_keys' => ['type' => 'array', 'maxItems' => 200,
+            'items' => ['type' => 'string', 'pattern' => '^platform\\.[a-z0-9][a-z0-9_-]*(?:\\.[a-z0-9][a-z0-9_-]*)*$', 'maxLength' => 160]],
+    ],
+];
+$schemas['PlatformRoleNodeSaveRequest'] = [
+    'type' => 'object', 'additionalProperties' => false,
+    'required' => ['role_id', 'node_keys', 'expected_revision', 'expected_catalog_sha256', 'change_reason'],
+    'properties' => $schemas['PlatformRoleNodePrepareRequest']['properties'] + [
+        'expected_revision' => ['oneOf' => [$positiveId, ['type' => 'string', 'pattern' => '^[1-9][0-9]*$']]],
+        'expected_catalog_sha256' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'],
+        'change_reason' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 500],
+    ],
+];
+$schemas['PlatformRoleNodePrepared'] = [
+    'type' => 'object', 'additionalProperties' => false,
+    'required' => ['role_id', 'expected_revision', 'node_keys', 'expected_catalog_sha256', 'source_mode'],
+    'properties' => [
+        'role_id' => ['type' => 'string', 'pattern' => '^[1-9][0-9]*$'],
+        'expected_revision' => ['type' => 'string', 'pattern' => '^[1-9][0-9]*$'],
+        'node_keys' => $schemas['PlatformRoleNodePrepareRequest']['properties']['node_keys'],
+        'expected_catalog_sha256' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'],
+        'source_mode' => ['type' => 'string', 'enum' => ['legacy', 'direct']],
+    ],
+];
+// The Identity writer returns the standard PlatformRole projection PLUS
+// direct-node evidence. Keep the native role schema as the single producer.
+$schemas['PlatformRoleNodeSaved'] = $schemas['PlatformRole'];
+$schemas['PlatformRoleNodeSaved']['required'] = [
+    ...$schemas['PlatformRole']['required'], 'node_keys', 'catalog_sha256',
+];
+$schemas['PlatformRoleNodeSaved']['properties'] += [
+    'node_keys' => $schemas['PlatformRoleNodePrepareRequest']['properties']['node_keys'],
+    'catalog_sha256' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'],
+];
+$add($paths, 'POST', '/platformapi/v1/platform-role-node-write/prepare', $operation(
+    'preparePlatformRoleNodes', 'PlatformAccess',
+    $responses('PlatformRoleNodePrepared') + ['400' => $error, '401' => $error, '403' => $error, '409' => $error],
+    requestBody: $jsonBody($ref('PlatformRoleNodePrepareRequest')),
+));
+$add($paths, 'POST', '/platformapi/v1/platform-role-node-write/save', $operation(
+    'savePlatformRoleNodes', 'PlatformAccess',
+    $responses('PlatformRoleNodeSaved') + ['400' => $error, '401' => $error, '403' => $error, '409' => $error],
+    requestBody: $jsonBody($ref('PlatformRoleNodeSaveRequest')),
+));
+
+// A candidate is a read-only direct API graph, never a replacement grant request.
+$previewId = ['oneOf' => [$positiveId, ['type' => 'string', 'pattern' => '^[1-9][0-9]*$']]];
+$previewNodeKey = ['type' => 'string', 'maxLength' => 160, 'pattern' => '^platform\\.[a-z0-9][a-z0-9_-]*(?:\\.[a-z0-9][a-z0-9_-]*)*$'];
+$previewApiId = ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'];
+$previewApiIds = ['type' => 'array', 'items' => $previewApiId];
+$schemas['PlatformRoleAuthorizationCandidate'] = [
+    'type' => 'object', 'additionalProperties' => false,
+    'required' => ['operator_id', 'nodes', 'role_assignments'],
+    'properties' => [
+        'operator_id' => $previewId,
+        'nodes' => [
+            'type' => 'array', 'maxItems' => 1000,
+            'items' => [
+                'type' => 'object', 'additionalProperties' => false,
+                'required' => ['key', 'parent_key', 'type', 'api_ids'],
+                'properties' => [
+                    'key' => $previewNodeKey,
+                    'parent_key' => $previewNodeKey + ['nullable' => true],
+                    'type' => ['type' => 'string', 'enum' => ['group', 'page', 'action', 'operation']],
+                    'api_ids' => $previewApiIds + ['maxItems' => 2000],
+                ],
+            ],
+        ],
+        'role_assignments' => [
+            'type' => 'array', 'maxItems' => 200,
+            'items' => [
+                'type' => 'object', 'additionalProperties' => false,
+                'required' => ['role_id', 'node_keys'],
+                'properties' => [
+                    'role_id' => $previewId,
+                    'node_keys' => ['type' => 'array', 'maxItems' => 1000, 'items' => $previewNodeKey],
+                ],
+            ],
+        ],
+    ],
+];
+$platformRoleNodeKeys = ['type' => 'array', 'maxItems' => 200, 'uniqueItems' => true, 'items' => $previewNodeKey];
+$platformRoleNodeDigest = ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'];
+$schemas['PlatformRoleNodeSelection'] = [
+    'type' => 'object', 'additionalProperties' => false,
+    'required' => ['role_id', 'expected_revision', 'node_keys', 'expected_catalog_sha256', 'editable', 'nodes', 'endpoints'],
+    'properties' => [
+        'role_id' => $previewId, 'expected_revision' => $previewId, 'node_keys' => $platformRoleNodeKeys,
+        'expected_catalog_sha256' => $platformRoleNodeDigest, 'editable' => ['type' => 'boolean'],
+        'endpoints' => ['type' => 'array', 'items' => [
+            'type' => 'object', 'additionalProperties' => false, 'required' => ['id', 'method', 'path'],
+            'properties' => ['id' => $platformRoleNodeDigest, 'method' => ['type' => 'string'], 'path' => ['type' => 'string']],
+        ]],
+        'nodes' => ['type' => 'array', 'items' => [
+            'type' => 'object', 'additionalProperties' => false, 'required' => ['key', 'parent_key', 'type', 'api_ids'],
+            'properties' => [
+                'key' => $previewNodeKey,
+                'label' => ['type' => 'string'],
+                'parent_key' => $previewNodeKey + ['nullable' => true],
+                'type' => ['type' => 'string', 'enum' => ['group', 'page', 'action', 'operation']],
+                'api_ids' => $previewApiIds,
+            ],
+        ]],
+    ],
+];
+$add($paths, 'GET', '/platformapi/v1/platform-role-node-write/role-nodes', $operation(
+    'getPlatformRoleNodes', 'PlatformAccess', $responses('PlatformRoleNodeSelection') + ['404' => $error, '409' => $error],
+    parameters: [['name' => 'role_id', 'in' => 'query', 'required' => true, 'schema' => $previewId]],
+));
+$schemas['PlatformRoleAuthorizationRow'] = [
+    'type' => 'object', 'additionalProperties' => false,
+    'required' => ['id', 'key', 'name', 'description', 'status', 'is_builtin', 'scope', 'tenant_id', 'tenant_name'],
+    'properties' => [
+        'id' => $ref('NumericStringId'), 'key' => ['type' => 'string'], 'name' => ['type' => 'string'],
+        'description' => ['type' => 'string', 'nullable' => true],
+        'status' => ['type' => 'string', 'enum' => ['active', 'archived']],
+        'is_builtin' => ['type' => 'boolean'], 'scope' => ['type' => 'string', 'enum' => ['platform', 'public', 'tenant']],
+        'tenant_id' => ['type' => 'string', 'pattern' => '^[1-9][0-9]*$', 'nullable' => true],
+        'tenant_name' => ['type' => 'string', 'nullable' => true],
+    ],
+];
+$schemas['PlatformRoleAuthorizationRows'] = [
+    'type' => 'object', 'additionalProperties' => false, 'required' => ['items', 'total'],
+    'properties' => [
+        'items' => ['type' => 'array', 'items' => $ref('PlatformRoleAuthorizationRow')],
+        'total' => ['type' => 'integer', 'minimum' => 0],
+    ],
+];
+$add($paths, 'GET', '/platformapi/v1/platform-role-authorization/rows', $operation(
+    'listPlatformRoleAuthorizationRows', 'PlatformAccess', $responses('PlatformRoleAuthorizationRows'),
+    parameters: [
+        ['name' => 'scope', 'in' => 'query', 'required' => false, 'schema' => ['type' => 'string', 'enum' => ['all', 'platform', 'public', 'tenant']]],
+        ['name' => 'tenant_id', 'in' => 'query', 'required' => false, 'schema' => $ref('NumericStringId')],
+        ['name' => 'page', 'in' => 'query', 'required' => false, 'schema' => $positiveId],
+    ],
+));
+$add($paths, 'GET', '/platformapi/v1/platform-role-authorization/tenant-nodes', $operation(
+    'getPlatformTenantRoleNodes', 'PlatformAccess', $responses('AdminRoleNodeGrants') + ['404' => $error, '409' => $error],
+    parameters: [
+        ['name' => 'tenant_id', 'in' => 'query', 'required' => true, 'schema' => $ref('NumericStringId')],
+        ['name' => 'role_id', 'in' => 'query', 'required' => true, 'schema' => $ref('NumericStringId')],
+    ],
+));
+
+$publicRoleRevision = ['type' => 'string', 'pattern' => '^(0|[1-9][0-9]*)$'];
+$publicRoleNodeKey = ['type' => 'string', 'minLength' => 1, 'maxLength' => 160];
+$publicRoleNodeKeys = ['type' => 'array', 'maxItems' => 1000, 'items' => $publicRoleNodeKey, 'uniqueItems' => true];
+$schemas['PlatformPublicMemberRoleNodes'] = [
+    'type' => 'object', 'additionalProperties' => false,
+    'required' => ['revision', 'configured', 'node_keys', 'nodes'],
+    'properties' => [
+        'revision' => $publicRoleRevision, 'configured' => ['type' => 'boolean'], 'node_keys' => $publicRoleNodeKeys,
+        'nodes' => ['type' => 'array', 'items' => [
+            'type' => 'object', 'additionalProperties' => false, 'required' => ['key', 'parent_key', 'type', 'label'],
+            'properties' => [
+                'key' => $publicRoleNodeKey, 'parent_key' => $publicRoleNodeKey + ['nullable' => true],
+                'type' => ['type' => 'string', 'enum' => ['group', 'page', 'action', 'operation', 'link']],
+                'label' => ['type' => 'string'],
+            ],
+        ]],
+    ],
+];
+$schemas['PlatformPublicMemberRoleNodesReplaceRequest'] = [
+    'type' => 'object', 'additionalProperties' => false, 'required' => ['expected_revision', 'node_keys', 'change_reason'],
+    'properties' => [
+        'expected_revision' => $publicRoleRevision, 'node_keys' => $publicRoleNodeKeys + ['nullable' => true],
+        'change_reason' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 500],
+    ],
+];
+$add($paths, 'GET', '/platformapi/v1/platform-role-authorization/public-member-nodes', $operation(
+    'getPlatformPublicMemberRoleNodes', 'PlatformAccess', $responses('PlatformPublicMemberRoleNodes'),
+));
+$add($paths, 'PUT', '/platformapi/v1/platform-role-authorization/replace-public-member-nodes', $operation(
+    'replacePlatformPublicMemberRoleNodes', 'PlatformAccess', $responses('PlatformPublicMemberRoleNodes') + ['412' => $error],
+    requestBody: $jsonBody($ref('PlatformPublicMemberRoleNodesReplaceRequest')),
+));
+
+$schemas['PlatformRoleAuthorizationPreview'] = [
+    'type' => 'object', 'additionalProperties' => false,
+    'required' => ['operator_id', 'capability_equal', 'relation_coverage_complete', 'owner_dynamic', 'added', 'removed', 'non_http_permission_keys', 'roles', 'unresolved'],
+    'properties' => [
+        'operator_id' => ['type' => 'string', 'pattern' => '^[1-9][0-9]*$'],
+        'capability_equal' => ['type' => 'boolean'],
+        'relation_coverage_complete' => ['type' => 'boolean'],
+        'owner_dynamic' => ['type' => 'boolean'],
+        'added' => $previewApiIds,
+        'removed' => $previewApiIds,
+        'non_http_permission_keys' => $stringList,
+        'roles' => [
+            'type' => 'array',
+            'items' => [
+                'type' => 'object', 'additionalProperties' => false,
+                'required' => ['role_id', 'relation_equal', 'owner_dynamic', 'added', 'removed'],
+                'properties' => [
+                    'role_id' => ['type' => 'string', 'pattern' => '^[1-9][0-9]*$'],
+                    'relation_equal' => ['type' => 'boolean'], 'owner_dynamic' => ['type' => 'boolean'],
+                    'added' => $previewApiIds, 'removed' => $previewApiIds,
+                ],
+            ],
+        ],
+        'unresolved' => [
+            'type' => 'array',
+            'items' => [
+                'type' => 'object', 'additionalProperties' => false, 'required' => ['code'],
+                'properties' => [
+                    'code' => ['type' => 'string'],
+                    'role_id' => ['type' => 'string'],
+                    'node_key' => ['type' => 'string'],
+                    'api_id' => ['type' => 'string'],
+                    'permission_key' => ['type' => 'string'],
+                ],
+            ],
+        ],
+    ],
+];
+$add($paths, 'POST', '/platformapi/v1/platform-control-plane-query/preview-role-permissions', $operation(
+    'previewPlatformRoleAuthorization',
+    'PlatformAccess',
+    $responses('PlatformRoleAuthorizationPreview') + ['404' => $error],
+    requestBody: $jsonBody($ref('PlatformRoleAuthorizationCandidate')),
+));
+
+// Reuse the same native node contract for a bounded audit of roles independent of membership.
+$schemas['PlatformRoleAuthorizationCatalogCandidate'] = [
+    'type' => 'object', 'additionalProperties' => false,
+    'required' => ['role_ids', 'role_assignments'],
+    'properties' => [
+        'role_ids' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 200, 'items' => $previewId],
+        'role_assignments' => [
+            'type' => 'array', 'maxItems' => 200,
+            'items' => [
+                'type' => 'object', 'additionalProperties' => false,
+                'required' => ['role_id', 'expected_revision', 'node_keys'],
+                'properties' => [
+                    'role_id' => $previewId, 'expected_revision' => $previewId,
+                    'node_keys' => ['type' => 'array', 'maxItems' => 1000, 'items' => $previewNodeKey],
+                ],
+            ],
+        ],
+    ],
+];
+$schemas['PlatformRoleAuthorizationCatalogAudit'] = [
+    'type' => 'object', 'additionalProperties' => false,
+    'required' => ['catalog_total', 'scope_covers_catalog', 'equivalent', 'roles', 'unresolved'],
+    'properties' => [
+        'catalog_total' => ['type' => 'integer', 'minimum' => 0],
+        'scope_covers_catalog' => ['type' => 'boolean'], 'equivalent' => ['type' => 'boolean'],
+        'roles' => [
+            'type' => 'array',
+            'items' => [
+                'type' => 'object', 'additionalProperties' => false,
+                'required' => ['role_id', 'role_key', 'status', 'member_count', 'expected_revision', 'observed_revision',
+                    'relation_equal', 'capability_equal', 'relation', 'capability', 'owner_dynamic',
+                    'non_http_permission_keys', 'prerequisite_permission_keys'],
+                'properties' => [
+                    'role_id' => ['type' => 'string', 'pattern' => '^[1-9][0-9]*$'],
+                    'role_key' => $nullableString, 'status' => $nullableString,
+                    'member_count' => $nullableInteger, 'expected_revision' => $nullableInteger,
+                    'observed_revision' => $nullableInteger,
+                    'relation_equal' => ['type' => 'boolean'], 'capability_equal' => ['type' => 'boolean'],
+                    'relation' => [
+                        'type' => 'object', 'additionalProperties' => false,
+                        'required' => ['added', 'removed'],
+                        'properties' => ['added' => $previewApiIds, 'removed' => $previewApiIds],
+                    ],
+                    'capability' => [
+                        'type' => 'object', 'additionalProperties' => false,
+                        'required' => ['added', 'removed'],
+                        'properties' => ['added' => $previewApiIds, 'removed' => $previewApiIds],
+                    ],
+                    'owner_dynamic' => ['type' => 'boolean'],
+                    'non_http_permission_keys' => $stringList,
+                    'prerequisite_permission_keys' => $stringList,
+                ],
+            ],
+        ],
+        'unresolved' => $schemas['PlatformRoleAuthorizationPreview']['properties']['unresolved'],
+    ],
+];
+$add($paths, 'POST', '/platformapi/v1/platform-control-plane-query/audit-role-catalog', $operation(
+    'auditPlatformRoleAuthorizationCatalog',
+    'PlatformAccess',
+    $responses('PlatformRoleAuthorizationCatalogAudit') + ['404' => $error],
+    requestBody: $jsonBody($ref('PlatformRoleAuthorizationCatalogCandidate')),
+));
 
 // Tenant owner 邀请、入口域名与 TenantModule。
 $invitationIssue = static fn(bool $withTenant): array => [
@@ -522,82 +964,87 @@ $invitationIssue = static fn(bool $withTenant): array => [
         'expires_in_hours' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 720, 'default' => 72],
     ],
 ];
-$add($paths, 'POST', '/platformapi/tenants/provision', $operation('provisionPlatformTenant', 'PlatformTenantInvitations', $responses('PlatformOwnerInvitation'), requestBody: $jsonBody($invitationIssue(false))));
-$add($paths, 'POST', '/platformapi/tenants/invitations', $operation('invitePlatformTenantOwner', 'PlatformTenantInvitations', $responses('PlatformOwnerInvitation'), requestBody: $jsonBody($invitationIssue(true))));
-$add($paths, 'GET', '/platformapi/tenants/invitations', $operation('listPlatformTenantInvitations', 'PlatformTenantInvitations', $pageResponses('PlatformOwnerInvitation'), [...$pageParams, $query('tenant_id', $positiveId, true)]));
-$add($paths, 'POST', '/platformapi/tenants/invitations/resend', $operation(
+$add($paths, 'POST', '/platformapi/v1/platform-tenant-invitation/provision', $operation('provisionPlatformTenant', 'PlatformTenantInvitations', $responses('PlatformOwnerInvitation'), requestBody: $jsonBody($invitationIssue(false))));
+$add($paths, 'POST', '/platformapi/v1/platform-tenant-invitation/invite', $operation('invitePlatformTenantOwner', 'PlatformTenantInvitations', $responses('PlatformOwnerInvitation'), requestBody: $jsonBody($invitationIssue(true))));
+$add($paths, 'GET', '/platformapi/v1/platform-tenant-invitation/lists', $operation('listPlatformTenantInvitations', 'PlatformTenantInvitations', $pageResponses('PlatformOwnerInvitation'), [...$pageParams, $query('tenant_id', $positiveId, true)]));
+$add($paths, 'POST', '/platformapi/v1/platform-tenant-invitation/resend', $operation(
     'resendPlatformTenantInvitation',
     'PlatformTenantInvitations',
     $responses('PlatformOwnerInvitation'),
     requestBody: $jsonBody(['type' => 'object', 'additionalProperties' => false, 'required' => ['invitation_id'], 'properties' => ['invitation_id' => $positiveId, 'expires_in_hours' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 720, 'default' => 72]]]),
 ));
-$add($paths, 'POST', '/platformapi/tenants/invitations/revoke', $operation(
+$add($paths, 'POST', '/platformapi/v1/platform-tenant-invitation/revoke', $operation(
     'revokePlatformTenantInvitation',
     'PlatformTenantInvitations',
     $responses('PlatformInvitationRevoked'),
     requestBody: $jsonBody(['type' => 'object', 'additionalProperties' => false, 'required' => ['invitation_id'], 'properties' => ['invitation_id' => $positiveId]]),
 ));
 
-$add($paths, 'GET', '/platformapi/tenant-entry-bindings', $operation(
+$add($paths, 'GET', '/platformapi/v1/platform-tenant-entry-binding/lists', $operation(
     'listPlatformTenantEntryBindings',
     'PlatformTenantBindings',
     ['200' => $success(['type' => 'array', 'items' => $ref('PlatformEntryBinding')]), '401' => $error, '403' => $error, '422' => $error],
     [$query('tenant_id', $positiveId)],
 ));
-$add($paths, 'POST', '/platformapi/tenant-entry-bindings/enable', $operation(
+$add($paths, 'POST', '/platformapi/v1/platform-tenant-entry-binding/enable', $operation(
     'enablePlatformTenantEntryBinding',
     'PlatformTenantBindings',
     $responses('PlatformEntryBinding'),
-    requestBody: $jsonBody(['type' => 'object', 'additionalProperties' => false, 'required' => ['tenant_id', 'host', 'client_key', 'change_reason'], 'properties' => ['tenant_id' => $positiveId, 'host' => ['type' => 'string', 'maxLength' => 253], 'client_key' => ['type' => 'string', 'enum' => ['admin-web', 'member-api']], 'change_reason' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 500]]]),
+    requestBody: $jsonBody(['type' => 'object', 'additionalProperties' => false, 'required' => ['tenant_id', 'host', 'client_key', 'change_reason'], 'properties' => ['tenant_id' => $positiveId, 'host' => ['type' => 'string', 'maxLength' => 253], 'client_key' => ['type' => 'string', 'enum' => ['admin-web', 'member-api']], 'change_reason' => $entryBindingChangeReason]]),
     errors: ['TENANT_ENTRY_CLIENT_INVALID', 'TENANT_ENTRY_INPUT_INVALID', 'TENANT_ENTRY_TENANT_UNAVAILABLE', 'TENANT_ENTRY_BINDING_CONFLICT'],
 ));
-$add($paths, 'POST', '/platformapi/tenant-entry-bindings/disable', $operation(
+$add($paths, 'POST', '/platformapi/v1/platform-tenant-entry-binding/disable', $operation(
     'disablePlatformTenantEntryBinding',
     'PlatformTenantBindings',
     $responses('PlatformEntryBindingDisabled'),
-    requestBody: $jsonBody(['type' => 'object', 'additionalProperties' => false, 'required' => ['binding_id', 'change_reason'], 'properties' => ['binding_id' => $positiveId, 'change_reason' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 500]]]),
+    requestBody: $jsonBody(['type' => 'object', 'additionalProperties' => false, 'required' => ['binding_id', 'change_reason'], 'properties' => ['binding_id' => $positiveId, 'change_reason' => $entryBindingChangeReason]]),
     errors: ['TENANT_ENTRY_INPUT_INVALID', 'TENANT_ENTRY_BINDING_NOT_FOUND'],
 ));
 
-// Local package upload remains multipart; official updates use a fixed catalog identity, never a URL.
-$add($paths, 'GET', '/platformapi/instance-tools/modules/updates', $operation(
+// 本地包上传保留 multipart。官方入口仅接受固定目录中的包身份。
+$add($paths, 'GET', '/platformapi/v1/platform-module-lifecycle/updates', $operation(
     'checkOfficialModuleUpdates',
     'PlatformModules',
-    $responses('PlatformOfficialUpdateSnapshot'),
-    [$query('channel', ['type' => 'string', 'enum' => ['stable', 'prerelease'], 'default' => 'stable'])],
-    errors: ['MODULE_RUNTIME_MUTATION_DISABLED', 'MODULE_RELEASE_CHANNEL_INVALID', 'MODULE_RELEASE_ASSET_DIGEST_MISMATCH'],
+    $responses('PlatformOfficialUpdateSnapshot') + ['500' => $error, '503' => $error],
+    [$query('channel', $officialChannel + ['default' => 'stable'])],
+    errors: ['MODULE_RUNTIME_MUTATION_DISABLED', 'MODULE_RELEASE_CHANNEL_INVALID', 'MODULE_RELEASE_POLICY_INVALID',
+        'MODULE_RELEASE_POLICY_REGRESSION', 'MODULE_RELEASE_ASSET_DIGEST_MISMATCH', 'MODULE_RELEASE_CATALOG_TIMEOUT',
+        'MODULE_RELEASE_CATALOG_UNAVAILABLE', 'PLATFORM_UNEXPECTED_FAILURE'],
+    description: '在有限等待时间内只读发现官方候选和源码锁版本。需要平台模块读取权限及开发实例工具权限。',
 ));
-$add($paths, 'POST', '/platformapi/instance-tools/modules/official-update', $operation(
-    'updateOfficialInstanceModule',
-    'PlatformModules',
-    $responses('PlatformOfficialUpdateResult'),
-    [$header('Idempotency-Key', ['type' => 'string', 'minLength' => 8, 'maxLength' => 200, 'description' => 'Required for confirmed submission; preserved across retries.'])],
-    requestBody: $jsonBody(['type' => 'object', 'additionalProperties' => false,
-        'required' => ['module_key', 'version', 'sha256', 'catalog_tag', 'channel', 'dry_run'],
-        'properties' => ['module_key' => ['type' => 'string', 'pattern' => '^peanut\\.[a-z][a-z0-9-]*$'],
-            'version' => ['type' => 'string'], 'sha256' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'],
-            'catalog_tag' => ['type' => 'string'], 'channel' => ['type' => 'string', 'enum' => ['stable', 'prerelease']],
-            'dry_run' => ['type' => 'boolean'], 'confirm_selection_sha256' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$',
-                'description' => 'Required on apply; exact reviewed target selection. Worker revalidates current source, dependencies and permissions.']]]),
-    errors: ['MODULE_RUNTIME_MUTATION_DISABLED', 'MODULE_RELEASE_SELECTION_INVALID', 'MODULE_RELEASE_SELECTION_CHANGED',
-        'MODULE_RELEASE_CONFIRMATION_REQUIRED', 'MODULE_RELEASE_ASSET_DIGEST_MISMATCH', 'OPS_MODULE_REQUEST_INVALID'],
-));
+foreach (['install' => '安装', 'update' => '升级'] as $officialOperation => $label) {
+    $add($paths, 'POST', '/platformapi/v1/platform-module-lifecycle/official-' . $officialOperation, $operation(
+        $officialOperation . 'OfficialInstanceModule',
+        'PlatformModules',
+        $responses('PlatformOfficialPackageResult') + ['409' => $error, '500' => $error, '503' => $error],
+        [$header('Idempotency-Key', ['type' => 'string', 'minLength' => 8, 'maxLength' => 200, 'pattern' => '^[!-~]+$',
+            'description' => '仅 dry_run=false 时必填；重试同一提交沿用原值。'], false)],
+        requestBody: $jsonBody($ref('PlatformOfficialPackageRequest')),
+        errors: ['MODULE_RUNTIME_MUTATION_DISABLED', 'MODULE_RELEASE_CHANNEL_INVALID', 'MODULE_RELEASE_SELECTION_INVALID',
+            'MODULE_RELEASE_SELECTION_CHANGED', 'MODULE_RELEASE_CONFIRMATION_REQUIRED', 'MODULE_RELEASE_POLICY_INVALID',
+            'MODULE_RELEASE_POLICY_REGRESSION', 'MODULE_RELEASE_WITHDRAWN', 'MODULE_RELEASE_PRERELEASE_OPT_IN_REQUIRED',
+            'MODULE_RELEASE_ASSET_DIGEST_MISMATCH', 'OPS_MODULE_REQUEST_INVALID', 'OPS_IDEMPOTENCY_CONFLICT',
+            'MAINTENANCE_WRITE_BLOCKED', 'MAINTENANCE_GATE_UNAVAILABLE', 'PLATFORM_UNEXPECTED_FAILURE'],
+        description: "官方模块{$label}。需要对应的平台模块操作权限及开发实例工具权限。dry_run=true 返回原生预检和选择摘要。"
+            . 'dry_run=false 必须原样提交同一接口的选择摘要和 Idempotency-Key，返回异步任务；执行时仍重新校验权限和运行状态。',
+    ));
+}
 
 // 实例级 Module 工具；本地安装是 multipart tar。
-$add($paths, 'GET', '/platformapi/instance-tools/modules', $operation(
+$add($paths, 'GET', '/platformapi/v1/platform-module-lifecycle/lists', $operation(
     'listInstanceModules',
     'PlatformModules',
     $pageResponses('PlatformModuleDescriptor'),
     [...$pageParams, $query('module_key', ['type' => 'string', 'maxLength' => 96])],
 ));
-$add($paths, 'POST', '/platformapi/instance-tools/modules/install', $operation(
+$add($paths, 'POST', '/platformapi/v1/platform-module-lifecycle/install', $operation(
     'installInstanceModule',
     'PlatformModules',
     $responses('PlatformModuleLifecycleResult'),
     requestBody: $multipartBody(['type' => 'object', 'additionalProperties' => false, 'required' => ['package', 'expected_sha256'], 'properties' => ['package' => ['type' => 'string', 'format' => 'binary'], 'expected_sha256' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'], 'signature_key_id' => ['type' => 'string']]]),
     errors: ['MODULE_PACKAGE_REQUEST_INVALID'],
 ));
-$add($paths, 'POST', '/platformapi/instance-tools/modules/update', $operation(
+$add($paths, 'POST', '/platformapi/v1/platform-module-lifecycle/update', $operation(
     'updateInstanceModule',
     'PlatformModules',
     $responses('PlatformOpsTask'),
@@ -605,33 +1052,33 @@ $add($paths, 'POST', '/platformapi/instance-tools/modules/update', $operation(
     requestBody: $multipartBody(['type' => 'object', 'additionalProperties' => false, 'required' => ['package', 'expected_sha256'], 'properties' => ['package' => ['type' => 'string', 'format' => 'binary'], 'expected_sha256' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'], 'signature_key_id' => ['type' => 'string']]]),
     errors: ['MODULE_PACKAGE_REQUEST_INVALID', 'OPS_MODULE_REQUEST_INVALID'],
 ));
-$add($paths, 'GET', '/platformapi/instance-tools/modules/tasks/{task_key}', $operation(
+$add($paths, 'GET', '/platformapi/v1/platform-module-lifecycle/task/{task_key}', $operation(
     'getInstanceModuleTask',
     'PlatformModules',
     $responses('PlatformOpsTask'),
     [$path('task_key', ['type' => 'string', 'pattern' => '^job_[a-f0-9]{32}$'])],
     errors: ['OPS_TASK_NOT_FOUND'],
 ));
-$add($paths, 'POST', '/platformapi/instance-tools/modules/create', $operation(
+$add($paths, 'POST', '/platformapi/v1/platform-module-lifecycle/create', $operation(
     'createInstanceModule',
     'PlatformModules',
     $responses('PlatformModuleLifecycleResult'),
     requestBody: $jsonBody(['type' => 'object', 'additionalProperties' => false, 'required' => ['module_key'], 'properties' => ['module_key' => ['type' => 'string', 'maxLength' => 96], 'vendor' => ['type' => 'string'], 'client' => ['type' => 'string', 'enum' => ['none', 'admin-web'], 'default' => 'none']]]),
     errors: ['MODULE_CREATE_REQUEST_INVALID', 'MODULE_CREATE_CLIENT_INVALID'],
 ));
-$add($paths, 'POST', '/platformapi/instance-tools/modules/disable', $operation(
+$add($paths, 'POST', '/platformapi/v1/platform-module-lifecycle/disable', $operation(
     'disableInstanceModule',
     'PlatformModules',
     $responses('PlatformModuleLifecycleResult'),
     requestBody: $jsonBody(['type' => 'object', 'additionalProperties' => false, 'required' => ['module_key', 'change_reason'], 'properties' => ['module_key' => ['type' => 'string', 'maxLength' => 96], 'change_reason' => ['type' => 'string', 'minLength' => 3, 'maxLength' => 500]]]),
 ));
-$add($paths, 'POST', '/platformapi/instance-tools/modules/sync', $operation(
+$add($paths, 'POST', '/platformapi/v1/platform-module-lifecycle/sync', $operation(
     'syncInstanceModuleCatalog',
     'PlatformModules',
     $responses('PlatformModuleLifecycleResult'),
     requestBody: $jsonBody(['type' => 'object', 'additionalProperties' => false, 'properties' => ['module_key' => ['type' => 'string', 'maxLength' => 96]]]),
 ));
-$add($paths, 'POST', '/platformapi/instance-tools/modules/uninstall', $operation(
+$add($paths, 'POST', '/platformapi/v1/platform-module-lifecycle/uninstall', $operation(
     'uninstallInstanceModule',
     'PlatformModules',
     $responses('PlatformModuleLifecycleResult'),
@@ -645,11 +1092,16 @@ $add($paths, 'POST', '/platformapi/instance-tools/modules/uninstall', $operation
     errors: ['MODULE_UNINSTALL_PLAN_CHANGED', 'MODULE_UNINSTALL_REQUEST_INVALID'],
     description: 'preview=true 返回确认计划；preview=false 必须提供 Idempotency-Key，提交 Ops 模块卸载任务并返回任务状态。',
 ));
-$add($paths, 'GET', '/platformapi/developer-center/catalog', $operation(
+$add($paths, 'GET', '/platformapi/v1/platform-developer-center/catalog', $operation(
     'getPlatformDeveloperCatalog',
     'DeveloperCenter',
-    $responses('PlatformDeveloperCatalog'),
-    [$query('module_key', ['type' => 'string', 'maxLength' => 96])],
+    ['200' => $success(['oneOf' => [$ref('PlatformDeveloperCatalog'), $ref('PlatformDeveloperCacheCatalog')]])]
+        + $responses('PlatformDeveloperCatalog'),
+    [
+        $query('module_key', ['type' => 'string', 'maxLength' => 96]),
+        $query('section', ['type' => 'string', 'enum' => ['cache']]),
+    ],
+    description: '默认返回模块开发目录，打包预览未计算。指定 module_key 时返回该模块及打包预览。section=cache 时返回开发环境的只读缓存目录。',
 ));
 
 // Ops V1 的 root 合同由本文件完全替换：成功仍为 HTTP 200/business code envelope。
@@ -658,8 +1110,8 @@ $overrides = [];
 $setOverride = static function (array &$overrides, string $method, string $pathName, array $contract): void {
     $overrides[$pathName][strtolower($method)] = $contract;
 };
-$add($paths, 'GET', '/platformapi/v1/ops/status', $operation('getPlatformOpsStatus', 'PlatformOps', $opsOk('PlatformOpsStatus')));
-$add($paths, 'GET', '/platformapi/v1/ops/logs', $operation(
+$add($paths, 'GET', '/platformapi/v1/platform-ops/status', $operation('getPlatformOpsStatus', 'PlatformOps', $opsOk('PlatformOpsStatus')));
+$add($paths, 'GET', '/platformapi/v1/platform-ops/logs', $operation(
     'listPlatformOpsLogs',
     'PlatformOps',
     ['200' => $success($ref('PlatformOpsLogPage')), '400' => $error, '401' => $error, '403' => $error, '503' => $error],
@@ -671,7 +1123,7 @@ $add($paths, 'GET', '/platformapi/v1/ops/logs', $operation(
     ],
     errors: ['OPS_REQUEST_INVALID', 'OPS_LOGS_UNAVAILABLE'],
 ));
-$add($paths, 'GET', '/platformapi/v1/ops/diagnostics', $operation(
+$add($paths, 'GET', '/platformapi/v1/platform-ops/diagnostics', $operation(
     'downloadPlatformDiagnostics',
     'PlatformOps',
     [
@@ -691,14 +1143,14 @@ $add($paths, 'GET', '/platformapi/v1/ops/diagnostics', $operation(
 ));
 
 foreach ([
-    '/platformapi/v1/ops/upgrade-readiness' => ['getPlatformUpgradeReadiness', 'PlatformOpsSnapshot'],
-    '/platformapi/v1/ops/providers' => ['getPlatformOpsProviders', 'PlatformOpsSnapshot'],
-    '/platformapi/v1/ops/maintenance' => ['getPlatformMaintenance', 'NullablePlatformOpsMaintenance'],
-    '/platformapi/v1/ops/modules' => ['listPlatformModuleOperations', 'PlatformOpsSnapshot'],
-    '/platformapi/v1/ops/upgrades' => ['listPlatformUpgrades', 'PlatformOpsSnapshot'],
-    '/platformapi/v1/ops/backups' => ['listPlatformBackups', 'PlatformOpsSnapshot'],
+    '/platformapi/v1/platform-ops/upgrade-readiness' => ['getPlatformUpgradeReadiness', 'PlatformOpsSnapshot'],
+    '/platformapi/v1/platform-ops/providers' => ['getPlatformOpsProviders', 'PlatformOpsSnapshot'],
+    '/platformapi/v1/platform-ops/maintenance' => ['getPlatformMaintenance', 'NullablePlatformOpsMaintenance'],
+    '/platformapi/v1/platform-ops/module-operations' => ['listPlatformModuleOperations', 'PlatformOpsSnapshot'],
+    '/platformapi/v1/platform-ops/upgrades' => ['listPlatformUpgrades', 'PlatformOpsSnapshot'],
+    '/platformapi/v1/platform-ops/backups' => ['listPlatformBackups', 'PlatformOpsSnapshot'],
 ] as $pathName => [$operationId, $schema]) {
-    $pagination = in_array($pathName, ['/platformapi/v1/ops/providers', '/platformapi/v1/ops/backups'], true)
+    $pagination = in_array($pathName, ['/platformapi/v1/platform-ops/providers', '/platformapi/v1/platform-ops/backups'], true)
         ? [$query('page', ['type' => 'integer', 'minimum' => 1, 'maximum' => 999999, 'default' => 1]),
             $query('page_size', ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20])] : [];
     $responses = $opsOk($schema);
@@ -707,20 +1159,20 @@ foreach ([
     }
     $setOverride($overrides, 'GET', $pathName, $operation($operationId, 'PlatformOps', $responses, $pagination));
 }
-$setOverride($overrides, 'GET', '/platformapi/v1/ops/tasks/{task_key}', $operation(
+$setOverride($overrides, 'GET', '/platformapi/v1/platform-ops/task/{task_key}', $operation(
     'getPlatformOpsTask',
     'PlatformOps',
     $opsOk('PlatformOpsTask'),
     [$path('task_key', ['type' => 'string', 'minLength' => 1])],
 ));
-$setOverride($overrides, 'PUT', '/platformapi/v1/ops/maintenance', $operation(
+$setOverride($overrides, 'PUT', '/platformapi/v1/platform-ops/schedule-maintenance', $operation(
     'schedulePlatformMaintenance',
     'PlatformOps',
     $opsOk('PlatformOpsMaintenance'),
     [$parameterRef('IfMatchRevision'), $parameterRef('IdempotencyKey')],
     $jsonBody(['type' => 'object', 'additionalProperties' => false, 'required' => ['reason_key', 'starts_at', 'ends_at'], 'properties' => ['reason_key' => ['type' => 'string'], 'starts_at' => $dateTime, 'ends_at' => $dateTime]]),
 ));
-$setOverride($overrides, 'POST', '/platformapi/v1/ops/maintenance/{maintenance_key}/close', $operation(
+$setOverride($overrides, 'POST', '/platformapi/v1/platform-ops/close-maintenance/{maintenance_key}', $operation(
     'closePlatformMaintenance',
     'PlatformOps',
     $opsOk('PlatformOpsMaintenance'),
@@ -731,10 +1183,10 @@ $opsTasks = [
     'backup' => ['submitPlatformBackup', ['type' => 'object', 'additionalProperties' => false, 'required' => ['provider_key'], 'properties' => ['provider_key' => ['type' => 'string']]]],
     'restore' => ['submitPlatformRestore', ['type' => 'object', 'additionalProperties' => false, 'required' => ['provider_key', 'backup_reference_key', 'target_key'], 'properties' => ['provider_key' => ['type' => 'string'], 'backup_reference_key' => ['type' => 'string'], 'target_key' => ['type' => 'string']]]],
     'upgrade' => ['submitPlatformUpgrade', ['type' => 'object', 'additionalProperties' => false, 'maxProperties' => 0]],
-    'module' => ['submitPlatformModuleOperation', ['type' => 'object', 'additionalProperties' => false, 'required' => ['request_key'], 'properties' => ['request_key' => ['type' => 'string']]]],
+    'module-operation' => ['submitPlatformModuleOperation', ['type' => 'object', 'additionalProperties' => false, 'required' => ['request_key'], 'properties' => ['request_key' => ['type' => 'string']]]],
 ];
 foreach ($opsTasks as $route => [$operationId, $schema]) {
-    $setOverride($overrides, 'POST', '/platformapi/v1/ops/tasks/' . $route, $operation(
+    $setOverride($overrides, 'POST', '/platformapi/v1/platform-ops/' . $route, $operation(
         $operationId,
         'PlatformOps',
         $opsOk('PlatformOpsTask'),
@@ -747,10 +1199,14 @@ foreach ($opsTasks as $route => [$operationId, $schema]) {
 $planProperties = [
     'id' => $positiveId, 'code' => ['type' => 'string'], 'name' => ['type' => 'string'],
     'status' => ['type' => 'string', 'enum' => ['active','inactive']], 'revision' => $positiveId,
-    'module_keys' => $stringList, 'permission_keys' => $stringList,
 ];
-$schemas['TenantPlan'] = ['type' => 'object', 'additionalProperties' => false,
-    'required' => array_keys($planProperties), 'properties' => $planProperties];
+$planObject = static fn(array $properties): array => ['type' => 'object', 'additionalProperties' => false,
+    'required' => array_keys($properties), 'properties' => $properties];
+$schemas['TenantPlan'] = $planObject($planProperties);
+$schemas['TenantPlan']['properties']['menu_count'] = ['type' => 'integer', 'minimum' => 0];
+$schemas['TenantPlanPage'] = $planObject([
+    'lists' => ['type' => 'array', 'items' => $ref('TenantPlan')], 'count' => ['type' => 'integer', 'minimum' => 0],
+]);
 $licenseProperties = [
     'id' => $positiveId, 'tenant_id' => $positiveId, 'plan_id' => $positiveId,
     'plan_code' => ['type' => 'string'], 'plan_name' => ['type' => 'string'],
@@ -762,29 +1218,64 @@ $licenseProperties = [
 $schemas['TenantLicense'] = ['type' => 'object', 'additionalProperties' => false,
     'required' => array_keys($licenseProperties), 'properties' => $licenseProperties];
 $schemas['TenantLicenseData'] = ['type' => 'object', 'additionalProperties' => false,
-    'required' => ['tenant_id','license'], 'properties' => ['tenant_id' => $positiveId,
-        'license' => ['allOf' => [$ref('TenantLicense')], 'nullable' => true]]];
+    'required' => ['tenant_id','license','licenses','menus','plan_menu_ids'], 'properties' => [
+        'tenant_id' => $positiveId,
+        'licenses' => ['type' => 'array', 'items' => $ref('TenantLicense')],
+        'menus' => ['type' => 'array', 'items' => $planObject([
+            'id' => $positiveId, 'key' => ['type' => 'string'], 'name' => ['type' => 'string'],
+            'parent_key' => ['type' => 'string', 'nullable' => true],
+        ])],
+        'plan_menu_ids' => ['type' => 'array', 'items' => $planObject([
+            'plan_id' => $positiveId, 'menu_ids' => ['type' => 'array', 'items' => $positiveId],
+        ])],
+        'license' => ['allOf' => [$ref('TenantLicense')], 'nullable' => true],
+    ]];
+$schemas['TenantLicensePage'] = ['type' => 'object', 'additionalProperties' => false, 'required' => ['lists','count'],
+    'properties' => ['count' => ['type' => 'integer', 'minimum' => 0], 'lists' => ['type' => 'array', 'items' => [
+        'type' => 'object', 'additionalProperties' => false,
+        'required' => ['tenant_id','tenant_name','tenant_code','opened_at','license','license_count'],
+        'properties' => ['tenant_id' => $positiveId, 'tenant_name' => ['type' => 'string'],
+            'tenant_code' => ['type' => 'string'], 'license_count' => ['type' => 'integer', 'minimum' => 0], 'opened_at' => $dateTime + ['nullable' => true],
+            'license' => ['allOf' => [$ref('TenantLicense')], 'nullable' => true]],
+    ]]]];
 $planWrite = ['name' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 160],
-    'module_keys' => $stringList, 'permission_keys' => $stringList,
     'change_reason' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 500]];
-$schemas['TenantPlanCreate'] = ['type' => 'object', 'additionalProperties' => false,
-    'required' => ['code', ...array_keys($planWrite)], 'properties' => ['code' => ['type' => 'string', 'maxLength' => 64, 'pattern' => '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'], ...$planWrite]];
-$schemas['TenantPlanUpdate'] = ['type' => 'object', 'additionalProperties' => false,
-    'required' => ['id','expected_revision','status', ...array_keys($planWrite)],
-    'properties' => ['id' => $positiveId, 'expected_revision' => $positiveId, 'status' => $planProperties['status'], ...$planWrite]];
+$planCreate = ['code' => ['type' => 'string', 'maxLength' => 64, 'pattern' => '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'], ...$planWrite];
+$planUpdate = ['id' => $positiveId, 'expected_revision' => $positiveId, 'status' => $planProperties['status'], ...$planWrite];
+$schemas['TenantPlanCreate'] = $planObject($planCreate);
+$schemas['TenantPlanUpdate'] = $planObject($planUpdate);
 $licenseWrite = ['tenant_id' => $positiveId, 'plan_id' => $positiveId, 'status' => $licenseProperties['status'],
     'effective_at' => $dateTime, 'expires_at' => $dateTime + ['nullable' => true],
     'expected_revision' => ['type' => 'integer', 'minimum' => 0], 'change_reason' => $planWrite['change_reason']];
 $schemas['TenantLicenseWrite'] = ['type' => 'object', 'additionalProperties' => false,
-    'required' => array_keys($licenseWrite), 'properties' => $licenseWrite];
-$add($paths, 'GET', '/platformapi/plans', $operation('listTenantPlans', 'TenantPlans', [
-    '200' => $success(['type' => 'object', 'additionalProperties' => false, 'required' => ['lists','count'],
-        'properties' => ['lists' => ['type' => 'array', 'items' => $ref('TenantPlan')], 'count' => ['type' => 'integer', 'minimum' => 0]]]),
-    '401' => $error, '403' => $error, '422' => $error,
-], [$query('page', ['type' => 'integer', 'minimum' => 1, 'default' => 1]), $query('page_size', ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20])]));
-$add($paths, 'POST', '/platformapi/plans', $operation('createTenantPlan', 'TenantPlans', ['200' => $success($ref('TenantPlan')), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '422' => $error], requestBody: $jsonBody($ref('TenantPlanCreate'))));
-$add($paths, 'PUT', '/platformapi/plans', $operation('updateTenantPlan', 'TenantPlans', ['200' => $success($ref('TenantPlan')), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '422' => $error], requestBody: $jsonBody($ref('TenantPlanUpdate'))));
-$add($paths, 'GET', '/platformapi/tenants/license', $operation('getTenantLicense', 'TenantPlans', ['200' => $success($ref('TenantLicenseData')), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '422' => $error], [$query('tenant_id', $positiveId, true)]));
-$add($paths, 'PUT', '/platformapi/tenants/license', $operation('updateTenantLicense', 'TenantPlans', ['200' => $success($ref('TenantLicenseData')), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '422' => $error], requestBody: $jsonBody($ref('TenantLicenseWrite'))));
-
+    'required' => array_keys($licenseWrite), 'properties' => $licenseWrite + [
+        'license_id' => $positiveId,
+        'after_license_id' => ['type' => 'integer', 'minimum' => 0],
+    ]];
+$planMenuIds = ['type' => 'array', 'maxItems' => 2000, 'uniqueItems' => true, 'items' => $positiveId];
+$schemas['TenantPlanMenus'] = ['type' => 'object', 'additionalProperties' => false,
+    'required' => ['id', 'revision', 'menu_ids', 'menus'], 'properties' => [
+        'id' => $positiveId, 'revision' => $positiveId, 'menu_ids' => $planMenuIds,
+        'menus' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => false,
+            'required' => ['id', 'key', 'parent_key', 'name', 'type', 'module_key', 'assignable'], 'properties' => [
+                'id' => $positiveId, 'key' => ['type' => 'string'], 'name' => ['type' => 'string'],
+                'parent_key' => ['type' => 'string', 'nullable' => true],
+                'type' => ['type' => 'string'], 'module_key' => ['type' => 'string'], 'assignable' => ['type' => 'boolean'],
+                'fixed' => ['type' => 'boolean'],
+            ]]],
+    ]];
+$schemas['TenantPlanMenusWrite'] = ['type' => 'object', 'additionalProperties' => false,
+    'required' => ['id', 'expected_revision', 'menu_ids', 'change_reason'], 'properties' => [
+        'id' => $positiveId, 'expected_revision' => $positiveId, 'menu_ids' => $planMenuIds,
+        'change_reason' => $planWrite['change_reason'],
+    ]];
+$add($paths, 'GET', '/platformapi/v1/plan-license/lists', $operation('listTenantPlans', 'TenantPlans', [
+    '200' => $success(['oneOf' => [$ref('TenantPlanPage'), $ref('TenantPlanMenus')]]),
+    '401' => $error, '403' => $error, '404' => $error, '409' => $error, '422' => $error,
+], [$query('menu_plan_id', $positiveId), $query('page', ['type' => 'integer', 'minimum' => 1, 'default' => 1]),
+    $query('page_size', ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20])]));
+$add($paths, 'POST', '/platformapi/v1/plan-license/create', $operation('createTenantPlan', 'TenantPlans', ['200' => $success($ref('TenantPlan')), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '422' => $error], requestBody: $jsonBody($ref('TenantPlanCreate'))));
+$add($paths, 'PUT', '/platformapi/v1/plan-license/update', $operation('updateTenantPlan', 'TenantPlans', ['200' => $success(['oneOf' => [$ref('TenantPlan'), $ref('TenantPlanMenus')]]), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '412' => $error, '422' => $error], requestBody: $jsonBody(['oneOf' => [$ref('TenantPlanUpdate'), $ref('TenantPlanMenusWrite')]])));
+$add($paths, 'GET', '/platformapi/v1/plan-license/license', $operation('getTenantLicense', 'TenantPlans', ['200' => $success(['oneOf' => [$ref('TenantLicenseData'), $ref('TenantLicensePage')]]), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '422' => $error], [$query('tenant_id', $positiveId), $query('page', $positiveId), $query('page_size', ['type' => 'integer', 'minimum' => 1, 'maximum' => 100])]));
+$add($paths, 'PUT', '/platformapi/v1/plan-license/update-license', $operation('updateTenantLicense', 'TenantPlans', ['200' => $success($ref('TenantLicenseData')), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '422' => $error], requestBody: $jsonBody($ref('TenantLicenseWrite'))));
 return ['paths' => $paths, 'overrides' => $overrides, 'components' => ['schemas' => $schemas]];

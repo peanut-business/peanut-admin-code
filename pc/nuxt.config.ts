@@ -19,6 +19,8 @@ const moduleEntries = moduleFrontendEntries(
 );
 
 export default defineNuxtConfig({
+  // Keep host pages and module contributions relative to the PC root.
+  srcDir: '.',
   compatibilityDate: '2024-11-01',
   devtools: { enabled: false },
   ...rendering,
@@ -85,6 +87,18 @@ export default defineNuxtConfig({
   },
 
   nitro: {
+    // Element Plus uses both package formats; keep one Nitro module identity.
+    externals: {
+      inline: ['@ctrl/tinycolor'],
+    },
+    ...(process.env.PEANUT_PC_RELEASE_STATIC === '1'
+      ? {
+          output: {
+            dir: resolve(import.meta.dirname, '.nuxt/release'),
+            publicDir: resolve(import.meta.dirname, '../server/public/pc'),
+          },
+        }
+      : {}),
     devProxy: {
       '/api': {
         target: devProxyTarget,
@@ -98,6 +112,14 @@ export default defineNuxtConfig({
         target: `${devProxyOrigin}/storage`,
         changeOrigin: false,
       },
+    },
+  },
+
+  postcss: {
+    plugins: {
+      // Tailwind 3's directory entry is not resolved by Nuxt 4's ESM loader.
+      'tailwindcss/nesting': false,
+      'tailwindcss/nesting/index.js': {},
     },
   },
 

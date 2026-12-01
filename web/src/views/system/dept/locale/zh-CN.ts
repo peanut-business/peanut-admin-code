@@ -1,4 +1,10 @@
 export default {
+  'systemDept.results.actions': '表格操作',
+  'systemDept.results.refresh': '刷新列表',
+  'systemDept.results.loading': '正在加载部门…',
+  'systemDept.results.matches': '匹配 {count} 项（不含上级路径）',
+  'systemDept.results.more': '加载下一页',
+  'systemDept.page.description': '管理组织架构中的部门层级、负责人和启用状态。',
   'menu.system.dept': '部门管理',
 
   'systemDept.operation.create': '新增部门',

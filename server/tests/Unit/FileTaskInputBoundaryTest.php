@@ -17,6 +17,9 @@ final class FileTaskInputBoundaryTest extends TestCase
     #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
     public function testStableReferencesRejectUnavailableObjectsAsInvalidInput(): void
     {
+        if (!class_exists(\PeanutAdmin\Modules\File\Service\Storage\StorageService::class)) {
+            self::markTestSkipped('Requires official module File.');
+        }
         $app = new \think\App();
         $database = new \PDO('sqlite::memory:', null, null, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
         \ThinkPhpTestConnection::fromPdo($database);
@@ -26,7 +29,7 @@ final class FileTaskInputBoundaryTest extends TestCase
             CREATE TABLE pa_storage_account (id INTEGER PRIMARY KEY, account_key TEXT, driver TEXT, name TEXT, credential_ciphertext TEXT, credential_key_version INTEGER, status TEXT);
             INSERT INTO pa_storage_account VALUES (1,'local','local','Local',NULL,1,'active');
             CREATE TABLE pa_storage_space (id INTEGER PRIMARY KEY, account_id INTEGER, space_key TEXT, name TEXT, bucket TEXT, region TEXT, endpoint TEXT, access_domain TEXT, local_path TEXT, status TEXT);
-            INSERT INTO pa_storage_space VALUES (1,1,'public','Public',NULL,NULL,NULL,NULL,'public/storage','active');
+            INSERT INTO pa_storage_space VALUES (1,1,'public','Public',NULL,NULL,NULL,NULL,'storage/public','active');
             CREATE TABLE pa_file_object (id INTEGER PRIMARY KEY, file_key TEXT, tenant_id INTEGER, access_type TEXT, storage_space_id INTEGER, object_key TEXT, status TEXT, purpose TEXT);
             INSERT INTO pa_file_object VALUES
                 (1,'file_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',1,'public',1,'tenants/v1/1/public.png','ready','material.image'),
@@ -60,6 +63,9 @@ final class FileTaskInputBoundaryTest extends TestCase
 
     public function testMaterialIdsPreserveValidIdentifiersAndRejectCoercion(): void
     {
+        if (!class_exists(\PeanutAdmin\Modules\File\Service\FileAdministrationService::class)) {
+            self::markTestSkipped('Requires official module File.');
+        }
         $type = new ReflectionClass(FileAdministrationService::class);
         $service = $type->newInstanceWithoutConstructor();
         $normalize = $type->getMethod('normalizeIds');
@@ -76,6 +82,9 @@ final class FileTaskInputBoundaryTest extends TestCase
 
     public function testSchedulesOnlyAcceptCommandsThatTheWorkerCanExecute(): void
     {
+        if (!class_exists(\PeanutAdmin\Modules\Task\Validation\CrontabValidate::class)) {
+            self::markTestSkipped('Requires official module Task.');
+        }
         $commands = new CrontabCommandService(
             ['refund:reconcile' => \stdClass::class, 'module:compile' => \stdClass::class],
             ['refund:reconcile' => 'peanut.payment'],
@@ -106,6 +115,9 @@ final class FileTaskInputBoundaryTest extends TestCase
     #[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
     public function testScheduledCommandExitCodeIsNotDiscarded(): void
     {
+        if (!class_exists(\PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery::class)) {
+            self::markTestSkipped('Requires official module Identity.');
+        }
         $app = new \think\App();
         $config = new \think\Config();
         $config->set(['signing_key' => str_repeat('x', 32)], 'async');

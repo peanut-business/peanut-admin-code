@@ -13,9 +13,9 @@ export interface HotSearchConfig {
 }
 
 export function getHotSearchConfig() {
-  return axios.get<HotSearchConfig>('/adminapi/setting/hot-search/config');
+  return axios.get<HotSearchConfig>('/adminapi/v1/setting/hot-search/get-config');
 }
 
 export function saveHotSearchConfig(data: HotSearchConfig) {
-  return axios.post('/adminapi/setting/hot-search/save', data);
+  return axios.post('/adminapi/v1/setting/hot-search/set-config', data);
 }

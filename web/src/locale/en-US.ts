@@ -18,6 +18,35 @@ import localeAppReadiness from '@/views/app-setting/readiness/locale/en-US';
 import localeSettings from './en-US/settings';
 
 export default {
+  'menu.frame.title': 'Embedded page',
+  'menu.frame.unavailable': 'This embedded page is unavailable',
+  'page.save': 'Save',
+  'page.reset': 'Reset',
+  'page.tableActions': 'Table actions',
+  'page.breadcrumb': 'Breadcrumb',
+  'page.home': 'Home',
+  'appUserSettings.profile': 'Default user profile',
+  'appUserSettings.login': 'Sign-in settings',
+  'appUserSettings.saveProfile': 'Save user settings',
+  'appUserSettings.saveLogin': 'Save sign-in settings',
+  'systemDept.results.hint':
+    'Expand one level at a time, up to 20 entries per batch',
+  'appUserSettings.description':
+    'Manage default user details and the application’s sign-in options and rules.',
+  'decoration.mobile.description':
+    'Edit the layout and components of mobile pages and preview your changes.',
+  'decoration.pc.description':
+    'Configure the desktop home page banner and preview its content and appearance.',
+  'decoration.tabbar.description':
+    'Configure the items, visibility, and appearance of the mobile bottom navigation.',
+  'codeGenerator.description':
+    'Configure code templates for database tables and generate source files for download.',
+  'page.listError': 'Could not load results',
+  'page.retry': 'Retry',
+  'page.notFound.title': '404 · Page not found',
+  'page.notFound.description': 'Check the address or return to the dashboard.',
+  'page.notFound.back': 'Return to dashboard',
+  'page.pagination': 'Pagination',
   'menu.dashboard': 'Dashboard',
   'menu.user': 'User Center',
   'menu.appSetting.website': 'Website Settings',
@@ -26,12 +55,17 @@ export default {
   'menu.decoration.mobile': 'Mobile Decoration',
   'menu.decoration.tabbar': 'Tabbar Decoration',
   'menu.decoration.pc': 'PC Decoration',
-  'menu.devTools': 'Developer Tools',
+  'menu.devTools': 'Local Instance Tools',
   'menu.devTools.code': 'Code Generator',
   'menu.devTools.modules': 'Module Governance',
   'navbar.action.locale': 'Switch to English',
+  'navbar.copyAccount': 'Copy account',
+  'navbar.copyAccountFailed': 'Could not copy the account. Please copy it manually.',
+  'navbar.currentTenant': 'Current tenant',
   'navbar.userMenu': 'Open user menu',
   'navbar.userSettings': 'User Settings',
+  'navbar.refreshCache': 'Refresh Cache',
+  'navbar.refreshCacheFailed': 'Failed to refresh the cache',
   'navbar.logout': 'Logout',
   'navbar.tenantSwitch': 'Switch Tenant',
   'navbar.tenantSelect': 'Select a Tenant',
@@ -41,7 +75,7 @@ export default {
   'footer.tools': 'Application tools',
   'footer.license': 'License information',
   'footer.license.description':
-    'The current tenant license summary. Actions still require module entitlement and member permissions.',
+    'The current tenant license summary. Admin actions depend on plan menus, API grants and member roles.',
   'footer.brand': 'Brand',
   'footer.version': 'Client version',
   'footer.development': 'Development environment',

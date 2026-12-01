@@ -194,13 +194,13 @@ function createAdminFixture(build, port) {
     };
     if (path.pathname.startsWith('/installapi/')) {
       requests.push(record);
-      if (request.method !== 'GET' || path.pathname !== '/installapi/status') {
+      if (request.method !== 'GET' || path.pathname !== '/installapi/v1/installation/status') {
         violations.push({ ...record, reason: 'unexpected-install-api' });
         return envelope(response, 405, 40500, null);
       }
       return sendStatus();
     }
-    if (path.pathname === '/api/index/config') {
+    if (path.pathname === '/api/v1/index/config') {
       requests.push(record);
       if (request.method !== 'GET') {
         violations.push({ ...record, reason: 'unexpected-brand-method' });
@@ -208,7 +208,7 @@ function createAdminFixture(build, port) {
       }
       return envelope(response, 200, 20000, publicBrand());
     }
-    if (path.pathname === '/adminapi/tenant/session/login') {
+    if (path.pathname === '/adminapi/v1/auth/tenant-session/login') {
       requests.push(record);
       if (request.method !== 'POST') {
         violations.push({ ...record, reason: 'unexpected-login-method' });
@@ -547,7 +547,7 @@ test(
         assert.doesNotMatch(body, /工作台|系统管理|网站设置/);
         assert.equal(
           fixture.requests.some((request) =>
-            request.path.startsWith('/adminapi/user/info')
+            request.path.startsWith('/adminapi/v1/auth/tenant-session/info')
           ),
           false
         );
@@ -670,7 +670,7 @@ test(
       fixture.requests.every(
         (request) =>
           !request.authorizationPresent ||
-          request.path === '/adminapi/tenant/session/login'
+          request.path === '/adminapi/v1/auth/tenant-session/login'
       )
     );
     assert.ok(fixture.requests.every((request) => !request.cookiePresent));

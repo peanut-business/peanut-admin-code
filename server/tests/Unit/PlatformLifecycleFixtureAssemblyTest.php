@@ -32,6 +32,9 @@ final class PlatformLifecycleFixtureAssemblyTest extends TestCase
 
     public function testImportedTypesResolveToTheActualCurrentSource(): void
     {
+        if (!class_exists(\PeanutAdmin\Modules\Task\Service\TaskBootstrapService::class)) {
+            self::markTestSkipped('Requires official module Task.');
+        }
         $count = 0;
         foreach ($this->nodes() as $node) {
             if (!$node instanceof Node\Stmt\Use_ || $node->type !== Node\Stmt\Use_::TYPE_NORMAL) {
@@ -48,6 +51,9 @@ final class PlatformLifecycleFixtureAssemblyTest extends TestCase
 
     public function testEveryNamedConstructorSuppliesItsRequiredArguments(): void
     {
+        if (!class_exists(\PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery::class)) {
+            self::markTestSkipped('Requires official module Identity.');
+        }
         $traverser = new NodeTraverser();
         $traverser->addVisitor(new NameResolver());
         $nodes = $traverser->traverse($this->nodes());
@@ -80,6 +86,9 @@ final class PlatformLifecycleFixtureAssemblyTest extends TestCase
 
     public function testRealRetainedFactoryConstructsTheCurrentTypedDependenciesWithoutProvisioning(): void
     {
+        if (!class_exists(\PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery::class)) {
+            self::markTestSkipped('Requires official module Identity.');
+        }
         $root = (getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3));
         require_once $root . '/server/vendor/topthink/framework/src/helper.php';
         $app = new App($root . '/.local/tmp/platform-lifecycle-fixture');
@@ -112,7 +121,9 @@ final class PlatformLifecycleFixtureAssemblyTest extends TestCase
         self::assertSame($database, $get($host, 'database'));
         self::assertSame($get($host, 'executionContexts'), $get($get($get($host, 'externalBindings'), 'execution'), 'store'));
         self::assertInstanceOf(\PeanutAdmin\Modules\Task\Contract\TaskBootstrapCommands::class, $get($host, 'tasks'));
-        self::assertSame($get(\think\Container::getInstance()->make(\PeanutAdmin\Modules\Identity\Module\TenantEntitlementService::class), 'registry'), $get($host, 'modules'));
+        $entitlements = $app->make(\PeanutAdmin\Modules\Identity\Module\TenantEntitlementService::class);
+        self::assertInstanceOf(\PeanutAdmin\Kernel\Module\CompiledModuleRegistry::class, $get($entitlements, 'registry'));
+        self::assertSame($database, $get($get($host, 'pageDefaults'), 'database'));
         self::assertNull($get($host, 'notifications'));
         self::assertSame([], $pdo->query("SELECT name FROM sqlite_master WHERE type='table'")->fetchAll(\PDO::FETCH_COLUMN));
         self::assertFalse($pdo->inTransaction());

@@ -30,6 +30,9 @@ final class DecorationInputBoundaryTest extends TestCase
 {
     public function testDefaultAvatarCanRoundTripEmptyWithoutWritingTheDisplayUrl(): void
     {
+        if (!interface_exists(\PeanutAdmin\Modules\Settings\Contract\TenantApplicationSettings::class)) {
+            self::markTestSkipped('Requires official module Settings.');
+        }
         $context = TenantContext::fromValidatedSession(new ValidatedTenantSession(1, str_repeat('a', 26), 101, 201, 301, 'admin-web', new DateTimeImmutable('+1 hour'), 1, 1), 'default-avatar-input');
         $settings = $this->createMock(TenantApplicationSettings::class);
         $settings->method('memberProfile')->with($context)->willReturn(['user_avatar' => '']);
@@ -57,6 +60,9 @@ final class DecorationInputBoundaryTest extends TestCase
 
     public function testOnlyTheDeclaredAvatarDefaultBypassesFileStorage(): void
     {
+        if (!interface_exists(\PeanutAdmin\Modules\Settings\Contract\TenantApplicationSettings::class)) {
+            self::markTestSkipped('Requires official module Settings.');
+        }
         $context = TenantContext::fromValidatedSession(new ValidatedTenantSession(1, str_repeat('a', 26), 101, 201, 301, 'admin-web', new DateTimeImmutable('+1 hour'), 1, 1), 'declared-avatar-input');
         $default = 'brand/avatar-member.svg';
         $settings = $this->createMock(TenantApplicationSettings::class);
@@ -86,6 +92,9 @@ final class DecorationInputBoundaryTest extends TestCase
 
     public function testUserAvatarEditorKeepsStableReferenceSeparateFromDeliveryUrl(): void
     {
+        if (!interface_exists(\PeanutAdmin\Modules\Settings\Contract\TenantApplicationSettings::class)) {
+            self::markTestSkipped('Requires official module Settings.');
+        }
         $context = TenantContext::fromValidatedSession(new ValidatedTenantSession(1, str_repeat('a', 26), 101, 201, 301, 'admin-web', new DateTimeImmutable('+1 hour'), 1, 1), 'avatar-input');
         $key = 'file_' . str_repeat('b', 32);
         $settings = $this->createMock(TenantApplicationSettings::class);
@@ -106,13 +115,17 @@ final class DecorationInputBoundaryTest extends TestCase
 
     public function testAdminImageRoundTripRetainsStableReferenceWhilePublicPresentationUsesUrl(): void
     {
+        if (!interface_exists(\PeanutAdmin\Modules\File\Contract\FileReferences::class)) {
+            self::markTestSkipped('Requires official module File.');
+        }
         $context = TenantContext::fromValidatedSession(new ValidatedTenantSession(1, str_repeat('a', 26), 101, 201, 301, 'admin-web', new DateTimeImmutable('+1 hour'), 1, 1), 'decoration-input');
         $key = 'file_' . str_repeat('a', 32);
         $url = 'https://assets.example/authorized-image';
         $files = $this->createMock(FileReferences::class);
         $files->method('getFileUrl')->with($key)->willReturn($url);
+        $files->method('getFileUrls')->with([$key])->willReturn([$key => $url]);
         $files->expects(self::once())->method('setTenantFileUrl')->with($context, $key)->willReturn($key);
-        $schema = new DecorationSchemaService(new ProductAssetReferenceService($files, 'https://app.example'));
+        $schema = new DecorationSchemaService(new ProductAssetReferenceService($files));
         $read = new DecorationReadService($schema);
         $stored = ['id' => 1, 'type' => 4, 'name' => 'PC', 'data' => json_encode([['image' => $key]], JSON_THROW_ON_ERROR), 'meta' => '[]'];
         $editor = $read->formatPage($stored, forEdit: true);

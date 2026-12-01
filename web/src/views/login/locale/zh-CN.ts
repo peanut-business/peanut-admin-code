@@ -8,6 +8,7 @@ export default {
   'login.form.userName.placeholder': '账号邮箱',
   'login.form.password.placeholder': '密码',
   'login.form.login': '登录',
+  'login.form.tenant.label': '租户',
   'login.form.tenant.placeholder': '请选择租户',
   'login.form.disabled': '当前未启用登录功能',
 };

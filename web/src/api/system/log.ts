@@ -51,21 +51,21 @@ export interface OperationLogExportResult {
 }
 
 export function getOperationLogList(params: OperationLogParams) {
-  return axios.get<OperationLogListRes>('/adminapi/log/lists', { params });
+  return axios.get<OperationLogListRes>('/adminapi/v1/log/operation-log/lists', { params });
 }
 
 export function getOperationLogExportInfo(params: OperationLogParams) {
-  return axios.get<OperationLogExportInfo>('/adminapi/log/lists', {
+  return axios.get<OperationLogExportInfo>('/adminapi/v1/log/operation-log/lists', {
     params: { ...params, export: 1 },
   });
 }
 
 export function exportOperationLog(params: OperationLogParams) {
-  return axios.get<OperationLogExportResult>('/adminapi/log/lists', {
+  return axios.get<OperationLogExportResult>('/adminapi/v1/log/operation-log/lists', {
     params: { ...params, export: 2 },
   });
 }
 
 export function clearOperationLog() {
-  return axios.post('/adminapi/log/clear', {});
+  return axios.post('/adminapi/v1/log/operation-log/clear', {});
 }

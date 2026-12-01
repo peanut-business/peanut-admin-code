@@ -8,6 +8,13 @@
 
 业务服务构造注入；Controller 公共环境由基类，共享服务优先显式 xxClass/只读属性；方法注入及有实际用途的固定 Getter 仍可用。类名由受信源码固定，不按请求/任意属性/全局状态猜依赖；遵守生命周期和模块公开面。
 
+PHP 静态分析使用两个独立入口。
+
+- `./scripts/phpstan-tenant-guard` 检查租户查询边界，保持零 baseline，开启 `reportUnmatchedIgnoredErrors: true`。
+- `./scripts/phpstan-quality` 以 PHPStan Level 5 检查常规类型和未定义符号，并检测未使用的私有方法、属性与常量，保持零 baseline。 空脚手架的静态分析从同级 Module 源码仓解析官方模块类型，也可用 `PEANUT_PHPSTAN_MODULE_ROOT` 指定其检出目录。
+
+两仓宿主按这两个入口执行 PHP 静态分析。旧 TPQ50 扫描器及其表所有权台账已废止。
+
 ## 2. 参考材料融合
 
 核对 Composer lock、自动加载与当前调用链，再对照锁定版本的框架源码和正式扩展点；将结论落实到可运行样板、生成器或检查中。不复制平行规则库，也不根据其他框架或版本的教程猜测 API。
@@ -21,6 +28,11 @@
 实施核对 manifest、正式 lock、实际加载路径、测试提交及支持环境；四者不同，不以声明范围或开发链接证明正式安装。依赖精确调整，不用 alias/手改版本/永久兼容重载掩盖。历史开发路径不构成运行依赖；升级与恢复均须识别实际来源和目标。
 
 ## 5. 已确认的关键安全合同
+
+### 输入校验与工具边界
+
+`app/common/validate/` 存放 ThinkPHP 请求校验器、白名单输入与公共规则，由控制器、应用服务和官方模块复用。`app/common/validation/` 存放实例工具访问策略和脚手架文件路径约束，服务于 CLI、安装和升级入口。后者的 `scaffold/ScaffoldPathGuard.php` 是 Composer 自动加载入口，和 CLI 共享同一份实现。
+
 
 ### 身份模块调用
 
@@ -57,6 +69,33 @@
 Controller解析/校验HTTP输入并映射输出；外部回调绑定/签名/模块/业务及管理操作授权由明确用例编排。HTTP路由权限/演示环境写限制保留，非HTTP用例也授权；不能提供任意permission＋Closure的通行证。
 
 `tenantAdminActor()` 与TenantContext的人/账号/租户一致性必须核验；不是有人员对象就可执行。上下文Getter/魔术只读及namespace规则由[Controller规范](controller-access-and-namespaces.md)唯一维护。声明式解析、类型注释、模板和运行验证保持一致；不能只因写法不同就把有用的Getter判错。
+
+### `server/app/common/` 20 个子目录的职责与 Core 边界
+
+| 子目录 | 宿主准入与职责 | Core 或模块归属 |
+| --- | --- | --- |
+| `composition/` | 宿主组合根、依赖绑定与应用覆盖 | 容器和覆盖的通用协议归 Core |
+| `context/` | 宿主请求及会话的上下文适配 | 可复用的身份与租户上下文归 Core |
+| `contract/` | 宿主与装配组件共享的接口 | 模块公开接口由拥有业务语义的模块维护 |
+| `dto/` | 宿主用例的输入与输出载体 | 模块 DTO 随模块契约发布 |
+| `enum/` | 宿主 Edition、状态与固定取值 | 技术协议枚举归 Core，业务枚举归所属模块 |
+| `exception/` | 宿主业务错误与场景例外 | 通用异常协议归 Core，模块错误语义归模块 |
+| `execution/` | HTTP、CLI 与安装任务的执行身份和作用域装配 | 通用身份和授权原语归 Core |
+| `http/` | 宿主请求与响应、路由中间件、Trace ID 接线 | 通用 HTTP 协议归 Core，业务路由归模块 |
+| `infrastructure/` | 宿主对框架、存储、模块交付及运行环境的适配 | 已有框架扩展点直接复用，可复用技术适配归 Core |
+| `model/` | 宿主拥有的表与共用模型接线 | 模块私表 Model 归模块，通用 ORM Scope 归 Core |
+| `module/` | 当前宿主的模块装配、发现及依赖约束 | 通用模块协议与加载原语归 Core |
+| `persistence/` | 宿主拥有数据的持久化适配 | 模块访问各自的表，通用持久化原语归 Core |
+| `policy/` | 宿主跨入口共用的产品约束 | 授权算法归 Core，业务规则归所属模块 |
+| `services/` | 通用 CRUD、安装及跨模块宿主用例 | 模块业务服务留在模块，经公开契约调用 |
+| `support/` | 宿主共享的小型输入及运行工具 | 多宿主共用技术工具优先采用 Core 或框架实现 |
+| `tenancy/` | 宿主租户入口、解析与部署装配 | 租户隔离原语与 Scope 归 Core |
+| `traits/` | 多个宿主类型共用且依赖宿主的窄行为 | 通用框架行为优先使用 Core 或 ThinkPHP |
+| `validate/` | ThinkPHP 请求规则、场景与输入白名单 | 模块动作的输入约束随模块维护 |
+| `validation/` | 工具访问与脚手架路径约束 | 通用验证原语归 Core，模块业务校验归模块 |
+| `value/` | 宿主产品值对象及其不变量 | 技术值对象归 Core，模块业务值归模块 |
+
+新增代码先找到维护该数据或业务用例的模块。多个宿主入口共享且依赖宿主部署、安装或 HTTP 装配的代码，按表归入 `common/`。独立于宿主的技术原语优先复用 ThinkPHP 或 Core。只有确有跨宿主消费者且现有能力无法表达时，才扩展 Core。模块通过公开契约协作，模块私表和内部服务留在所属模块。
 
 ## 7. 模块命名与自动加载
 

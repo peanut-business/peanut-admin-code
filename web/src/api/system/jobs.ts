@@ -60,43 +60,43 @@ export interface JobsExportResult {
 }
 
 /** 分页列表（含禁用项，供后台管理） */
-export function getJobsList(params: JobsListParams) {
-  return axios.get<JobsListRes>('/adminapi/jobs/lists', { params });
+export function getJobsList(params: JobsListParams, signal?: AbortSignal) {
+  return axios.get<JobsListRes>('/adminapi/v1/dept/jobs/lists', { params, signal });
 }
 
 export function getJobsExportInfo(params: JobsListParams) {
-  return axios.get<JobsExportInfo>('/adminapi/jobs/lists', {
+  return axios.get<JobsExportInfo>('/adminapi/v1/dept/jobs/lists', {
     params: { ...params, export: 1 },
   });
 }
 
 export function exportJobs(params: JobsListParams) {
-  return axios.get<JobsExportResult>('/adminapi/jobs/lists', {
+  return axios.get<JobsExportResult>('/adminapi/v1/dept/jobs/lists', {
     params: { ...params, export: 2 },
   });
 }
 
 /** 全量启用岗位（供下拉选择） */
 export function getJobsAll() {
-  return axios.get<JobsRecord[]>('/adminapi/jobs/all');
+  return axios.get<JobsRecord[]>('/adminapi/v1/dept/jobs/all');
 }
 
 export function getJobsDetail(id: number) {
-  return axios.get<JobsRecord>('/adminapi/jobs/detail', { params: { id } });
+  return axios.get<JobsRecord>('/adminapi/v1/dept/jobs/detail', { params: { id } });
 }
 
-export function addJobs(data: JobsForm) {
-  return axios.post('/adminapi/jobs/add', data);
+export function addJobs(data: JobsForm, signal?: AbortSignal) {
+  return axios.post('/adminapi/v1/dept/jobs/add', data, { signal });
 }
 
-export function editJobs(data: JobsForm) {
-  return axios.post('/adminapi/jobs/edit', data);
+export function editJobs(data: JobsForm, signal?: AbortSignal) {
+  return axios.post('/adminapi/v1/dept/jobs/edit', data, { signal });
 }
 
-export function deleteJobs(id: number) {
-  return axios.post('/adminapi/jobs/delete', { id });
+export function deleteJobs(id: number, signal?: AbortSignal) {
+  return axios.post('/adminapi/v1/dept/jobs/delete', { id }, { signal });
 }
 
 export function updateJobsStatus(id: number, status: number) {
-  return axios.post('/adminapi/jobs/status', { id, status });
+  return axios.post('/adminapi/v1/dept/jobs/update-status', { id, status });
 }

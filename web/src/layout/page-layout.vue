@@ -1,17 +1,19 @@
 <template>
-  <router-view v-slot="{ Component, route }">
+  <router-view v-slot="{ Component: routeComponent, route }">
     <keep-alive
-      :include="cacheNamesFor(getTabKey(route), route.meta.ignoreCache === true)"
+      :include="
+        cacheNamesFor(getTabKey(route), route.meta.ignoreCache === true)
+      "
     >
       <component
         :is="tabWrapper(getTabKey(route))"
-        :component="Component"
         v-if="!route.meta.ignoreCache"
         :key="getTabKey(route)"
+        :component="routeComponent"
       />
     </keep-alive>
     <component
-      :is="Component"
+      :is="routeComponent"
       v-if="route.meta.ignoreCache"
       :key="getTabKey(route)"
     />
@@ -32,7 +34,8 @@
   const tabBarStore = useTabBarStore();
   const wrappersByPath = new Map<string, Component>();
 
-  const wrapperName = (fullPath: string) => `PageTab_${encodeURIComponent(fullPath)}`;
+  const wrapperName = (fullPath: string) =>
+    `PageTab_${encodeURIComponent(fullPath)}`;
 
   const cacheNamesFor = (fullPath: string, ignoreCache: boolean) => {
     const cachedPaths = new Set(tabBarStore.getCacheList);

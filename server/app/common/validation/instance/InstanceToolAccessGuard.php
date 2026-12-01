@@ -32,15 +32,16 @@ final class InstanceToolAccessGuard
             return null;
         }
         return match ($context->operation()) {
-            'http.platform.get.instance-tools/modules' => 'platform.module.read',
-            'http.platform.get.instance-tools/modules/updates' => 'platform.module.read',
-            'http.platform.post.instance-tools/modules/official-update' => 'platform.module.update',
-            'http.platform.post.instance-tools/modules/create' => 'platform.module.create',
-            'http.platform.post.instance-tools/modules/install' => 'platform.module.install',
-            'http.platform.post.instance-tools/modules/update' => 'platform.module.update',
-            'http.platform.post.instance-tools/modules/uninstall' => 'platform.module.uninstall',
-            'http.platform.post.instance-tools/modules/disable' => 'platform.module.disable',
-            'http.platform.post.instance-tools/modules/sync' => 'platform.module.sync',
+            'http.platform.get.v1/platform-module-lifecycle/lists' => 'platform.module.read',
+            'http.platform.get.v1/platform-module-lifecycle/updates' => 'platform.module.read',
+            'http.platform.post.v1/platform-module-lifecycle/official-install' => 'platform.module.install',
+            'http.platform.post.v1/platform-module-lifecycle/official-update' => 'platform.module.update',
+            'http.platform.post.v1/platform-module-lifecycle/create' => 'platform.module.create',
+            'http.platform.post.v1/platform-module-lifecycle/install' => 'platform.module.install',
+            'http.platform.post.v1/platform-module-lifecycle/update' => 'platform.module.update',
+            'http.platform.post.v1/platform-module-lifecycle/uninstall' => 'platform.module.uninstall',
+            'http.platform.post.v1/platform-module-lifecycle/disable' => 'platform.module.disable',
+            'http.platform.post.v1/platform-module-lifecycle/sync' => 'platform.module.sync',
             default => null,
         };
     }

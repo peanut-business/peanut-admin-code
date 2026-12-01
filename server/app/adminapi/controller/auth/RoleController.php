@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace app\adminapi\controller\auth;
 
+use think\App;
+
 use app\adminapi\controller\BaseAdminController;
 use app\adminapi\services\auth\RoleApplicationService;
 
-/** @property-read RoleApplicationService $roles 当前 App 中声明式解析的控制器依赖。 */
 class RoleController extends BaseAdminController
 {
-    protected string $rolesClass = RoleApplicationService::class;
-
+    public function __construct(App $app, protected readonly RoleApplicationService $roles)
+    {
+        parent::__construct($app);
+    }
     public function lists()
     {
         $result = $this->roles->lists($this->tenantAdminContext(), $this->request->get());
@@ -59,7 +62,7 @@ class RoleController extends BaseAdminController
         $input = $this->request->post();
         if (array_diff(array_keys($input), ['id', 'name', 'desc', 'sort']) !== []) {
             throw \PeanutAdmin\Kernel\Authorization\Application\AdminAccessException::invalid(
-                'ROLE_INPUT_INVALID', 'Role details do not assign permissions. Use the permission-bundle assignment endpoint.',
+                'ROLE_INPUT_INVALID', 'Role details do not assign permissions. Use the role authorization endpoint.',
             );
         }
         return $input;

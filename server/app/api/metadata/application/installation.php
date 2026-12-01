@@ -3,7 +3,11 @@
 declare(strict_types=1);
 
 $h = require __DIR__ . '/common.php';
-extract($h, EXTR_SKIP);
+$ref = $h['ref'];
+$error = $h['error'];
+$jsonBody = $h['jsonBody'];
+$success = $h['success'];
+$operation = $h['operation'];
 
 $dynamicMap = ['type' => 'object', 'additionalProperties' => $ref('ApplicationDynamicValue')];
 $nullableDynamicMap = ['type' => 'object', 'additionalProperties' => $ref('ApplicationDynamicValue'), 'nullable' => true];
@@ -145,22 +149,22 @@ $schemas = [
 ];
 
 $paths = [
-    '/installapi/page' => ['get' => $operation(
+    '/installapi/v1/installation/page' => ['get' => $operation(
         'getInstallPage', 'Installation', [
             '200' => ['description' => 'Uninstalled instance installer document.', 'content' => ['text/html' => ['schema' => ['type' => 'string']]]],
             '404' => ['description' => 'Physical completion lock exists; the HTML response body is empty.',
                 'content' => ['text/html' => ['schema' => ['type' => 'string', 'maxLength' => 0]]]],
         ], description: 'PHP owner checks the original completion lock before serving HTML; no private state is mounted into Nginx.',
     )],
-    '/installapi/environment' => ['get' => $operation(
+    '/installapi/v1/installation/environment' => ['get' => $operation(
         'getInstallEnvironment', 'Installation', ['200' => $success($dynamicMap), '503' => $error],
         description: '配置前只读环境检查；不连接数据库、不写配置或安装身份。',
     )],
-    '/installapi/database-check' => ['get' => $operation(
+    '/installapi/v1/installation/database-check' => ['get' => $operation(
         'checkInstallDatabase', 'Installation', ['200' => $success($ref('InstallationStatus')), '503' => $error],
         description: '只读连接、空库、身份和精确有效权限检查；未知权限不视为通过。执行安装前服务器重复检查。',
     )],
-    '/installapi/password-policy' => ['get' => $operation(
+    '/installapi/v1/installation/password-policy' => ['get' => $operation(
         'getPasswordPolicy',
         'Installation',
         ['200' => $success([
@@ -178,13 +182,13 @@ $paths = [
         ])],
         description: 'Public effective password requirements from the native container binding; lengths count UTF-8 bytes, character requirements use ASCII letters, digits and printable punctuation excluding space. Available before and after installation; no credentials are returned.',
     )],
-    '/installapi/configuration' => ['get' => $operation(
+    '/installapi/v1/installation/configuration' => ['get' => $operation(
         'getInstallationConfiguration',
         'Installation',
         ['200' => $success($ref('InstallationConfigurationStatus')), '503' => $error],
         description: '只读首次实例配置状态；不会写配置、数据库或安装身份。',
     )],
-    '/installapi/configure' => ['post' => $operation(
+    '/installapi/v1/installation/configure' => ['post' => $operation(
         'configureInstallation',
         'Installation',
         ['200' => $success($ref('InstallationConfigureResult')), '403' => $error, '409' => $error, '422' => $error, '503' => $error],
@@ -198,19 +202,19 @@ $paths = [
         ],
         description: '仅同源首次配置；Authorization Bearer 使用一次性 setup token。生成受保护实例 registry 与 server/.env，不修改发行 identity。',
     )],
-    '/installapi/status' => ['get' => $operation(
+    '/installapi/v1/installation/status' => ['get' => $operation(
         'getInstallationStatus',
         'Installation',
         ['200' => $success($ref('InstallationStatus')), '503' => $error],
         description: '只读安装状态与 preflight；不会执行数据库安装。',
     )],
-    '/installapi/entry-status' => ['get' => $operation(
+    '/installapi/v1/installation/entry-status' => ['get' => $operation(
         'getInstallationEntryStatus',
         'Installation',
         ['200' => $success($ref('InstallationEntryStatus'))],
         description: '只读取物理安装完成锁和部署模式，供正常前端入口判断；不运行安装预检。',
     )],
-    '/installapi/execute' => ['post' => $operation(
+    '/installapi/v1/installation/execute' => ['post' => $operation(
         'executeGuidedInstallation',
         'Installation',
         ['200' => $success($ref('InstallationResult')), '403' => $error, '409' => $error, '422' => $error, '503' => $error],

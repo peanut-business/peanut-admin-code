@@ -17,10 +17,16 @@ cd "$SERVER_ROOT"
 [ ! -L private ] && [ ! -L public ] && [ ! -L docker ] && [ ! -L docker/secrets ] || {
     echo "server parent path is a symlink" >&2; exit 1;
 }
-for path in runtime runtime/upgrade public/storage private/storage private/installation private/resources private/resources/pending runtime/cache runtime/log runtime/session runtime/temp runtime/storage runtime/generator runtime/file; do
+for path in runtime runtime/upgrade storage storage/public storage/private private/installation private/resources private/resources/pending runtime/cache runtime/log runtime/session runtime/temp runtime/storage runtime/generator runtime/file; do
     [ ! -L "$path" ] || { echo "runtime path is a symlink: $path" >&2; exit 1; }
     mkdir -p "$path"
 done
+if [ ! -e public/storage ] && [ ! -L public/storage ]; then
+    ln -s ../storage/public public/storage
+fi
+[ "$(readlink public/storage)" = ../storage/public ] && [ ! -e private/storage ] && [ ! -L private/storage ] || {
+    echo "legacy storage layout requires the host docker/scripts/start.sh migration" >&2; exit 1;
+}
 close_startup_traffic() {
     [ ! -L runtime/upgrade ] || { echo 'startup guard directory is a symlink' >&2; return 1; }
     rm -f runtime/upgrade/.traffic-ready
@@ -130,7 +136,6 @@ write_installing_env() {
 run_monitored_fpm() {
     phase="$1"
     rm -f "$CONTEXT"
-    php -r 'require "vendor/autoload.php"; app\common\infrastructure\installation\ReadonlyHttpMount::initialize(getcwd());'
     # The prepared image supplies OS files to the chroot; runtime DNS is container-specific.
     for file in hosts resolv.conf hostname; do
         cp "/etc/$file" "$HTTP_CHROOT/etc/$file"
@@ -147,14 +152,6 @@ run_monitored_fpm() {
     chmod 0600 /usr/local/etc/php-fpm.d/zzz-peanut-runtime.conf
     php-fpm -F &
     fpm_pid=$!
-    if ! php -r 'require "vendor/autoload.php"; app\common\infrastructure\installation\ReadonlyHttpMount::assertWorkers((int)$argv[1]);' "$fpm_pid"; then
-        rm -f "$CONTEXT"
-        close_startup_traffic
-        kill -TERM "$fpm_pid" 2>/dev/null || true
-        wait "$fpm_pid" 2>/dev/null || true
-        exit 1
-    fi
-    php -r 'require "vendor/autoload.php"; app\common\infrastructure\installation\ReadonlyHttpMount::publish(getcwd());'
     while kill -0 "$fpm_pid" 2>/dev/null; do
         if [ "$phase" = bootstrap ] && { [ -e private/resources/pending/configuration.json ] || [ -L private/resources/pending/configuration.json ]; }; then
             close_startup_traffic

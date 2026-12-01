@@ -16,7 +16,7 @@ export interface PasswordPolicy {
 
 export async function getPasswordPolicy(): Promise<PasswordPolicy> {
   const response = await installationClient.get<unknown>(
-    '/installapi/password-policy'
+    '/installapi/v1/installation/password-policy'
   );
   const body = response.data;
   if (

@@ -98,7 +98,7 @@ function createPublicFixture(build, port) {
         cookiePresent: Boolean(request.headers.cookie),
         mode,
       });
-      if (path.pathname === '/api/index/config') {
+      if (path.pathname === '/api/v1/index/config') {
         if (mode === 'config-failure') return send(503, 50300, null);
         const logo = '/mobile/static/brand/logo.svg';
         return send(200, 20000, {
@@ -132,7 +132,7 @@ function createPublicFixture(build, port) {
           tabbar: { style: {}, list: [] },
         });
       }
-      if (path.pathname === '/api/index/index') {
+      if (path.pathname === '/api/v1/article/consumer-article/mobile-index') {
         if (mode === 'home-failure') return send(503, 50300, null);
         return send(200, 20000, {
           article: [article],
@@ -159,7 +159,7 @@ function createPublicFixture(build, port) {
         });
       }
       if (
-        path.pathname === '/api/article/detail' &&
+        path.pathname === '/api/v1/article/consumer-article/detail' &&
         path.searchParams.get('id') === '1'
       ) {
         if (mode === 'detail-failure') return send(503, 50300, null);
@@ -541,7 +541,7 @@ test(
       'invalid article ID is refused before a detail API request',
       async () => {
         const count = fixture.requests.filter((r) =>
-          r.path.startsWith('/api/article/detail')
+          r.path.startsWith('/api/v1/article/consumer-article/detail')
         ).length;
         await pages[1].goto(
           url(1, '/pages/news_detail/news_detail?id=invalid')
@@ -553,7 +553,7 @@ test(
         );
         assert.equal(
           fixture.requests.filter((r) =>
-            r.path.startsWith('/api/article/detail')
+            r.path.startsWith('/api/v1/article/consumer-article/detail')
           ).length,
           count
         );

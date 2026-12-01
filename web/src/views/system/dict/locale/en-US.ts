@@ -1,4 +1,6 @@
 export default {
+  'systemDict.page.description':
+    'Manage dictionary types and their values for business features.',
   'menu.system.dict': 'Dictionary',
 
   'systemDict.operation.create': 'New Dict',
@@ -14,6 +16,11 @@ export default {
   'systemDict.form.status.placeholder': 'Select status',
   'systemDict.form.search': 'Search',
   'systemDict.form.reset': 'Reset',
+  'systemDict.list.loadFailed':
+    'Failed to load dictionary types. Please retry.',
+  'systemDict.list.loadFailedRetained':
+    'Failed to load dictionary types. Showing previous results.',
+  'systemDict.list.retry': 'Retry',
 
   'systemDict.status.enabled': 'Enabled',
   'systemDict.status.disabled': 'Disabled',
@@ -43,6 +50,10 @@ export default {
   'systemDict.data.title': 'Dict Data',
   'systemDict.data.create': 'New Data',
   'systemDict.data.search.placeholder': 'Search by data name',
+  'systemDict.data.loadFailed': 'Failed to load dictionary data. Please retry.',
+  'systemDict.data.loadFailedRetained':
+    'Failed to load dictionary data. Showing previous results.',
+  'systemDict.data.retry': 'Retry',
   'systemDict.data.columns.name': 'Name',
   'systemDict.data.columns.value': 'Value',
   'systemDict.data.columns.sort': 'Sort',

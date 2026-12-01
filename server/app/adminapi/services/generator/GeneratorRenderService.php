@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace app\adminapi\services\generator;
 
 use app\common\exception\BusinessException;
+use PeanutAdmin\Kernel\Idempotency\IdempotencySchema;
+use PeanutAdmin\Kernel\Migration\ModuleSchema;
 use RuntimeException;
 
 /** 将已完成归属校验的表配置渲染为现有 Module 可装配的 CRUD 代码和合并预览。 */
@@ -12,36 +14,47 @@ final class GeneratorRenderService
 {
     /**
      * @param array<string,mixed> $table 已由调用方校验归属的生成器表快照
-     * @return list<array{path:string,language:string,content:string,operation:string,base_sha256?:string}>
+     * @return list<array{path:string,language:string,content:string,operation:string,base_sha256?:string,proposed_sha256?:string}>
      */
-    public static function render(array $table, ?string $sourceRoot = null): array
+    public static function render(array $table, ?string $sourceRoot = null, bool $reviewExisting = false): array
     {
         $root = self::repositoryRoot($sourceRoot);
         $context = self::context($table, $root);
         $files = [
-            self::createFile($context['modelPath'], 'php', self::renderModel($context), $root),
-            self::createFile($context['servicePath'], 'php', self::renderService($context), $root),
-            self::createFile($context['controllerPath'], 'php', self::renderController($context), $root),
-            self::createFile($context['validatePath'], 'php', self::renderValidate($context), $root),
-            self::createFile($context['apiPath'], 'typescript', self::renderApi($context), $root),
-            self::createFile($context['viewPath'], 'vue', self::renderView($context), $root),
-            self::createFile($context['frontendContributionFragmentPath'], 'typescript', self::renderFrontendContribution($context), $root),
-            self::createFile($context['routeFragmentPath'], 'php', self::renderRouteFragment($context), $root),
-            self::createFile($context['openApiFragmentPath'], 'php', self::renderOpenApiFragment($context), $root),
+            self::createFile($context['modelPath'], 'php', self::renderModel($context), $root, $reviewExisting),
+            self::createFile($context['servicePath'], 'php', self::renderService($context), $root, $reviewExisting),
+            self::createFile($context['controllerPath'], 'php', self::renderController($context), $root, $reviewExisting),
+            self::createFile($context['validatePath'], 'php', self::renderValidate($context), $root, $reviewExisting),
+            self::createFile($context['apiPath'], 'typescript', self::renderApi($context), $root, $reviewExisting),
+            self::createFile($context['viewPath'], 'vue', self::renderView($context), $root, $reviewExisting),
+            self::createFile($context['frontendContributionFragmentPath'], 'typescript', self::renderFrontendContribution($context), $root, $reviewExisting),
+            self::createFile($context['routeFragmentPath'], 'php', self::renderRouteFragment($context), $root, $reviewExisting),
+            self::createFile($context['openApiFragmentPath'], 'php', self::renderOpenApiFragment($context), $root, $reviewExisting),
         ];
 
         foreach ([
             ['manifestPath', 'json', self::mergeManifest($context), 'manifestSource'],
-            ['permissionsPath', 'json', self::mergePermissions($context), 'permissionsSource'],
-            ['routePath', 'php', self::mergeRouteRegistry($context), 'routeSource'],
-            ['frontendContributionPath', 'typescript', self::mergeFrontendContribution($context), 'frontendContributionSource'],
+            ['permissionsPath', 'json', self::mergePermissions($context, $reviewExisting), 'permissionsSource'],
+            ['routePath', 'php', self::mergeRouteRegistry($context, $reviewExisting), 'routeSource'],
+            ['frontendContributionPath', 'typescript', self::mergeFrontendContribution($context, $reviewExisting), 'frontendContributionSource'],
         ] as [$pathKey, $language, $content, $sourceKey]) {
             $files[] = self::mergeFile($context[$pathKey], $language, $content, $context[$sourceKey]);
         }
-        $openApiRegistry = self::mergeOpenApiRegistry($context);
+        $openApiRegistry = self::mergeOpenApiRegistry($context, $reviewExisting);
         $files[] = $context['openApiExists']
             ? self::mergeFile($context['openApiPath'], 'php', $openApiRegistry, $context['openApiSource'])
-            : self::createFile($context['openApiPath'], 'php', $openApiRegistry, $root);
+            : self::createFile($context['openApiPath'], 'php', $openApiRegistry, $root, $reviewExisting);
+        if ($reviewExisting) {
+            // Re-preview is a read-only comparison. Byte-identical merges do not need
+            // a rewrite; handwritten extensions in separate owned files are untouched.
+            foreach ($files as &$file) {
+                if ($file['operation'] === 'merge'
+                    && hash_equals($file['base_sha256'], hash('sha256', $file['content']))) {
+                    $file['operation'] = 'unchanged';
+                }
+            }
+            unset($file);
+        }
         return $files;
     }
 
@@ -51,12 +64,23 @@ final class GeneratorRenderService
         self::module($module, self::repositoryRoot($sourceRoot));
     }
 
-    /** @return array{path:string,language:string,content:string,operation:string} */
-    private static function createFile(string $path, string $language, string $content, string $root): array
+    /** @return array{path:string,language:string,content:string,operation:string,base_sha256?:string,proposed_sha256?:string} */
+    private static function createFile(string $path, string $language, string $content, string $root, bool $reviewExisting = false): array
     {
         $absolute = $root . '/' . $path;
-        if (file_exists($absolute) || is_link($absolute)) {
-            throw new RuntimeException('生成目标已存在，不能覆盖：' . $path);
+        if (is_link($absolute)) {
+            throw new RuntimeException('生成目标不允许符号链接：' . $path);
+        }
+        if (file_exists($absolute)) {
+            if (!$reviewExisting || !is_file($absolute)) {
+                throw new RuntimeException('生成目标已存在，不能覆盖：' . $path);
+            }
+            $existing = self::readFile($path, $root);
+            return compact('path', 'language', 'content') + [
+                'operation' => hash_equals(hash('sha256', $existing), hash('sha256', $content)) ? 'unchanged' : 'conflict',
+                'base_sha256' => hash('sha256', $existing),
+                'proposed_sha256' => hash('sha256', $content),
+            ];
         }
         return compact('path', 'language', 'content') + ['operation' => 'create'];
     }
@@ -87,7 +111,7 @@ final class GeneratorRenderService
         $columns = self::columns($rawColumns);
         $primary = self::primaryColumn($columns);
 
-        $module = self::module(trim((string) ($table['module_name'] ?? '')), $root);
+        $module = self::module(trim((string) ($table['module_name'] ?? '')), $root, $tableName);
         $entity = trim((string) ($table['entity_name'] ?? ''));
         if (preg_match('/^[A-Z][A-Za-z0-9]{0,63}$/D', $entity) !== 1) {
             throw new RuntimeException('实体名称不符合生成规范');
@@ -128,6 +152,7 @@ final class GeneratorRenderService
             $primary,
         );
         $tree = self::treeConfig($storedConfig, $columns, $templateType);
+        $capabilities = self::capabilities($storedConfig['capabilities'] ?? [], $columns, $primary, $softDelete['field']);
         $relations = self::relations($table['relations'] ?? [], $module, $edition, $root);
         $projection = self::projection($columns, $primary, $tree, $softDelete['field']);
         $backend = $module['backendRelative'];
@@ -142,7 +167,6 @@ final class GeneratorRenderService
         return $module + [
             'entity' => $entity,
             'resource' => $resource,
-            'tableName' => str_starts_with($tableName, 'pa_') ? substr($tableName, 3) : $tableName,
             'databaseTable' => $tableName,
             'title' => $title !== '' ? $title : $entity,
             'columns' => $columns,
@@ -152,12 +176,14 @@ final class GeneratorRenderService
             'primaryLength' => (int) $primary['length'],
             'primaryRule' => self::primaryRule($primary, $primaryType),
             'tree' => $tree,
+            'capabilities' => $capabilities,
             'relations' => $relations,
             'owner' => $owner,
             'edition' => $edition,
             'softDelete' => $softDelete['enabled'],
             'softDeleteField' => $softDelete['field'],
             'permissionPrefix' => $permissionPrefix,
+            'routePrefix' => str_replace('.', '/', preg_replace('/^peanut\./', '', $module['key'])) . '/' . self::controllerSegment($entity),
             'errorPrefix' => strtoupper(str_replace('-', '_', $resource)),
             'listFields' => $projection['list'],
             'detailFields' => $projection['detail'],
@@ -177,12 +203,14 @@ final class GeneratorRenderService
     }
 
     /** @return array<string,mixed> */
-    private static function module(string $input, string $root): array
+    private static function module(string $input, string $root, ?string $tableName = null): array
     {
         if ($input === '' || preg_match('/^[a-z][a-z0-9_-]{0,31}(?:\.[a-z][a-z0-9-]{0,31})?$/D', $input) !== 1) {
             throw new RuntimeException('目标模块标识格式错误');
         }
         $matches = [];
+        $tableOwners = [];
+        $retiredOwners = [];
         foreach (glob($root . '/server/app/modules/*/*/module.json') ?: [] as $manifestAbsolute) {
             $manifestPath = substr($manifestAbsolute, strlen($root) + 1);
             $source = self::readFile($manifestPath, $root);
@@ -192,6 +220,12 @@ final class GeneratorRenderService
                 throw new RuntimeException('已登记模块清单无效：' . $manifestPath, 0, $exception);
             }
             $key = is_array($manifest) ? (string) ($manifest['key'] ?? '') : '';
+            if ($tableName !== null && in_array($tableName, (array) ($manifest['database']['owned_tables'] ?? []), true)) {
+                $tableOwners[$manifestPath] = $key;
+            }
+            if ($tableName !== null && in_array($tableName, (array) ($manifest['database']['retired_tables'] ?? []), true)) {
+                $retiredOwners[] = $key;
+            }
             $parts = explode('.', $key);
             $leaf = (string) end($parts);
             $directoryLeaf = basename(dirname($manifestAbsolute));
@@ -215,6 +249,27 @@ final class GeneratorRenderService
         }
 
         [$manifestPath, $manifestSource, $manifest] = $matches[0];
+        if ($retiredOwners !== []) {
+            throw BusinessException::invalid(
+                'GENERATOR_TABLE_RETIRED',
+                "数据表已退役：{$tableName}（" . implode('、', $retiredOwners) . '）',
+            );
+        }
+        $ownedByTarget = isset($tableOwners[$manifestPath]);
+        unset($tableOwners[$manifestPath]);
+        if ($tableOwners !== []) {
+            throw BusinessException::invalid(
+                'GENERATOR_TABLE_OWNED_BY_OTHER_MODULE',
+                "数据表已由其他模块拥有：{$tableName}（" . implode('、', $tableOwners) . '）',
+            );
+        }
+        // The compiler permits explicitly transferred technical tables and the module migration ledger.
+        if ($tableName !== null && !$ownedByTarget && in_array($tableName, [
+            ...array_diff(ModuleSchema::tableNames(), ['pa_module_migration']),
+            ...IdempotencySchema::tableNames(),
+        ], true)) {
+            throw BusinessException::invalid('GENERATOR_TABLE_RESERVED', "数据表由 Core 保留：{$tableName}");
+        }
         $backendRelative = dirname($manifestPath);
         try {
             $composer = json_decode(self::readFile($backendRelative . '/composer.json', $root), true, 64, JSON_THROW_ON_ERROR);
@@ -334,7 +389,7 @@ final class GeneratorRenderService
     private static function primaryRule(array $primary, string $type): string
     {
         return $type === 'int'
-            ? 'require|integer|gt:0'
+            ? 'require|positiveInteger'
             : 'require|string' . ($primary['length'] > 0 ? '|max:' . $primary['length'] : '');
     }
 
@@ -393,6 +448,23 @@ final class GeneratorRenderService
             throw new RuntimeException('主键和租户字段不能作为软删除字段');
         }
         return ['enabled' => true, 'field' => $field];
+    }
+
+    private static function capabilities(mixed $input, array $columns, array $primary, string $softDeleteField): array
+    {
+        if (!is_array($input) || array_diff(array_keys($input), ['batchDelete', 'batchUpdateStatus', 'statusField']) !== []) {
+            throw new RuntimeException('批量能力配置无效');
+        }
+        $delete = $input['batchDelete'] ?? false;
+        $status = $input['batchUpdateStatus'] ?? false;
+        $field = $input['statusField'] ?? '';
+        $column = is_string($field) ? (array_column($columns, null, 'name')[$field] ?? null) : null;
+        if (!is_bool($delete) || !is_bool($status) || !is_string($field)
+            || ($status && (!is_array($column) || $column['type'] !== 'int' || !$column['update'] || !self::publicColumn($field, $softDeleteField)
+                || in_array($field, [$primary['name'], 'tenant_id', 'delete_time', $softDeleteField], true)))) {
+            throw new RuntimeException('批量状态能力必须声明有效整数状态字段');
+        }
+        return ['batchDelete' => $delete, 'batchUpdateStatus' => $status, 'statusField' => $status ? $field : ''];
     }
 
     /** @param list<array<string,mixed>> $columns */
@@ -542,7 +614,7 @@ use app\common\model\TenantOwnedModel;{{softImport}}
 
 class {{entity}} extends TenantOwnedModel
 {
-{{softBody}}    protected $name = '{{tableName}}';
+{{softBody}}    protected $table = '{{databaseTable}}';
     protected $pk = '{{primary}}';
 
     // Keep aligned with this module's migrations.
@@ -554,7 +626,8 @@ PHP, $c + compact('softImport', 'softBody', 'schema') + ['relationMethods' => $r
 
     private static function renderController(array $c): string
     {
-        $listResponse = $c['tree'] === [] ? 'return $this->dataLists($result);' : 'return $this->data($result);';
+        $enabledActions = array_filter(array_intersect_key($c['capabilities'], array_flip(['batchDelete', 'batchUpdateStatus'])));
+        $actionDeclaration = $enabledActions === [] ? '' : '    protected const CRUD_ACTIONS = ' . var_export($enabledActions, true) . ";\n";
         $softDeleteDeclaration = $c['softDelete'] ? "    protected const CRUD_SOFT_DELETE = true;\n" : '';
         return self::replace(<<<'PHP'
 <?php
@@ -563,37 +636,34 @@ declare(strict_types=1);
 namespace {{namespace}}Controller;
 
 use app\adminapi\controller\BaseAdminController;
-use app\common\http\PageResult;
 use app\common\traits\CrudTrait;
 use {{namespace}}Service\{{entity}}Service;
 use {{namespace}}Validation\{{entity}}Validate;
 use PeanutAdmin\Kernel\Auth\TenantContext;
-use think\response\Json;
+use think\App;
 
-/** @property-read {{entity}}Service $crud 当前 App 中的 {{title}} CRUD 用例。 */
 final class {{entity}}Controller extends BaseAdminController
 {
     use CrudTrait;
 
-    protected string $crudClass = {{entity}}Service::class;
     protected const CRUD_VALIDATE = {{entity}}Validate::class;
     protected const CRUD_VALIDATE_LISTS = true;
-{{softDeleteDeclaration}}    protected const CRUD_PRIMARY_KEY = '{{primary}}';
+{{actionDeclaration}}{{softDeleteDeclaration}}    protected const CRUD_PRIMARY_KEY = '{{primary}}';
     protected const CRUD_PRIMARY_KEY_TYPE = '{{primaryType}}';
     protected const CRUD_INPUT_FIELDS = {{inputFields}};
     protected const CRUD_WRITABLE_FIELDS = {{writableFields}};
+
+    public function __construct(App $app, protected readonly {{entity}}Service $crud)
+    {
+        parent::__construct($app);
+    }
 
     protected function resolveCrudContext(): TenantContext
     {
         return $this->tenantAdminContext();
     }
-
-    protected function renderLists(PageResult|array $result): Json
-    {
-        {{listResponse}}
-    }
 }
-PHP, $c + self::controllerFieldPolicies($c) + compact('listResponse', 'softDeleteDeclaration'));
+PHP, $c + self::controllerFieldPolicies($c) + compact('softDeleteDeclaration', 'actionDeclaration'));
     }
 
     private static function renderService(array $c): string
@@ -616,24 +686,21 @@ PHP, $c + self::controllerFieldPolicies($c) + compact('listResponse', 'softDelet
             array_filter($c['relations'], static fn(array $relation): bool => $relation['summaryFields'] !== []),
         ));
         $withCode = $relationNames === [] ? '' : '->with(' . var_export($relationNames, true) . ')';
-        $detailLookup = "        \$model = {$c['entity']}::where('{$c['primary']}', \$id){$withCode}->findOrEmpty();\n"
-            . "        if (\$model->isEmpty()) {\n"
-            . "            throw BusinessException::notFound('{$c['errorPrefix']}_NOT_FOUND', '{$c['title']}不存在');\n"
-            . "        }\n"
-            . "        return \$this->project(\$model, self::DETAIL_FIELDS);";
         if ($c['tree'] !== []) {
-            $listBody = "        \$rows = \$query{$withCode}->order(['{$c['primary']}' => 'desc'])->select()\n"
+            $listBody = "        \$rows = \$query->field(self::LIST_FIELDS){$withCode}->order(['{$c['primary']}' => 'desc'])->limit(2000)->select()\n"
                 . "            ->map(fn(\$item): array => \$this->project(\$item, self::LIST_FIELDS))->toArray();\n"
                 . "        return linear_to_tree(\$rows, 'children', '{$c['primary']}', '{$c['tree']['parent']}');";
-            $childGuard = "            if ({$c['entity']}::where('{$c['tree']['parent']}', \$id)->count() > 0) {\n"
-                . "                throw BusinessException::conflict('{$c['errorPrefix']}_HAS_CHILDREN', '请先删除下级节点');\n            }\n";
         } else {
-            $listBody = "        \$page = PaginationInput::from(\$params)->result(\$query{$withCode}->order(['{$c['primary']}' => 'desc']));\n"
+            $listBody = "        \$page = PaginationInput::from(\$params)->result(\$query->field(self::LIST_FIELDS){$withCode}->order(['{$c['primary']}' => 'desc']));\n"
                 . "        return \$page->map(fn(\$item): array => \$this->project(\$item, self::LIST_FIELDS));";
-            $childGuard = '';
         }
         $softImport = $c['softDelete'] ? "\nuse think\\db\\exception\\PDOException;" : '';
+        $baseService = $c['tree'] !== [] ? 'AbstractTreeCrudService' : 'AbstractCrudService';
+        $parentField = $c['tree'] !== [] ? "    protected function parentField(): string { return '{$c['tree']['parent']}'; }\n    protected function structureQuery(TenantContext \$context): BaseQuery { return {$c['entity']}::where('tenant_id', \$context->tenantId); }\n" : '';
         $softMethods = self::renderSoftDeleteService($c, $queryCode, $listBody);
+        $withStatement = $relationNames === [] ? '' : '        $query->with(' . var_export($relationNames, true) . ");\n";
+        $statusField = $c['capabilities']['batchUpdateStatus'] ? "    protected function statusField(): ?string { return '{$c['capabilities']['statusField']}'; }\n" : '';
+        $treeError = $c['tree'] === [] ? '' : "    protected function buildTree(array \$rows): array { return linear_to_tree(\$rows, 'children', '{$c['primary']}', '{$c['tree']['parent']}'); }\n    protected function treeHasChildrenError(): BusinessException\n    {\n        return BusinessException::conflict('{$c['errorPrefix']}_HAS_CHILDREN', '请先删除下级节点');\n    }\n\n";
         return self::replace(<<<'PHP'
 <?php
 declare(strict_types=1);
@@ -643,16 +710,20 @@ namespace {{namespace}}Service;
 use app\common\contract\authorization\AdminAuthorizationQuery;
 use app\common\dto\authorization\AdminPrincipal;
 use app\common\exception\BusinessException;
+use PeanutAdmin\Kernel\Idempotency\IdempotencySchema;
+use PeanutAdmin\Kernel\Migration\ModuleSchema;
 use app\common\execution\CurrentExecutionContext;
 use app\common\http\PageResult;
 use app\common\support\PaginationInput;
+use app\common\services\{{baseService}};
 use {{namespace}}Model\{{entity}};
 use PeanutAdmin\Kernel\Auth\TenantContext;
 use think\facade\Db;
+use think\db\BaseQuery;
 use think\Model;
 {{softImport}}
 
-class {{entity}}Service
+class {{entity}}Service extends {{baseService}}
 {
     private const INSERT_FIELDS = {{insertFields}};
     private const UPDATE_FIELDS = {{updateFields}};
@@ -665,78 +736,48 @@ class {{entity}}Service
         private readonly AdminAuthorizationQuery $authorization,
     ) {}
 
-    public function lists(TenantContext $context, array $params): array|PageResult
+    protected function primaryKey(): string { return '{{primary}}'; }
+    protected function listFields(): array { return self::LIST_FIELDS; }
+    protected function detailFields(): array { return self::DETAIL_FIELDS; }
+    protected function insertFields(): array { return self::INSERT_FIELDS; }
+    protected function updateFields(): array { return self::UPDATE_FIELDS; }
+{{diffMethod}}{{parentField}}{{statusField}}    protected function query(TenantContext $context): BaseQuery
     {
-        $this->assertPermission($context, '{{permissionPrefix}}.list');
-        $query = {{entity}}::where([]);
-{{queryCode}}{{listBody}}
+        return {{entity}}::where('tenant_id', $context->tenantId);
     }
 
-    public function detail(TenantContext $context, int|string $id): array
+    protected function newModel(TenantContext $context): Model
     {
-        $this->assertPermission($context, '{{permissionPrefix}}.detail');
-{{detailLookup}}
+        return new {{entity}}();
     }
 
-    public function add(TenantContext $context, array $params): bool
+    protected function configureListQuery(TenantContext $context, BaseQuery $query, array $params): void
     {
-        $this->assertPermission($context, '{{permissionPrefix}}.add');
-        $model = new {{entity}}();
-        if ($model->save(array_intersect_key($params, array_flip(self::INSERT_FIELDS))) === false) {
-            throw BusinessException::invalid('{{errorPrefix}}_SAVE_FAILED', '保存失败，请稍后重试');
-        }
-        return true;
+{{queryCode}}{{withStatement}}    }
+
+    protected function configureDetailQuery(TenantContext $context, BaseQuery $query): void
+    {
+{{withStatement}}    }
+
+    protected function resourceError(string $operation): BusinessException
+    {
+        return match ($operation) {
+            'notFound' => BusinessException::notFound('{{errorPrefix}}_NOT_FOUND', '{{title}}不存在'),
+            'delete' => BusinessException::invalid('{{errorPrefix}}_DELETE_FAILED', '删除失败，请稍后重试'),
+            'statusUnsupported' => BusinessException::invalid('{{errorPrefix}}_STATUS_UNSUPPORTED', '该资源未声明统一状态字段'),
+            default => BusinessException::invalid('{{errorPrefix}}_SAVE_FAILED', '保存失败，请稍后重试'),
+        };
     }
 
-    public function edit(TenantContext $context, array $params): bool
-    {
-        $this->assertPermission($context, '{{permissionPrefix}}.edit');
-        $this->mutate($params['{{primary}}'], function ({{entity}} $model) use ($params): void {
-            if ($model->save(array_intersect_key($params, array_flip(self::UPDATE_FIELDS))) === false) {
-                throw BusinessException::invalid('{{errorPrefix}}_SAVE_FAILED', '保存失败，请稍后重试');
-            }
-        });
-        return true;
-    }
-
-    public function delete(TenantContext $context, int|string $id): bool
-    {
-        $this->assertPermission($context, '{{permissionPrefix}}.delete');
-        $this->mutate($id, function ({{entity}} $model) use ($id): void {
-{{childGuard}}            if ($model->delete() === false) {
-                throw BusinessException::invalid('{{errorPrefix}}_DELETE_FAILED', '删除失败，请稍后重试');
-            }
-        });
-        return true;
-    }
-
-{{softMethods}}
+{{treeError}}{{softMethods}}
 
     public function updateStatus(TenantContext $context, int|string $id, int $status): bool
     {
-        throw BusinessException::invalid('{{errorPrefix}}_STATUS_UNSUPPORTED', '该资源未声明统一状态字段');
-    }
-
-    private function mutate(int|string $id, callable $callback): void
-    {
-        Db::transaction(function () use ($id, $callback): void {
-            $callback($this->find($id, true));
-        });
-    }
-
-    private function find(int|string $id, bool $lock = false): {{entity}}
-    {
-        $query = {{entity}}::where('{{primary}}', $id);
-        if ($lock) $query->lock(true);
-        $model = $query->findOrEmpty();
-        if ($model->isEmpty()) {
-            throw BusinessException::notFound('{{errorPrefix}}_NOT_FOUND', '{{title}}不存在');
-        }
-        return $model;
+        throw $this->resourceError('statusUnsupported');
     }
 
     /** 公开输出只取声明字段；关联只返回明确摘要。 */
-    private function project(Model|array $record, array $fields): array
+    protected function project(Model|array $record, array $fields): array
     {
         $data = $record instanceof Model ? $record->toArray() : $record;
         $result = array_intersect_key($data, array_flip($fields));
@@ -751,8 +792,9 @@ class {{entity}}Service
     }
 
     /** 非 HTTP 调用也必须复核当前可信身份和固定动作权限。 */
-    private function assertPermission(TenantContext $context, string $permission): void
+    protected function assertPermission(TenantContext $context, string $permission): void
     {
+        if (!str_contains($permission, '.')) $permission = '{{permissionPrefix}}.' . $permission;
         try {
             $current = $this->executionContext->tenantAdmin();
             $actor = AdminPrincipal::fromArray($this->executionContext->tenantAdminPrincipal());
@@ -772,13 +814,19 @@ class {{entity}}Service
 PHP, $c + $policies + [
             'queryCode' => $queryCode,
             'listBody' => $listBody,
-            'childGuard' => $childGuard,
+            'diffMethod' => $policies['diffFieldsArray'] === [] ? ''
+                : '    protected function diffFields(): array { return '
+                    . var_export($policies['diffFieldsArray'], true) . "; }\n",
             'listFieldsExport' => var_export($c['listFields'], true),
             'detailFieldsExport' => var_export($c['detailFields'], true),
             'relationSummaries' => var_export(array_column($c['relations'], 'summaryFields', 'name'), true),
-            'detailLookup' => $detailLookup,
             'softImport' => $softImport,
             'softMethods' => $softMethods,
+            'baseService' => $baseService,
+            'parentField' => $parentField,
+            'withStatement' => $withStatement,
+            'treeError' => $treeError,
+            'statusField' => $statusField,
         ]);
     }
 
@@ -847,13 +895,17 @@ PHP, $c + $policies + [
     public function restore(TenantContext $context, array $ids): array
     {
         $this->assertPermission($context, '{{permissionPrefix}}.restore');
-        return $this->batch($ids, 'restored', function (int|string $id): string {
-            return Db::transaction(function () use ($id): string {
-                $model = {{entity}}::withTrashed()->where('{{primary}}', $id)->lock(true)->findOrEmpty();
-                if ($model->isEmpty()) {
+        return $this->batch($ids, 'restored', function (array $models, array $normalizedIds): array {
+            $outcomes = [];
+            foreach ($normalizedIds as $id) {
+                $model = $models[$id] ?? null;
+                if (!$model instanceof {{entity}}) {
                     throw BusinessException::notFound('{{errorPrefix}}_NOT_FOUND', '{{title}}不存在');
                 }
-                if (!$model->trashed()) return 'already_active';
+                if (!$model->trashed()) {
+                    $outcomes[$id] = 'already_active';
+                    continue;
+                }
                 $this->assertRestoreRelations($model);
                 $this->assertRestoreBusinessState($model);
                 try {
@@ -865,18 +917,20 @@ PHP, $c + $policies + [
                         '已有未删除记录占用唯一值，不能恢复',
                     );
                 }
-                return 'restored';
-            });
+                $outcomes[$id] = 'restored';
+            }
+            return $outcomes;
         });
     }
 
     public function purge(TenantContext $context, array $ids): array
     {
         $this->assertPermission($context, '{{permissionPrefix}}.purge');
-        return $this->batch($ids, 'purged', function (int|string $id): string {
-            return Db::transaction(function () use ($id): string {
-                $model = {{entity}}::withTrashed()->where('{{primary}}', $id)->lock(true)->findOrEmpty();
-                if ($model->isEmpty()) {
+        return $this->batch($ids, 'purged', function (array $models, array $normalizedIds): array {
+            $outcomes = [];
+            foreach ($normalizedIds as $id) {
+                $model = $models[$id] ?? null;
+                if (!$model instanceof {{entity}}) {
                     throw BusinessException::notFound('{{errorPrefix}}_NOT_FOUND', '{{title}}不存在');
                 }
                 if (!$model->trashed()) {
@@ -884,8 +938,9 @@ PHP, $c + $policies + [
                 }
                 $this->assertPurgeRelations($model);
                 if ($model->force(true)->delete() === false) throw new \LogicException('{{errorPrefix}}_PURGE_FAILED');
-                return 'purged';
-            });
+                $outcomes[$id] = 'purged';
+            }
+            return $outcomes;
         });
     }
 
@@ -913,13 +968,18 @@ PHP, $c + $policies + [
     private function batch(array $ids, string $successKey, callable $operation): array
     {
         $ids = $this->normalizeBatchIds($ids);
+        $sortedIds = $ids;
+        sort($sortedIds);
         $result = ['requested' => $ids, $successKey => [], 'already_active' => [], 'failed' => []];
-        foreach ($ids as $id) {
-            try {
-                $result[$operation($id)][] = $id;
-            } catch (BusinessException $exception) {
-                $result['failed'][] = ['{{primary}}' => $id, 'code' => $exception->errorCode, 'message' => $exception->getMessage()];
+        $outcomes = Db::transaction(function () use ($sortedIds, $ids, $operation): array {
+            $models = [];
+            foreach ({{entity}}::withTrashed()->whereIn('{{primary}}', $sortedIds)->order('{{primary}}', 'asc')->lock(true)->select() as $model) {
+                $models[$model->getAttr('{{primary}}')] = $model;
             }
+            return $operation($models, $ids);
+        });
+        foreach ($outcomes as $id => $bucket) {
+            $result[$bucket][] = $id;
         }
         return $result;
     }
@@ -960,7 +1020,7 @@ PHP, $c + compact(
                 $parts[] = 'require';
             }
             if ($column['rule'] !== '') {
-                $parts[] = $column['rule'];
+                $parts = [...$parts, ...explode('|', $column['rule'])];
             }
             if ($parts !== []) {
                 $parts = array_values(array_unique($parts));
@@ -972,11 +1032,34 @@ PHP, $c + compact(
                 $messages[$column['name'] . '.require'] = $column['comment'] . '不能为空';
             }
         }
-        $rules['page_no'] = 'integer|gt:0';
-        $rules['page_size'] = 'integer|gt:0|elt:100';
-        if ($c['softDelete']) {
+        $hasBatch = $c['capabilities']['batchDelete'] || $c['capabilities']['batchUpdateStatus'];
+        if ($c['softDelete'] || $hasBatch) {
             $rules['ids'] = 'array|checkIds';
         }
+        $editRules = '';
+        foreach ($c['columns'] as $column) {
+            $name = $column['name'];
+            if ($column['required'] && $column['insert'] && in_array($name, $policies['updateFieldsArray'], true)) {
+                $editRules .= "\n            ->remove('{$name}', 'require')"
+                    . "->append('{$name}', 'requirePresentValue')";
+                $messages[$name . '.requirePresentValue'] = $column['comment'] . '不能为空';
+            }
+        }
+        $editScene = $editRules === '' ? '' : self::replace(<<<'PHP'
+
+    public function sceneEdit(): self
+    {
+        return $this->only({{editFields}}){{editRules}};
+    }
+
+    protected function requirePresentValue(mixed $value, mixed $rule, array $data, string $field): bool
+    {
+        return !array_key_exists($field, $data) || $this->is($value, 'require');
+    }
+PHP, [
+            'editFields' => var_export([$c['primary'], ...$policies['updateFieldsArray']], true),
+            'editRules' => $editRules,
+        ]);
         $listRemovals = '';
         foreach ($policies['listFieldsArray'] as $field) {
             if (isset($rules[$field]) && (
@@ -993,11 +1076,11 @@ PHP, $c + compact(
                 . "        'purge' => ['{$c['primary']}', 'ids'],\n"
             : '';
         $idCheck = $c['primaryType'] === 'int'
-            ? "            if (filter_var(\$id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false) return '操作对象主键格式错误';"
+            ? "            if (!\$this->positiveInteger(\$id)) return '操作对象主键格式错误';"
             : "            if ((!is_string(\$id) && !is_int(\$id)) || trim((string)\$id) === ''"
                 . ($c['primaryLength'] > 0 ? " || mb_strlen(trim((string)\$id)) > {$c['primaryLength']}" : '')
                 . ") return '操作对象主键格式错误';";
-        $softSceneMethods = $c['softDelete'] ? self::replace(<<<'PHP'
+        $softSceneMethods = ($c['softDelete'] || $hasBatch) ? self::replace(<<<'PHP'
 
     public function sceneRecycle(): self
     {
@@ -1038,17 +1121,33 @@ PHP, $c + [
             'idCheck' => $idCheck,
             'primaryBatchRule' => preg_replace('/^require\|/', '', $c['primaryRule']) ?? $c['primaryRule'],
         ]) : '';
+        $batchScenes = '';
+        if ($c['capabilities']['batchDelete']) {
+            $batchScenes .= "    public function sceneBatchDelete(): self { return \$this->only(['ids'])->replace('ids', 'require|array|checkIds'); }\n";
+        }
+        if ($c['capabilities']['batchUpdateStatus']) {
+            $rules['status'] = 'require|checkStatus';
+            $statusColumn = array_column($c['columns'], null, 'name')[$c['capabilities']['statusField']];
+            $allowedStatus = $statusColumn['enum'];
+            $statusCheck = $allowedStatus === [] ? 'is_int($value)' : 'is_int($value) && in_array((string) $value, ' . var_export(array_map('strval', $allowedStatus), true) . ', true)';
+            $batchScenes .= "    public function sceneBatchUpdateStatus(): self { return \$this->only(['ids', 'status'])->replace('ids', 'require|array|checkIds'); }\n"
+                . "    protected function checkStatus(mixed \$value): bool|string { return (" . $statusCheck . ") ?: '状态值无效'; }\n";
+        }
         return self::replace(<<<'PHP'
 <?php
 declare(strict_types=1);
 
 namespace {{namespace}}Validation;
 
-use think\Validate;
+use app\common\validate\ListsValidate;
 
-final class {{entity}}Validate extends Validate
+final class {{entity}}Validate extends ListsValidate
 {
-    protected $rule = {{rules}};
+    protected $rule = [
+        ...{{rules}},
+        'page_no' => self::PAGE_NUMBER_RULE,
+        'page_size' => self::BOUNDED_PAGE_SIZE_RULE,
+    ];
     protected $message = {{messages}};
     protected $scene = [
         'add' => {{insertFields}},
@@ -1062,14 +1161,16 @@ final class {{entity}}Validate extends Validate
     {
         return $this->only({{listFields}}){{listRemovals}};
     }
-{{softSceneMethods}}}
+{{editScene}}{{softSceneMethods}}{{batchScenes}}}
 PHP, array_merge($c, $policies, [
             'rules' => var_export($rules, true),
             'messages' => var_export($messages, true),
+            'editScene' => $editScene,
             'editSceneFields' => var_export([$c['primary'], ...$policies['updateFieldsArray']], true),
             'listRemovals' => $listRemovals,
             'softScenes' => $softScenes,
             'softSceneMethods' => $softSceneMethods,
+            'batchScenes' => $batchScenes,
         ]));
     }
 
@@ -1088,22 +1189,32 @@ export interface {{entity}}BatchResult {
 TS, $c) : '';
         $softFunctions = $c['softDelete'] ? self::replace(<<<'TS'
 
-export function get{{entity}}RecycleList(params: {{entity}}ListParams = {}) {
-  return axios.get<{{entity}}ListResult>('/adminapi/{{permissionPrefix}}.recycle.list', { params });
+export function get{{entity}}RecycleList(params: {{entity}}ListParams = {}, signal?: AbortSignal) {
+  return axios.get<{{entity}}ListResult>('/adminapi/v1/{{routePrefix}}/recycle-lists', { params, signal });
 }
 
 export function get{{entity}}RecycleDetail({{primary}}: {{primaryTsType}}) {
-  return axios.get<{{entity}}Detail>('/adminapi/{{permissionPrefix}}.recycle.detail', { params: { {{primary}} } });
+  return axios.get<{{entity}}Detail>('/adminapi/v1/{{routePrefix}}/recycle-detail', { params: { {{primary}} } });
 }
 
-export function restore{{entity}}(ids: {{primaryTsType}}[]) {
-  return axios.post<{{entity}}BatchResult>('/adminapi/{{permissionPrefix}}.restore', { ids });
+export function restore{{entity}}(ids: {{primaryTsType}}[], signal?: AbortSignal) {
+  return axios.post<{{entity}}BatchResult>('/adminapi/v1/{{routePrefix}}/restore', { ids }, { signal });
 }
 
-export function purge{{entity}}(ids: {{primaryTsType}}[]) {
-  return axios.post<{{entity}}BatchResult>('/adminapi/{{permissionPrefix}}.purge', { ids });
+export function purge{{entity}}(ids: {{primaryTsType}}[], signal?: AbortSignal) {
+  return axios.post<{{entity}}BatchResult>('/adminapi/v1/{{routePrefix}}/purge', { ids }, { signal });
 }
 TS, $c) : '';
+        $batchFunctions = '';
+        foreach (['batchDelete', 'batchUpdateStatus'] as $action) {
+            if (!$c['capabilities'][$action]) continue;
+            $urlAction = self::kebab($action);
+            $statusArg = $action === 'batchUpdateStatus' ? ', status: number' : '';
+            $statusBody = $action === 'batchUpdateStatus' ? ', status' : '';
+            $batchFunctions .= "\nexport function {$action}{$c['entity']}(ids: {$c['primaryTsType']}[]{$statusArg}, signal?: AbortSignal) {\n"
+                . "  return axios.post('/adminapi/v1/{$c['routePrefix']}/{$urlAction}', { ids{$statusBody} }, { signal });\n}\n";
+        }
+        $listResultType = $c['tree'] === [] ? "export interface {$c['entity']}ListResult {\n  lists: {$c['entity']}ListRecord[];\n  count: number;\n  pageNo: number;\n  pageSize: number;\n}" : "export type {$c['entity']}ListResult = {$c['entity']}ListRecord[];";
         return self::replace(<<<'TS'
 import axios from 'axios';
 
@@ -1119,55 +1230,175 @@ export interface {{entity}}CreateInput {
 export interface {{entity}}UpdateInput {
 {{updateTypeFields}}}
 
-export interface {{entity}}ListResult {
-  lists: {{entity}}ListRecord[];
-  count: number;
-  pageNo: number;
-  pageSize: number;
-}
+{{listResultType}}
 
 export interface {{entity}}ListParams {
 {{listParamFields}}}
 {{softTypes}}
 
-export function get{{entity}}List(params: {{entity}}ListParams = {}) {
-  return axios.get<{{entity}}ListResult>('/adminapi/{{permissionPrefix}}.list', { params });
+export function get{{entity}}List(params: {{entity}}ListParams = {}, signal?: AbortSignal) {
+  return axios.get<{{entity}}ListResult>('/adminapi/v1/{{routePrefix}}/lists', { params, signal });
 }
 
-export function get{{entity}}Detail({{primary}}: {{primaryTsType}}) {
-  return axios.get<{{entity}}Detail>('/adminapi/{{permissionPrefix}}.detail', { params: { {{primary}} } });
+export function get{{entity}}Detail({{primary}}: {{primaryTsType}}, signal?: AbortSignal) {
+  return axios.get<{{entity}}Detail>('/adminapi/v1/{{routePrefix}}/detail', { params: { {{primary}} }, signal });
 }
 
-export function add{{entity}}(data: {{entity}}CreateInput) {
-  return axios.post('/adminapi/{{permissionPrefix}}.add', data);
+export function add{{entity}}(data: {{entity}}CreateInput, signal?: AbortSignal) {
+  return axios.post('/adminapi/v1/{{routePrefix}}/add', data, { signal });
 }
 
-export function edit{{entity}}(data: {{entity}}UpdateInput) {
-  return axios.post('/adminapi/{{permissionPrefix}}.edit', data);
+export function edit{{entity}}(data: {{entity}}UpdateInput, signal?: AbortSignal) {
+  return axios.post('/adminapi/v1/{{routePrefix}}/edit', data, { signal });
 }
 
-export function delete{{entity}}({{primary}}: {{primaryTsType}}) {
-  return axios.post('/adminapi/{{permissionPrefix}}.delete', { {{primary}} });
+export function delete{{entity}}({{primary}}: {{primaryTsType}}, signal?: AbortSignal) {
+  return axios.post('/adminapi/v1/{{routePrefix}}/delete', { {{primary}} }, { signal });
 }
-{{softFunctions}}
+{{softFunctions}}{{batchFunctions}}
 TS, $c + [
-            'listTypeFields' => self::typescriptFields($c, $c['listFields']),
-            'detailTypeFields' => self::typescriptFields($c, $c['detailFields']),
+            'listTypeFields' => self::typescriptFields($c, $c['listFields']) . ($c['tree'] !== [] ? "  children?: {$c['entity']}ListRecord[];\n" : ''),
+            'detailTypeFields' => self::typescriptFields($c, $c['detailFields'])
+                . ($policies['diffFieldsArray'] === [] ? '' : <<<'TS'
+  audit_history?: Array<{
+    id: string;
+    occurred_at: string;
+    before: Record<string, unknown>;
+    after: Record<string, unknown>;
+  }>;
+
+TS
+                ),
             'createTypeFields' => self::typescriptFields($c, $policies['insertFieldsArray'], false),
-            'updateTypeFields' => self::typescriptFields($c, [$c['primary'], ...$policies['updateFieldsArray']], false),
+            'updateTypeFields' => self::typescriptFields($c, [$c['primary'], ...$policies['updateFieldsArray']], false, true),
             'listParamFields' => self::typescriptQueryFields($c, $policies['listFieldsArray']),
             'softTypes' => $softTypes,
             'softFunctions' => $softFunctions,
+            'batchFunctions' => $batchFunctions,
+            'listResultType' => $listResultType,
         ]);
+    }
+
+    /** Builds ordinary form controls only from the generated request whitelist. */
+    private static function viewCrudControls(array $c): array
+    {
+        $policies = self::fieldPolicies($c);
+        $writable = array_values(array_unique([...$policies['insertFieldsArray'], ...$policies['updateFieldsArray']]));
+        $queryFields = array_values(array_diff($policies['listFieldsArray'], ['page_no', 'page_size']));
+        $columns = array_column($c['columns'], null, 'name');
+        $formDefaults = $editDefaults = $formItems = $detailItems = $parsers = $createFields = $updateFields = $searchItems = $filterDefaults = $filterFields = $filterParams = '';
+        foreach ($c['detailFields'] as $name) {
+            $label = htmlspecialchars($columns[$name]['comment'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $detailItems .= "        <ElDescriptionsItem label=\"{$label}\">{{ detailRecord?.{$name} }}</ElDescriptionsItem>\n";
+        }
+        foreach (array_values(array_unique([...$writable, ...$queryFields])) as $name) {
+            $column = $columns[$name];
+            $type = $column['tsType'];
+            $label = htmlspecialchars($column['comment'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $enum = $column['enum'];
+            if ($enum !== []) {
+                $cases = '';
+                foreach ($enum as $value) {
+                    $literal = json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+                    $cases .= "      case {$literal}: return {$literal};\n";
+                }
+                $parser = "  const parse_{$name} = (value: string): {$type} => {\n    switch (value) {\n{$cases}      default: throw new Error('{$label}值无效');\n    }\n  };\n";
+                $input = '<ElSelect v-model="{{binding}}" clearable><ElOption v-for="option in {{options}}" :key="option" :label="option" :value="option" /></ElSelect>';
+                $input = str_replace('{{options}}', htmlspecialchars(json_encode($enum, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8'), $input);
+            } elseif (in_array($column['type'], ['array', 'json'], true)) {
+                $parser = "  const parse_{$name} = (value: string): {$type} => {\n    const parsed: unknown = JSON.parse(value);\n    if (typeof parsed !== 'object' || parsed === null) throw new Error('{$label}必须是 JSON 对象或数组');\n    if (Array.isArray(parsed)) return parsed;\n    return Object.fromEntries(Object.entries(parsed));\n  };\n";
+                $input = '<ElInput v-model="{{binding}}" type="textarea" />';
+            } elseif ($type === 'number') {
+                $integer = in_array($column['type'], ['tinyint', 'smallint', 'mediumint', 'int', 'integer', 'bigint'], true);
+                $check = $integer ? '!Number.isSafeInteger(result)' : '!Number.isFinite(result)';
+                $parser = "  const parse_{$name} = (value: string): number => {\n    const result = Number(value);\n    if (value.trim() === '' || {$check}) throw new Error('{$label}必须是有效数字');\n    return result;\n  };\n";
+                $input = '<ElInput v-model="{{binding}}" type="number" />';
+            } else {
+                $parser = '';
+                $input = '<ElInput v-model="{{binding}}" />';
+            }
+            $parsers .= $parser;
+            if (in_array($name, $writable, true)) {
+                $default = "''";
+                $formDefaults .= "      {$name}: {$default},\n";
+                $public = self::publicColumn($name, $c['softDeleteField']);
+                $editDefaults .= $public && in_array($name, $c['detailFields'], true)
+                    ? (in_array($column['type'], ['array', 'json'], true)
+                        ? "      {$name}: record.{$name} == null ? {$default} : JSON.stringify(record.{$name}),\n"
+                        : "      {$name}: record.{$name} == null ? {$default} : String(record.{$name}),\n")
+                    : "      {$name}: {$default},\n";
+                $mode = [];
+                if ($column['insert']) $mode[] = "mode === 'create'";
+                if ($column['update']) $mode[] = "mode === 'edit'";
+                $binding = str_replace('{{binding}}', "form.{$name}", $input);
+                if (!$public && $column['type'] === 'string' && $enum === []) {
+                    $binding = '<ElInput v-model="form.' . $name . '" type="password" show-password />';
+                }
+                $required = $column['required'] && $column['insert'] ? ' :rules="mode === \'create\' ? [{ required: true, message: \'请填写' . $label . '\' }] : []"' : '';
+                $formItems .= "        <ElFormItem v-if=\"" . implode(' || ', $mode) . "\" label=\"{$label}\" prop=\"{$name}\"{$required}>{$binding}</ElFormItem>\n";
+                $value = $parser === '' ? "form.{$name}" : "parse_{$name}(form.{$name})";
+                if ($column['insert']) {
+                    $createFields .= !$column['required']
+                        ? "        ...(form.{$name} === '' ? {} : { {$name}: {$value} }),\n"
+                        : "        {$name}: {$value},\n";
+                }
+                if ($column['update']) {
+                    $updateFields .= (!$public || $type === 'number' || $enum !== [] || in_array($column['type'], ['array', 'json'], true))
+                        ? "        ...(form.{$name} === '' ? {} : { {$name}: {$value} }),\n"
+                        : "        {$name}: {$value},\n";
+                }
+            }
+            if (in_array($name, $queryFields, true)) {
+                $filterDefaults .= "{$name}: '', ";
+                $filterFields .= "{$name}: string; ";
+                $binding = str_replace('{{binding}}', "searchForm.{$name}", $input);
+                $searchItems .= "        <ElFormItem label=\"{$label}\">{$binding}</ElFormItem>\n";
+                $value = $parser === '' ? "filters.{$name}" : "parse_{$name}(filters.{$name})";
+                $filterParams .= "        ...(filters.{$name} === '' ? {} : { {$name}: {$value} }),\n";
+            }
+        }
+        return compact('formDefaults', 'editDefaults', 'formItems', 'detailItems', 'parsers', 'createFields', 'updateFields', 'searchItems', 'filterDefaults', 'filterFields', 'filterParams');
     }
 
     private static function renderView(array $c): string
     {
+        $controls = self::viewCrudControls($c);
+        $historyProp = self::fieldPolicies($c)['diffFieldsArray'] === []
+            ? '' : "\n" . '      :audit-history="detailRecord?.audit_history"';
         $visible = array_values(array_filter($c['columns'], static fn(array $column): bool => in_array($column['name'], $c['listFields'], true)));
         $columns = '';
+        $inlineFields = '';
+        $updateFields = self::fieldPolicies($c)['updateFieldsArray'];
         foreach (array_slice($visible, 0, 8) as $column) {
-            $columns .= "    { label: '{$column['comment']}', prop: '{$column['name']}' },\n";
+            $name = $column['name'];
+            $editable = in_array($name, $updateFields, true)
+                && !in_array($column['type'], ['array', 'json'], true);
+            $flag = $editable ? ', editable: true' : '';
+            $label = json_encode($column['comment'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+            $columns .= "    { label: {$label}, key: '{$name}'{$flag} },\n";
+            if ($editable) {
+                $value = "values.{$name}";
+                $parsed = $column['tsType'] === 'number' || $column['enum'] !== []
+                    ? "parse_{$name}({$value})" : $value;
+                $inlineFields .= "      ...({$value} === undefined ? {} : { {$name}: {$parsed} }),\n";
+            }
         }
+        $inlineProps = $inlineFields === '' ? '' : "\n" . '      :can-edit="canEditRow" :save-edit="saveRowEdit"';
+        $inlineHandlers = $inlineFields === '' ? '' : self::replace(<<<'TS'
+  const canEditRow = () => pageCurrent.value && {{normalList}}can('edit');
+  const saveRowEdit = async (row: {{entity}}ListRecord, values: Record<string, string>, signal: AbortSignal) => {
+    if (!canEditRow()) throw new Error('无权编辑');
+    const input: {{entity}}UpdateInput = {
+      {{primary}}: readPrimaryKey(row),
+{{inlineFields}}    };
+    await edit{{entity}}(input, signal);
+    if (!signal.aborted && canEditRow()) await fetchData(pagination.page);
+  };
+
+TS, $c + [
+            'normalList' => $c['softDelete'] ? '!searchForm.value.recycle && ' : '',
+            'inlineFields' => $inlineFields,
+        ]);
         $recycleToggle = $c['softDelete'] ? self::replace(<<<'VUE'
     <ElButton
       v-permission="['{{permissionPrefix}}.recycle.list']"
@@ -1204,26 +1435,202 @@ VUE, $c) : '';
         $apiImports = $c['softDelete']
             ? "get{$c['entity']}List, get{$c['entity']}RecycleList, restore{$c['entity']}, purge{$c['entity']}, type {$c['entity']}ListRecord"
             : "get{$c['entity']}List, type {$c['entity']}ListRecord";
-        $uiImports = 'ElAlert, ElButton, ElCard, ElPagination, ElTable, ElTableColumn, vLoading'
-            . ($c['softDelete'] ? ', ElMessage, ElPopconfirm' : '');
-        $asyncImports = $c['softDelete'] ? 'useAsyncList, useAsyncAction' : 'useAsyncList';
-        $filterType = $c['softDelete'] ? '{ recycle: boolean }' : 'Record<string, never>';
-        $initialFilters = $c['softDelete'] ? '{ recycle: false }' : '{}';
-        $filterParameter = $c['softDelete'] ? ', filters' : '';
+        $apiImports .= ", get{$c['entity']}Detail, add{$c['entity']}, edit{$c['entity']}, delete{$c['entity']}, type {$c['entity']}Detail, type {$c['entity']}CreateInput, type {$c['entity']}UpdateInput";
+        $uiImports = 'ElAlert, ElButton, ElCard, ElTableColumn, ElPopconfirm, ElDialog, ElForm, ElFormItem, ElInput, ElSelect, ElOption, ElDescriptions, ElDescriptionsItem'
+            . ($c['softDelete'] ? ', ElMessage' : '');
+        $softImports = '';
+        $hasSearch = $controls['filterFields'] !== '';
+        $filterType = '{ ' . $controls['filterFields'] . ($c['softDelete'] ? 'recycle: boolean; ' : '') . '}';
+        $initialFilters = '{ ' . $controls['filterDefaults'] . ($c['softDelete'] ? 'recycle: false' : '') . '}';
+        $filterParameter = ($c['softDelete'] || $hasSearch) ? ', filters' : '';
+        $savedFilters = $c['softDelete']
+            ? 'const { recycle, ...filters } = searchForm.value;'
+            : 'const filters = searchForm.value;';
         $fetchCall = $c['softDelete']
             ? "(filters.recycle ? get{$c['entity']}RecycleList : get{$c['entity']}List)"
             : "get{$c['entity']}List";
-        $disabledPagination = $c['softDelete'] ? ' :disabled="actionLoading"' : '';
+        $disabledPagination = $c['softDelete'] ? ' :pagination-disabled="actionLoading"' : '';
         $softHandlers = $c['softDelete'] ? self::replace(<<<'TS'
 
-  const showRecycle = computed(() => list.filters.value.recycle);
+  const showRecycle = computed(() => searchForm.value.recycle);
   const action = useAsyncAction(() => '操作失败，请重试');
+  const current = useCrudTab(action.cancel);
   const { loading: actionLoading, error: actionError } = action;
   const toggleRecycle = () => {
-    if (actionLoading.value) return;
+    if (actionLoading.value || !current.value || !can('recycle.list')) return;
     action.cancel();
+    detailAction.cancel();
+    visible.value = false;
     list.clear();
-    list.filters.value.recycle = !showRecycle.value;
+    searchForm.value.recycle = !showRecycle.value;
+    void fetchData(1);
+  };
+  const handleRestore = async (record: unknown) => {
+    if (!current.value || !can('restore')) return;
+    const result = await action.run(async ({ signal }) => {
+      const response = await restore{{entity}}([readPrimaryKey(record)], signal);
+      if (!Array.isArray(response.data.failed) || response.data.failed.length !== 0) throw new Error('RESTORE_INCOMPLETE');
+    });
+    if (result.status !== 'completed') return;
+    ElMessage.success('恢复成功');
+    await fetchData(pagination.page);
+  };
+  const handlePurge = async (record: unknown) => {
+    if (!current.value || !can('purge')) return;
+    const result = await action.run(async ({ signal }) => {
+      const response = await purge{{entity}}([readPrimaryKey(record)], signal);
+      if (!Array.isArray(response.data.failed) || response.data.failed.length !== 0) throw new Error('PURGE_INCOMPLETE');
+    });
+    if (result.status !== 'completed') return;
+    ElMessage.success('永久删除成功');
+    await fetchData(pagination.page);
+  };
+TS, $c) : '';
+        $batchEnabled = $c['capabilities']['batchDelete'] || $c['capabilities']['batchUpdateStatus'];
+        $batchSlot = '';
+        $batchHandlers = '';
+        if ($batchEnabled) {
+            $apiImports .= $c['capabilities']['batchDelete'] ? ", batchDelete{$c['entity']}" : '';
+            $apiImports .= $c['capabilities']['batchUpdateStatus'] ? ", batchUpdateStatus{$c['entity']}" : '';
+            $uiImports .= $c['capabilities']['batchUpdateStatus'] ? ', ElInputNumber' : '';
+            $deleteButton = $c['capabilities']['batchDelete'] ? "        <ElPopconfirm title=\"确定删除所选记录？\" @confirm=\"handleBatchDelete(selection)\">\n          <template #reference><ElButton v-permission=\"['{$c['permissionPrefix']}.batchDelete']\" :disabled=\"batchLoading || selection.length > 100\">批量删除</ElButton></template>\n        </ElPopconfirm>\n" : '';
+            $statusButton = $c['capabilities']['batchUpdateStatus'] ? "        <ElInputNumber v-model=\"batchStatus\" :precision=\"0\" :disabled=\"batchLoading\" />\n        <ElButton v-permission=\"['{$c['permissionPrefix']}.batchUpdateStatus']\" :disabled=\"batchLoading || batchStatus === undefined || selection.length > 100\" @click=\"handleBatchStatus(selection)\">批量修改状态</ElButton>\n" : '';
+            $selectionColumn = $c['softDelete'] ? '<ElTableColumn v-if="!showRecycle" type="selection" />' : '<ElTableColumn type="selection" />';
+            $condition = $c['softDelete'] ? ' v-if="!showRecycle"' : '';
+            $batchSlot = "      <template #batch=\"{ selection }\"><div{$condition}>\n{$deleteButton}{$statusButton}      </div></template>\n";
+            $batchHandlers = "  const batchAction = useAsyncAction(() => '批量操作失败，请重试');\n  const batchCurrent = useCrudTab(batchAction.cancel);\n  const { loading: batchLoading, error: batchError } = batchAction;\n";
+            if ($c['capabilities']['batchUpdateStatus']) $batchHandlers .= "  const batchStatus = ref<number | undefined>(0);\n";
+            $activeBatch = $c['softDelete'] ? '!showRecycle.value && ' : '';
+            $batchHandlers .= "  const validBatchSelection = (selection: {$c['entity']}ListRecord[]) => {$activeBatch}selection.length > 0 && selection.length <= 100\n    && selection.every(row => findRecord(data.value, row.{$c['primary']}) !== undefined);\n";
+            $batchHandlers .= "  const runBatch = async (permission: string, operation: (signal: AbortSignal) => Promise<unknown>) => {\n    if (!batchCurrent.value || batchLoading.value || !can(permission)) return;\n    const result = await batchAction.run(async ({ signal }) => operation(signal));\n    if (result.status === 'completed' && batchCurrent.value && can(permission)) await fetchData(pagination.page);\n  };\n";
+            if ($c['capabilities']['batchDelete']) $batchHandlers .= "  const handleBatchDelete = (selection: {$c['entity']}ListRecord[]) => {\n    if (!validBatchSelection(selection)) return;\n    void runBatch('batchDelete', signal => batchDelete{$c['entity']}(selection.map(row => row.{$c['primary']}), signal));\n  };\n";
+            if ($c['capabilities']['batchUpdateStatus']) $batchHandlers .= "  const handleBatchStatus = (selection: {$c['entity']}ListRecord[]) => {\n    const status = batchStatus.value;\n    if (validBatchSelection(selection) && status !== undefined) void runBatch('batchUpdateStatus', signal => batchUpdateStatus{$c['entity']}(selection.map(row => row.{$c['primary']}), status, signal));\n  };\n";
+        } else {
+            $selectionColumn = '';
+        }
+        $findRecord = $c['tree'] === []
+            ? "    return rows.find(item => item.{$c['primary']} === id);"
+            : "    for (const item of rows) {\n      if (item.{$c['primary']} === id) return item;\n      const child = findRecord(item.children ?? [], id);\n      if (child) return child;\n    }\n    return undefined;";
+        $searchSlot = $hasSearch ? "      <template #search><ElForm inline>\n{$controls['searchItems']}      </ElForm></template>\n" : '';
+        $normalOnly = $c['softDelete'] ? ' v-if="!showRecycle"' : '';
+        $listResult = $c['tree'] === []
+            ? 'return { items: response.data.lists, total: response.data.count, page, pageSize };'
+            : 'return { items: response.data, total: response.data.length, page, pageSize };';
+        return self::replace(<<<'VUE'
+<template>
+  <ElCard class="general-card" header="{{title}}">
+{{recycleToggle}}{{batchErrorAlert}}    <ElAlert v-if="error" :title="error" type="error" :closable="false" />
+    <ElButton v-if="error" :disabled="loading" @click="fetchData(pagination.page)">重新加载</ElButton>
+    <CrudPage
+      :loading="loading"
+      :data="records"
+      :pagination="pagination"
+      :fields="columns"
+      :saved-views="savedViews"{{inlineProps}}
+      column-storage-key="peanut:crud:{{permissionPrefix}}:columns"
+      row-key="{{primary}}"{{disabledPagination}}
+      @page-change="fetchData"
+      @size-change="handleSizeChange"
+      @search="handleSearch"
+      @reset="handleReset"
+    >
+{{searchSlot}}      <template #toolbar><ElButton{{normalOnly}} v-permission="['{{permissionPrefix}}.add']" type="primary" @click="openCreate">新建</ElButton></template>
+{{batchSlot}}      <template #columns>
+        {{selectionColumn}}
+        <ElTableColumn{{normalOnly}} label="操作" :width="220">
+          <template #default="{ row }">
+            <ElButton v-permission="['{{permissionPrefix}}.detail']" link @click="openDetail(row, 'view')">详情</ElButton>
+            <ElButton v-permission="['{{permissionPrefix}}.edit']" link @click="openDetail(row, 'edit')">编辑</ElButton>
+            <ElPopconfirm title="确定删除该记录？" @confirm="deleteRow(row)">
+              <template #reference><ElButton v-permission="['{{permissionPrefix}}.delete']" link type="danger">删除</ElButton></template>
+            </ElPopconfirm>
+          </template>
+        </ElTableColumn>
+{{actionSlot}}      </template>
+      <template #empty>
+        <span role="status">{{ loading ? '正在加载…' : error ? '加载失败' : '暂无数据' }}</span>
+      </template>
+    </CrudPage>
+    <ElAlert v-if="detailError || deleteError" :title="detailError || deleteError || undefined" type="error" :closable="false" />
+    <CrudDetailDrawer
+      v-if="mode === 'view'"
+      v-model="visible"
+      title="详情"{{historyProp}}
+    >
+      <ElDescriptions :column="1" border>
+{{detailItems}}      </ElDescriptions>
+    </CrudDetailDrawer>
+    <ElDialog v-else v-model="visible" :title="mode === 'create' ? '新建' : '编辑'">
+      <ElAlert v-if="submitError" :title="submitError" type="error" :closable="false" />
+      <ElForm ref="formRef" :model="form" label-width="120px">
+{{formItems}}      </ElForm>
+      <template #footer>
+        <ElButton @click="visible = false">关闭</ElButton>
+        <ElButton type="primary" :loading="submitLoading" @click="submit">保存</ElButton>
+      </template>
+    </ElDialog>
+  </ElCard>
+</template>
+
+<script setup lang="ts">
+  import { computed, ref, watch } from 'vue';
+  import { {{uiImports}} } from 'element-plus';
+  import { useRoute } from 'vue-router';
+  import { useAsyncAction } from '@peanut-admin/vue';
+  import { hasPermission } from '@/hooks/permission';
+  import { useUserStore } from '@/store';
+  import CrudPage from '@/components/crud/CrudPage.vue';
+  import CrudDetailDrawer from '@/components/crud/CrudDetailDrawer.vue';
+  import useCrudModal from '@/hooks/useCrudModal';
+  import useCrudTab from '@/hooks/useCrudTab';
+  import useCrudTable from '@/hooks/useCrudTable';
+{{softImports}}  import { {{apiImports}} } from './api';
+
+  interface ListColumn {
+    label: string;
+    key: keyof {{entity}}ListRecord;
+    editable?: boolean;
+  }
+  const columns: ListColumn[] = [
+{{tableColumns}}  ];
+  const list = useCrudTable<{{entity}}ListRecord, {{filterType}}>({
+    initialFilters: {{initialFilters}},
+    initialPageSize: 15,
+    load: async ({ page, pageSize, signal{{filterParameter}} }) => {
+      const response = await {{fetchCall}}({ page_no: page, page_size: pageSize,
+{{filterParams}}      }, signal);
+      {{listResult}}
+    },
+    errorMessage: () => '列表加载失败，请重试',
+    deleteRecord: async (record, signal) => {
+      if (!can('delete')) throw new Error('无权删除');
+      await delete{{entity}}(record.{{primary}}, signal);
+    },
+  });
+  const { data, pagination, loading, error, deleteError, fetchList: fetchData, searchForm, handleSearch, handleReset, handleDelete } = list;
+  const user = useUserStore();
+  const savedViews = computed(() => {
+    const { tenantId, accountId } = user;
+    if (!tenantId || !accountId) return undefined;
+    {{savedFilters}}
+    return {
+      pageKey: '{{permissionPrefix}}',
+      tenantId,
+      userId: accountId,
+      filters,
+      applyFilters: (selected: typeof filters) => {
+        const query: Record<string, unknown> = searchForm.value;
+        for (const key of Object.keys(filters)) {
+          const value = Reflect.get(selected, key);
+          query[key] = typeof value === 'string' ? value : '';
+        }
+        void handleSearch();
+      },
+    };
+  });
+  const records = computed(() => [...data.value]);
+  const handleSizeChange = (size: number) => {
+    pagination.pageSize = size;
     void fetchData(1);
   };
   // Element Plus exposes a generic row slot; validate only the key used by this action.
@@ -1234,90 +1641,95 @@ VUE, $c) : '';
     }
     return record.{{primary}};
   };
-  const handleRestore = async (record: unknown) => {
-    const result = await action.run(async () => {
-      const response = await restore{{entity}}([readPrimaryKey(record)]);
-      if (!Array.isArray(response.data.failed) || response.data.failed.length !== 0) throw new Error('RESTORE_INCOMPLETE');
-    });
-    if (result.status !== 'completed') return;
-    ElMessage.success('恢复成功');
-    await fetchData(pagination.page);
-  };
-  const handlePurge = async (record: unknown) => {
-    const result = await action.run(async () => {
-      const response = await purge{{entity}}([readPrimaryKey(record)]);
-      if (!Array.isArray(response.data.failed) || response.data.failed.length !== 0) throw new Error('PURGE_INCOMPLETE');
-    });
-    if (result.status !== 'completed') return;
-    ElMessage.success('永久删除成功');
-    await fetchData(pagination.page);
-  };
-TS, $c) : '';
-        return self::replace(<<<'VUE'
-<template>
-  <ElCard class="general-card" header="{{title}}">
-{{recycleToggle}}    <ElAlert v-if="error" :title="error" type="error" :closable="false" />
-    <ElButton v-if="error" :disabled="loading" @click="fetchData(pagination.page)">重新加载</ElButton>
-    <ElTable v-loading="loading" row-key="{{primary}}" :data="records">
-      <ElTableColumn
-        v-for="column in columns"
-        :key="column.prop"
-        :prop="column.prop"
-        :label="column.label"
-      />
-{{actionSlot}}      <template #empty>
-        <span role="status">{{ loading ? '正在加载…' : error ? '加载失败' : '暂无数据' }}</span>
-      </template>
-    </ElTable>
-    <ElPagination
-      :current-page="pagination.page"
-      :page-size="pagination.pageSize"
-      :total="pagination.total"{{disabledPagination}}
-      layout="total, prev, pager, next"
-      @current-change="fetchData"
-    />
-  </ElCard>
-</template>
-
-<script setup lang="ts">
-  import { computed } from 'vue';
-  import { {{uiImports}} } from 'element-plus';
-  import { {{asyncImports}} } from '@peanut-admin/vue';
-  import { {{apiImports}} } from './api';
-
-  interface ListColumn {
-    label: string;
-    prop: keyof {{entity}}ListRecord;
-  }
-  const columns: ListColumn[] = [
-{{tableColumns}}  ];
-  // The public composable isolates late requests and disposes its scope; no page-local request engine.
-  const list = useAsyncList<{{entity}}ListRecord, {{filterType}}>({
-    initialFilters: {{initialFilters}},
-    initialPageSize: 15,
-    load: async ({ page, pageSize{{filterParameter}} }) => {
-      const response = await {{fetchCall}}({ page_no: page, page_size: pageSize });
-      return { items: response.data.lists, total: response.data.count, page, pageSize };
-    },
-    errorMessage: () => '列表加载失败，请重试',
+  const route = useRoute();
+  const can = (action: string) => hasPermission(`{{permissionPrefix}}.${action}`, route.path);
+  const detailAction = useAsyncAction(() => '详情加载失败，请重试');
+  const { error: detailError } = detailAction;
+  const pageCurrent = useCrudTab(detailAction.cancel);
+  const detailRecord = ref<{{entity}}Detail>();
+  const detailMode = ref<'edit' | 'view'>('view');
+  watch(() => [can('detail'), can('edit')], ([detail, edit]) => {
+    if (!detail || (detailMode.value === 'edit' && !edit)) detailAction.cancel();
   });
-  const { items, pagination, loading, error, load: fetchData } = list;
-  const records = computed(() => [...items.value]);
-{{softHandlers}}  void fetchData();
+  const activeId = ref<{{primaryTsType}}>();
+{{parsers}}  const modal = useCrudModal({
+    canOpen: (nextMode) => can(nextMode === 'create' ? 'add' : nextMode === 'edit' ? 'edit' : 'detail')
+      && (nextMode === 'create' || can('detail')),
+    createForm: () => ({
+{{formDefaults}}    }),
+    editForm: (record: {{entity}}Detail) => ({
+{{editDefaults}}    }),
+    save: async (form, nextMode, signal) => {
+      if (!can(nextMode === 'create' ? 'add' : 'edit')) throw new Error('无权执行该操作');
+      if (nextMode === 'create') {
+        const input: {{entity}}CreateInput = {
+{{createFields}}        };
+        await add{{entity}}(input, signal);
+      } else {
+        if (activeId.value === undefined) throw new Error('未选择操作对象');
+        const input: {{entity}}UpdateInput = {
+          {{primary}}: activeId.value,
+{{updateFields}}        };
+        await edit{{entity}}(input, signal);
+      }
+    },
+    onSaved: () => fetchData(pagination.page).then(() => undefined),
+    errorMessage: () => '保存失败，请检查输入后重试',
+  });
+  const { visible, mode, form, formRef, submit, submitError, submitLoading } = modal;
+  const openCreate = () => {
+    if (!pageCurrent.value || !can('add')) return;
+    detailAction.cancel();
+    void modal.create();
+  };
+  const openDetail = async (row: unknown, nextMode: 'edit' | 'view') => {
+    if (!pageCurrent.value || !can('detail') || (nextMode === 'edit' && !can('edit'))) return;
+    const id = readPrimaryKey(row);
+    detailMode.value = nextMode;
+    const result = await detailAction.run(async ({ signal }) => (await get{{entity}}Detail(id, signal)).data);
+    if (result.status !== 'completed' || !pageCurrent.value || !can('detail') || (nextMode === 'edit' && !can('edit'))) return;
+    activeId.value = id;
+    detailRecord.value = result.data;
+    if (nextMode === 'edit') await modal.edit(result.data);
+    else await modal.view(result.data);
+  };
+  const findRecord = (rows: readonly {{entity}}ListRecord[], id: {{primaryTsType}}): {{entity}}ListRecord | undefined => {
+{{findRecord}}
+  };
+  const deleteRow = (row: unknown) => {
+    if (!pageCurrent.value || !can('delete')) return;
+    const record = findRecord(data.value, readPrimaryKey(row));
+    if (record) void handleDelete(record);
+  };
+{{inlineHandlers}}{{softHandlers}}{{batchHandlers}}  void fetchData();
 </script>
-VUE, $c + compact(
+VUE, $c + $controls + compact(
             'recycleToggle',
             'actionSlot',
             'apiImports',
             'uiImports',
-            'asyncImports',
+            'softImports',
             'filterType',
             'initialFilters',
             'filterParameter',
             'fetchCall',
             'disabledPagination',
+            'savedFilters',
+            'inlineProps',
+            'inlineHandlers',
             'softHandlers',
-        ) + ['tableColumns' => $columns]);
+            'searchSlot',
+            'normalOnly',
+            'findRecord',
+            'batchSlot',
+            'batchHandlers',
+            'selectionColumn',
+        ) + [
+            'tableColumns' => $columns,
+            'historyProp' => $historyProp,
+            'listResult' => $listResult,
+            'batchErrorAlert' => $batchEnabled ? "    <ElAlert v-if=\"batchError\" :title=\"batchError\" type=\"error\" :closable=\"false\" />\n" : '',
+        ]);
     }
 
     private static function renderFrontendContribution(array $c): string
@@ -1354,11 +1766,16 @@ TS, $c);
     private static function renderRouteFragment(array $c): string
     {
         $softRoutes = $c['softDelete'] ? self::replace(<<<'PHP'
-    Route::get('{{permissionPrefix}}.recycle.list', [{{entity}}Controller::class, 'recycleLists'])->option(['peanut_permission' => '{{permissionPrefix}}.recycle.list']);
-    Route::get('{{permissionPrefix}}.recycle.detail', [{{entity}}Controller::class, 'recycleDetail'])->option(['peanut_permission' => '{{permissionPrefix}}.recycle.detail']);
-    Route::post('{{permissionPrefix}}.restore', [{{entity}}Controller::class, 'restore'])->option(['peanut_permission' => '{{permissionPrefix}}.restore']);
-    Route::post('{{permissionPrefix}}.purge', [{{entity}}Controller::class, 'purge'])->option(['peanut_permission' => '{{permissionPrefix}}.purge']);
+    Route::get('{{routePrefix}}/recycle-lists', [{{entity}}Controller::class, 'recycleLists'])->option(['peanut_permission' => '{{permissionPrefix}}.recycle.list']);
+    Route::get('{{routePrefix}}/recycle-detail', [{{entity}}Controller::class, 'recycleDetail'])->option(['peanut_permission' => '{{permissionPrefix}}.recycle.detail']);
+    Route::post('{{routePrefix}}/restore', [{{entity}}Controller::class, 'restore'])->option(['peanut_permission' => '{{permissionPrefix}}.restore']);
+    Route::post('{{routePrefix}}/purge', [{{entity}}Controller::class, 'purge'])->option(['peanut_permission' => '{{permissionPrefix}}.purge']);
 PHP, $c) : '';
+        $batchRoutes = '';
+        foreach (['batchDelete', 'batchUpdateStatus'] as $action) {
+            $urlAction = self::kebab($action);
+            if ($c['capabilities'][$action]) $batchRoutes .= "    Route::post('{$c['routePrefix']}/{$urlAction}', [{$c['entity']}Controller::class, '{$action}'])->option(['peanut_permission' => '{$c['permissionPrefix']}.{$action}']);\n";
+        }
         return self::replace(<<<'PHP'
 <?php
 declare(strict_types=1);
@@ -1372,19 +1789,19 @@ use think\facade\Route;
 
 if (($peanutRouteApplication ?? null) !== 'adminapi') return;
 
-Route::group(function (): void {
-    Route::get('{{permissionPrefix}}.list', [{{entity}}Controller::class, 'lists'])->option(['peanut_permission' => '{{permissionPrefix}}.list']);
-    Route::get('{{permissionPrefix}}.detail', [{{entity}}Controller::class, 'detail'])->option(['peanut_permission' => '{{permissionPrefix}}.detail']);
-    Route::post('{{permissionPrefix}}.add', [{{entity}}Controller::class, 'add'])->option(['peanut_permission' => '{{permissionPrefix}}.add']);
-    Route::post('{{permissionPrefix}}.edit', [{{entity}}Controller::class, 'edit'])->option(['peanut_permission' => '{{permissionPrefix}}.edit']);
-    Route::post('{{permissionPrefix}}.delete', [{{entity}}Controller::class, 'delete'])->option(['peanut_permission' => '{{permissionPrefix}}.delete']);
-{{softRoutes}}})->middleware([
+Route::group('v1', function (): void {
+    Route::get('{{routePrefix}}/lists', [{{entity}}Controller::class, 'lists'])->option(['peanut_permission' => '{{permissionPrefix}}.list']);
+    Route::get('{{routePrefix}}/detail', [{{entity}}Controller::class, 'detail'])->option(['peanut_permission' => '{{permissionPrefix}}.detail']);
+    Route::post('{{routePrefix}}/add', [{{entity}}Controller::class, 'add'])->option(['peanut_permission' => '{{permissionPrefix}}.add']);
+    Route::post('{{routePrefix}}/edit', [{{entity}}Controller::class, 'edit'])->option(['peanut_permission' => '{{permissionPrefix}}.edit']);
+    Route::post('{{routePrefix}}/delete', [{{entity}}Controller::class, 'delete'])->option(['peanut_permission' => '{{permissionPrefix}}.delete']);
+{{softRoutes}}{{batchRoutes}}})->middleware([
     LoginMiddleware::class,
     [OfficialModuleMiddleware::class, ['{{moduleKey}}', 'http.admin']],
     AuthMiddleware::class,
     OperationLogMiddleware::class,
 ]);
-PHP, $c + compact('softRoutes'));
+PHP, $c + compact('softRoutes', 'batchRoutes'));
     }
 
     private static function renderOpenApiFragment(array $c): string
@@ -1438,6 +1855,24 @@ PHP, $c + compact('softRoutes'));
                 : $summary;
             $listProperties[$relation['name']] = $relationSchema;
             $detailProperties[$relation['name']] = $relationSchema;
+        }
+
+        if ($policies['diffFieldsArray'] !== []) {
+            $snapshot = ['type' => 'object', 'additionalProperties' => true];
+            $detailProperties['audit_history'] = [
+                'type' => 'array',
+                'items' => [
+                    'type' => 'object',
+                    'additionalProperties' => false,
+                    'required' => ['id', 'occurred_at', 'before', 'after'],
+                    'properties' => [
+                        'id' => ['type' => 'string'],
+                        'occurred_at' => ['type' => 'string'],
+                        'before' => $snapshot,
+                        'after' => $snapshot,
+                    ],
+                ],
+            ];
         }
 
         $primarySchema = ['type' => $c['primaryType'] === 'int' ? 'integer' : 'string'];
@@ -1525,6 +1960,7 @@ PHP, $c + compact('softRoutes'));
                     '403' => ['description' => '无权执行该操作'],
                     '404' => ['description' => '对象不存在'],
                     '409' => ['description' => '状态、唯一性或关联冲突'],
+                    '422' => ['description' => '请求参数校验失败'],
                 ],
                 'x-peanut-permission' => $c['permissionPrefix'] . '.' . $action,
                 'x-peanut-errors' => array_values(array_unique([
@@ -1538,15 +1974,28 @@ PHP, $c + compact('softRoutes'));
             return [$method => $value];
         };
 
-        $prefix = '/adminapi/' . $c['permissionPrefix'] . '.';
+        $prefix = '/adminapi/v1/' . $c['routePrefix'] . '/';
         $pkParameter = [$queryParameter($c['primary'], $schemaRef($c['entity'] . 'PrimaryKey'), true)];
         $paths = [
-            $prefix . 'list' => $operation('list', 'get', $c['entity'] . 'ListSuccess', $listParameters),
+            $prefix . 'lists' => $operation('list', 'get', $c['entity'] . 'ListSuccess', $listParameters),
             $prefix . 'detail' => $operation('detail', 'get', $c['entity'] . 'DetailSuccess', $pkParameter, errors: [$c['errorPrefix'] . '_NOT_FOUND']),
             $prefix . 'add' => $operation('add', 'post', $c['entity'] . 'MutationSuccess', body: $c['entity'] . 'CreateRequest', errors: [$c['errorPrefix'] . '_SAVE_FAILED']),
             $prefix . 'edit' => $operation('edit', 'post', $c['entity'] . 'MutationSuccess', body: $c['entity'] . 'UpdateRequest', errors: [$c['errorPrefix'] . '_NOT_FOUND', $c['errorPrefix'] . '_SAVE_FAILED']),
             $prefix . 'delete' => $operation('delete', 'post', $c['entity'] . 'MutationSuccess', body: $c['entity'] . 'DeleteRequest', errors: [$c['errorPrefix'] . '_NOT_FOUND', $c['errorPrefix'] . '_DELETE_FAILED']),
         ];
+
+        foreach (['batchDelete', 'batchUpdateStatus'] as $action) {
+            if (!$c['capabilities'][$action]) continue;
+            $schema = $c['entity'] . ucfirst($action) . 'Request';
+            $properties = ['ids' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 100, 'uniqueItems' => true, 'items' => $schemaRef($c['entity'] . 'PrimaryKey')]];
+            $required = ['ids'];
+            if ($action === 'batchUpdateStatus') {
+                $properties['status'] = ['type' => 'integer'];
+                $required[] = 'status';
+            }
+            $schemas[$schema] = ['type' => 'object', 'additionalProperties' => false, 'required' => $required, 'properties' => $properties];
+            $paths[$prefix . self::kebab($action)] = $operation($action, 'post', $c['entity'] . 'MutationSuccess', body: $schema);
+        }
 
         if ($c['softDelete']) {
             $schemas[$c['entity'] . 'BatchRequest'] = [
@@ -1579,8 +2028,8 @@ PHP, $c + compact('softRoutes'));
             $schemas[$c['entity'] . 'BatchResponse'] = $envelope($schemaRef($c['entity'] . 'BatchResult'));
             $responses[$c['entity'] . 'BatchSuccess'] = ['description' => '批量操作结果', 'content' => ['application/json' => ['schema' => $schemaRef($c['entity'] . 'BatchResponse')]]];
             $paths += [
-                $prefix . 'recycle.list' => $operation('recycle.list', 'get', $c['entity'] . 'ListSuccess', $listParameters),
-                $prefix . 'recycle.detail' => $operation('recycle.detail', 'get', $c['entity'] . 'DetailSuccess', $pkParameter, errors: [$c['errorPrefix'] . '_NOT_FOUND']),
+                $prefix . 'recycle-lists' => $operation('recycle.list', 'get', $c['entity'] . 'ListSuccess', $listParameters),
+                $prefix . 'recycle-detail' => $operation('recycle.detail', 'get', $c['entity'] . 'DetailSuccess', $pkParameter, errors: [$c['errorPrefix'] . '_NOT_FOUND']),
                 $prefix . 'restore' => $operation('restore', 'post', $c['entity'] . 'BatchSuccess', body: $c['entity'] . 'BatchRequest', errors: [
                     $c['errorPrefix'] . '_NOT_FOUND', $c['errorPrefix'] . '_RESTORE_UNIQUE_CONFLICT', $c['errorPrefix'] . '_RESTORE_RELATION_CONFLICT',
                 ]),
@@ -1610,7 +2059,7 @@ PHP, $c + compact('softRoutes'));
         return self::json($manifest);
     }
 
-    private static function mergePermissions(array $c): string
+    private static function mergePermissions(array $c, bool $reviewExisting = false): string
     {
         try {
             $permissions = json_decode($c['permissionsSource'], true, 64, JSON_THROW_ON_ERROR);
@@ -1634,37 +2083,56 @@ PHP, $c + compact('softRoutes'));
                 'purge' => ['action', 'critical', '永久删除'],
             ];
         }
+        if ($c['capabilities']['batchDelete']) $actions['batchDelete'] = ['action', 'critical', '批量删除'];
+        if ($c['capabilities']['batchUpdateStatus']) $actions['batchUpdateStatus'] = ['action', 'sensitive', '批量修改状态'];
         foreach ($actions as $action => [$type, $risk, $verb]) {
             $key = $c['permissionPrefix'] . '.' . $action;
+            $expected = ['key' => $key, 'type' => $type, 'name' => $verb . $c['title'], 'risk_level' => $risk];
             if (in_array($key, $existing, true)) {
-                throw new RuntimeException('目标模块已登记同名权限：' . $key);
+                if (!$reviewExisting || count(array_filter($permissions, static fn(array $entry): bool => ($entry['key'] ?? null) === $key)) !== 1
+                    || !in_array($expected, $permissions, true)) {
+                    throw new RuntimeException('目标模块已登记同名或已修改权限，不能自动合并：' . $key);
+                }
+                continue; // Byte-identical generator-owned entry; keep all other permissions unchanged.
             }
-            $permissions[] = ['key' => $key, 'type' => $type, 'name' => $verb . $c['title'], 'risk_level' => $risk];
+            $permissions[] = $expected;
         }
         return self::json($permissions);
     }
 
-    private static function mergeRouteRegistry(array $c): string
+    private static function mergeRouteRegistry(array $c, bool $reviewExisting = false): string
     {
         $include = "require __DIR__ . '/generated/{$c['resource']}.php';";
         if (str_contains($c['routeSource'], $include)) {
-            throw new RuntimeException('目标模块已登记同名生成路由');
+            if ($reviewExisting && substr_count($c['routeSource'], $include) === 1) return $c['routeSource'];
+            throw new RuntimeException('目标模块已登记重复生成路由');
         }
         return rtrim($c['routeSource']) . "\n\n{$include}\n";
     }
 
-    private static function mergeOpenApiRegistry(array $c): string
+    private static function mergeOpenApiRegistry(array $c, bool $reviewExisting = false): string
     {
         $include = "require __DIR__ . '/generated/{$c['resource']}.php'";
         if (!$c['openApiExists']) {
             return "<?php\ndeclare(strict_types=1);\n\nreturn {$include};\n";
         }
         if (str_contains($c['openApiSource'], $include)) {
-            throw new RuntimeException('目标模块已登记同名接口元数据');
+            if ($reviewExisting && substr_count($c['openApiSource'], $include) === 1) return $c['openApiSource'];
+            throw new RuntimeException('目标模块已登记重复接口元数据');
         }
+        // Extend the registry forms emitted by this generator and the published consumer fragments.
+        $source = rtrim($c['openApiSource']);
+        $fragment = "require __DIR__ \. '/(?:consumer|generated/[a-z0-9-]+)\.php'";
+        $arguments = '(?:\$[A-Za-z_][A-Za-z0-9_]*, )?' . $fragment . '(?:, ' . $fragment . ')*';
+        $registry = '~^return (?:(?<single>' . $fragment . ')|array_replace_recursive\((?<merged>' . $arguments . ')\));\z~m';
+        if (preg_match($registry, $source, $matches, PREG_OFFSET_CAPTURE)) {
+            $existing = $matches['merged'][0] ?? $matches['single'][0];
+            return substr($source, 0, $matches[0][1]) . "return array_replace_recursive({$existing}, {$include});\n";
+        }
+
         preg_match_all('/^return\s+\[/m', $c['openApiSource'], $matches, PREG_OFFSET_CAPTURE);
-        if (count($matches[0] ?? []) !== 1) {
-            throw new RuntimeException('目标模块 OpenAPI 元数据不是可安全合并的单一顶层 return 数组');
+        if (count($matches[0]) !== 1) {
+            throw new RuntimeException('目标模块 OpenAPI 元数据没有可安全合并的顶层登记');
         }
         $offset = $matches[0][0][1];
         $source = substr_replace($c['openApiSource'], '$base = [', $offset, strlen($matches[0][0][0]));
@@ -1675,12 +2143,13 @@ PHP, $c + compact('softRoutes'));
         return $trimmed . "\n\nreturn array_replace_recursive(\$base, {$include});\n";
     }
 
-    private static function mergeFrontendContribution(array $c): string
+    private static function mergeFrontendContribution(array $c, bool $reviewExisting = false): string
     {
         $variable = 'generated' . $c['entity'] . 'Contribution';
         $import = "import {$variable} from './generated/{$c['resource']}/contribution';";
         if (str_contains($c['frontendContributionSource'], $import)) {
-            throw new RuntimeException('目标模块已登记同名生成前端贡献');
+            if ($reviewExisting && substr_count($c['frontendContributionSource'], $import) === 1) return $c['frontendContributionSource'];
+            throw new RuntimeException('目标模块已登记重复生成前端贡献');
         }
         $export = 'export default contribution;';
         if (substr_count($c['frontendContributionSource'], $export) !== 1) {
@@ -1714,7 +2183,14 @@ PHP, $c + compact('softRoutes'));
             ),
             'page_no', 'page_size',
         ]));
+        // The detail projection already excludes sensitive columns.
+        $diff = array_values(array_intersect($update, $c['detailFields']));
+        if ($diff !== [] && (in_array('audit_history', $c['detailFields'], true)
+            || in_array('audit_history', array_column($c['relations'], 'name'), true))) {
+            throw new RuntimeException('audit_history 是生成详情的保留字段');
+        }
         return [
+            'diffFieldsArray' => $diff,
             'insertFieldsArray' => $insert,
             'updateFieldsArray' => $update,
             'listFieldsArray' => $list,
@@ -1741,6 +2217,8 @@ PHP, $c + compact('softRoutes'));
                 'purge' => [$c['primary'], 'ids'],
             ];
         }
+        if ($c['capabilities']['batchDelete']) $input['batchDelete'] = ['ids' => true];
+        if ($c['capabilities']['batchUpdateStatus']) $input['batchUpdateStatus'] = ['ids' => true, 'status'];
         return [
             'inputFields' => var_export($input, true),
             'writableFields' => var_export(['add' => $fields['insertFieldsArray'], 'edit' => $fields['updateFieldsArray']], true),
@@ -1748,7 +2226,7 @@ PHP, $c + compact('softRoutes'));
     }
 
     /** @param list<string> $fieldNames */
-    private static function typescriptFields(array $c, array $fieldNames, bool $includeRelationSummaries = true): string
+    private static function typescriptFields(array $c, array $fieldNames, bool $includeRelationSummaries = true, bool $partial = false): string
     {
         $byName = array_column($c['columns'], null, 'name');
         $result = '';
@@ -1757,7 +2235,7 @@ PHP, $c + compact('softRoutes'));
             if (!is_array($column)) {
                 continue;
             }
-            $result .= "  {$name}" . ($column['required'] || $column['primary'] ? '' : '?') . ": {$column['tsType']};\n";
+            $result .= "  {$name}" . ($column['primary'] || (!$partial && $column['required']) ? '' : '?') . ": {$column['tsType']};\n";
         }
         foreach ($includeRelationSummaries ? $c['relations'] : [] as $relation) {
             if ($relation['summaryFields'] === []) {
@@ -1826,6 +2304,12 @@ PHP, $c + compact('softRoutes'));
     private static function json(array $value): string
     {
         return json_encode($value, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
+    }
+
+    private static function controllerSegment(string $value): string
+    {
+        $words = preg_replace('/([A-Z]+)([A-Z][a-z])/', '$1-$2', $value);
+        return strtolower(preg_replace('/([a-z0-9])([A-Z])/', '$1-$2', $words));
     }
 
     private static function kebab(string $value): string
@@ -1900,7 +2384,7 @@ PHP, $c + compact('softRoutes'));
     private static function validationRule(string $type, int $length): string
     {
         if (in_array($type, ['tinyint', 'smallint', 'mediumint', 'int', 'integer', 'bigint'], true)) {
-            return 'integer';
+            return 'integer|filter:int';
         }
         if (in_array($type, ['decimal', 'float', 'double'], true)) {
             return 'float';
@@ -1908,6 +2392,6 @@ PHP, $c + compact('softRoutes'));
         if ($type === 'array' || $type === 'json') {
             return 'array';
         }
-        return $length > 0 ? 'max:' . $length : 'string';
+        return $length > 0 ? 'string|max:' . $length : 'string';
     }
 }

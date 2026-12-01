@@ -8,14 +8,15 @@ use app\common\exception\BusinessException;
 use app\common\dto\authorization\AdminPrincipal;
 use app\common\execution\CurrentExecutionContext;
 use app\common\services\authorization\AdminAuthorizationService;
-use app\common\runtime\authorization\RoleAdministrationRuntime;
 use DateTimeImmutable;
 use DateTimeZone;
 use PeanutAdmin\Modules\File\Contract\FileReferences;
 use app\common\services\XlsxExportService;
+use PeanutAdmin\Modules\Identity\Authorization\Application\RoleAdminService;
 use PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery;
+use PeanutAdmin\Modules\Identity\Identity\SelfService\AccountSelfService;
+use PeanutAdmin\Modules\Identity\Policy\DemoAccountPolicy;
 use PeanutAdmin\Kernel\Context\TenantContextRequirement;
-use app\common\runtime\org\TenantAdminRuntime;
 use app\common\support\ExportPageInfo;
 use app\common\support\PaginationInput;
 use PeanutAdmin\Kernel\Auth\TenantContext;
@@ -31,12 +32,14 @@ final class AdminApplicationService
     public function __construct(
         private readonly XlsxExportService $xlsxExport,
         private readonly AdminDirectoryQuery $directory,
-        private readonly TenantAdminRuntime $tenantAdmins,
+        private readonly MemberAdminService $members,
+        private readonly AccountSelfService $selfService,
+        private readonly DemoAccountPolicy $demoAccounts,
         private readonly FileReferences $files,
         private readonly PasswordPolicy $passwords,
         private readonly CurrentExecutionContext $executionContext,
         private readonly AdminAuthorizationService $authorization,
-        private readonly RoleAdministrationRuntime $roleAdministration,
+        private readonly RoleAdminService $roleAdmin,
     ) {}
 
     public function normalizeInput(array $params, bool $write = false): array
@@ -93,7 +96,6 @@ final class AdminApplicationService
         ];
         if ($scene === 'add') {
             $rules['password'][] = 'require';
-            $rules['role_id'] .= '|require';
             unset($rules['id']);
         }
         return $rules;
@@ -101,37 +103,34 @@ final class AdminApplicationService
 
     public function lists(TenantContext $context, array $params): array
     {
-        try {
-            $pageSize = max(1, min(
-                self::EXPORT_MAX_ROWS,
-                (int) ($params['page_size'] ?? $params['limit'] ?? 15),
-            ));
-            $rows = $this->rows($context, $params);
-            $count = count($rows);
-            if ((int) ($params['export'] ?? 0) === 1) {
-                return self::exportInfo($count, $pageSize);
-            }
-            if ((int) ($params['export'] ?? 0) === 2) {
-                return $this->export($context, $params, $rows);
-            }
-            $pagination = PaginationInput::from($params);
-            $pageNo = $pagination->page;
-            return [
-                'lists' => array_slice($rows, ($pageNo - 1) * $pageSize, $pageSize),
-                'count' => $count,
-                'pageNo' => $pageNo,
-                'pageSize' => $pageSize,
-            ];
-        } catch (\Throwable $e) {
-            throw $e;
+        $pageSize = max(1, min(
+            self::EXPORT_MAX_ROWS,
+            (int) ($params['page_size'] ?? $params['limit'] ?? 15),
+        ));
+        $exportMode = (int) ($params['export'] ?? 0);
+        if ($exportMode === 1) {
+            return self::exportInfo($this->directory->countRows($params), $pageSize);
         }
+        if ($exportMode === 2) {
+            $exportRaw = $this->directory->rows($params, self::EXPORT_MAX_ROWS);
+            return $this->export($context, $params, $this->hydrateRows($exportRaw));
+        }
+        $pagination = PaginationInput::from($params);
+        $pageNo = $pagination->page;
+        $page = $this->directory->paginateRows($params, $pageNo, $pageSize);
+        return [
+            'lists' => $this->hydrateRows($page['rows']),
+            'count' => (int) $page['total'],
+            'pageNo' => $pageNo,
+            'pageSize' => $pageSize,
+        ];
     }
 
     public function detail(TenantContext $context, int $id): array
     {
-        foreach ($this->rows($context, ['id' => $id]) as $row) {
-            if ($row['id'] === $id) {
-                return $row;
+        foreach ($this->directory->rows(['id' => $id]) as $rawRow) {
+            if ((int) ($rawRow['id'] ?? 0) === $id) {
+                return $this->hydrateRows([$rawRow])[0] ?? [];
             }
         }
         return [];
@@ -142,33 +141,38 @@ final class AdminApplicationService
     {
         $this->assertMemberPermission($context, 'create');
         $params = self::normalizeInput($params, true);
-        try {
-            $roles = self::normalizeIds($params['role_id'] ?? []);
-            if ($roles === []) {
-                throw BusinessException::invalid('ADMIN_ROLE_REQUIRED', '请选择角色');
-            }
+        $roles = self::normalizeIds($params['role_id'] ?? []);
+        if ($roles !== []) {
             $this->assertMemberPermission($context, 'role.assign');
-            // Ordinary member creation must never grant the protected owner identity.
-            $this->assertOrdinaryOwnerRoleBoundary($context->tenantId, $roles, false);
-            if ((int) $params['disable'] === 0) {
-                $this->assertMemberPermission($context, 'activate');
-            }
-            $department = self::firstId($params['dept_id'] ?? []);
-            $service = $this->tenantAdmins->members();
-            $service->createAdministrator(
-                $context,
-                (string) $params['account'],
-                (string) $params['name'],
-                (string) $params['password'],
-                $department,
-                $roles,
-                (int) $params['disable'] === 0,
-                self::jobIdsInput($params) ?? [],
-            );
-            return true;
-        } catch (\Throwable $e) {
-            throw $e;
+            $this->assertOrdinaryOwnerRoleBoundary($context, $roles, false, 0);
         }
+        if ((int) $params['disable'] === 0) {
+            $this->assertMemberPermission($context, 'activate');
+        }
+        $department = self::firstId($params['dept_id'] ?? []);
+        $service = $this->members;
+        $service->createAdministrator(
+            $context,
+            (string) $params['account'],
+            (string) $params['name'],
+            (string) $params['password'],
+            $department,
+            $roles,
+            (int) $params['disable'] === 0,
+            self::jobIdsInput($params) ?? [],
+        );
+        return true;
+    }
+
+    public function superAdminRecoveryCandidates(TenantContext $actor, int $page, int $size, string $search): array
+    {
+        return $this->members->superAdminRecoveryCandidates($actor,
+            new \PeanutAdmin\Kernel\Authorization\Application\PageRequest($page, $size), $search);
+    }
+
+    public function recoverSuperAdmin(TenantContext $actor, int $id, int $revision, string $reason): void
+    {
+        $this->members->recoverSuperAdmin($actor, $id, $revision, $reason);
     }
 
     /** 先验证表单，再携带成员版本提交 Core 原子编辑；禁止代改账户密码。 */
@@ -176,41 +180,34 @@ final class AdminApplicationService
     {
         $this->assertMemberPermission($context, 'update');
         $params = self::normalizeInput($params, true);
-        try {
-            if (!empty($params['password'])) {
-                throw BusinessException::forbidden('ADMIN_PASSWORD_SELF_SERVICE_REQUIRED', '密码只能由账号本人修改');
-            }
-            $roles = self::normalizeIds($params['role_id'] ?? []);
-            if ($roles === []) {
-                throw BusinessException::invalid('ADMIN_ROLE_REQUIRED', '请选择角色');
-            }
-            $service = $this->tenantAdmins->members();
-            $member = $service->get($context->tenantId, (int) $params['id']);
-            $currentlyOwner = self::isTenantOwnerMember($member);
-            $currentRoles = self::normalizeIds($member['role_ids']);
-            if ($roles !== $currentRoles) {
-                $this->assertMemberPermission($context, 'role.assign');
-                $this->assertOrdinaryOwnerRoleBoundary($context->tenantId, $roles, $currentlyOwner);
-            }
-            if ($currentlyOwner && (int) $params['disable'] !== ($member['status'] === 'active' ? 0 : 1)) {
-                throw BusinessException::forbidden('TENANT_OWNER_STATUS_REQUIRES_PLATFORM_FLOW',
-                    '租户所有者状态仅能通过正式平台所有者流程变更');
-            }
-            $this->assertStatusPermission($context, $member, (int) $params['disable']);
-            $service->updateAdministrator(
-                $context,
-                (int) $member['id'],
-                (string) $params['name'],
-                self::firstId($params['dept_id'] ?? []),
-                $roles,
-                (int) $params['disable'] === 0,
-                (int) $member['revision'],
-                self::jobIdsInput($params),
-            );
-            return true;
-        } catch (\Throwable $e) {
-            throw $e;
+        if (!empty($params['password'])) {
+            throw BusinessException::forbidden('ADMIN_PASSWORD_SELF_SERVICE_REQUIRED', '密码只能由账号本人修改');
         }
+        $service = $this->members;
+        $member = $service->get($context->tenantId, (int) $params['id']);
+        $currentlyOwner = self::isTenantOwnerMember($member);
+        $currentRoles = self::normalizeIds($member['role_ids']);
+        $roles = $params['role_id'] === null ? $currentRoles : self::normalizeIds($params['role_id']);
+        if ($roles !== $currentRoles) {
+            $this->assertMemberPermission($context, 'role.assign');
+            $this->assertOrdinaryOwnerRoleBoundary($context, $roles, $currentlyOwner, (int) $member['id']);
+        }
+        if ($currentlyOwner && (int) $params['disable'] !== ($member['status'] === 'active' ? 0 : 1)) {
+            throw BusinessException::forbidden('TENANT_OWNER_STATUS_REQUIRES_PLATFORM_FLOW',
+                '租户所有者状态仅能通过正式平台所有者流程变更');
+        }
+        $this->assertStatusPermission($context, $member, (int) $params['disable']);
+        $service->updateAdministrator(
+            $context,
+            (int) $member['id'],
+            (string) $params['name'],
+            self::firstId($params['dept_id'] ?? []),
+            $roles,
+            (int) $params['disable'] === 0,
+            (int) $member['revision'],
+            self::jobIdsInput($params),
+        );
+        return true;
     }
 
     /** @param array<string,mixed> $member Current Identity-owned member projection. */
@@ -225,24 +222,45 @@ final class AdminApplicationService
     }
 
     /**
-     * The ordinary tenant member editor may grant business roles, never owner identity.
-     * Owner provisioning and transfer remain separate audited platform operations.
+     * Only an active owner may remove another owner's role using normal member editing.
+     * Ordinary role assignment cannot grant owner; onboarding remains invitation-based.
      * @param list<int> $requestedRoleIds
      */
-    private function assertOrdinaryOwnerRoleBoundary(int $tenantId, array $requestedRoleIds, bool $currentlyOwner): void
+    private function assertOrdinaryOwnerRoleBoundary(
+        TenantContext $context,
+        array $requestedRoleIds,
+        bool $currentlyOwner,
+        int $targetMemberId,
+    ): void
     {
         $requestsOwner = false;
-        foreach ($requestedRoleIds as $roleId) {
-            $role = $this->roleAdministration->service()->get($tenantId, $roleId);
+        $roleService = $this->roleAdmin;
+        foreach (array_values(array_unique($requestedRoleIds)) as $roleId) {
+            $role = $roleService->get($context->tenantId, $roleId);
             if (($role['key'] ?? null) === 'core.tenant-owner') {
                 $requestsOwner = true;
             }
         }
-        if ($currentlyOwner !== $requestsOwner) {
+        if (!$currentlyOwner && $requestsOwner) {
             throw BusinessException::forbidden(
                 'TENANT_OWNER_ROLE_REQUIRES_PLATFORM_FLOW',
-                '租户所有者角色仅能通过正式平台所有者流程变更',
+                '新增租户所有者仍须通过正式邀请流程',
             );
+        }
+        if ($currentlyOwner && !$requestsOwner) {
+            if ($targetMemberId === $context->memberId) {
+                throw BusinessException::forbidden(
+                    'TENANT_OWNER_SELF_DEMOTION_FORBIDDEN',
+                    '不能通过成员编辑取消自己的租户所有者角色',
+                );
+            }
+            $actor = $this->members->get($context->tenantId, $context->memberId);
+            if (($actor['status'] ?? null) !== 'active' || !self::isTenantOwnerMember($actor)) {
+                throw BusinessException::forbidden(
+                    'TENANT_OWNER_ACTOR_REQUIRED',
+                    '仅当前租户的有效所有者能够移除其他所有者的角色',
+                );
+            }
         }
     }
 
@@ -252,22 +270,18 @@ final class AdminApplicationService
         if ($id === $selfId) {
             throw BusinessException::forbidden('ADMIN_SELF_OPERATION_FORBIDDEN', '不能操作当前登录的管理员');
         }
-        try {
-            $service = $this->tenantAdmins->members();
-            $member = $service->get($context->tenantId, $id);
-            if (self::isTenantOwnerMember($member)) {
-                throw BusinessException::forbidden('TENANT_OWNER_STATUS_REQUIRES_PLATFORM_FLOW',
-                    '租户所有者状态仅能通过正式平台所有者流程变更');
-            }
-            $service->leave(
-                $context,
-                $id,
-                (int) $member['revision'],
-            );
-            return true;
-        } catch (\Throwable $e) {
-            throw $e;
+        $service = $this->members;
+        $member = $service->get($context->tenantId, $id);
+        if (self::isTenantOwnerMember($member)) {
+            throw BusinessException::forbidden('TENANT_OWNER_STATUS_REQUIRES_PLATFORM_FLOW',
+                '租户所有者状态仅能通过正式平台所有者流程变更');
         }
+        $service->leave(
+            $context,
+            $id,
+            (int) $member['revision'],
+        );
+        return true;
     }
 
     public function updateStatus(TenantContext $context, int $id, int $disable, int $selfId = 0): bool
@@ -276,18 +290,14 @@ final class AdminApplicationService
         if ($id === $selfId) {
             throw BusinessException::forbidden('ADMIN_SELF_OPERATION_FORBIDDEN', '不能操作当前登录的管理员');
         }
-        try {
-            $service = $this->tenantAdmins->members();
-            $member = $service->get($context->tenantId, $id);
-            if (self::isTenantOwnerMember($member)) {
-                throw BusinessException::forbidden('TENANT_OWNER_STATUS_REQUIRES_PLATFORM_FLOW',
-                    '租户所有者状态仅能通过正式平台所有者流程变更');
-            }
-            $this->transitionStatus($service, $context, $member, $disable);
-            return true;
-        } catch (\Throwable $e) {
-            throw $e;
+        $service = $this->members;
+        $member = $service->get($context->tenantId, $id);
+        if (self::isTenantOwnerMember($member)) {
+            throw BusinessException::forbidden('TENANT_OWNER_STATUS_REQUIRES_PLATFORM_FLOW',
+                '租户所有者状态仅能通过正式平台所有者流程变更');
         }
+        $this->transitionStatus($service, $context, $member, $disable);
+        return true;
     }
 
     public function editSelf(
@@ -297,50 +307,61 @@ final class AdminApplicationService
         string $ip,
         string $userAgent,
     ): bool {
-        try {
-            if ($memberId !== $context->memberId) {
-                throw new \DomainException('TENANT_ADMIN_PRINCIPAL_INVALID');
-            }
-            $service = $this->tenantAdmins->selfService();
-            $profile = $service->profile($context);
-            $service->updateProfile(
-                $context,
-                (string) ($params['name'] ?? $params['nickname'] ?? $profile['display_name']),
-                array_key_exists('avatar', $params)
-                    ? $this->files->setTenantFileUrl($context, (string) $params['avatar'])
-                    : ($profile['avatar_uri'] ?? null),
-            );
-            if (!empty($params['password'])) {
-                $this->tenantAdmins->assertPasswordChangeAllowed($context->accountId);
-                $service->changePassword(
-                    $context,
-                    (string) ($params['password_old'] ?? ''),
-                    (string) $params['password'],
-                    $ip,
-                    $userAgent,
-                );
-            }
-            return true;
-        } catch (\Throwable $e) {
-            throw $e;
+        if ($memberId !== $context->memberId) {
+            throw new \DomainException('TENANT_ADMIN_PRINCIPAL_INVALID');
         }
+        $service = $this->selfService;
+        $profile = $service->profile($context);
+        $service->updateProfile(
+            $context,
+            (string) ($params['name'] ?? $params['nickname'] ?? $profile['display_name']),
+            array_key_exists('avatar', $params)
+                ? $this->files->setTenantFileUrl($context, (string) $params['avatar'])
+                : ($profile['avatar_uri'] ?? null),
+        );
+        if (!empty($params['password'])) {
+            $this->demoAccounts->assertPasswordChangeAllowed($context->accountId);
+            $service->changePassword(
+                $context,
+                (string) ($params['password_old'] ?? ''),
+                (string) $params['password'],
+                $ip,
+                $userAgent,
+            );
+        }
+        return true;
     }
 
-    /** @return list<array<string,mixed>> */
-    private function rows(TenantContext $context, array $params): array
+    /**
+     * @param list<array<string,mixed>> $rawRows
+     * @return list<array<string,mixed>>
+     */
+    private function hydrateRows(array $rawRows): array
     {
+        if ($rawRows === []) {
+            return [];
+        }
+        $avatarRefs = [];
+        foreach ($rawRows as $row) {
+            $ref = trim((string) ($row['avatar_uri'] ?? ''));
+            if ($ref !== '') {
+                $avatarRefs[] = $ref;
+            }
+        }
+        $avatarUrls = $avatarRefs === [] ? [] : $this->files->getFileUrls($avatarRefs);
         $rows = [];
-        foreach ($this->directory->rows($params) as $row) {
+        foreach ($rawRows as $row) {
             $roleIds = $row['role_ids'] === null || $row['role_ids'] === ''
                 ? []
                 : array_map('intval', explode(',', (string) $row['role_ids']));
+            $avatarUri = trim((string) ($row['avatar_uri'] ?? ''));
             $rows[] = [
                 'id' => (int) $row['id'],
                 'account' => (string) $row['username'],
                 'username' => (string) $row['username'],
                 'name' => (string) ($row['display_name'] ?: $row['username']),
                 'nickname' => (string) ($row['display_name'] ?: $row['username']),
-                'avatar' => $this->files->getFileUrl((string) ($row['avatar_uri'] ?? '')),
+                'avatar' => $avatarUri === '' ? '' : ($avatarUrls[$avatarUri] ?? ''),
                 'avatar_uri' => (string) ($row['avatar_uri'] ?? ''),
                 'root' => (int) $row['root'],
                 'disable' => $row['status'] === 'active' ? 0 : 1,

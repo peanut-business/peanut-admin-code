@@ -22,6 +22,12 @@ import { getSessionSnapshot } from '@/utils/auth';
 
 export const ROOT_DEPARTMENT_ID = 0;
 
+let departmentDisposerSequence = 0;
+function departmentDisposerKey(scope: 'directory' | 'selection'): string {
+  departmentDisposerSequence += 1;
+  return `department-${scope}-${departmentDisposerSequence}`;
+}
+
 export interface ParentDepartmentRecord {
   id: number;
   name: string;
@@ -88,7 +94,7 @@ export function useDepartmentDirectory(
     mode.value = 'children';
   };
   const unregister = registerTenantDisposer(
-    `department-directory-${crypto.randomUUID()}`,
+    departmentDisposerKey('directory'),
     clear
   );
   onScopeDispose(() => {
@@ -189,7 +195,7 @@ export const DepartmentPicker = defineComponent({
       return props.modelValue === undefined ? [] : [props.modelValue];
     });
     const unregister = registerTenantDisposer(
-      `department-selection-${crypto.randomUUID()}`,
+      departmentDisposerKey('selection'),
       () => {
         selectionLife.invalidate();
         selectedRows.value = [];
@@ -271,12 +277,20 @@ export const DepartmentPicker = defineComponent({
           )
         : null;
     const renderNodes = (
-      nodes: typeof directory.tree.value
+      nodes: typeof directory.tree.value,
+      depth = 0
     ): ReturnType<typeof h> =>
       h(
         'ul',
+        {
+          style: {
+            listStyle: 'none',
+            margin: depth === 0 ? '8px 0 0' : '4px 0 0',
+            paddingInlineStart: depth === 0 ? '0' : '16px',
+          },
+        },
         nodes.map((row) =>
-          h('li', { key: row.id }, [
+          h('li', { key: row.id, style: { margin: '2px 0' } }, [
             h(
               'details',
               {
@@ -291,24 +305,54 @@ export const DepartmentPicker = defineComponent({
                 },
               },
               [
-                h('summary', [
-                  row.name,
-                  row.realStatus === 'active' ? '' : `（${row.status_desc}）`,
-                  h(
-                    ElButton,
-                    {
-                      nativeType: 'button',
-                      disabled: props.disabled || !row.selectable,
-                      onClick: (event: Event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        choose(row.id);
-                      },
+                h(
+                  'summary',
+                  {
+                    style: {
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '4px 0',
+                      cursor: 'pointer',
                     },
-                    { default: () => '选择' }
-                  ),
-                ]),
-                renderNodes(row.children),
+                  },
+                  [
+                    h(
+                      'span',
+                      {
+                        style: {
+                          flex: '1 1 auto',
+                          minWidth: 0,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        },
+                      },
+                      `${row.name}${
+                        row.realStatus === 'active'
+                          ? ''
+                          : `（${row.status_desc}）`
+                      }`
+                    ),
+                    h(
+                      ElButton,
+                      {
+                        nativeType: 'button',
+                        size: 'small',
+                        link: true,
+                        type: 'primary',
+                        disabled: props.disabled || !row.selectable,
+                        onClick: (event: Event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          choose(row.id);
+                        },
+                      },
+                      { default: () => '选择' }
+                    ),
+                  ]
+                ),
+                renderNodes(row.children, depth + 1),
                 !directory.isSearch.value ? more(row.id) : null,
               ]
             ),
@@ -355,15 +399,15 @@ export const DepartmentPicker = defineComponent({
           },
           [
             h(ElInput, {
-              modelValue: text.value,
-              placeholder: '搜索部门',
+              'modelValue': text.value,
+              'placeholder': '搜索部门',
               'aria-label': '搜索部门',
-              disabled: props.disabled,
+              'disabled': props.disabled,
               'onUpdate:modelValue': (value: string) => {
                 text.value = value;
                 directory.reset({ name: text.value });
               },
-              style: { flex: '1 1 220px', minWidth: 0 },
+              'style': { flex: '1 1 220px', minWidth: 0 },
             }),
             props.rootLabel
               ? h(
@@ -381,10 +425,7 @@ export const DepartmentPicker = defineComponent({
         h(
           'div',
           { style: { maxHeight: '240px', overflow: 'auto', minWidth: 0 } },
-          [
-            renderNodes(directory.tree.value),
-            more(0),
-          ]
+          [renderNodes(directory.tree.value), more(0)]
         ),
         directory.error.value
           ? h(

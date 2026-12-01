@@ -16,13 +16,13 @@ use app\common\execution\CurrentExecutionContext;
 use think\facade\Db;
 use think\facade\Cache;
 use PeanutAdmin\Modules\Identity\Auth\TenantAuthService;
-use app\common\model\auth\SystemMenu;
+use PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeAuthorization;
 use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Kernel\Context\AuthorizationDecision;
 use PeanutAdmin\Kernel\Context\AuthorizedOperationContext;
 use PeanutAdmin\Kernel\Context\RequestedTargetSet;
 use PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery;
-use PeanutAdmin\Modules\Identity\Contract\TenantAuthorizationQuery;
+use PeanutAdmin\Modules\Identity\Contract\TenantSessionAccess;
 use PeanutAdmin\Modules\Identity\Platform\InstanceControlPlanePolicy;
 use app\common\validation\instance\InstanceToolAccessGuard;
 
@@ -33,7 +33,6 @@ final class AdminAuthorizationService implements AdminAuthorizationQuery, Author
         private readonly CoreTenantModuleAdminBridge $moduleAdmin,
         private readonly AdminPermissionPolicy $permissionPolicy,
         private readonly AdminDirectoryQuery $directory,
-        private readonly TenantAuthorizationQuery $identityAuthorization,
         private readonly EndpointPermissionGrant $endpointGrant,
         private readonly CurrentExecutionContext $execution,
     ) {}
@@ -76,10 +75,12 @@ final class AdminAuthorizationService implements AdminAuthorizationQuery, Author
     public function principalForRequest(\think\Request $request, TenantContext $context): AdminPrincipal
     {
         $read = TenantAuthService::authenticatedRead($context);
-        // Business APIs need the actor, not the Shell's cross-tenant navigation count.
-        if ($read !== null && preg_match('~(?:^|/)api/v1/~', $request->pathinfo()) === 1) {
+        // Both info routes expose canSwitchTenant, which requires the current cross-tenant count.
+        $path = strtolower(trim($request->pathinfo(), '/'));
+        if ($read !== null && $request->isGet() && str_starts_with($path, 'v1/')
+            && !in_array($path, ['v1/auth/login/info', 'v1/auth/tenant-session/info'], true)) {
             $record = $read['record'];
-            $key = implode(':', ['identity:admin-principal:v1', $context->tenantId, $context->memberId,
+            $key = implode(':', ['rebuildable:tenant', $context->tenantId, 'identity:admin-principal:v1', $context->memberId,
                 $context->authorizationRevision, $context->tenantAuthorizationRevision,
                 $record->tenantRevision, $record->profileRevision]);
             $principal = AdminPrincipal::fromArray(Cache::remember($key,
@@ -87,35 +88,51 @@ final class AdminAuthorizationService implements AdminAuthorizationQuery, Author
         } else {
             $principal = $this->principal($context);
         }
-        $request->withMiddleware([self::class => ['context' => $context, 'principal' => $principal]]);
         return $principal;
     }
 
-    /** Consume only the server-loaded identity for this exact Request and context. */
+    /** Consume only the server-loaded identity from the single request execution context. */
     public function decideForRequest(\think\Request $request, TenantContext $context, string $accessUri): PermissionDecision
     {
-        $handoff = $request->middleware(self::class);
-        $request->withMiddleware([self::class => null]);
-        $principal = is_array($handoff) ? ($handoff['principal'] ?? null) : null;
-        if (!is_array($handoff) || ($handoff['context'] ?? null) !== $context || !$principal instanceof AdminPrincipal
-            || !$this->validContext($context, $principal)) {
+        $principal = $this->admittedPrincipal($context);
+        if ($principal === null || !$this->validContext($context, $principal)) {
             return PermissionDecision::deny($accessUri, 'INVALID_TENANT_ADMIN_CONTEXT');
         }
         return $this->permissionDecision($context, $principal, $accessUri);
     }
 
-    /** ALL prerequisites, then ANY granted bundle, each within the current license ceiling. */
-    public function decideApiForRequest(\think\Request $request, TenantContext $context, array $endpoint, array $keys): PermissionDecision
+    public function directRoleAuthorization(TenantContext $context): ?TenantRoleNodeAuthorization
     {
-        $handoff = $request->middleware(self::class);
-        $request->withMiddleware([self::class => null]);
-        $principal = is_array($handoff) ? ($handoff['principal'] ?? null) : null;
-        if (!is_array($handoff) || ($handoff['context'] ?? null) !== $context || !$principal instanceof AdminPrincipal
-            || !$this->validContext($context, $principal)) {
+        return $this->moduleAdmin->directRoleAuthorization($context);
+    }
+
+    public function decideApiForRequest(
+        \think\Request $request,
+        TenantContext $context,
+        array $endpoint,
+        array $keys,
+        ?TenantRoleNodeAuthorization $direct = null,
+    ): PermissionDecision
+    {
+        $principal = $this->admittedPrincipal($context);
+        if ($principal === null || !$this->validContext($context, $principal)) {
             return PermissionDecision::deny($endpoint['path'], 'INVALID_TENANT_ADMIN_CONTEXT');
         }
+        if ($direct !== null) {
+            if (!$direct->allows($context, $endpoint)) {
+                return PermissionDecision::deny($endpoint['path'], 'API_PERMISSION_NOT_GRANTED');
+            }
+            $this->endpointGrant->record($context, $endpoint);
+            return PermissionDecision::allow($endpoint['path']);
+        }
+
+        if ($principal->root && TenantRoleNodeAuthorization::isOwnerRecoveryEndpoint($endpoint)) {
+            $this->endpointGrant->record($context, $endpoint);
+            return PermissionDecision::allow($endpoint['path']);
+        }
+        // Prerequisites and eligible node/bundle bindings are independent requirements.
         $prerequisites = json_decode($endpoint['prerequisite_permission_keys'], true, 32, JSON_THROW_ON_ERROR);
-        $inputs = $this->moduleAdmin->permissionInputs($context, [...$keys, ...$prerequisites]);
+        $inputs = $this->moduleAdmin->permissionInputs($context, $prerequisites);
         $registered = $inputs['registered'];
         $owned = $inputs['owned'];
         foreach ($prerequisites as $required) {
@@ -124,9 +141,8 @@ final class AdminAuthorizationService implements AdminAuthorizationQuery, Author
                 return PermissionDecision::deny($endpoint['path'], 'API_PREREQUISITE_NOT_GRANTED');
             }
         }
-        foreach ($keys as $key) {
-            if (!in_array($key, InstanceControlPlanePolicy::tenantAdminPermissions(), true)
-                && $this->permissionPolicy->canAccess(false, $key, $registered, $owned)) {
+        foreach ($this->moduleAdmin->legacyApiKeys($context, $endpoint, $keys) as $key) {
+            if (!in_array($key, InstanceControlPlanePolicy::tenantAdminPermissions(), true)) {
                 $this->endpointGrant->record($context, $endpoint);
                 return PermissionDecision::allow($key);
             }
@@ -143,22 +159,32 @@ final class AdminAuthorizationService implements AdminAuthorizationQuery, Author
         return $this->accessDataForPrincipal($tenantContext, $admin);
     }
 
+    /**
+     * @param list<string> $keys
+     * @return list<string>
+     */
+    public function grantedPermissions(TenantContext $context, array $keys): array
+    {
+        if ($keys === []) {
+            return [];
+        }
+        $direct = $this->directRoleAuthorization($context);
+        if ($direct !== null) {
+            return $direct->grantedOperations($context, $keys);
+        }
+        $inputs = $this->moduleAdmin->permissionInputs($context, $keys);
+        return array_values(array_intersect($inputs['owned'], $inputs['registered']));
+    }
+
     /** The caller has loaded and validated this principal in the current invocation. */
-    private function accessDataForPrincipal(TenantContext $tenantContext, AdminPrincipal $admin): AdminAccessData
+    private function accessDataForPrincipal(TenantContext $tenantContext, AdminPrincipal $admin, bool $includeShell = true): AdminAccessData
     {
         $bridge = $this->moduleAdmin;
-        $native = $bridge->adminShellAccessData($tenantContext);
+        $native = $includeShell
+            ? $bridge->userAccessData($tenantContext)
+            : $bridge->accessData($tenantContext);
         $permissions = $native['permissions'];
-        $menus = array_values(array_replace(
-            array_column($this->compatibilityMenus(
-                $tenantContext,
-                $admin,
-                $permissions,
-                $native['registered_system_menu_permissions'],
-                $native['managed_menu_keys'],
-            ), null, 'menu_key'),
-            array_column($native['menu'], null, 'menu_key'),
-        ));
+        $menus = $bridge->tenantMenuPresentation($tenantContext->tenantId, $native['menu']);
         if (!InstanceToolAccessGuard::fromConfiguredValue(config('deployment.mode'))->allows()) {
             $menus = array_values(array_filter(
                 $menus,
@@ -176,11 +202,13 @@ final class AdminAuthorizationService implements AdminAuthorizationQuery, Author
         return new AdminAccessData(
             menu: linear_to_tree($menus, 'children', 'menu_key', 'parent_key'),
             permissions: array_values(array_unique($permissions)),
-            actionBindings: $this->actionBindings(
+            actionBindings: $includeShell ? ($native['action_bindings'] ?? $this->actionBindings(
                 $native['system_menu_rows'],
                 $native['managed_menu_keys'],
                 $native['assignable_menu_records'],
-            ),
+            )) : [],
+            authorizationSource: $native['authorization_source'] ?? 'legacy',
+            apiAccess: $includeShell ? ($native['api_access'] ?? []) : [],
         );
     }
 
@@ -219,9 +247,17 @@ final class AdminAuthorizationService implements AdminAuthorizationQuery, Author
         try {
             $admin = $this->principal($tenantContext);
             return $this->validContext($tenantContext, $admin)
-                ? $this->accessDataForPrincipal($tenantContext, $admin)->menu
+                ? $this->accessDataForPrincipal($tenantContext, $admin, false)->menu
                 : [];
-        } catch (\Throwable) {
+        } catch (\DomainException) {
+            return [];
+        } catch (\Throwable $exception) {
+            \think\facade\Log::warning('ADMIN_MENUS_LOOKUP_FAILED', [
+                'tenant_id' => $tenantContext->tenantId,
+                'member_id' => $memberId,
+                'exception' => $exception::class,
+                'message' => $exception->getMessage(),
+            ]);
             return [];
         }
     }
@@ -237,6 +273,15 @@ final class AdminAuthorizationService implements AdminAuthorizationQuery, Author
     }
 
     /** Core owner grants are supplied by Identity; business grants remain explicit. */
+    public function allowsEndpoint(TenantContext $context, AdminPrincipal $admin, string $method, string $path, string $legacyPermission): bool
+    {
+        $direct = $this->directRoleAuthorization($context);
+        if ($direct === null) {
+            return $this->decide($context, $admin, $legacyPermission)->allowed;
+        }
+        return $this->currentPrincipal($context, $admin) !== null && $direct->allowsEndpoint($context, $method, $path);
+    }
+
     public function decide(
         ?TenantContext $tenantContext,
         AdminPrincipal $admin,
@@ -258,6 +303,18 @@ final class AdminAuthorizationService implements AdminAuthorizationQuery, Author
     /** Reuse this request's exact endpoint admission; pending keys use a fresh projection. */
     public function decisions(TenantContext $tenantContext, array $accessUris): array
     {
+        $verified = !app()->runningInConsole() ? app()->request->middleware(TenantSessionAccess::class) : null;
+        if ($verified === $tenantContext) {
+            // Consume even if the endpoint grant makes the projection unnecessary.
+            app()->request->withMiddleware([TenantSessionAccess::class => null]);
+        }
+        $root = $this->execution->current();
+        $freshIdentity = $verified === $tenantContext && $root instanceof AdminExecutionContext
+            && $root->tenant->tenantId === $tenantContext->tenantId
+            && $root->tenant->accountId === $tenantContext->accountId
+            && $root->tenant->memberId === $tenantContext->memberId
+            && $root->tenant->sessionKey === $tenantContext->sessionKey
+            && $root->tenant->clientKey === $tenantContext->clientKey;
         if ($accessUris === []) {
             return [];
         }
@@ -279,7 +336,10 @@ final class AdminAuthorizationService implements AdminAuthorizationQuery, Author
         // Direct calls and transactions retain their current membership/revision boundary.
         $current = $this->execution->current();
         $pdo = Db::connect()->getPdo();
-        if (!app()->runningInConsole() && app()->request->isGet()
+        if ($freshIdentity) {
+            // Identity has just checked the live membership, credential and session for this exact object.
+            $authorizationRevision = $tenantContext->authorizationRevision;
+        } elseif (!app()->runningInConsole() && app()->request->isGet()
             && ($pdo === false || !$pdo->inTransaction())
             && $current instanceof AdminExecutionContext && $current->tenant === $tenantContext
             && $current->principal !== []) {
@@ -304,12 +364,15 @@ final class AdminAuthorizationService implements AdminAuthorizationQuery, Author
             return $decisions;
         }
         $keys = array_map(static fn(string $uri): string => strtolower(trim($uri, '/')), $pending);
-        $inputs = $this->moduleAdmin->permissionInputs(
-            $tenantContext,
-            array_values(array_unique(array_filter($keys, static fn(string $key): bool => $key !== ''))),
-        );
-        $registered = $inputs['registered'];
-        $owned = $inputs['owned'];
+        $keys = array_values(array_unique(array_filter($keys, static fn(string $key): bool => $key !== '')));
+        $direct = $this->directRoleAuthorization($tenantContext);
+        if ($direct !== null) {
+            $registered = $owned = $direct->grantedOperations($tenantContext, $keys);
+        } else {
+            $inputs = $this->moduleAdmin->permissionInputs($tenantContext, $keys);
+            $registered = $inputs['registered'];
+            $owned = $inputs['owned'];
+        }
         foreach ($pending as $accessUri) {
             $key = strtolower(trim($accessUri, '/'));
             $allowed = !in_array($key, InstanceControlPlanePolicy::tenantAdminPermissions(), true)
@@ -329,6 +392,12 @@ final class AdminAuthorizationService implements AdminAuthorizationQuery, Author
 
         $bridge = $this->moduleAdmin;
         $permissionKey = strtolower(trim($accessUri, '/'));
+        $direct = $this->directRoleAuthorization($tenantContext);
+        if ($direct !== null) {
+            return in_array($permissionKey, $direct->grantedOperations($tenantContext, [$permissionKey]), true)
+                ? PermissionDecision::allow($accessUri)
+                : PermissionDecision::deny($accessUri, 'PERMISSION_NOT_GRANTED');
+        }
         $registered = $permissionKey !== '' && $bridge->registeredPermission($tenantContext->tenantId, $permissionKey)
             && !in_array($permissionKey, InstanceControlPlanePolicy::tenantAdminPermissions(), true)
             ? [$permissionKey] : [];
@@ -416,34 +485,6 @@ final class AdminAuthorizationService implements AdminAuthorizationQuery, Author
         return $this->moduleAdmin->accessData($tenantContext)['menu'];
     }
 
-    /** @param list<string> $permissions @param list<string> $registered @param list<string> $managedMenuKeys */
-    private function compatibilityMenus(
-        TenantContext $tenantContext,
-        AdminPrincipal $admin,
-        array $permissions,
-        array $registered,
-        array $managedMenuKeys,
-    ): array {
-        if (!$this->validContext($tenantContext, $admin)) {
-            return [];
-        }
-
-        $visiblePermissions = array_values(array_intersect($permissions, $registered));
-        $query = SystemMenu::where('type', 'in', ['M', 'C'])
-            ->where('is_disable', 0)
-            ->whereNotIn('perms', InstanceControlPlanePolicy::tenantAdminPermissions())
-            ->whereNotIn('paths', InstanceControlPlanePolicy::tenantAdminPaths())
-            ->where(static function ($query) use ($visiblePermissions): void {
-                $query->where('perms', '')->whereOr('perms', 'in', $visiblePermissions ?: ['__none__']);
-            });
-
-        $nativeKeys = array_fill_keys($managedMenuKeys, true);
-        return array_values(array_filter(
-            $query->order(['sort' => 'desc', 'id' => 'asc'])->select()->toArray(),
-            static fn(array $row): bool => !isset($nativeKeys[$row['menu_key']]),
-        ));
-    }
-
     private function validContext(?TenantContext $context, AdminPrincipal $admin): bool
     {
         return $context instanceof TenantContext
@@ -476,6 +517,18 @@ final class AdminAuthorizationService implements AdminAuthorizationQuery, Author
             && $current->authorizationRevision === $context->authorizationRevision
             ? $current
             : null;
+    }
+
+    private function admittedPrincipal(TenantContext $context): ?AdminPrincipal
+    {
+        try {
+            if ($this->execution->tenantAdmin() !== $context) {
+                return null;
+            }
+            return AdminPrincipal::fromArray($this->execution->tenantAdminPrincipal());
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
 }

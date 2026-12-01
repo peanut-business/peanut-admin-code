@@ -3,7 +3,11 @@
 declare(strict_types=1);
 
 $common = require __DIR__ . '/common.php';
-extract($common, EXTR_SKIP);
+$ref = $common['ref'];
+$responseRef = $common['responseRef'];
+$success = $common['success'];
+$query = $common['query'];
+$operation = $common['operation'];
 
 $applicationError = $responseRef('ErrorResponse');
 $applicationEnvelope = static fn(array $data): array => [
@@ -25,7 +29,7 @@ $applicationTime = [
 
 return [
     'paths' => [
-        '/api/index/config' => ['get' => $operation(
+        '/api/v1/index/config' => ['get' => $operation(
             'getApplicationPublicConfig',
             'Application',
             [
@@ -33,7 +37,7 @@ return [
                 '403' => $applicationError,
             ],
         )],
-        '/api/index/policy' => ['get' => $operation(
+        '/api/v1/index/policy' => ['get' => $operation(
             'getApplicationPolicy',
             'Application',
             [
@@ -42,7 +46,7 @@ return [
             ],
             [$query('type', ['type' => 'string', 'enum' => ['privacy', 'service']], false)],
         )],
-        '/api/search/hotLists' => ['get' => $operation(
+        '/api/v1/search/hot-lists' => ['get' => $operation(
             'listPublicHotSearches',
             'Application',
             [
@@ -50,7 +54,7 @@ return [
                 '403' => $applicationError,
             ],
         )],
-        '/api/decoration/mobile' => ['get' => $operation(
+        '/api/v1/decoration/mobile-page' => ['get' => $operation(
             'getPublicMobileDecorationPage',
             'Decoration',
             [
@@ -61,7 +65,7 @@ return [
             [$query('type', ['type' => 'integer', 'enum' => [1, 2, 3], 'default' => 1])],
             errors: ['DECORATION_PAGE_TYPE_INVALID'],
         )],
-        '/api/decoration/tabbar' => ['get' => $operation(
+        '/api/v1/decoration/tabbar' => ['get' => $operation(
             'getVisibleDecorationTabbar',
             'Decoration',
             [
@@ -69,7 +73,7 @@ return [
                 '403' => $applicationError,
             ],
         )],
-        '/api/decoration/pc' => ['get' => $operation(
+        '/api/v1/decoration/pc-page' => ['get' => $operation(
             'getPublicPcDecorationPage',
             'Decoration',
             [
@@ -77,7 +81,7 @@ return [
                 '403' => $applicationError,
             ],
         )],
-        '/api/pc/config' => ['get' => $operation(
+        '/api/v1/pc/config' => ['get' => $operation(
             'getPcPublicConfig',
             'Application',
             [

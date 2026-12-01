@@ -3,7 +3,13 @@
 declare(strict_types=1);
 
 $m = require __DIR__ . '/common.php';
-extract($m, EXTR_SKIP);
+$ref = $m['ref'];
+$error = $m['error'];
+$jsonBody = $m['jsonBody'];
+$success = $m['success'];
+$query = $m['query'];
+$path = $m['path'];
+$operation = $m['operation'];
 
 $strings = ['type' => 'array', 'items' => ['type' => 'string']];
 $bundle = ['type' => 'object', 'additionalProperties' => false,
@@ -21,6 +27,10 @@ $api = ['type' => 'object', 'additionalProperties' => false,
     'properties' => [
         'id' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'],
         'method' => ['type' => 'string'], 'path' => ['type' => 'string'],
+        'controller' => ['type' => 'string', 'nullable' => true],
+        'action' => ['type' => 'string', 'nullable' => true],
+        'summary' => ['type' => 'string', 'nullable' => true],
+        'description' => ['type' => 'string', 'nullable' => true],
         'audience' => ['type' => 'string', 'enum' => ['tenant', 'platform', 'member', 'installation']],
         'module_key' => ['type' => 'string'], 'access_mode' => ['type' => 'string'],
         'status' => ['type' => 'string', 'enum' => ['active', 'retired']], 'default_permission_keys' => $strings,
@@ -49,10 +59,10 @@ $menuBinding = ['type' => 'object', 'additionalProperties' => false,
 $add = static function (array &$paths, string $method, string $path, array $operation): void {
     $paths[$path][strtolower($method)] = $operation;
 };
-$add($paths, 'GET', '/platformapi/permission/bundles', $operation('listPermissionBundles', 'PermissionBundles', $responses($page($ref('PermissionBundle'))), $params));
-$add($paths, 'GET', '/platformapi/permission/menus', $operation('listMenuPermissionBindings', 'PermissionBundles', $responses(['type' => 'object', 'additionalProperties' => false,
+$add($paths, 'GET', '/platformapi/v1/permission-api/bundles', $operation('listPermissionBundles', 'PermissionBundles', $responses($page($ref('PermissionBundle'))), $params));
+$add($paths, 'GET', '/platformapi/v1/permission-api/menus', $operation('listMenuPermissionBindings', 'PermissionBundles', $responses(['type' => 'object', 'additionalProperties' => false,
     'required' => ['items', 'total'], 'properties' => ['items' => ['type' => 'array', 'items' => $menuBinding], 'total' => ['type' => 'integer']]])));
-$add($paths, 'PUT', '/platformapi/permission/menus/binding', $operation('replaceMenuPermissionBinding', 'PermissionBundles', $responses($menuBinding) + ['409' => $error, '412' => $error, '428' => $error],
+$add($paths, 'PUT', '/platformapi/v1/permission-api/replace-menu-binding', $operation('replaceMenuPermissionBinding', 'PermissionBundles', $responses($menuBinding) + ['409' => $error, '412' => $error, '428' => $error],
     requestBody: $jsonBody(['type' => 'object', 'additionalProperties' => false, 'required' => ['menu_key', 'permission_key', 'action_key', 'expected_revision'],
         'properties' => ['menu_key' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 160],
             'permission_key' => ['type' => 'string', 'nullable' => true, 'maxLength' => 160], 'action_key' => ['type' => 'string', 'nullable' => true, 'maxLength' => 200],
@@ -60,23 +70,23 @@ $add($paths, 'PUT', '/platformapi/permission/menus/binding', $operation('replace
 $nameSchema = ['type' => 'string', 'minLength' => 1, 'maxLength' => 160];
 $keySchema = ['type' => 'string', 'minLength' => 1, 'maxLength' => 100];
 $revisionSchema = ['oneOf' => [['type' => 'integer', 'minimum' => 1], ['type' => 'string', 'pattern' => '^[1-9][0-9]{0,17}$']]];
-$add($paths, 'POST', '/platformapi/permission/bundles', $operation('createPermissionBundle', 'PermissionBundles', $responses($ref('PermissionBundle')) + ['409' => $error],
+$add($paths, 'POST', '/platformapi/v1/permission-api/create', $operation('createPermissionBundle', 'PermissionBundles', $responses($ref('PermissionBundle')) + ['409' => $error],
     requestBody: $jsonBody(['type' => 'object', 'additionalProperties' => false, 'required' => ['key', 'name', 'audience'], 'properties' => [
         'key' => $keySchema, 'name' => $nameSchema, 'audience' => ['type' => 'string', 'enum' => ['tenant', 'platform']],
     ]])));
-$add($paths, 'PUT', '/platformapi/permission/bundles', $operation('updatePermissionBundle', 'PermissionBundles', $responses($ref('PermissionBundle')) + ['409' => $error, '412' => $error, '428' => $error],
+$add($paths, 'PUT', '/platformapi/v1/permission-api/update', $operation('updatePermissionBundle', 'PermissionBundles', $responses($ref('PermissionBundle')) + ['409' => $error, '412' => $error, '428' => $error],
     requestBody: $jsonBody(['type' => 'object', 'additionalProperties' => false, 'required' => ['permission_key', 'name', 'status', 'expected_revision'], 'properties' => [
         'permission_key' => $keySchema, 'name' => $nameSchema, 'status' => ['type' => 'string', 'enum' => ['active', 'retired']], 'expected_revision' => $revisionSchema,
     ]])));
-$add($paths, 'GET', '/platformapi/permission/apis', $operation('listRegisteredApis', 'PermissionBundles', $responses($page($ref('RegisteredPermissionApi'))), [...$params, $query('status', ['type' => 'string', 'enum' => ['active', 'retired']])]));
-$add($paths, 'GET', '/platformapi/permission/apis/bindings', $operation('getPermissionApiBindings', 'PermissionBundles', $responses($ref('PermissionBundle')), $keyParam));
-$add($paths, 'PUT', '/platformapi/permission/apis/bindings', $operation('replacePermissionApiBindings', 'PermissionBundles',
+$add($paths, 'GET', '/platformapi/v1/permission-api/apis', $operation('listRegisteredApis', 'PermissionBundles', $responses($page($ref('RegisteredPermissionApi'))), [...$params, $query('status', ['type' => 'string', 'enum' => ['active', 'retired']])]));
+$add($paths, 'GET', '/platformapi/v1/permission-api/detail', $operation('getPermissionApiBindings', 'PermissionBundles', $responses($ref('PermissionBundle')), $keyParam));
+$add($paths, 'PUT', '/platformapi/v1/permission-api/replace', $operation('replacePermissionApiBindings', 'PermissionBundles',
     $responses($ref('PermissionBundle')) + ['409' => $error, '412' => $error, '428' => $error],
     requestBody: $jsonBody(['type' => 'object', 'additionalProperties' => false, 'required' => ['permission_key', 'expected_revision', 'api_ids'],
         'properties' => ['permission_key' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 160],
             'expected_revision' => ['oneOf' => [['type' => 'integer', 'minimum' => 1], ['type' => 'string', 'pattern' => '^[1-9][0-9]{0,17}$']]],
             'api_ids' => ['type' => 'array', 'maxItems' => 2000, 'items' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$']]]]),
     errors: ['API_NOT_BINDABLE', 'PERMISSION_RETIRED', 'API_INPUT_INVALID', 'API_MANAGEMENT_RECOVERY_REQUIRED']));
-$add($paths, 'GET', '/adminapi/permission/bundles/apis', $operation('getTenantPermissionBundleApis', 'PermissionBundles', $responses($ref('PermissionBundle')), $keyParam));
+$add($paths, 'GET', '/adminapi/v1/auth/role-permission/apis', $operation('getTenantPermissionBundleApis', 'PermissionBundles', $responses($ref('PermissionBundle')), $keyParam));
 
 return ['paths' => $paths, 'components' => ['schemas' => ['PermissionBundle' => $bundle, 'RegisteredPermissionApi' => $api]]];

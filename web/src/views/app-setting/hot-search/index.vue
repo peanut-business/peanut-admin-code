@@ -1,11 +1,23 @@
 <template>
-  <div class="container">
-    <Breadcrumb :items="['menu.appSetting', 'menu.appSetting.hotSearch']" />
-    <el-card
-      v-loading="loading"
-      class="general-card"
-      :header="$t('menu.appSetting.hotSearch')"
-    >
+  <PageContent class="pa-page-stack">
+    <PageHeader>
+      <h1>{{ $t('menu.appSetting.hotSearch') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('hotSearch.page.description') }}
+      </p>
+      <template #actions>
+        <el-button
+          v-if="canSave()"
+          type="primary"
+          :disabled="loading"
+          :loading="submitLoading"
+          @click="handleSubmit"
+        >
+          {{ $t('hotSearch.operation.save') }}
+        </el-button>
+      </template>
+    </PageHeader>
+    <el-card v-loading="loading" class="general-card">
       <el-form :model="form" label-position="top" style="max-width: 640px">
         <el-form-item :label="$t('hotSearch.field.status')">
           <el-switch
@@ -26,19 +38,22 @@
               <el-input
                 v-model="item.name"
                 :placeholder="$t('hotSearch.field.word.placeholder')"
-                style="width: 260px"
+                :aria-label="$t('hotSearch.field.word.placeholder')"
                 clearable
               />
               <el-input-number
                 v-model="item.sort"
                 :min="0"
+                :aria-label="$t('hotSearch.field.sort')"
                 :placeholder="$t('hotSearch.field.sort')"
-                style="width: 140px"
               />
               <el-button
                 type="danger"
                 link
                 :icon="Delete"
+                :aria-label="
+                  $t('hotSearch.operation.removeWord', { index: index + 1 })
+                "
                 @click="removeRow(index)"
               />
             </div>
@@ -47,23 +62,15 @@
             </el-button>
           </div>
         </el-form-item>
-
-        <el-form-item>
-          <el-button
-            v-permission="['peanut.settings.manage']"
-            type="primary"
-            :loading="submitLoading"
-            @click="handleSubmit"
-          >
-            {{ $t('hotSearch.operation.save') }}
-          </el-button>
-        </el-form-item>
       </el-form>
     </el-card>
-  </div>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
+  import { useRoute } from 'vue-router';
+  import { hasMenuAction } from '@/hooks/permission';
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { reactive, ref } from 'vue';
   import { useI18n } from 'vue-i18n';
   import { ElMessage } from 'element-plus';
@@ -75,6 +82,9 @@
     type HotSearchConfig,
   } from '@/api/app';
 
+  const route = useRoute();
+  const canSave = () =>
+    hasMenuAction('peanut.settings.hot-search.save', route.path, 'peanut.settings.manage');
   const { t } = useI18n();
   const { loading, setLoading } = useLoading(true);
   const submitLoading = ref(false);
@@ -104,6 +114,7 @@
   };
 
   const handleSubmit = async () => {
+    if (!canSave()) return;
     submitLoading.value = true;
     try {
       const payload: HotSearchConfig = {
@@ -126,20 +137,22 @@
 </script>
 
 <style scoped lang="less">
-  .container {
-    padding: 0 20px 20px 20px;
-  }
-
   .tip {
     margin-left: 12px;
-    color: var(--color-text-3);
+    color: var(--el-text-color-secondary);
     font-size: 12px;
   }
 
   .word-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 260px) minmax(104px, 140px) auto;
+    justify-content: start;
     align-items: center;
     gap: 12px;
     margin-bottom: 12px;
+
+    .el-input-number {
+      width: 100%;
+    }
   }
 </style>

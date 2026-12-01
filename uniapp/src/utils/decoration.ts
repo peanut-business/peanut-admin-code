@@ -68,7 +68,7 @@ export interface DecorationTabbar {
 }
 
 export function getMobileDecoration(type: 1 | 2 | 3): Promise<DecorationPage> {
-  return http.get<DecorationPage>('api/decoration/mobile', { type }, false);
+  return http.get<DecorationPage>('api/v1/decoration/mobile-page', { type }, false);
 }
 
 export function getDecorationComponents(

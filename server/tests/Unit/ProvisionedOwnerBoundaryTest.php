@@ -34,6 +34,9 @@ final class ProvisionedOwnerBoundaryTest extends TestCase
 
     protected function setUp(): void
     {
+        if (!class_exists(\PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery::class)) {
+            self::markTestSkipped('Requires official module Identity.');
+        }
         $root = (getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3));
         $temporary = $root . '/.local/tmp/provisioned-owner-tests';
         if (!is_dir($temporary) && !mkdir($temporary, 0700, true) && !is_dir($temporary)) {
@@ -67,7 +70,6 @@ final class ProvisionedOwnerBoundaryTest extends TestCase
             $this->createStub(TenantSettingsCommands::class),
             (new ReflectionClass(ExternalIntegrationBootstrapCommands::class))->newInstanceWithoutConstructor(),
             $app->make(DbManager::class),
-            new CompiledModuleRegistry([], [], [], [], 'provisioned-owner-boundary'),
             new \app\common\services\decoration\DecorationPageDefaultsService($app->make(DbManager::class)),
         );
         $this->host = new CoreTenantOwnerAdminProvisioner($bootstrap, $this->directory);

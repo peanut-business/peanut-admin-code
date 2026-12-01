@@ -4,6 +4,8 @@ Core 的价值是稳定、可复用的技术能力和可直接使用的默认实
 
 Provider、事件/命令、套餐与许可证、HTTP/CLI/Task 上下文及安装升级的完整时序和失败责任见 [框架扩展与生命周期](framework-extension-and-lifecycle.md)。
 
+PHP 与前端宿主统一通过原生锁中的 Core PHP、Core Web 包消费公共能力。宿主直接使用包的公开导出。包缺少所需能力时，更新 Core 固定制品与消费者锁，禁止引入或保留同源源码副本及旧锁兼容壳。显式本地 Core 链接仅用于源码联调。
+
 ## 1. 成熟框架依据
 
 本设计参考以下官方机制，复用当前锁定 ThinkPHP 的能力，不引入 Laravel/Symfony 运行依赖：
@@ -40,7 +42,7 @@ Provider、事件/命令、套餐与许可证、HTTP/CLI/Task 上下文及安装
 
 ## 3. 配置与实现替换
 
-默认安装不需要自定义类。`server/config/peanut.php` 的 `password` 默认空数组，由 Core 提供缺省值。应用加强要求可使用：
+默认安装不需要自定义类。`server/config/peanut.php` 是后端应用自有（`app-owned`）扩展入口。脚手架升级保留应用配置。密码策略示例：
 
 ```php
 'password' => [
@@ -55,20 +57,36 @@ Provider、事件/命令、套餐与许可证、HTTP/CLI/Task 上下文及安装
 
 边界必须是整数，最小值至少 1，最大值不能小于最小值或超过散列技术输入上限 4096 字节；无效配置报错，不静默改回默认值。默认上限仍为 1024。技术输入上限用于限制散列/验证输入成本，独立于新密码策略，参考 Symfony PasswordHasher 的输入长度保护。单位是 UTF-8 字节，PHP 使用 `strlen`，客户端使用 UTF-8 编码后的字节数。中文/emoji 的字符数不能代替字节数。
 
-配置不足时，在应用自有源码中继承 `PasswordPolicy` 或 `PasswordHasher`，并替换 `server/app/provider.php` 对应条目，或在应用 Service 的 `register()` 中执行原生绑定：
+应用可在 `server/config/peanut.php` 中声明实现和原生服务类：
 
 ```php
-$this->app->bind(\PeanutAdmin\Kernel\Identity\PasswordPolicy::class, \app\security\ApplicationPasswordPolicy::class);
-$this->app->bind(\PeanutAdmin\Kernel\Identity\PasswordHasher::class, \app\security\ApplicationPasswordHasher::class);
+'bindings' => [
+    \PeanutAdmin\Kernel\Identity\PasswordPolicy::class => \app\security\ApplicationPasswordPolicy::class,
+    \PeanutAdmin\Kernel\Identity\PasswordHasher::class => \app\security\ApplicationPasswordHasher::class,
+    \PeanutAdmin\Kernel\Auth\Clock::class => \app\runtime\ApplicationClock::class,
+],
+'services' => [
+    \app\ApplicationService::class,
+],
 ```
 
-自定义策略同时维护 `assertValid()`、`minimumLength()` 与 `maximumLength()` 的一致合同；自定义散列维护安全生成、既有摘要验证与 `needsRehash()` 合同。类来自受信应用源码，不能由 HTTP 参数选择。应用 Service 登记在 `app/service.php`，须在相关服务首次解析前完成；普通无参数实现直接自动注入，有构造参数才使用绑定闭包。不提供第二个 Password override 配置表。
+两项默认均为空数组。绑定键为契约或基类，值为可实例化的兼容实现类，构造注入由 ThinkPHP 容器完成。宿主在登记默认绑定后通过原生工厂闭包替换指定键，保留直接解析默认实现类的行为。服务按配置顺序由 ThinkPHP 执行 `register()`，此时应用绑定已生效。框架随后触发 `AppInit` 并执行 `boot()`。配置类型或类合同无效会中止启动。生产配置类来自受信应用源码。宿主继续管理 `server/app/provider.php` 和 `server/app/service.php`。
 
-应用服务必须接受注入的策略/散列；不自行 `new` 默认实现、不用静态工厂绕过绑定。`AppService` 不再强制覆盖密码绑定。已有版本化权限 slot 继续校验白名单/合同版本，`registry()->bindings()` 交给原生容器，应用显式原生绑定优先。该 slot 不是所有技术能力的强制扩展入口。
+自定义策略同时维护 `assertValid()`、`minimumLength()` 与 `maximumLength()` 的一致合同。自定义散列维护安全生成、既有摘要验证与 `needsRehash()` 合同。消费者通过容器注入。已有版本化权限 slot 继续校验白名单和合同版本。
 
 ## 4. Web 界面组件、Shell 与主题
 
 通用Vue组件、Shell、导航、主题token、slot和应用覆盖的类型合同由 Web Core 的 [UI/Vue扩展文档](https://github.com/peanut-business/peanut-admin-core-web/blob/dev/packages/ui-vue/README.md)维护；Code只维护宿主接线与应用所有权，不复制一份组件API说明。应用自己的 `web/src/peanut.overrides.ts` 已由模板inventory标为 `app-owned`，上游更新按既有inventory/baseline保护和冲突审阅处理。
+
+| 组件覆写 key | 渲染位置 |
+| --- | --- |
+| `peanut.shell.component.login-extra` | 登录表单下方 |
+| `peanut.shell.component.navbar-actions` | 顶栏右侧工具区 |
+| `peanut.shell.component.workbench-extra` | 工作台标题下方 |
+| `peanut.shell.component.footer` | 登录页脚和侧栏页脚，替换原页脚组件 |
+
+四个槽位均使用 `kind: 'component'` 和 `contractVersion: '1.0.0'`。默认值为 `null`，沿用宿主原界面。应用和预设可传入 Vue 组件，应用也可用 `null` 清除预设提供的组件。
+
 
 Web Core 包有公开合同不等于每个产品宿主都已接入；确认某应用已采用时，应核对该应用的实际宿主消费者。界面配置不能改变既有路由、权限和业务数据合同，后端服务实现替换继续按[服务绑定](service-bindings.md)执行。
 
@@ -76,12 +94,28 @@ Web Core 包有公开合同不等于每个产品宿主都已接入；确认某�
 
 新凭据写入（安装 CLI/guided、管理员/Platform 操作员/租户 owner、邀请接受、会员注册/重置/改密）执行同一个有效策略，再用注入散列服务生成摘要。登录和既有摘要重算只消费散列服务；提高最小长度不能把已有凭据变成无法验证。身份、权限、会话撤销、事务及完整性保护仍由原业务合同负责。
 
-`GET /installapi/password-policy` 在安装前后返回当前注入策略的 `minimum_length`、`maximum_length`、`length_unit: utf8_bytes` 和四个 `require_*` 布尔开关，只暴露公开要求。上下限可按应用配置覆盖（最大不超过散列实现允许的输入字节数）；全部开关关闭时，6～32 字节内的纯数字密码可用。开启对应开关后才要求至少一个 ASCII 大写字母 A-Z、小写字母 a-z、数字 0-9 或可打印 ASCII 标点（U+0021–002F、U+003A–0040、U+005B–0060、U+007B–007E；不含空格）。其他字符仍可使用，但不满足这些 ASCII 类别。Web/PC/UniApp 新密码表单使用有效策略；读取失败显示错误并阻止提交，没有写死的备用上下限。既有密码的登录验证不受新密码策略影响。HTTP/SDK metadata 不用 JSON Schema 的字符长度宣称运行时字节限制。自定义策略同时通过 `requirements()` 暴露实际复杂度要求。
+`GET /installapi/v1/installation/password-policy` 在安装前后返回当前注入策略的 `minimum_length`、`maximum_length`、`length_unit: utf8_bytes` 和四个 `require_*` 布尔开关，只暴露公开要求。上下限可按应用配置覆盖（最大不超过散列实现允许的输入字节数）；全部开关关闭时，6～32 字节内的纯数字密码可用。开启对应开关后才要求至少一个 ASCII 大写字母 A-Z、小写字母 a-z、数字 0-9 或可打印 ASCII 标点（U+0021–002F、U+003A–0040、U+005B–0060、U+007B–007E；不含空格）。其他字符仍可使用，但不满足这些 ASCII 类别。Web/PC/UniApp 新密码表单使用有效策略；读取失败显示错误并阻止提交，没有写死的备用上下限。既有密码的登录验证不受新密码策略影响。HTTP/SDK metadata 不用 JSON Schema 的字符长度宣称运行时字节限制。自定义策略同时通过 `requirements()` 暴露实际复杂度要求。
 
-应用自有绑定、类及配置处于应用仓，Core 升级不直接改这些源码。若官方应用更新也触及自定义文件，沿既有基线摘要/冲突审阅流程处理，不能用升级覆盖定制。新依赖以 Composer manifest/lock 的固定源码提交为准；开发 `dev-dev#<commit>` 不是正式包发布。PHP 固定开发源码与 Web 已锁定 registry 制品可以独立组合，公开发行打包仍由 `scripts/package-release-files.py` 要求精确已发布 PHP 版本。历史发行快照与已安装实例不会因 dev 修改自动更新。
+应用自有绑定、类及配置处于应用仓，Core 升级不直接改这些源码。若官方应用更新也触及自定义文件，沿既有基线摘要/冲突审阅流程处理，不能用升级覆盖定制。新依赖以 Composer manifest/lock 的固定源码提交为准；开发 `dev-dev#<commit>` 不是正式包发布。PHP 固定开发源码与 Web 已锁定 registry 制品可以独立组合，公开发行打包通过现行发布编排要求精确已发布 PHP 版本。历史发行快照与已安装实例不会因 dev 修改自动更新。
 
 ## 6. 抽取准入
 
 新增能力先回答：原生框架是否已有；真实消费者是否跨模块且没有业务/渠道依赖；需要保留的安全/租户不变量是什么；默认实现能否直接用；配置与实现替换是否贯穿所有消费者。只有真实合同或多实现需要才新增接口，普通可替换服务可以用公开类及原生绑定。完整业务继续作为可复用 Code 模块分发，复用不要求进入 Core。
 
 该表是职责和扩展合同。运行验证只证明实际检查过的路径；全量资格、公开发布、生产/已安装 APP 升级分别按其明确授权执行。
+
+
+## 宿主 CRUD 扩展
+
+- 字段审计由服务的 `diffFields()` 显式开启，声明允许留存历史的字段。通用编辑和状态更新在原事务写入 Identity 租户审计，跳过无变化。读取复用对象详情权限及其查询范围，只返回当前详情允许且无字段遮罩的最近 30 条事件。沿用 `detail()` 的页面把 `detail.audit_history` 传给 `CrudDetailDrawer` 的 `audit-history`。若服务重命名，覆盖 `auditResourceType()` 保留旧的审计资源标识。页面采用时更新本资源详情的 OpenAPI schema 并重新生成 SDK。
+- `CrudPage.savedViews` 接收 `pageKey`、可信会话的稳定 `tenantId` 和 `userId`，以及可 JSON 序列化的 `filters` 与 `applyFilters`。可直接传入 `useCrudTable` 的查询表单，由回调按本页字段接收筛选并执行 `handleSearch()`。预设保存在本浏览器，覆盖 `fields` 声明的列显隐，插槽列由页面管理。筛选快照应排除凭据等敏感内容。
+- `CrudPage` 的行内编辑仅对 `fields[].editable`、`canEdit(row)` 和 `saveEdit(row, changedValues, signal)` 同时配置的行开放。回调负责调用已有写接口和按页面合同校验文本值，提交失败显示原有错误提示，成功后通过 `edited` 刷新页面。
+
+
+### CRUD 源码生成与请求盘点
+
+在开发及调试 CLI 中执行 `php think module:generate-crud <module_key> <table_name>`，预览 14 个文件的新增或合并操作。表名使用数据库的物理表名，且表需有单主键及 `tenant_id`。确认后加 `--write` 写入模块目录。生成结果改变模块清单、权限及 API 元数据，随后沿用模块作者的制品和锁更新流程，并通过 API 生成入口更新 Web 类型。
+
+`PEANUT_TRACE_SLOW_REQUEST_MS` 和 `PEANUT_TRACE_MAX_SQL_COUNT` 分别设置单次 HTTP 请求耗时及 SQL 条数阈值。默认值为 0。超过任一已启用阈值时，请求结束会记录 `http.request.threshold_exceeded`，字段包括耗时、SQL 条数、阈值、请求 ID 和已验证的租户 ID。
+
+在已配置的实例执行 `php think tenant:data-inventory <tenant_id>`，可取得当前库中含 `tenant_id` 的物理表及指定租户的逐表和总记录数。输出为 JSON。命令逐表查询，结果反映每张表查询时读到的记录数。

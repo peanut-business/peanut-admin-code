@@ -1,4 +1,6 @@
 export default {
+  'systemLog.page.description':
+    'Review admin activity and check request origins, timestamps, and parameters.',
   'menu.system.log': 'Operation Log',
 
   'systemLog.operation.clear': 'Clear Logs',

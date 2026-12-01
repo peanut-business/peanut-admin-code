@@ -13,11 +13,9 @@ use PeanutAdmin\Modules\Settings\Service\WebsiteConfigService;
 use app\common\services\decoration\DecorationPageDefaultsService;
 use app\common\model\decoration\DecorateTabbar;
 use app\common\model\decoration\DecorationTabbarSetting;
-use app\common\model\setting\CustomerServiceSetting;
 use PeanutAdmin\Modules\Settings\Contract\TenantSettingsQuery;
 use PeanutAdmin\Modules\Settings\Contract\TenantSettingsCommands;
 use PeanutAdmin\Kernel\Context\TenantSystemContext;
-use PeanutAdmin\Kernel\Module\CompiledModuleRegistry;
 use think\DbManager;
 use think\db\PDOConnection;
 
@@ -26,7 +24,6 @@ final readonly class ApplicationTenantBootstrapService
 {
     private const REQUIRED_TABLES = [
         'pa_crontab',
-        'pa_customer_service_setting',
         'pa_decorate_page',
         'pa_decorate_tabbar',
         'pa_decorate_tabbar_setting',
@@ -41,7 +38,6 @@ final readonly class ApplicationTenantBootstrapService
         private TenantSettingsCommands $settingCommands,
         private ExternalIntegrationBootstrapCommands $externalBindings,
         private DbManager $database,
-        private CompiledModuleRegistry $modules,
         private DecorationPageDefaultsService $pageDefaults,
         private ?NotificationBootstrapCommands $notifications = null,
     ) {}
@@ -57,7 +53,7 @@ final readonly class ApplicationTenantBootstrapService
 
         $operationId = $this->executionContexts->current()?->requestId()
             ?? 'tenant-bootstrap:' . $tenantCode;
-        $selectedModules = app(\PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries::class)->activeModuleKeys($tenantId);
+        $selectedModules = app(\PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries::class)->activeInstallationKeys();
         $execution = new SystemExecutionContext(new TenantSystemContext(
             $tenantId,
             'platform.tenant-bootstrap',
@@ -123,13 +119,7 @@ final readonly class ApplicationTenantBootstrapService
                 'update_time' => 0,
             ],
         ];
-        if (!in_array('peanut.payment', $selectedModules, true)) {
-            $defaults = array_values(array_filter(
-                $defaults,
-                static fn(array $row): bool => $row['command'] !== 'refund:reconcile',
-            ));
-        }
-        if ($defaults !== []) {
+        if (in_array('peanut.payment', $selectedModules, true)) {
             $this->tasks->seedDefaults($context, $defaults);
         }
     }
@@ -206,16 +196,6 @@ final readonly class ApplicationTenantBootstrapService
             if ($this->tenantSettings->get($context, $namespace)->revision === 0) {
                 $this->settingCommands->replace($context, $namespace, $document);
             }
-        }
-        if (CustomerServiceSetting::where([])->find() === null) {
-            CustomerServiceSetting::create([
-                'qr_file_id' => null,
-                'wechat' => '',
-                'phone' => '',
-                'service_time' => '',
-                'create_time' => 0,
-                'update_time' => 0,
-            ]);
         }
         if (DecorationTabbarSetting::where([])->find() === null) {
             DecorationTabbarSetting::create([

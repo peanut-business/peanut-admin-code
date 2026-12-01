@@ -50,12 +50,13 @@ final readonly class HostApiProblemRenderer
             'request_id' => $requestId,
         ] + $diagnostic);
 
-        return JsonResponseFactory::response(
+        $response = JsonResponseFactory::response(
             $problem->apiCode(),
             $problem->getMessage(),
             $problem->data(),
             $problem->httpStatus,
-        )->header(['X-Request-Id' => $requestId] + $problem->headers);
+        )->header($problem->headers);
+        return RequestTrace::attach($response, $requestId);
     }
 
     /** @return array{exception_class:string,exception_file:string,exception_line:int,exception_trace:list<array{class:?string,function:?string,line:?int}>} */
@@ -65,7 +66,7 @@ final readonly class HostApiProblemRenderer
         foreach (array_slice($exception->getTrace(), 0, 5) as $frame) {
             $trace[] = [
                 'class' => is_string($frame['class'] ?? null) ? $frame['class'] : null,
-                'function' => is_string($frame['function'] ?? null) ? $frame['function'] : null,
+                'function' => $frame['function'],
                 'line' => is_int($frame['line'] ?? null) ? $frame['line'] : null,
             ];
         }

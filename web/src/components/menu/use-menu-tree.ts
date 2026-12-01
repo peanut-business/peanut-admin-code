@@ -3,7 +3,7 @@ import type { RouteRecordRaw } from 'vue-router';
 import usePermission from '@/hooks/permission';
 import { useAppStore } from '@/store';
 import appClientMenus from '@/router/app-menus';
-import { cloneDeep } from 'lodash';
+import { tenantMenuCatalogRoute } from '@/router/routes/modules/system';
 
 function normalizePath(path: string): string {
   const normalized = `/${path}`.replace(/\/{2,}/g, '/');
@@ -65,6 +65,10 @@ export function findMenuRoutePath(
   }
 ): RouteRecordRaw[] | undefined {
   const { activeMenu } = route.meta;
+  if (route.name === tenantMenuCatalogRoute.name) {
+    const shortcut = findMenuPathByName(menuTree, String(route.name));
+    if (shortcut) return shortcut;
+  }
   if (activeMenu) {
     const nameMatch = findMenuPathByName(menuTree, activeMenu);
     if (nameMatch) return nameMatch;
@@ -75,7 +79,10 @@ export function findMenuRoutePath(
 
   const names = [
     String(route.name ?? ''),
-    ...route.matched.slice().reverse().map((record) => String(record.name ?? '')),
+    ...route.matched
+      .slice()
+      .reverse()
+      .map((record) => String(record.name ?? '')),
   ].filter(Boolean);
   const nameMatch = names
     .map((name) => findMenuPathByName(menuTree, name))
@@ -84,7 +91,10 @@ export function findMenuRoutePath(
 
   const paths = [
     route.path,
-    ...route.matched.slice().reverse().map((record) => record.path),
+    ...route.matched
+      .slice()
+      .reverse()
+      .map((record) => record.path),
   ].filter(Boolean);
   return paths
     .map((path) => findMenuPathByPath(menuTree, normalizePath(path)))
@@ -101,12 +111,23 @@ export default function useMenuTree() {
     return appClientMenus;
   });
   const menuTree = computed(() => {
-    const copyRouter: RouteRecordRaw[] = cloneDeep(appRoute.value).filter(
+    const copyRouter: RouteRecordRaw[] = appRoute.value.filter(
       (route) =>
         route.meta?.order === undefined ||
         (typeof route.meta.order === 'number' &&
           Number.isFinite(route.meta.order))
     );
+    // This navigation shortcut inherits the page's existing role-menu guard.
+    const catalogShortcut =
+      permission.accessRouter(tenantMenuCatalogRoute) &&
+      !findMenuPathByName(copyRouter, 'SystemMenu') &&
+      (!appStore.menuFromServer ||
+        !findMenuPathByName(copyRouter, String(tenantMenuCatalogRoute.name)))
+        ? {
+            ...tenantMenuCatalogRoute,
+            meta: { ...tenantMenuCatalogRoute.meta, hideInMenu: false },
+          }
+        : undefined;
     if (!appStore.menuFromServer) {
       copyRouter.sort((a, b) => {
         const left = a.meta?.order;
@@ -118,9 +139,13 @@ export default function useMenuTree() {
       _routes: RouteRecordRaw[],
       layer: number
     ): RouteRecordRaw[] {
-      const collector: Array<RouteRecordRaw | null> = _routes.map((element) => {
+      const collector: Array<RouteRecordRaw | null> = _routes.map((route) => {
+        const element = { ...route };
         // no access
-        if (!permission.accessRouter(element)) {
+        if (
+          (appStore.menuFromServer && element.meta?.hideInMenu === true) ||
+          !permission.accessRouter(element)
+        ) {
           return null;
         }
 
@@ -142,6 +167,9 @@ export default function useMenuTree() {
           element.children = subItem;
           return element;
         }
+        if (appStore.menuFromServer && String(element.name || '').startsWith('menu-group-')) {
+          return null;
+        }
         // the else logic
         if (layer > 1) {
           element.children = subItem;
@@ -154,9 +182,14 @@ export default function useMenuTree() {
 
         return null;
       });
-      return collector.filter(
-        (route): route is RouteRecordRaw => route !== null
-      );
+      return collector
+        .filter((route): route is RouteRecordRaw => route !== null)
+        .flatMap((route) =>
+          catalogShortcut &&
+          route.name === tenantMenuCatalogRoute.meta?.activeMenu
+            ? [route, catalogShortcut]
+            : [route]
+        );
     }
     return travel(copyRouter, 0);
   });

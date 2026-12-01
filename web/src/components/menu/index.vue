@@ -21,7 +21,7 @@
   } from 'element-plus';
   import { Grid } from '@element-plus/icons-vue';
   import { useAppStore } from '@/store';
-  import { openWindow, regexUrl } from '@/utils';
+  import { openMenuItem } from '@/router/menu-link';
   import resolveMenuIcon from './menu-icons';
   import useMenuTree, { findMenuRoutePath } from './use-menu-tree';
 
@@ -74,26 +74,13 @@
       });
 
       const goto = (item: RouteRecordRaw) => {
-        // Open external link
-        if (regexUrl.test(item.path)) {
-          openWindow(item.path, {
-            target: item.meta?.target === '_self' ? '_self' : '_blank',
-            noopener: true,
-            noreferrer: true,
-          });
-          updateSelectedKey(item.name as string);
-          return;
-        }
-        // Eliminate external link side effects
         const { hideInMenu, activeMenu } = item.meta as RouteMeta;
         if (route.name === item.name && !hideInMenu && !activeMenu) {
           updateSelectedKey(item.name as string);
           return;
         }
-        // Trigger router change
-        router.push({
-          name: item.name,
-        });
+        const navigation = openMenuItem(router, item);
+        if (!navigation) updateSelectedKey(item.name as string);
       };
 
       watch(
@@ -120,7 +107,6 @@
       };
 
       const renderIcon = (iconName?: unknown) => {
-        if (!iconName && !collapsed.value) return null;
         if (!iconName)
           return h(ElIcon, { class: 'menu-icon' }, { default: () => h(Grid) });
         const icon = resolveMenuIcon(iconName);

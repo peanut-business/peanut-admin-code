@@ -1,4 +1,6 @@
 export default {
+  'workplace.page.description': '查看租户运行概况、版本信息和常用入口。',
+  'workplace.version.defaultName': 'Peanut Admin',
   'workplace.demoData.date': 'Demo 日期',
   'workplace.demoData.visitor': 'Demo 访问量',
   'workplace.demoData.sale': 'Demo 销售量',
@@ -7,6 +9,7 @@ export default {
   'workplace.statistics.unavailable': '尚未接入业务统计',
   'workplace.demoData.notice':
     '演示数据，尚未接入真实业务统计；数值和趋势不代表实际经营数据。',
+  'workplace.license.title': '套餐信息',
   'workplace.version.title': '应用版本信息',
   'workplace.version.platform': '平台名称',
   'workplace.version.current': '当前版本',

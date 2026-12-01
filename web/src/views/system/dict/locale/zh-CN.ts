@@ -1,4 +1,5 @@
 export default {
+  'systemDict.page.description': '管理各业务使用的字典类型及其选项。',
   'menu.system.dict': '字典管理',
 
   'systemDict.operation.create': '新增字典',
@@ -14,6 +15,9 @@ export default {
   'systemDict.form.status.placeholder': '选择状态',
   'systemDict.form.search': '查询',
   'systemDict.form.reset': '重置',
+  'systemDict.list.loadFailed': '字典类型加载失败，请重试',
+  'systemDict.list.loadFailedRetained': '字典类型加载失败，当前仍显示上次结果',
+  'systemDict.list.retry': '重试',
 
   'systemDict.status.enabled': '启用',
   'systemDict.status.disabled': '禁用',
@@ -42,6 +46,9 @@ export default {
   'systemDict.data.title': '字典数据',
   'systemDict.data.create': '新增数据',
   'systemDict.data.search.placeholder': '按数据名称搜索',
+  'systemDict.data.loadFailed': '字典数据加载失败，请重试',
+  'systemDict.data.loadFailedRetained': '字典数据加载失败，当前仍显示上次结果',
+  'systemDict.data.retry': '重试',
   'systemDict.data.columns.name': '数据名称',
   'systemDict.data.columns.value': '数据值',
   'systemDict.data.columns.sort': '排序',

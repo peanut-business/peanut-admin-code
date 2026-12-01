@@ -17,10 +17,15 @@ use app\common\composition\ModuleComposition;
 use app\common\composition\ModuleConsoleCommands;
 use app\common\contract\AdminPermissionPolicy;
 use app\common\contract\authorization\AdminAuthorizationQuery;
+use app\common\contract\authorization\ConsumerTenantAccessPolicy;
+use app\common\contract\authorization\ConsumerMemberAccessPolicy;
+use app\common\services\authorization\AllowActiveTenantConsumerPolicy;
+use app\common\services\authorization\AllowAuthenticatedMemberPolicy;
 use app\common\contract\idempotency\IdempotentCommandExecutor;
 use app\common\contract\module\ModuleQualificationQuery;
 use app\common\services\audit\AuditContractHost;
 use app\common\execution\CurrentExecutionContext;
+use app\common\http\HttpRequestThresholds;
 use app\common\http\RequestTrace;
 use app\common\execution\ExecutionContextStore;
 use app\common\model\TenantOwnedModel;
@@ -39,7 +44,6 @@ use PeanutAdmin\Modules\Identity\Policy\DemoAccountPolicy;
 use PeanutAdmin\Modules\File\Service\FileService;
 use app\common\services\ProductAssetReferenceService;
 use app\common\services\authorization\MenuPermissionUsageQuery;
-use app\common\runtime\authorization\RoleAdministrationRuntime;
 use PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery;
 use PeanutAdmin\Modules\Identity\Contract\TenantAuthorizationQuery;
 use PeanutAdmin\Modules\Identity\Authorization\ModuleAuthorizationCatalogSynchronizer;
@@ -47,8 +51,6 @@ use PeanutAdmin\Modules\Identity\Contract\TenantAuditDiagnosticQuery;
 use PeanutAdmin\Modules\Identity\Contract\PlatformAuditDiagnosticQuery;
 use PeanutAdmin\Modules\Identity\Contract\PlatformOperatorIdentityQuery;
 use PeanutAdmin\Modules\Task\Contract\TaskDiagnosticQuery;
-use PeanutAdmin\Modules\Identity\access\SourceRead\SourceReadCapabilityRegistry;
-use app\common\runtime\org\TenantAdminRuntime;
 use PeanutAdmin\Modules\Identity\Contract\TenantIdentityQuery;
 use PeanutAdmin\Modules\File\Composition\Storage\AliyunStorageClientFactory;
 use PeanutAdmin\Modules\File\Infrastructure\Storage\FailClosedStorageCredentialResolver;
@@ -92,11 +94,6 @@ use app\platform\infrastructure\module\ModuleLockResolver;
 use app\platform\infrastructure\module\ModuleCatalogApplier;
 use app\platform\services\module\ModuleCatalogSyncService;
 use app\platform\services\module\ModuleRuntimeGovernanceService;
-use app\platform\infrastructure\provider\NotificationQualificationContributor;
-use app\platform\infrastructure\provider\OauthQualificationContributor;
-use app\platform\infrastructure\provider\PaymentQualificationContributor;
-use app\platform\services\provider\PlatformProviderQualificationService;
-use app\platform\infrastructure\provider\StorageQualificationContributor;
 use think\Service;
 use think\Model;
 use think\facade\Config;
@@ -150,36 +147,88 @@ class AppService extends Service
         // First-run admission precedes eager bindings to required Module types.
         // Source-only create/adopt uses server/module without this Service.
         $serverRoot = dirname(__DIR__);
-        if ((!file_exists($serverRoot . '/private/installation/installed.json')
-                && !is_link($serverRoot . '/private/installation/installed.json'))
-            && ModuleLockResolver::forRuntime(
-                $serverRoot,
-                (string) $this->app->config->get('modules.module_lock', '../modules.lock'),
-            )->all() !== []) {
-            require_once $serverRoot . '/database/InitialInstallationSource.php';
-            try {
-                \InitialInstallationSource::modules($serverRoot);
-            } catch (\RuntimeException $exception) {
-                if (!str_starts_with($exception->getMessage(), 'INSTALL_MODULE_SOURCE_MISSING: ')) {
-                    throw $exception;
-                }
-                throw new \app\common\exception\installation\InstallationExecutionException(
-                    'INSTALL_MODULE_SOURCE_MISSING',
-                    '必选模块源码尚未准备，请通过 CLI create 的发行组合计划完成源码采用。',
-                    503,
-                    $exception,
-                    ['state' => 'uninstalled', 'module' => substr($exception->getMessage(), strlen('INSTALL_MODULE_SOURCE_MISSING: '))],
-                );
-            }
+        if (!$this->isSourceAuthoringCommand()
+            && !file_exists($serverRoot . '/private/installation/installed.json')
+            && !is_link($serverRoot . '/private/installation/installed.json')) {
+            $this->assertFirstRunModuleSource($serverRoot);
         }
         $this->registerHttpSqlTiming();
-        $this->registerExecutionContext();
+        $this->registerExecutionContext($this->registerHttpRequestThresholds());
         $this->registerAuthentication();
         $this->registerAuthorization();
         $this->registerStorage();
         $this->registerPlatform();
         $this->registerApplicationServices();
+        $this->registerConfiguredBindings();
         $this->registerModules();
+        // A selected Module provider can supply either policy.
+        if (!$this->app->bound(ConsumerTenantAccessPolicy::class)) {
+            $this->app->bind(ConsumerTenantAccessPolicy::class, AllowActiveTenantConsumerPolicy::class);
+        }
+        if (!$this->app->bound(ConsumerMemberAccessPolicy::class)) {
+            $this->app->bind(ConsumerMemberAccessPolicy::class, AllowAuthenticatedMemberPolicy::class);
+        }
+    }
+
+    private function assertFirstRunModuleSource(string $serverRoot): void
+    {
+        $resolver = ModuleLockResolver::forRuntime(
+            $serverRoot,
+            (string) $this->app->config->get('modules.module_lock', '../modules.lock'),
+        );
+        $uncompiled = null;
+        try {
+            if ($resolver->all() === []) {
+                return;
+            }
+        } catch (\PeanutAdmin\Kernel\Module\ModuleException $exception) {
+            if ($this->app->runningInConsole() || $exception->errorCode !== 'MODULE_REGISTRY_NOT_COMPILED') {
+                throw $exception;
+            }
+            // A clean consumer has no compiled registry yet. Keep adoption recovery errors ahead of this probe.
+            $uncompiled = $exception;
+        }
+
+        require_once $serverRoot . '/database/InitialInstallationSource.php';
+        try {
+            \InitialInstallationSource::modules($serverRoot);
+        } catch (\RuntimeException $exception) {
+            $missing = 'INSTALL_MODULE_SOURCE_MISSING: ';
+            if (!str_starts_with($exception->getMessage(), $missing)) {
+                throw $exception;
+            }
+            throw new \app\common\exception\installation\InstallationExecutionException(
+                'INSTALL_MODULE_SOURCE_MISSING',
+                '必选模块源码尚未准备，请通过 CLI create 的发行组合计划完成源码采用。',
+                503,
+                $exception,
+                ['state' => 'uninstalled', 'module' => substr($exception->getMessage(), strlen($missing))],
+            );
+        }
+        if ($uncompiled !== null) {
+            throw $uncompiled;
+        }
+    }
+
+    private function registerConfiguredBindings(): void
+    {
+        $config = $this->app->config->get('peanut');
+        $bindings = array_key_exists('bindings', $config) ? $config['bindings'] : [];
+        if (!is_array($bindings)) {
+            throw new \InvalidArgumentException('PEANUT_BINDINGS_INVALID');
+        }
+        foreach ($bindings as $abstract => $implementation) {
+            if (!is_string($abstract) || !is_string($implementation)
+                || !is_a($implementation, $abstract, true)
+                || !(new \ReflectionClass($implementation))->isInstantiable()) {
+                throw new \InvalidArgumentException('PEANUT_BINDING_INVALID: ' . $abstract);
+            }
+        }
+        foreach ($bindings as $abstract => $implementation) {
+            // A string binding follows existing aliases. A factory replaces only this key.
+            $this->app->bind($abstract, fn(): object => $this->app->invokeClass($implementation));
+            $this->app->delete($abstract);
+        }
     }
 
     /** The sampling selector is FPM process configuration, never a request or .env setting. */
@@ -226,9 +275,35 @@ class AppService extends Service
         });
     }
 
-    private function registerExecutionContext(): void
+    private function registerHttpRequestThresholds(): ?HttpRequestThresholds
     {
-        $contexts = new ExecutionContextStore();
+        if ($this->app->runningInConsole()) {
+            return null;
+        }
+        $slowMs = (int) $this->app->config->get('trace.slow_request_ms', 0);
+        $maxSql = (int) $this->app->config->get('trace.max_sql_count', 0);
+        if ($slowMs <= 0 && $maxSql <= 0) {
+            return null;
+        }
+
+        $thresholds = new HttpRequestThresholds(max(0, $slowMs), max(0, $maxSql));
+        $database = $this->app->config->get('database', []);
+        foreach (array_keys($database['connections'] ?? []) as $name) {
+            $database['connections'][$name]['trigger_sql'] = true;
+        }
+        $this->app->config->set($database, 'database');
+        $this->app->db->listen($thresholds->recordQuery(...));
+        $this->app->event->listen(\think\event\HttpRun::class, $thresholds->start(...));
+        $this->app->event->listen(\think\event\HttpEnd::class, function () use ($thresholds): void {
+            $thresholds->finish($this->app->make(CurrentExecutionContext::class), $this->app->request);
+        });
+
+        return $thresholds;
+    }
+
+    private function registerExecutionContext(?HttpRequestThresholds $thresholds = null): void
+    {
+        $contexts = new ExecutionContextStore($thresholds);
         $current = new CurrentExecutionContext($contexts);
         $this->app->instance(ExecutionContextStore::class, $contexts);
         $this->app->instance(CurrentExecutionContext::class, $current);
@@ -248,7 +323,6 @@ class AppService extends Service
                 $this->app->make(\PeanutAdmin\Kernel\Authorization\Persistence\AuthorizationCatalogRepository::class),
             ),
             $this->app->make(\PeanutAdmin\Kernel\Menu\MenuCatalogRepository::class),
-            $this->app->make(\PeanutAdmin\Modules\ReferenceCodes\Service\ReferenceCodeCatalogService::class),
             $this->app->make(\PeanutAdmin\Modules\Identity\Authorization\CatalogLifecycleService::class),
         ));
         $this->app->bind(IdempotentCommandExecutor::class, ThinkPhpIdempotentCommandExecutor::class);
@@ -257,7 +331,7 @@ class AppService extends Service
         ));
         $this->app->bind(
             InstallationConfigurationHost::class,
-            fn(): InstallationConfigurationHost => new InstallationConfigurationHost(dirname(__DIR__), deferPublication: \app\common\infrastructure\installation\ReadonlyHttpMount::active(dirname(__DIR__))),
+            fn(): InstallationConfigurationHost => new InstallationConfigurationHost(dirname(__DIR__)),
         );
         $this->app->bind(
             InstallationExecutionHost::class,
@@ -314,9 +388,6 @@ class AppService extends Service
     /** Wires current native Admin authorization services to their exact constructor contracts. */
     private function registerAuthorization(): void
     {
-        // Cross-Tenant read capabilities are server registrations supplied by source Modules.
-        // The base product intentionally starts empty, so unknown/wide scopes fail closed.
-        $this->app->bind(SourceReadCapabilityRegistry::class, fn(): SourceReadCapabilityRegistry => new SourceReadCapabilityRegistry([]));
         $this->app->bind(\PeanutAdmin\Kernel\Authorization\TenantAuthorizationRepository::class, ThinkPhpTenantAuthorizationRepository::class);
         $this->app->bind(
             \PeanutAdmin\Kernel\Authorization\Persistence\AuthorizationCatalogRepository::class,
@@ -332,20 +403,12 @@ class AppService extends Service
             $this->app->make(\PeanutAdmin\Modules\Identity\Menu\MenuAdministrationService::class),
             $this->app->make(\PeanutAdmin\Modules\Identity\Module\TenantEntitlementService::class),
         ));
-        $this->app->bind(RoleAdministrationRuntime::class, fn(): RoleAdministrationRuntime => new RoleAdministrationRuntime(
-            new RoleAdminService(
-                $this->app->make(AuditService::class),
-                $this->app->make(\PeanutAdmin\Modules\Identity\Module\TenantEntitlementService::class),
-            ),
-            $this->app->make(TenantAuthorizationQuery::class),
+        $this->app->bind(RoleAdminService::class, fn(): RoleAdminService => new RoleAdminService(
+            $this->app->make(AuditService::class),
+            $this->app->make(\PeanutAdmin\Modules\Identity\Module\TenantEntitlementService::class),
         ));
         $this->app->bind(AdminDirectoryQuery::class, fn(): AdminDirectoryQuery => new AdminDirectoryQuery(
             $this->app->make(CurrentExecutionContext::class),
-        ));
-        $this->app->bind(TenantAdminRuntime::class, fn(): TenantAdminRuntime => new TenantAdminRuntime(
-            $this->app->make(MemberAdminService::class),
-            $this->app->make(AccountSelfService::class),
-            $this->app->make(DemoAccountPolicy::class),
         ));
         $this->app->bind(AdminApiAccessRegistry::class, function (): AdminApiAccessRegistry {
             $routes = Config::get('admin_api_access', []);
@@ -381,11 +444,9 @@ class AppService extends Service
         ));
         $this->app->bind(FileService::class, fn(): FileService => new FileService(
             $this->app->make(StorageService::class),
-            (string) $this->app->request->domain(),
         ));
         $this->app->bind(ProductAssetReferenceService::class, fn(): ProductAssetReferenceService => new ProductAssetReferenceService(
             $this->app->make(FileService::class),
-            (string) $this->app->request->domain(),
         ));
         $this->app->bind(StorageConfigurationService::class, fn(): StorageConfigurationService => new StorageConfigurationService(
             $this->app->make(AuditContractHost::class),
@@ -405,9 +466,25 @@ class AppService extends Service
             if (!$mode instanceof DeploymentMode) {
                 throw new \RuntimeException('DEPLOYMENT_MODE_UNCONFIGURED');
             }
+            $identitySource = $mode === DeploymentMode::Standalone
+                ? \PeanutAdmin\Modules\Identity\Tenancy\DefaultTenantContextResolver::class
+                : \PeanutAdmin\Modules\Identity\Tenancy\Infrastructure\ThinkPhpTenantEntryBindingLookup::class;
+            if (!class_exists($identitySource)) {
+                // A thin Scaffold source checkout has no Module author code.
+                // Its old installed.json/database marker must never turn an
+                // absent Identity source into an unexpected HTTP 500, nor
+                // fall back from a Host-bound MT tenant to the ST default.
+                throw new \app\common\exception\installation\InstallationExecutionException(
+                    'INSTALL_MODULE_SOURCE_MISSING',
+                    '身份模块源码未就绪；请通过原生应用 Module 采用流程准备必需模块。',
+                    503,
+                    null,
+                    ['module' => 'peanut.identity', 'state' => 'source_unavailable'],
+                );
+            }
             $lookup = $mode === DeploymentMode::Standalone
                 ? $this->app->make(DefaultTenantEntryBindingLookup::class)
-                : $this->app->make(\PeanutAdmin\Modules\Identity\Tenancy\Infrastructure\ThinkPhpTenantEntryBindingLookup::class);
+                : $this->app->make($identitySource);
             return new TenantEntryBindingResolver(
                 null,
                 true,
@@ -514,32 +591,6 @@ class AppService extends Service
                 $this->app->make(ThinkPhpModuleGovernanceProvider::class),
             ));
         $this->app->bind(RuntimeStatusProvider::class, ApplicationRuntimeStatusProvider::class);
-        $this->app->bind(PlatformProviderQualificationService::class, function (): PlatformProviderQualificationService {
-            $contributors = [new StorageQualificationContributor(
-                $this->platformIdentifierHmacKey(),
-                $this->app->make(\PeanutAdmin\Modules\File\Contract\StorageQualificationQueries::class),
-            )];
-            $providerContributors = [
-                'peanut.payment' => PaymentQualificationContributor::class,
-                'peanut.notification' => NotificationQualificationContributor::class,
-                'peanut.oauth' => OauthQualificationContributor::class,
-            ];
-            foreach ($this->app->make(CompiledModuleRegistry::class)->modules as $manifest) {
-                $contributor = $providerContributors[$manifest->data['key']] ?? null;
-                if ($contributor !== null) {
-                    $contributors[] = new $contributor(
-                        $this->platformIdentifierHmacKey(),
-                        $this->app->make(AdminDirectoryQuery::class),
-                        $this->app->make(\PeanutAdmin\Modules\Integration\Contract\ExternalBindingQualificationQueries::class),
-                    );
-                }
-            }
-            return new PlatformProviderQualificationService(
-                $this->app->make(PlatformPermissionChecker::class),
-                $contributors,
-                $this->platformIdentifierHmacKey(),
-            );
-        });
         $this->app->bind(PlatformDiagnosticBundleService::class, function (): PlatformDiagnosticBundleService {
             $permissions = $this->app->make(PlatformPermissionChecker::class);
             return new PlatformDiagnosticBundleService(
@@ -565,7 +616,6 @@ class AppService extends Service
         $this->app->bind(PlatformUpgradeExecutionService::class, fn(): PlatformUpgradeExecutionService =>
             new PlatformUpgradeExecutionService(
                 $this->app->make(ThinkPhpOpsTaskDispatcher::class),
-                dirname(__DIR__, 2),
                 $this->app->make(ApplicationRuntimeStatusProvider::class),
                 $this->app->make(PlatformPermissionChecker::class),
             ));
@@ -608,7 +658,9 @@ class AppService extends Service
         $this->app->bind(
             \app\platform\services\module\OfficialModuleReleaseService::class,
             fn(): \app\platform\services\module\OfficialModuleReleaseService =>
-                new \app\platform\services\module\OfficialModuleReleaseService(dirname(__DIR__, 2), new \GuzzleHttp\Client()),
+                new \app\platform\services\module\OfficialModuleReleaseService(
+                    dirname(__DIR__, 2), new \GuzzleHttp\Client(), $this->app->make(CurrentExecutionContext::class),
+                ),
         );
         $this->app->bind(
             \app\platform\services\developer\DeveloperCenterCatalogService::class,
@@ -621,12 +673,13 @@ class AppService extends Service
         );
         $this->app->bind(WorkbenchApplicationService::class, fn(): WorkbenchApplicationService => new WorkbenchApplicationService(
             $this->app->make(AdminAuthorizationService::class),
-            $this->app->make(FileService::class),
-            $this->app->make(\PeanutAdmin\Modules\Settings\Service\WebsiteConfigService::class),
+            fn() => $this->app->make(FileService::class),
+            fn() => $this->app->make(\PeanutAdmin\Modules\Settings\Service\WebsiteConfigService::class),
             (string) Config::get('project.version', ''),
             (string) Config::get('project.based', ''),
             (array) Config::get('project.default_image', []),
-            $this->app->make(\PeanutAdmin\Modules\Settings\Contract\TenantSettingsQuery::class),
+            fn() => $this->app->make(\PeanutAdmin\Modules\Settings\Contract\TenantSettingsQuery::class),
+            $this->app->make(\PeanutAdmin\Modules\Identity\Module\TenantEntitlementService::class),
         ));
         $this->app->bind(ConfigApplicationService::class, fn(): ConfigApplicationService => new ConfigApplicationService(
             $this->app->make(\PeanutAdmin\Modules\Settings\Contract\TenantApplicationSettings::class),
@@ -677,6 +730,15 @@ class AppService extends Service
         return (string) Config::get('database.connections.' . $connection . '.prefix', '');
     }
 
+    private function isSourceAuthoringCommand(): bool
+    {
+        return $this->app->runningInConsole()
+            && PHP_SAPI === 'cli'
+            && Config::get('peanut.environment', '') === 'development'
+            && $this->app->isDebug()
+            && in_array($_SERVER['argv'][1] ?? null, ['module:make', 'module:lock', 'module:generate-crud'], true);
+    }
+
     private function registerModules(): void
     {
         // Recovery must boot while a pending source journal deliberately blocks the Module resolver.
@@ -686,11 +748,7 @@ class AppService extends Service
             return;
         }
         // Source authoring repairs stale artifacts; it must not load Providers before it rewrites them.
-        if ($this->app->runningInConsole()
-            && PHP_SAPI === 'cli'
-            && Config::get('peanut.environment', '') === 'development'
-            && $this->app->isDebug()
-            && in_array((new \think\console\Input())->getFirstArgument(), ['module:make', 'module:lock'], true)) {
+        if ($this->isSourceAuthoringCommand()) {
             return;
         }
         $config = Config::get('modules', []);
@@ -702,24 +760,17 @@ class AppService extends Service
         if ($lockPath === '') {
             throw new \RuntimeException('PLUGIN_LOCK_INVALID');
         }
-        $releasePath = $serverRoot . '/.peanut/release-identity.json';
         if (\app\common\value\installation\ApplicationSourceIdentity::hasRuntime($serverRoot)
             && Config::get('peanut.environment', '') !== 'development') {
             throw new \RuntimeException('APPLICATION_DEVELOPMENT_RUNTIME_ENVIRONMENT_INVALID');
         }
-        $developmentReadonly = \app\common\value\installation\ApplicationSourceIdentity::hasRuntime($serverRoot)
-            && \app\common\infrastructure\installation\ReadonlyHttpMount::active($serverRoot);
         $factory = new ModuleDefinitionRegistryFactory($serverRoot);
         if (!$this->app->runningInConsole()) {
-            $registry = file_exists($releasePath) || is_link($releasePath)
-                || \app\common\infrastructure\installation\ReadonlyHttpMount::active($serverRoot)
-                ? $this->app->make(\app\common\infrastructure\installation\VerifiedServerDeployment::class)->registry()
-                : $factory->fromCompiled($config);
+            $registry = $factory->fromCompiled($config);
         } else {
             $resolver = ModuleLockResolver::forRuntime($serverRoot, $lockPath);
             $registry = $factory->fromModuleLock($resolver, $config, false);
-            if (PHP_SAPI === 'cli' && in_array((new \think\console\Input())->getFirstArgument(), ['run', 'module:compile'], true)
-                && !file_exists($releasePath) && !is_link($releasePath) && !$developmentReadonly) {
+            if (PHP_SAPI === 'cli' && in_array((new \think\console\Input())->getFirstArgument(), ['run', 'module:compile'], true)) {
                 $factory->publishCompiled($registry, $config, $resolver->all());
             }
         }

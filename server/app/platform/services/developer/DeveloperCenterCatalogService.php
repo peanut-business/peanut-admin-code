@@ -30,7 +30,7 @@ final readonly class DeveloperCenterCatalogService
     {
         $selectedModuleKey = $this->selectedKey($selectedModuleKey);
         $projectRoot = dirname($this->serverRoot);
-        $declarations = $this->declarations($selectedModuleKey);
+        $declarations = $this->declarations();
         [$discovery, $discoveredRoots] = $this->discovery($projectRoot);
         [$registration, $registeredKeys, $registryRevision] = $this->registration();
         $apiCatalog = $this->apiCatalog();
@@ -50,7 +50,11 @@ final readonly class DeveloperCenterCatalogService
         ));
         $commands = $this->moduleCommands();
         $modules = [];
+        $migrations = $this->migrations();
         foreach ($declarations as $key => $declaration) {
+            if ($selectedModuleKey !== null && $selectedModuleKey !== $key) {
+                continue;
+            }
             $data = $declaration['data'];
             $root = $declaration['root'];
             $moduleRoutes = $this->moduleRoutes($routes, $key);
@@ -98,9 +102,9 @@ final readonly class DeveloperCenterCatalogService
                 'lifecycle' => $this->lifecycle($data),
                 'events' => array_values((array) ($data['contracts']['events'] ?? [])),
                 'tasks' => $this->tasks($key, $data, $commands),
-                'migrations' => $this->migrations(),
+                'migrations' => $migrations,
                 'documentation' => $this->documentation($root),
-                'package_preview' => $this->packagePreview($key),
+                'package_preview' => $selectedModuleKey === null ? ['status' => 'not_checked'] : $this->packagePreview($key),
             ];
         }
 
@@ -138,7 +142,7 @@ final readonly class DeveloperCenterCatalogService
     }
 
     /** @return array<string,array{manifest:string,root:string,sha256:string,data:array<string,mixed>}> */
-    private function declarations(?string $selectedModuleKey): array
+    private function declarations(): array
     {
         $paths = glob($this->serverRoot . '/app/modules/*/*/module.json') ?: [];
         sort($paths, SORT_STRING);
@@ -155,7 +159,7 @@ final readonly class DeveloperCenterCatalogService
                 }
             }
             $key = is_array($data) && is_string($data['key'] ?? null) ? trim($data['key']) : '';
-            if ($key === '' || ($selectedModuleKey !== null && $key !== $selectedModuleKey)) {
+            if ($key === '') {
                 continue;
             }
             $digest = hash_file('sha256', $path);
@@ -176,13 +180,6 @@ final readonly class DeveloperCenterCatalogService
     /** @return array{0:array{status:string,code:string,reason:string},1:array<string,string>} */
     private function discovery(string $projectRoot): array
     {
-        if (\app\common\infrastructure\installation\ReadonlyHttpMount::active($this->serverRoot)) {
-            return [$this->state(
-                'not_checked',
-                'MODULE_DEVELOPMENT_DISCOVERY_NOT_AVAILABLE',
-                'The production HTTP mount contains only server source; strict development discovery requires the full application source tree.',
-            ), []];
-        }
         try {
             $roots = (new DevelopmentModuleDiscovery($projectRoot))->moduleRoots();
             return [$this->state('discovered', 'MODULE_DISCOVERY_READY', count($roots) . ' Modules passed strict discovery.'), $roots];

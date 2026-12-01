@@ -18,7 +18,22 @@ class GeneratorService
         private readonly GeneratorImportPersistence $imports,
         private readonly ThinkPhpGeneratorMetadata $metadata,
         private readonly string $databasePrefix,
+        private readonly ?string $sourceRoot = null,
     ) {}
+
+    /** Render a source table directly without persisting a generator draft. */
+    public function renderSource(string $module, string $tableName, string $edition, string $root, bool $reviewExisting = false): array
+    {
+        GeneratorRenderService::assertRegisteredModule($module, $root);
+        $definition = $this->metadata->definitions([$tableName])[$tableName];
+        return GeneratorRenderService::render($definition + [
+            'table_name' => $tableName,
+            'module_name' => $module,
+            'entity_name' => $this->entityName($tableName),
+            'data_owner' => 'tenant-orm',
+            'target_edition' => $edition,
+        ], $root, $reviewExisting);
+    }
 
     public function sourceTables(array $params): PageResult
     {
@@ -77,9 +92,13 @@ class GeneratorService
 
     public function sync(int $adminId, int $id): bool
     {
-        Db::transaction(function () use ($adminId, $id): void {
+        $table = $this->ownedTableModel($adminId, $id, false);
+        $tableName = (string) $table->table_name;
+        $metadata = $this->metadata->columns($tableName);
+        $tableComment = (string) $this->metadata->table($tableName)['table_comment'];
+
+        Db::transaction(function () use ($adminId, $id, $metadata, $tableComment): void {
             $table = $this->ownedTableModel($adminId, $id, true);
-            $metadata = $this->metadata->columns((string) $table->table_name);
             $existing = [];
             foreach ($this->imports->columns($id)->select() as $row) {
                 $existing[(string) $row->column_name] = $row;
@@ -111,7 +130,7 @@ class GeneratorService
                 $delete->whereNotIn('column_name', $seen);
             }
             $delete->delete();
-            $table->save(['table_comment' => (string) $this->metadata->table((string) $table->table_name)['table_comment']]);
+            $table->save(['table_comment' => $tableComment]);
         });
         return true;
     }
@@ -146,8 +165,11 @@ class GeneratorService
                 $module,
                 (string) $params['target_edition'],
             );
-            $tree = self::normalizeTree($params['tree_config'] ?? [], $columnNames, (string) $params['template_type']);
+            $config = $params['tree_config'] ?? [];
+            $tree = self::normalizeTree($config, $columnNames, (string) $params['template_type']);
             $softDelete = self::normalizeSoftDelete($params['soft_delete'] ?? [], $columnNames, $primaryNames);
+
+            $capabilities = self::normalizeCapabilities($config['capabilities'] ?? [], $columnNames, $primaryNames, $softDelete['field']);
 
             $submittedIds = [];
             $persist = [];
@@ -185,7 +207,7 @@ class GeneratorService
                 'data_owner' => (string) $params['data_owner'],
                 'target_edition' => (string) $params['target_edition'],
                 'author' => trim((string) ($params['author'] ?? '')),
-                'tree_config' => $tree + ['soft_delete' => $softDelete],
+                'tree_config' => $tree + ['soft_delete' => $softDelete, 'capabilities' => $capabilities],
                 'relations' => $relations,
             ]);
         });
@@ -216,7 +238,7 @@ class GeneratorService
     public function preview(int $adminId, int $id): array
     {
         $tables = $this->snapshotTables($adminId, [$id]);
-        return GeneratorRenderService::render($tables[0]);
+        return GeneratorRenderService::render($tables[0], $this->sourceRoot, true);
     }
 
     public function generate(int $adminId, array $ids): array
@@ -229,22 +251,33 @@ class GeneratorService
             '',
             'Create files are stored at their final repository paths. Existing Module-owned files are never overwritten:',
             'their complete proposed contents are stored under `merge-preview/` and must be applied only after the recorded SHA-256 still matches.',
+            'Unchanged files are omitted; conflicting generated files are proposals, never replacements.',
             '',
         ];
         foreach ($tables as $table) {
-            foreach (GeneratorRenderService::render($table) as $file) {
+            foreach (GeneratorRenderService::render($table, $this->sourceRoot, true) as $file) {
                 $path = (string) $file['path'];
-                $operation = (string) ($file['operation'] ?? 'create');
-                $archivePath = $operation === 'merge' ? 'merge-preview/' . $path : $path;
+                $operation = $file['operation'];
+                if ($operation === 'unchanged') {
+                    $mergeGuide[] = '- unchanged: `' . $path . '` (omitted)';
+                    continue;
+                }
+                $archivePath = in_array($operation, ['merge', 'conflict'], true)
+                    ? 'merge-preview/' . $path : $path;
                 if (isset($files[$archivePath])) {
                     throw new \RuntimeException('同一批次不能向同一个目标文件生成多个合并预览，请分批生成：' . $path);
                 }
                 $file['path'] = $archivePath;
                 $files[$archivePath] = $file;
-                if ($operation === 'merge') {
+                if (in_array($operation, ['merge', 'conflict'], true)) {
                     $mergeGuide[] = '- target: `' . $path . '`';
+                    $mergeGuide[] = '  status: `' . $operation . '`';
                     $mergeGuide[] = '  preview: `' . $archivePath . '`';
                     $mergeGuide[] = '  base_sha256: `' . (string) ($file['base_sha256'] ?? '') . '`';
+                    if ($operation === 'conflict') {
+                        $mergeGuide[] = '  proposed_sha256: `' . $file['proposed_sha256'] . '`';
+                        $mergeGuide[] = '  action: review manually; do not overwrite customized source';
+                    }
                 }
             }
         }
@@ -435,7 +468,7 @@ class GeneratorService
                 throw new \InvalidArgumentException('关系目标字段不存在');
             }
             foreach ($relation['summary_fields'] as $summaryField) {
-                if (!in_array($summaryField, $targetColumns[(int) $relation['target_table_id']] ?? [], true)) {
+                if (!in_array($summaryField, $targetColumns[(int) $relation['target_table_id']], true)) {
                     throw new \InvalidArgumentException('关系摘要字段不存在');
                 }
                 if (in_array($summaryField, ['tenant_id', 'delete_time'], true)
@@ -585,6 +618,24 @@ class GeneratorService
             throw new \InvalidArgumentException('树主键和父级字段不能相同');
         }
         return $result;
+    }
+
+    /** @return array{batchDelete:bool,batchUpdateStatus:bool,statusField:string} */
+    private static function normalizeCapabilities(mixed $input, array $columns, array $primary, string $softDeleteField): array
+    {
+        if (!is_array($input) || array_diff(array_keys($input), ['batchDelete', 'batchUpdateStatus', 'statusField']) !== []) {
+            throw new \InvalidArgumentException('批量能力配置无效');
+        }
+        $delete = $input['batchDelete'] ?? false;
+        $status = $input['batchUpdateStatus'] ?? false;
+        $field = $input['statusField'] ?? '';
+        if (!is_bool($delete) || !is_bool($status) || !is_string($field)) {
+            throw new \InvalidArgumentException('批量能力配置类型无效');
+        }
+        if ($status && (!in_array($field, $columns, true) || in_array($field, [...$primary, 'tenant_id', 'delete_time', $softDeleteField], true))) {
+            throw new \InvalidArgumentException('批量状态字段无效');
+        }
+        return ['batchDelete' => $delete, 'batchUpdateStatus' => $status, 'statusField' => $status ? $field : ''];
     }
 
     /** @return array{enabled:bool,field:string} */

@@ -47,21 +47,30 @@ final class GeneratorElementPlusViewTest extends TestCase
         self::assertStringNotContainsString('@arco-design', $view);
         self::assertDoesNotMatchRegularExpression('/<\/?a-/', $view);
         self::assertStringNotContainsString('TableColumnData', $view);
-        foreach (['ElCard', 'ElTable', 'ElTableColumn', 'ElPagination', 'ElAlert', 'ElButton'] as $component) {
+        foreach (['ElCard', 'CrudPage', 'CrudDetailDrawer', 'ElTableColumn', 'ElAlert', 'ElButton'] as $component) {
             self::assertStringContainsString('<' . $component, $view);
         }
         self::assertStringContainsString("from 'element-plus'", $view);
         self::assertStringContainsString('row-key="' . $primary . '"', $view);
         self::assertStringContainsString(':data="records"', $view);
-        self::assertStringContainsString(':prop="column.prop"', $view);
-        self::assertStringContainsString(':label="column.label"', $view);
-        self::assertStringContainsString(':current-page="pagination.page"', $view);
-        self::assertStringContainsString(':total="pagination.total"', $view);
-        self::assertStringContainsString('@current-change="fetchData"', $view);
-        self::assertStringNotContainsString(':pagination=', $view);
-        self::assertStringNotContainsString('@page-change=', $view);
+        self::assertStringContainsString(':fields="columns"', $view);
+        self::assertStringContainsString(':saved-views="savedViews"', $view);
+        self::assertStringContainsString(':can-edit="canEditRow" :save-edit="saveRowEdit"', $view);
+        self::assertStringContainsString('column-storage-key="peanut:crud:fixture.delivery-record.' . $resource . ':columns"', $view);
+        self::assertStringContainsString(':audit-history="detailRecord?.audit_history"', $view);
+        self::assertStringContainsString(':pagination="pagination"', $view);
+        self::assertStringContainsString('@page-change="fetchData"', $view);
+        self::assertStringContainsString('@size-change="handleSizeChange"', $view);
         self::assertStringContainsString('initialPageSize: 15', $view);
         self::assertStringContainsString('page_no: page, page_size: pageSize', $view);
+        self::assertStringContainsString('}, signal)', $view);
+        self::assertStringContainsString('searchForm.title', $view);
+        self::assertStringContainsString('useCrudModal(', $view);
+        self::assertStringContainsString("!can('detail')", $view);
+        self::assertStringContainsString('detailAction.cancel()', $view);
+        self::assertStringContainsString('handleDelete(record)', $view);
+        self::assertStringContainsString("v-permission=\"['fixture.delivery-record.{$resource}.add']\"", $view);
+        self::assertStringContainsString("v-permission=\"['fixture.delivery-record.{$resource}.delete']\"", $view);
         self::assertStringContainsString('total: response.data.count', $view);
         self::assertStringContainsString('items: response.data.lists', $view);
     }
@@ -72,16 +81,18 @@ final class GeneratorElementPlusViewTest extends TestCase
         $files = array_column(GeneratorRenderService::render($input, $this->fixtureApplication->root), 'content', 'path');
         $prefix = 'web/src/modules/fixture-delivery-record/generated/' . $resource . '/';
         $view = $files[$prefix . 'index.vue'];
-        foreach (['api_secret', 'tenant_id', 'removed_at', 'delete_time'] as $hidden) {
+        foreach (['tenant_id', 'removed_at', 'delete_time'] as $hidden) {
             self::assertStringNotContainsString($hidden, $view);
         }
+        self::assertStringNotContainsString('record.api_secret', $view);
+        self::assertStringContainsString("...(form.api_secret === '' ? {}", $view);
+        self::assertStringContainsString('v-model="form.api_secret" type="password"', $view);
         self::assertStringContainsString('type ' . $entity . 'ListRecord', $view);
         self::assertStringContainsString("'/adminapi/fixture.delivery-record.{$resource}.list'", $files[$prefix . 'api.ts']);
         self::assertStringContainsString("'/generated/{$resource}'", $files[$prefix . 'contribution.ts']);
         if (!$recycle) {
             self::assertStringNotContainsString('recycle.list', $view);
             self::assertStringNotContainsString('handleRestore', $view);
-            self::assertStringNotContainsString('ElPopconfirm', $view);
             return;
         }
         foreach (['recycle.list', 'restore', 'purge'] as $permission) {
@@ -91,8 +102,8 @@ final class GeneratorElementPlusViewTest extends TestCase
         self::assertStringContainsString('<template #reference>', $view);
         self::assertStringContainsString('@confirm="handlePurge(row)"', $view);
         self::assertStringNotContainsString('@ok=', $view);
-        self::assertStringContainsString("restore{$entity}([readPrimaryKey(record)])", $view);
-        self::assertStringContainsString("purge{$entity}([readPrimaryKey(record)])", $view);
+        self::assertStringContainsString("restore{$entity}([readPrimaryKey(record)], signal)", $view);
+        self::assertStringContainsString("purge{$entity}([readPrimaryKey(record)], signal)", $view);
         $primaryType = $primary === 'uuid' ? 'string' : 'number';
         self::assertStringContainsString('readPrimaryKey = (record: unknown): ' . $primaryType, $view);
         self::assertStringContainsString("typeof record.{$primary} !== '{$primaryType}'", $view);
@@ -107,9 +118,9 @@ final class GeneratorElementPlusViewTest extends TestCase
     {
         $files = array_column(GeneratorRenderService::render($input, $this->fixtureApplication->root), 'content', 'path');
         $view = $files['web/src/modules/fixture-delivery-record/generated/' . $resource . '/index.vue'];
-        self::assertStringContainsString("from '@peanut-admin/vue'", $view);
-        self::assertStringContainsString('useAsyncList<', $view);
-        self::assertStringContainsString('v-loading="loading"', $view);
+        self::assertStringContainsString("from '@/hooks/useCrudTable'", $view);
+        self::assertStringContainsString('useCrudTable<', $view);
+        self::assertStringContainsString(':loading="loading"', $view);
         self::assertStringContainsString('v-if="error"', $view);
         self::assertStringContainsString('<template #empty>', $view);
         self::assertStringNotContainsString(' as any', $view);

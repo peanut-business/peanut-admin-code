@@ -123,12 +123,7 @@ final class ModuleLockResolver
                 !== $this->absolutePath((string) ($config['module_lock'] ?? ''), $this->serverRoot)) {
                 throw new ModuleLifecycleException('PLUGIN_LOCK_INVALID', 'HTTP Plugin lock differs from its admitted application.');
             }
-            $release = $this->serverRoot . '/.peanut/release-identity.json';
-            $verified = file_exists($release) || is_link($release)
-                || \app\common\infrastructure\installation\ReadonlyHttpMount::active($this->serverRoot);
-            return $this->resolved = $verified
-                ? $app->make(\app\common\infrastructure\installation\VerifiedServerDeployment::class)->plugins()
-                : (new \app\platform\composition\module\ModuleDefinitionRegistryFactory($this->serverRoot))->pluginsFromCompiled($config);
+            return $this->resolved = (new \app\platform\composition\module\ModuleDefinitionRegistryFactory($this->serverRoot))->pluginsFromCompiled($config);
         }
         $lockPath = $this->absolutePath($this->lockPath, $this->serverRoot);
         $lock = $this->readJson($lockPath, 'PLUGIN_LOCK_INVALID');
@@ -245,6 +240,7 @@ final class ModuleLockResolver
                 $trust,
             );
         }
+        clearstatcache(true, $lockPath);
         if (file_exists($journal) || is_link($journal) || hash_file('sha256', $lockPath) !== $lockDigest) {
             throw new ModuleLifecycleException('MODULE_PACKAGE_RECOVERY_REQUIRED', 'Application source changed during resolution.');
         }
@@ -501,7 +497,7 @@ final class ModuleLockResolver
             try {
                 $clientRoot = ModuleFrontendLayout::clientRoot($clientKey);
             } catch (\InvalidArgumentException $exception) {
-                throw new ModuleLifecycleException('PLUGIN_IDENTITY_INVALID', $exception->getMessage(), 0, $exception);
+                throw new ModuleLifecycleException('PLUGIN_IDENTITY_INVALID', $exception->getMessage(), previous: $exception);
             }
             $relativeRoot = dirname((string) $identity['entry']);
             $matchedModule = null;
@@ -654,8 +650,7 @@ final class ModuleLockResolver
             throw new ModuleLifecycleException(
                 'PLUGIN_MODULE_CONFLICT',
                 'Locked Module PHP namespaces overlap or claim a reserved prefix.',
-                0,
-                $exception,
+                previous: $exception,
             );
         }
         ksort($roots, SORT_STRING);
@@ -743,34 +738,5 @@ final class ModuleLockResolver
         if ($actual !== $keys) {
             throw new ModuleLifecycleException($error, 'Plugin document fields do not match the schema.');
         }
-    }
-
-    private function sameJson(mixed $left, mixed $right): bool
-    {
-        return $this->canonicalJson($left) === $this->canonicalJson($right);
-    }
-
-    private function canonicalJson(mixed $value): string
-    {
-        $normalize = static function (mixed $item) use (&$normalize): mixed {
-            if (!is_array($item)) {
-                return $item;
-            }
-            $isList = array_is_list($item);
-            if (!$isList) {
-                ksort($item, SORT_STRING);
-            }
-            foreach ($item as $key => $child) {
-                $item[$key] = $normalize($child);
-            }
-            if ($isList) {
-                usort($item, static fn(mixed $left, mixed $right): int => strcmp(
-                    (string) json_encode($left, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
-                    (string) json_encode($right, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
-                ));
-            }
-            return $item;
-        };
-        return (string) json_encode($normalize($value), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
     }
 }

@@ -105,13 +105,13 @@ export interface DecorationTabbar {
 
 export function getMobileDecorationLists() {
   return axios.get<DecorationPageSummary[]>(
-    '/adminapi/decoration/mobile/page/lists'
+    '/adminapi/v1/decoration/decoration-page/mobile-lists'
   );
 }
 
 export async function getMobileDecorationDetail(id: number) {
   const response = await axios.get<unknown>(
-    '/adminapi/decoration/mobile/page/detail',
+    '/adminapi/v1/decoration/decoration-page/mobile-detail',
     {
       params: { id },
     }
@@ -120,22 +120,22 @@ export async function getMobileDecorationDetail(id: number) {
 }
 
 export function saveMobileDecoration(data: DecorationSavePayload) {
-  return axios.post('/adminapi/decoration/mobile/page/save', data);
+  return axios.post('/adminapi/v1/decoration/decoration-page/mobile-save', data);
 }
 
 export function getDecorationArticleOptions(limit = 50) {
   return axios.get<DecorationArticleOption[]>(
-    '/adminapi/decoration/mobile/article',
+    '/adminapi/v1/decoration/decoration-page/article-options',
     { params: { limit } }
   );
 }
 
 export function getDecorationTabbar() {
-  return axios.get<DecorationTabbar>('/adminapi/decoration/tabbar/detail');
+  return axios.get<DecorationTabbar>('/adminapi/v1/decoration/decoration-tabbar/detail');
 }
 
 export function saveDecorationTabbar(data: DecorationTabbar) {
-  return axios.post('/adminapi/decoration/tabbar/save', {
+  return axios.post('/adminapi/v1/decoration/decoration-tabbar/save', {
     style: {
       default_color: data.style.default_color,
       selected_color: data.style.selected_color,
@@ -152,13 +152,13 @@ export function saveDecorationTabbar(data: DecorationTabbar) {
 
 export function getPcDecorationLists() {
   return axios.get<DecorationPageSummary[]>(
-    '/adminapi/decoration/pc/page/lists'
+    '/adminapi/v1/decoration/decoration-page/pc-lists'
   );
 }
 
 export async function getPcDecorationDetail(id: number) {
   const response = await axios.get<unknown>(
-    '/adminapi/decoration/pc/page/detail',
+    '/adminapi/v1/decoration/decoration-page/pc-detail',
     {
       params: { id },
     }
@@ -167,5 +167,5 @@ export async function getPcDecorationDetail(id: number) {
 }
 
 export function savePcDecoration(data: DecorationSavePayload) {
-  return axios.post('/adminapi/decoration/pc/page/save', data);
+  return axios.post('/adminapi/v1/decoration/decoration-page/pc-save', data);
 }

@@ -9,6 +9,7 @@ use app\common\exception\module\ModuleScaffoldException;
 use app\common\exception\installation\InstallationExecutionException;
 use app\common\exception\http\OutboundHttpException;
 use app\common\exception\storage\StorageProviderException;
+use app\common\validate\CrudValidationException;
 use PeanutAdmin\Modules\Identity\Invitation\TenantOwnerInvitationException;
 use app\platform\exception\PlatformRefreshCredentialException;
 use app\platform\exception\module\ModuleLifecycleException;
@@ -40,6 +41,12 @@ final class ApiProblemMapper
                     'HTTP request was rejected.',
                     headers: $exception->getHeaders(),
                 ),
+            $exception instanceof \think\db\exception\PDOException
+                && in_array($exception->getData()['PDO Error Info']['Driver Error Code'] ?? null, [1048, 1062, 1264, 1406, 1451, 1452, 3819], true) => new ApiProblem(
+                    'DATA_CONSTRAINT_VIOLATION',
+                    422,
+                    '提交的数据不符合约束。',
+                ),
             $exception instanceof BusinessException => new ApiProblem(
                 $exception->errorCode,
                 $exception->httpStatus,
@@ -54,6 +61,12 @@ final class ApiProblemMapper
                 $exception->errorCode,
                 $exception->httpStatus,
                 $exception->getMessage(),
+            ),
+            $exception instanceof CrudValidationException => new ApiProblem(
+                'API_ERROR_40000',
+                422,
+                $exception->getMessage(),
+                responseCode: 40000,
             ),
             $exception instanceof ValidateException => ApiProblem::fromEnvelope(
                 (string) $exception->getError(),
@@ -135,7 +148,8 @@ final class ApiProblemMapper
     private function moduleLifecycleStatus(string $errorCode): int
     {
         return match (true) {
-            in_array($errorCode, ['MODULE_REGISTRY_UNAVAILABLE', 'PLUGIN_LOCK_INVALID', 'PLUGIN_ARTIFACT_MISMATCH'], true) => 503,
+            in_array($errorCode, ['MODULE_REGISTRY_UNAVAILABLE', 'PLUGIN_LOCK_INVALID', 'PLUGIN_ARTIFACT_MISMATCH',
+                'MODULE_RELEASE_CATALOG_TIMEOUT', 'MODULE_RELEASE_CATALOG_UNAVAILABLE'], true) => 503,
             str_contains($errorCode, 'PLAN_CHANGED'), str_contains($errorCode, 'CONFLICT'), str_contains($errorCode, 'DEPENDENT'),
             str_contains($errorCode, 'TENANT_MODULE_ACTIVE'), str_contains($errorCode, 'STATE'), str_contains($errorCode, 'IN_PROGRESS'),
             $errorCode === 'MODULE_UNINSTALL_BLOCKED', $errorCode === 'MODULE_CREATE_TARGET_EXISTS' => 409,

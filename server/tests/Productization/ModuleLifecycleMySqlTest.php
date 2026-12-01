@@ -77,7 +77,7 @@ $databaseIdentity = ['server_uuid' => strtolower($databaseRow['server_uuid']), '
 
 if (!$resume && $pdo->query('SHOW TABLES')->fetchAll() !== []) { throw new RuntimeException('Synthetic lifecycle database must start empty.'); }
 if ($resume && (!is_file($state . '/source-before.json')
-    || (int) $pdo->query('SELECT COUNT(*) FROM pa_migrations WHERE version=20261103230000')->fetchColumn() !== 1
+    || (int) $pdo->query('SELECT COUNT(*) FROM pa_migrations WHERE version=20261101020000')->fetchColumn() !== 1
     || (!($resumeRuntime || $resumeReinstall) && (int) $pdo->query('SELECT COUNT(*) FROM pa_module_installation')->fetchColumn() !== 0)
     || ($resumeRuntime && $pdo->query("SELECT CONCAT(status,':',installed_version) FROM pa_module_installation WHERE module_key='acme.lifecycle'")->fetchColumn() !== 'active:1.1.0')
     || ($resumeReinstall && $pdo->query("SELECT CONCAT(status,':',installed_version) FROM pa_module_installation WHERE module_key='acme.lifecycle'")->fetchColumn() !== 'uninstalled:1.2.0'))) {
@@ -119,7 +119,7 @@ $config = ['roots' => [], 'module_lock' => '../modules.lock', 'kernel_version' =
 $app->config->set($config, 'modules');
 $nonCaseCatalogSnapshot = static function () use ($pdo): array {
     $snapshot = [];
-    foreach (['permission', 'menu_definition', 'setting_definition'] as $table) {
+    foreach (['permission', 'system_menu', 'setting_definition'] as $table) {
         $snapshot[$table] = $pdo->query("SELECT * FROM pa_{$table} WHERE (module_key IS NULL OR module_key NOT IN ('acme.lifecycle','acme.dependent','acme.recovery')) ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
     }
     return $snapshot;
@@ -198,6 +198,14 @@ $expect($pdo->query("SELECT * FROM pa_module_installation WHERE id={$id}")->fetc
 $result = $service->upgrade('acme.lifecycle', false);
 $expect($result['operation'] === 'upgraded', 'Explicit upgrade did not activate the selected Module');
 $expect((int) $pdo->query('SELECT upgraded FROM pa_acceptance_lifecycle WHERE id=81')->fetchColumn() === 7, 'Native pending migration did not execute');
+$installedReceipt = $pdo->query("SELECT * FROM pa_module_installation WHERE id={$id}")->fetch(PDO::FETCH_ASSOC);
+$unchanged = $service->upgrade('acme.lifecycle', false);
+$expect($unchanged['operation'] === 'unchanged'
+    && $unchanged['version'] === $installedReceipt['installed_version']
+    && $unchanged['artifact_sha256'] === $installedReceipt['artifact_sha256'],
+    'Same identity upgrade omitted the installed identity required by task smoke validation');
+$expect($pdo->query("SELECT * FROM pa_module_installation WHERE id={$id}")->fetch(PDO::FETCH_ASSOC) === $installedReceipt,
+    'Same identity upgrade changed the existing installation receipt');
 $catalogs->disableActivePackageModules(['acme.lifecycle']);
 $expect($service->install('acme.lifecycle')['operation'] === 'reactivated', 'Existing explicit reactivation contract was lost');
 $result = $service->uninstall('acme.lifecycle');
@@ -257,6 +265,8 @@ $governance->uninstall('acme.lifecycle', false, $preview['confirm_plan'], $previ
 $expect($pdo->query('SELECT value FROM pa_acceptance_lifecycle WHERE id=81')->fetchColumn() === 'original-fictional-record', 'Native source retirement removed business data');
 archiveReinstall:
 (new ModulePackageInstaller($server, $config, [], $catalogs))->install($state . '/lifecycle.tar', $archive['sha256'], null);
+$httpRegistry = (new ModuleDefinitionRegistryFactory($server))->fromCompiled($config);
+$expect(in_array('acme.lifecycle', $httpRegistry->moduleKeys(), true), 'Archive install returned before publishing the current HTTP Module registry');
 $expect((int) $pdo->query("SELECT id FROM pa_module_installation WHERE module_key='acme.lifecycle'")->fetchColumn() === $id, 'Archive reinstallation changed the preserved identity');
 // ModuleCatalogApplier scopes the menu revision to the selected manifest digests.
 // This activation selected just the case Module; read it before retirement removes its source.
@@ -273,7 +283,7 @@ $expect($pdo->query("SELECT status FROM pa_module_installation WHERE id={$id}")-
 $expect((int) $pdo->query("SELECT COUNT(*) FROM pa_migrations WHERE version IN (20261108000001,20261108000002,20261108000003)")->fetchColumn() === 3, 'Uninstall/purge deleted native migration history');
 $nonCaseCatalogAfter = $nonCaseCatalogSnapshot();
 $coreMetadataValid = true;
-foreach (['permission', 'menu_definition'] as $table) {
+foreach (['permission', 'system_menu'] as $table) {
     $beforeById = array_column($nonCaseCatalogBefore[$table], null, 'id');
     foreach ($nonCaseCatalogAfter[$table] as &$row) {
         $before = $beforeById[$row['id']] ?? null;
@@ -282,7 +292,7 @@ foreach (['permission', 'menu_definition'] as $table) {
         }
         $coreMetadataValid = $coreMetadataValid && $row['updated_at'] >= $before['updated_at'];
         $row['updated_at'] = $before['updated_at'];
-        if ($table === 'menu_definition') {
+        if ($table === 'system_menu') {
             $coreMetadataValid = $coreMetadataValid && hash_equals($expectedMenuScope, $row['manifest_digest']);
             $row['manifest_digest'] = $before['manifest_digest'];
         }

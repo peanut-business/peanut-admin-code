@@ -2,7 +2,10 @@ import axios from 'axios';
 import { createSessionRecovery } from '@peanut-admin/client';
 import type { SessionSnapshot } from '@peanut-admin/client';
 import { isTenantAccessToken } from '@peanut-admin/vue';
-import { refreshTenantSession } from '@/api/tenant-session';
+import {
+  queueSessionCookieRequest,
+  refreshTenantSession,
+} from '@/api/tenant-session';
 import { getSessionSnapshot } from '@/utils/auth';
 import { useUserStore } from '@/store';
 
@@ -11,7 +14,12 @@ export type TenantSessionSnapshot = SessionSnapshot;
 /** The host owns its protocol, business cleanup and login destination. */
 const recovery = createSessionRecovery({
   current: getSessionSnapshot,
-  isRefreshable: isTenantAccessToken,
+  // Rotation requires cross-tab exclusion. On HTTP LAN origins, an expired
+  // credential must take the existing sign-in path instead of blocking navigation.
+  isRefreshable: (token) =>
+    typeof navigator !== 'undefined' &&
+    !!navigator.locks &&
+    isTenantAccessToken(token),
   refresh: (snapshot) => {
     if (snapshot.token === null)
       throw new Error('The request session has changed.');
@@ -26,7 +34,11 @@ const recovery = createSessionRecovery({
     const redirect = router.currentRoute.value.fullPath;
     try {
       // An already rejected credential needs local cleanup, not another logout request.
-      await useUserStore().logoutCallBack(snapshot.generation, snapshot.token);
+      await queueSessionCookieRequest(
+        () =>
+          useUserStore().logoutCallBack(snapshot.generation, snapshot.token),
+        snapshot.generation
+      );
     } finally {
       const current = getSessionSnapshot();
       if (

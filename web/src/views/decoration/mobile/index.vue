@@ -1,6 +1,29 @@
 <template>
-  <div class="container">
-    <Breadcrumb :items="['menu.decoration', 'menu.decoration.mobile']" />
+  <PageContent class="pa-page-stack">
+    <PageHeader>
+      <h1>{{ $t('menu.decoration.mobile') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('decoration.mobile.description') }}
+      </p>
+      <template #actions>
+        <el-button
+          v-if="page.id"
+          :disabled="loading"
+          @click="loadPageByType(activeType)"
+        >
+          {{ $t('page.reset') }}
+        </el-button>
+        <el-button
+          v-if="page.id && canSave()"
+          type="primary"
+          :disabled="loading"
+          :loading="submitLoading"
+          @click="handleSubmit"
+        >
+          {{ $t('page.save') }}
+        </el-button>
+      </template>
+    </PageHeader>
     <div v-loading="loading">
       <el-card class="general-card">
         <el-tabs
@@ -63,7 +86,7 @@
                         class="preview-user"
                       >
                         <span class="preview-avatar">P</span>
-                        <span>欢迎使用 Peanut Admin</span>
+                        <span>欢迎使用 {{ brandStore.website.shop_name }}</span>
                       </div>
                       <div
                         v-else-if="component.name === 'news'"
@@ -432,6 +455,7 @@
                       <ItemEditor
                         :items="items(component)"
                         :article-options="articleOptions"
+                        :article-option-label="articleOptionLabel"
                         :preview="images.preview"
                         :show-enabled="true"
                         :max="100"
@@ -502,6 +526,7 @@
                       <ItemEditor
                         :items="items(component)"
                         :article-options="articleOptions"
+                        :article-option-label="articleOptionLabel"
                         :preview="images.preview"
                         :show-enabled="component.name !== 'banner'"
                         :show-background="component.name === 'banner'"
@@ -523,35 +548,27 @@
                   </el-form>
                 </el-card>
               </template>
-
-              <el-space class="actions">
-                <el-button
-                  v-permission="['peanut.settings.manage']"
-                  type="primary"
-                  :loading="submitLoading"
-                  @click="handleSubmit"
-                  >保存</el-button
-                >
-                <el-button @click="loadPageByType(activeType)">重置</el-button>
-              </el-space>
             </section>
           </div>
         </template>
       </el-card>
     </div>
-  </div>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
+  import { useRoute } from 'vue-router';
+  import { hasMenuAction } from '@/hooks/permission';
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { computed, defineComponent, reactive, ref, type PropType } from 'vue';
   import { ElMessage } from 'element-plus';
   import FilePicker from '@/components/file-picker/index.vue';
   import usePublicImageReferences from '@/hooks/public-image-references';
+  import { useBrandStore } from '@/store';
   import type { FileRecord } from '@/api/file-provider';
   import {
     getMobileDecorationLists,
     getMobileDecorationDetail,
-    getDecorationArticleOptions,
     saveMobileDecoration,
     type DecorationComponent as MutableComponent,
     type DecorationContent as MutableContent,
@@ -559,6 +576,7 @@
     type DecorationItem,
     type DecorationPage,
   } from '@/api/decoration';
+  import useDecorationArticleOptions from '../article-options';
 
   interface ThemeValue {
     themeColorId: number;
@@ -569,6 +587,9 @@
     buttonColor: 'white' | 'black';
   }
 
+  const route = useRoute();
+  const canSave = () =>
+    hasMenuAction('peanut.settings.decoration-mobile.save', route.path, 'peanut.settings.manage');
   const ItemEditor = defineComponent({
     components: { FilePicker },
     props: {
@@ -581,6 +602,7 @@
         type: Array as PropType<DecorationArticleOption[]>,
         default: () => [],
       },
+      articleOptionLabel: { type: String, required: true },
       showEnabled: { type: Boolean, default: false },
       showBackground: { type: Boolean, default: false },
       max: { type: Number, default: 5 },
@@ -601,7 +623,7 @@
           <el-input v-model="item.name" placeholder="名称" />
               <el-select v-model="item.link.target_type" style="width: 130px" @change="ensureQuery(item)">
             <el-option label="站内页面" value="shop" />
-            <el-option :label="articleOptions.length ? '文章' : '文章（暂无可选项）'" value="article" :disabled="articleOptions.length === 0" />
+            <el-option :label="articleOptionLabel" value="article" :disabled="articleOptions.length === 0" />
             <el-option label="自定义链接" value="custom" />
             <el-option label="小程序" value="mini_program" />
               </el-select>
@@ -650,7 +672,9 @@
   const styleOptions = binaryOptions;
   const loading = ref(false);
   const submitLoading = ref(false);
-  const articleOptions = ref<DecorationArticleOption[]>([]);
+  const brandStore = useBrandStore();
+  const { articleOptions, articleOptionLabel, loadArticleOptions } =
+    useDecorationArticleOptions();
   const images = usePublicImageReferences();
   const activeType = ref(1);
   const page = reactive<DecorationPage>({
@@ -742,29 +766,30 @@
       : {};
   };
 
+  let loadRequestId = 0;
   const loadPageByType = async (type: number) => {
+    loadRequestId += 1;
+    const requestId = loadRequestId;
     activeType.value = type;
     loading.value = true;
     try {
       const { data: list } = await getMobileDecorationLists();
+      if (requestId !== loadRequestId) return;
       const summary = list.find((item) => item.type === type) || list[0];
       if (!summary) {
         page.id = 0;
         return;
       }
       const { data } = await getMobileDecorationDetail(summary.id);
+      if (requestId !== loadRequestId) return;
       Object.assign(page, data);
       images.replace(data.resource_urls);
       ensureQueries();
       if (type === 5 && !Array.isArray(data.data))
         Object.assign(theme, data.data);
     } finally {
-      loading.value = false;
+      if (requestId === loadRequestId) loading.value = false;
     }
-  };
-  const loadArticleOptions = async () => {
-    const { data } = await getDecorationArticleOptions();
-    articleOptions.value = data;
   };
   loadPageByType(activeType.value);
   loadArticleOptions();
@@ -841,6 +866,7 @@
   };
 
   const handleSubmit = async () => {
+    if (!canSave()) return;
     if (!page.id) return;
     if ([1, 2].includes(activeType.value)) {
       const title = String(metaContent.value.title ?? '').trim();
@@ -868,21 +894,18 @@
 </script>
 
 <style scoped lang="less">
-  .container {
-    padding: 0 20px 20px;
-  }
   .form-width {
     max-width: 560px;
   }
   .decoration-workbench {
     display: grid;
     grid-template-columns: 340px minmax(0, 1fr);
-    gap: 20px;
+    gap: var(--pa-shell-spacing);
     align-items: start;
   }
   .preview-pane {
     position: sticky;
-    top: 76px;
+    top: 0;
   }
   .preview-title {
     margin-bottom: 10px;
@@ -891,7 +914,7 @@
     text-align: center;
   }
   .phone-preview {
-    width: 320px;
+    width: min(320px, 100%);
     min-height: 610px;
     padding: 10px;
     overflow: hidden;
@@ -1015,9 +1038,6 @@
   .component-card {
     margin: 14px 0;
   }
-  .actions {
-    margin-top: 18px;
-  }
   .image-field {
     display: flex;
     align-items: center;
@@ -1030,10 +1050,11 @@
     border-radius: 4px;
   }
   .item-editor {
+    container-type: inline-size;
     display: grid;
     gap: 10px;
   }
-  .item-row {
+  .item-editor :deep(.item-row) {
     display: grid;
     grid-template-columns:
       100px 72px minmax(120px, 1fr) 130px minmax(120px, 1fr)
@@ -1041,7 +1062,7 @@
     align-items: center;
     gap: 8px;
   }
-  .item-row img {
+  .item-editor :deep(.item-row img) {
     width: 68px;
     height: 50px;
     object-fit: cover;
@@ -1052,9 +1073,25 @@
     align-items: center;
     justify-content: space-between;
   }
+  @container (max-width: 800px) {
+    .item-editor :deep(.item-row) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .item-editor :deep(.item-row .el-select) {
+      max-width: 100%;
+    }
+  }
+
+  @container (max-width: 480px) {
+    .item-editor :deep(.item-row) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
   @media (max-width: 1200px) {
     .decoration-workbench {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
     .preview-pane {
       position: static;

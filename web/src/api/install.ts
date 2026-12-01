@@ -46,7 +46,12 @@ export interface InstallationStatus {
   code?: string;
   retryable?: boolean;
   health?: InstallationHealth | null;
-  category?: 'prerequisite' | 'partial' | 'installed_fault' | 'unknown' | 'installed';
+  category?:
+    | 'prerequisite'
+    | 'partial'
+    | 'installed_fault'
+    | 'unknown'
+    | 'installed';
   stage?: string;
   reason?: string;
   remedy?: string;
@@ -76,7 +81,10 @@ export interface InstallationConfigurationInput {
 }
 
 export class InstallRequestError extends Error {
-  constructor(message: string, public readonly diagnostic: Record<string, unknown>) {
+  constructor(
+    message: string,
+    public readonly diagnostic: Record<string, unknown>
+  ) {
     super(message);
   }
 }
@@ -174,34 +182,55 @@ function unwrap(response: AxiosResponse<unknown>): unknown {
 }
 
 export async function getInstallEnvironment(): Promise<InstallationPreflight> {
-  const value = unwrap(await installationClient.get('/installapi/environment'));
+  const value = unwrap(await installationClient.get('/installapi/v1/installation/environment'));
   if (!isPreflight(value)) {
     throw new Error('Installation environment returned an invalid payload.');
   }
   return value;
 }
 
-function assertInstallationConfiguration(value: unknown): asserts value is InstallationConfiguration {
-  if (!isRecord(value) || typeof value.state !== 'string'
-    || !['unconfigured', 'configured', 'blocked', 'pending', 'installed'].includes(value.state) || typeof value.code !== 'string'
-    || typeof value.configured !== 'boolean' || !isRecord(value.application)
-    || typeof value.application.edition !== 'string' || typeof value.application.name !== 'string'
-    || (value.app_environments !== undefined && (!Array.isArray(value.app_environments)
-      || !value.app_environments.every((environment) => environment === 'development' || environment === 'production')))) {
+function assertInstallationConfiguration(
+  value: unknown
+): asserts value is InstallationConfiguration {
+  if (
+    !isRecord(value) ||
+    typeof value.state !== 'string' ||
+    !['unconfigured', 'configured', 'blocked', 'pending', 'installed'].includes(
+      value.state
+    ) ||
+    typeof value.code !== 'string' ||
+    typeof value.configured !== 'boolean' ||
+    !isRecord(value.application) ||
+    typeof value.application.edition !== 'string' ||
+    typeof value.application.name !== 'string' ||
+    (value.app_environments !== undefined &&
+      (!Array.isArray(value.app_environments) ||
+        !value.app_environments.every(
+          (environment) =>
+            environment === 'development' || environment === 'production'
+        )))
+  ) {
     throw new Error('Installation configuration returned an invalid payload.');
   }
 }
 
 export async function getInstallConfiguration(): Promise<InstallationConfiguration> {
-  const value = unwrap(await installationClient.get('/installapi/configuration'));
+  const value = unwrap(
+    await installationClient.get('/installapi/v1/installation/configuration')
+  );
   assertInstallationConfiguration(value);
   return value;
 }
 
-export async function configureInstall(token: string, input: InstallationConfigurationInput) {
-  return unwrap(await installationClient.post('/installapi/configure', input, {
-    headers: { Authorization: `Bearer ${token.trim()}` },
-  }));
+export async function configureInstall(
+  token: string,
+  input: InstallationConfigurationInput
+) {
+  return unwrap(
+    await installationClient.post('/installapi/v1/installation/configure', input, {
+      headers: { Authorization: `Bearer ${token.trim()}` },
+    })
+  );
 }
 
 function normalizeStatus(value: unknown): InstallationStatus {
@@ -254,7 +283,9 @@ function normalizeStatus(value: unknown): InstallationStatus {
 }
 
 export async function checkInstallDatabase(): Promise<InstallationStatus> {
-  return normalizeStatus(unwrap(await installationClient.get('/installapi/database-check')));
+  return normalizeStatus(
+    unwrap(await installationClient.get('/installapi/v1/installation/database-check'))
+  );
 }
 
 function normalizeExecuteResult(value: unknown): InstallationExecuteResult {
@@ -269,13 +300,13 @@ function normalizeExecuteResult(value: unknown): InstallationExecuteResult {
 }
 
 export async function getInstallationStatus(): Promise<InstallationStatus> {
-  const response = await installationClient.get<unknown>('/installapi/status');
+  const response = await installationClient.get<unknown>('/installapi/v1/installation/status');
   return normalizeStatus(unwrap(response));
 }
 
 export async function getInstallationEntryStatus(): Promise<InstallationEntryStatus> {
   const response = await installationClient.get<unknown>(
-    '/installapi/entry-status'
+    '/installapi/v1/installation/entry-status'
   );
   const value = unwrap(response);
   if (
@@ -307,7 +338,7 @@ export async function executeInstallation(
     official_modules: [...payload.official_modules],
   };
   const response = await installationClient.post<unknown>(
-    '/installapi/execute',
+    '/installapi/v1/installation/execute',
     requestPayload,
     {
       timeout: 600_000,

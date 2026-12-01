@@ -111,7 +111,7 @@ function createReachabilityFixture(build, port) {
         authorizationPresent: Boolean(request.headers.authorization),
         cookiePresent: Boolean(request.headers.cookie),
       });
-      if (path.pathname === '/api/index/config') {
+      if (path.pathname === '/api/v1/index/config') {
         const logo = '/mobile/static/brand/logo.svg';
         return send(200, 20000, {
           domain: host,
@@ -141,7 +141,7 @@ function createReachabilityFixture(build, port) {
         });
       }
       if (
-        path.pathname === '/api/article/detail' &&
+        path.pathname === '/api/v1/article/consumer-article/detail' &&
         path.searchParams.get('id') === '1001'
       ) {
         return send(200, 20000, articleFor(tenant));

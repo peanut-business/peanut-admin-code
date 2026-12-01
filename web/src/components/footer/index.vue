@@ -1,46 +1,27 @@
 <template>
+  <component :is="footerOverride" v-if="footerOverride" />
   <footer
-    v-if="sidebar && menuEnabled"
+    v-else-if="sidebar && menuEnabled"
     class="footer sidebar-footer"
     :class="{ 'is-compact': compact }"
   >
-    <el-dropdown
-      class="footer-actions"
-      trigger="click"
-      :placement="appStore.device === 'mobile' ? 'top-start' : 'right-end'"
-      :offset="4"
-      :show-arrow="false"
-      @command="handleAction"
-    >
-      <el-button
-        class="footer-menu-trigger"
-        :aria-label="menuTitle"
-        :title="compact ? menuTitle : undefined"
-        text
+    <AccountMenu sidebar :compact="compact" @action="handleAction">
+      <el-dropdown-item v-if="showSettings" command="appearance"
+        ><el-icon><Setting /></el-icon
+        ><span>{{ $t('settings.title') }}</span></el-dropdown-item
       >
-        <span v-if="!compact" class="footer-menu-title">{{ menuTitle }}</span>
-        <el-icon class="footer-menu-more"><MoreFilled /></el-icon>
-      </el-button>
-      <template #dropdown>
-        <el-dropdown-menu class="footer-dropdown-menu">
-          <el-dropdown-item v-if="showSettings" command="settings"
-            ><el-icon><Setting /></el-icon
-            >{{ $t('settings.title') }}</el-dropdown-item
-          >
-          <el-dropdown-item v-if="showLicense" command="license"
-            ><el-icon><Key /></el-icon
-            >{{ $t('footer.license') }}</el-dropdown-item
-          >
-          <el-dropdown-item
-            v-if="showAbout"
-            command="about"
-            :divided="showSettings || showLicense"
-            ><el-icon><InfoFilled /></el-icon
-            >{{ $t('footer.about') }}</el-dropdown-item
-          >
-        </el-dropdown-menu>
-      </template>
-    </el-dropdown>
+      <el-dropdown-item v-if="showLicense" command="license"
+        ><el-icon><Key /></el-icon
+        ><span>{{ $t('footer.license') }}</span></el-dropdown-item
+      >
+      <el-dropdown-item
+        v-if="showAbout"
+        command="about"
+        :divided="showSettings || showLicense"
+        ><el-icon><InfoFilled /></el-icon
+        ><span>{{ $t('footer.about') }}</span></el-dropdown-item
+      >
+    </AccountMenu>
     <el-dialog
       v-model="licenseVisible"
       :title="$t('footer.license')"
@@ -49,7 +30,7 @@
       destroy-on-close
     >
       <p class="license-description">{{ $t('footer.license.description') }}</p>
-      <TenantLicense v-if="licenseVisible" />
+      <TenantLicense v-if="licenseVisible && showLicense" />
     </el-dialog>
     <el-dialog
       v-model="aboutVisible"
@@ -80,15 +61,11 @@
 </template>
 
 <script lang="ts" setup>
+  import { footerOverride } from '@/core/runtime';
   import { computed, ref } from 'vue';
-  import { useI18n } from 'vue-i18n';
-  import {
-    InfoFilled,
-    Key,
-    MoreFilled,
-    Setting,
-  } from '@element-plus/icons-vue';
-  import { useAppStore, useBrandStore } from '@/store';
+  import AccountMenu from '@/components/navbar/AccountMenu.vue';
+  import { InfoFilled, Key, Setting } from '@element-plus/icons-vue';
+  import { useAppStore, useBrandStore, useUserStore } from '@/store';
   import TenantLicense from '@/components/tenant-license/index.vue';
   import packageJson from '../../../package.json';
 
@@ -99,31 +76,27 @@
 
   const brandStore = useBrandStore();
   const appStore = useAppStore();
-  const { t } = useI18n();
+  const userStore = useUserStore();
   const emit = defineEmits<{ action: [] }>();
   const showSettings = computed(
     () => brandStore.website.sidebar_footer_settings
   );
-  const showLicense = computed(() => brandStore.website.sidebar_footer_license);
+  const showLicense = computed(
+    () => brandStore.website.sidebar_footer_license && userStore.root === 1
+  );
   const showAbout = computed(() => brandStore.website.sidebar_footer_about);
-  const menuEnabled = computed(
-    () =>
-      brandStore.website.sidebar_footer_enabled &&
-      (showSettings.value || showLicense.value || showAbout.value)
-  );
-  const menuTitle = computed(
-    () => brandStore.website.sidebar_footer_title || t('footer.tools')
-  );
+  const menuEnabled = computed(() => brandStore.website.sidebar_footer_enabled);
   const aboutVisible = ref(false);
   const licenseVisible = ref(false);
   const isDevelopment = import.meta.env.DEV;
   const { version } = packageJson;
-  const handleAction = (action: 'settings' | 'license' | 'about') => {
-    emit('action');
-    if (action === 'settings')
+  const handleAction = (action: string) => {
+    if (action !== 'tenant-switch') emit('action');
+    if (action === 'appearance')
       appStore.updateSettings({ globalSettings: true });
-    else if (action === 'license') licenseVisible.value = true;
-    else aboutVisible.value = true;
+    else if (action === 'license' && showLicense.value)
+      licenseVisible.value = true;
+    else if (action === 'about') aboutVisible.value = true;
   };
 </script>
 
@@ -140,47 +113,9 @@
     flex: 0 0 auto;
     height: auto;
     min-height: 40px;
-    padding: 8px 12px;
-    border-top: 1px solid var(--el-border-color-extra-light);
-    .footer-actions {
-      width: 100%;
-    }
-    .footer-menu-trigger {
-      width: 100%;
-      min-height: 32px;
-      padding-inline: 12px;
-      justify-content: flex-start;
-      color: var(--el-text-color-secondary);
-
-      :deep(> span) {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        width: 100%;
-        min-width: 0;
-      }
-    }
-    &.is-compact .footer-menu-trigger {
-      justify-content: center;
-      padding-inline: 0;
-      :deep(> span) {
-        justify-content: center;
-      }
-    }
-  }
-  .footer-menu-title {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    text-align: left;
-  }
-  .footer-menu-more {
-    flex: 0 0 auto;
-  }
-  .footer-dropdown-menu {
-    min-width: 180px;
+    padding: 0;
+    background: var(--el-fill-color-lighter);
+    border-top: 1px solid var(--el-border-color-light);
   }
   .license-description {
     margin: 0 0 16px;

@@ -1,124 +1,144 @@
 <template>
-  <el-card>
-    <template #header>{{ panelTitles[section] }}</template>
-    <p>{{ panelDescriptions[section] }}</p>
-    <el-space wrap>
-      <el-select
-        v-if="section !== 'menus'"
-        v-model="audience"
-        aria-label="权限安全域"
-        style="width: 160px"
-        :disabled="saving"
-      >
-        <el-option label="租户业务权限" value="tenant" />
-        <el-option label="平台权限" value="platform" />
-      </el-select>
-      <el-input
-        v-if="section === 'bundles'"
-        v-model="search"
-        placeholder="搜索权限包"
-        clearable
-      />
-      <el-button :loading="loading" :disabled="saving" @click="load"
-        >刷新</el-button
-      >
-      <el-button
-        v-if="section === 'bundles' && canCreate"
-        type="primary"
-        :disabled="saving || loading || !!error"
-        @click="create"
-        >创建权限包</el-button
-      >
-    </el-space>
+    <PageHeader>
+      <h1>{{ title }}</h1>
+      <p class="pa-page-header__description">{{ panelDescriptions[section] }}</p>
+      <template #actions>
+        <el-button
+          v-if="section === 'bundles' && canCreate"
+          type="primary"
+          :disabled="saving || loading || !!error"
+          @click="create"
+        >{{ platformPermissionBundleCreate.label }}</el-button>
+      </template>
+    </PageHeader>
     <el-alert v-if="error" :title="error" type="error" :closable="false" />
-    <el-table
-      v-if="section === 'bundles'"
-      v-loading="loading"
-      :data="visibleBundles"
-      max-height="440"
-      row-key="key"
-      empty-text="暂无权限包"
-    >
-      <el-table-column prop="name" label="权限包" />
-      <el-table-column prop="key" label="标识" />
-      <el-table-column prop="module_key" label="模块" />
-      <el-table-column prop="status" label="状态" width="90" />
-      <el-table-column label="关联 API" width="100"
-        ><template #default="{ row }">{{
-          row.api_ids.length
-        }}</template></el-table-column
-      >
-      <el-table-column label="来源" width="130"
-        ><template #default="{ row }">{{
-          sourceLabel(row)
-        }}</template></el-table-column
-      >
-      <el-table-column label="操作" width="180"
-        ><template #default="{ row }"
-          ><el-button
-            v-if="canUpdate && row.source === 'custom'"
-            link
-            :disabled="saving"
-            @click="edit(row)"
-            >编辑</el-button
-          ></template
-        ></el-table-column
-      >
-    </el-table>
-    <section v-if="section === 'apis'">
-      <el-input
-        v-model="apiSearch"
-        placeholder="搜索 API 方法、路径或模块"
-        clearable
-      />
-      <el-table
+    <section v-if="section === 'bundles'" class="platform-list-panel">
+      <PageToolbar label="权限目录筛选" class="pa-page-query permission-main-toolbar">
+        <el-select v-model="audience" aria-label="权限安全域" :disabled="saving">
+          <el-option label="租户业务权限" value="tenant" />
+          <el-option label="平台权限" value="platform" />
+        </el-select>
+        <el-input v-model="search" placeholder="搜索权限包" aria-label="搜索权限包" clearable />
+      </PageToolbar>
+      <div class="pa-page-results-toolbar">
+        <span>{{ visibleBundles.length }} 个权限包</span>
+        <el-dropdown trigger="click" :disabled="loading || saving" @command="load">
+          <el-button>列表操作</el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="refresh">刷新列表</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </div>
+      <el-table class="pa-page-table"
         v-loading="loading"
-        :data="visibleApis"
-        row-key="id"
+        :data="visibleBundles"
+        max-height="440"
+        row-key="key"
+        empty-text="暂无权限包"
+      >
+        <el-table-column prop="name" label="权限包" />
+        <el-table-column prop="key" label="标识" />
+        <el-table-column prop="module_key" label="模块" />
+        <el-table-column prop="status" label="状态" width="90" />
+        <el-table-column label="关联 API" width="100"
+          ><template #default="{ row }">{{
+            row.api_ids.length
+          }}</template></el-table-column
+        >
+        <el-table-column label="来源" width="130"
+          ><template #default="{ row }">{{
+            sourceLabel(row)
+          }}</template></el-table-column
+        >
+        <el-table-column label="操作" width="180"
+          ><template #default="{ row }"
+            ><el-button
+              v-if="canReadBindings && canReadApis"
+              link
+              :disabled="saving || loading"
+              @click="open(row)"
+              >关联 API</el-button>
+            <el-button
+              v-if="canUpdate && row.source === 'custom'"
+              link
+              :disabled="saving"
+              @click="edit(row)"
+              >{{ platformPermissionBundleUpdate.label }}</el-button
+            ></template
+          ></el-table-column
+        >
+        <template #empty><el-empty :image-size="64" description="暂无权限包" /></template>
+      </el-table>
+    </section>
+    <section v-if="section === 'apis'" class="platform-list-panel">
+      <PageToolbar label="权限目录筛选" class="pa-page-query permission-main-toolbar">
+        <el-select v-model="apiAudience" aria-label="业务范围">
+          <el-option label="全部业务范围" value="all" />
+          <el-option label="租户" value="tenant" />
+          <el-option label="平台" value="platform" />
+        </el-select>
+        <el-select v-model="apiAccessFilter" aria-label="访问类型" placeholder="全部访问类型">
+          <el-option label="全部访问类型" value="" />
+          <el-option v-for="label in apiAccessLabels" :key="label" :label="label" :value="label" />
+        </el-select>
+        <el-input v-model="apiSearch" placeholder="搜索说明、路径、模块或控制器" aria-label="搜索接口目录" clearable />
+      </PageToolbar>
+      <div class="pa-page-results-toolbar">
+        <span>{{ visibleApis.length }} 个接口</span>
+        <div class="pa-page-results-actions pa-page-results-actions--right">
+          <el-button @click="setExpanded(true)">展开全部</el-button>
+          <el-button @click="setExpanded(false)">收起全部</el-button>
+        </div>
+        <el-dropdown trigger="click" :disabled="loading || saving" @command="load">
+          <el-button>列表操作</el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="refresh">刷新目录</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </div>
+      <el-table class="pa-page-table"
+        v-loading="loading"
+        :data="visibleApiTree"
+        row-key="key"
+        :default-expand-all="defaultExpanded"
+        :key="tableKey"
         empty-text="暂无 API"
       >
-        <el-table-column prop="method" label="方法" width="90" />
-        <el-table-column prop="path" label="接口路径" min-width="260" />
-        <el-table-column prop="module_key" label="所属模块" min-width="150" />
+        <el-table-column prop="label" label="业务范围 / 模块 / 控制器 / 接口" min-width="310" show-overflow-tooltip />
+        <el-table-column label="接口说明" min-width="215" show-overflow-tooltip>
+          <template #default="{ row }">
+            <template v-if="row.api">
+              {{ row.api.summary || row.api.description || '未登记说明' }}
+            </template>
+          </template>
+        </el-table-column>
+        <el-table-column prop="api.method" label="方法" width="90" />
+        <el-table-column prop="api.action" label="Action" min-width="125" show-overflow-tooltip />
         <el-table-column label="访问类型"
           ><template #default="{ row }">{{
-            accessModeLabel(row.access_mode)
+            row.api ? accessModeLabel(row.api.access_mode) : ''
           }}</template></el-table-column
         >
-        <el-table-column label="源默认权限"
+        <el-table-column v-if="!directAuthorization" label="源默认权限"
           ><template #default="{ row }">{{
-            row.default_permission_keys.join('、') || '无'
+            row.api ? row.api.default_permission_keys.join('、') || '无' : ''
           }}</template></el-table-column
         >
-        <el-table-column label="同时需要"
+        <el-table-column :label="directAuthorization ? '仍须满足的前置能力' : '同时需要'" min-width="160"
           ><template #default="{ row }">{{
-            row.prerequisite_permission_keys.join('、') || '无'
+            row.api ? row.api.prerequisite_permission_keys.join('、') || '无' : ''
           }}</template></el-table-column
         >
+        <template #empty><el-empty :image-size="64" description="暂无 API" /></template>
       </el-table>
-      <el-card v-if="canReadBundles && canReadBindings" class="binding-card">
-        <template #header>按权限包查看 API 关联</template>
-        <p
-          >选择权限包，查看或调整它允许访问的
-          API；源默认权限与本实例保存的关联分别展示。</p
-        >
-        <el-select
-          :model-value="selected?.key"
-          filterable
-          placeholder="选择权限包"
-          :disabled="loading || saving"
-          @change="chooseBundle"
-        >
-          <el-option
-            v-for="bundle in visibleBundles"
-            :key="bundle.key"
-            :value="bundle.key"
-            :label="bundle.name + '（' + bundle.key + '）'"
-          />
-        </el-select>
-      </el-card>
+
     </section>
     <el-dialog
+    class="platform-dialog"
       v-model="editing"
       :title="editingBundle ? '编辑自建权限包' : '创建权限包'"
       width="min(520px, 94vw)"
@@ -174,6 +194,7 @@
       >
     </el-dialog>
     <el-dialog
+    class="platform-dialog"
       v-model="visible"
       title="权限包关联 API"
       width="min(850px, 94vw)"
@@ -186,7 +207,7 @@
         <p>同一 API 可被多个权限包引用。公共与上下文接口仅供查阅，不能绑定。</p>
         <el-input
           v-model="apiSearch"
-          placeholder="搜索 API 方法、路径或模块"
+          placeholder="搜索说明、路径、模块或控制器"
           clearable
         />
         <el-checkbox-group
@@ -205,6 +226,7 @@
           >
             <el-checkbox :value="item.id" :disabled="!bindable(item)">
               {{ item.method }} {{ item.path }}
+              <small>{{ item.summary || item.description || '未登记说明' }}</small>
               <small
                 >{{ item.module_key }} · {{ item.access_mode }} ·
                 {{ item.status }}</small
@@ -239,67 +261,91 @@
       </template>
     </el-dialog>
     <section v-if="section === 'menus'">
-      <el-divider />
-      <h3>租户菜单与按钮引用</h3>
-      <p
-        >选择已有权限包作为菜单或按钮的访问条件；角色授权和 API
-        关联分别保存。页面及已有动作标识保持原身份。</p
-      >
-      <el-space wrap>
-        <el-input
-          v-model="menuSearch"
-          placeholder="搜索名称、页面或动作"
-          clearable
-        />
-        <el-button
-          :loading="menuLoading"
-          :disabled="saving || loading"
-          @click="loadMenuBindings(generation)"
-          >刷新引用</el-button
-        >
-      </el-space>
+
+
       <el-alert
         v-if="menuError"
         :title="menuError"
         type="error"
         :closable="false"
       />
-      <el-table
-        v-loading="menuLoading"
-        :data="visibleMenuBindings"
-        max-height="440"
-        row-key="menu_key"
-        empty-text="暂无菜单或按钮"
-      >
-        <el-table-column prop="name" label="名称" />
-        <el-table-column label="类型" width="80"
-          ><template #default="{ row }">{{
-            row.type === 'A' ? '按钮' : '菜单'
-          }}</template></el-table-column
+      <section class="platform-list-panel">
+        <PageToolbar label="菜单树筛选" class="pa-page-query permission-main-toolbar">
+          <el-input
+            v-model="menuSearch"
+            aria-label="搜索名称、页面或动作"
+            placeholder="搜索名称、页面或动作"
+            clearable
+          />
+        </PageToolbar>
+        <div class="pa-page-results-toolbar">
+          <span>租户目录 → 菜单 → 按钮</span>
+          <el-dropdown trigger="click" :disabled="saving || loading || menuLoading" @command="runMenuListAction">
+            <el-button>列表操作</el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="references">刷新引用</el-dropdown-item>
+                <el-dropdown-item command="catalog">刷新权限目录与引用</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
+        <el-table class="pa-page-table"
+          v-loading="menuLoading"
+          :data="visibleMenuBindings"
+          max-height="600"
+          row-key="menu_key"
+          default-expand-all
+          :tree-props="{ children: 'children' }"
+          empty-text="暂无目录、菜单或按钮"
         >
-        <el-table-column prop="page_path" label="所属页面" />
-        <el-table-column prop="action_key" label="动作标识" />
-        <el-table-column prop="permission_key" label="当前权限包" />
+          <el-table-column prop="name" label="目录 / 菜单 / 按钮" min-width="210" />
+          <el-table-column label="类型" width="85"
+            ><template #default="{ row }">{{
+              row.type === 'M' ? '目录' : row.type === 'A' ? '按钮' : '菜单'
+            }}</template></el-table-column
+          >
+          <el-table-column prop="page_path" label="所属页面" />
+          <el-table-column prop="action_key" label="动作标识" />
+          <el-table-column prop="permission_key" label="当前授权标识（旧合同）" min-width="170" />
+          <el-table-column
+            v-if="canReadApis && canReadBundles"
+            label="当前关联 API（正式目录只读投影）"
+            min-width="310"
+          >
+            <template #default="{ row }">
+              <template v-if="row.type !== 'M'">
+                <div v-for="endpoint in effectiveMenuApis(row)" :key="endpoint.id">
+                  {{ endpoint.method }} {{ endpoint.path }}
+                </div>
+                <span v-if="effectiveMenuApis(row).length === 0">无已登记关联</span>
+              </template>
+            </template>
+        </el-table-column>
         <el-table-column
           v-if="canManage && canReadBundles"
-          label="操作"
-          width="100"
+          label="兼容维护"
+          width="120"
           ><template #default="{ row }"
             ><el-button
+              v-if="row.type !== 'M'"
               link
               :disabled="
                 saving || loading || menuLoading || !!error || !!menuError
               "
               @click="openMenuBinding(row)"
-              >编辑引用</el-button
+              >旧权限引用</el-button
             ></template
           ></el-table-column
         >
-      </el-table>
+        <template #empty><el-empty :image-size="64" description="暂无目录、菜单或按钮" /></template>
+        </el-table>
+      </section>
     </section>
     <el-dialog
+    class="platform-dialog"
       v-model="menuVisible"
-      title="菜单与按钮权限包引用"
+      title="历史菜单权限引用（兼容维护，非直接API授权）"
       width="min(620px, 94vw)"
       :close-on-click-modal="false"
       :close-on-press-escape="!saving"
@@ -381,77 +427,86 @@
         >
       </template>
     </el-dialog>
-  </el-card>
 </template>
 
 <script setup lang="ts">
+  import { useAsyncAction } from '@peanut-admin/vue';
+  import { PageHeader, PageToolbar } from '@peanut-admin/ui-vue';
   import { computed, onBeforeUnmount, ref, watch } from 'vue';
   import { ElMessage } from 'element-plus';
   import { api } from '../api/platform';
+  import useTreeExpansion from '../../../web/src/services/tree-expansion';
+  import { apiDirectoryTree, matchesApiDirectoryEntry } from '../../../web/src/services/api-directory-tree';
+  import { permissionMenuTree } from '../core/permission-menu-tree';
   import type {
     PermissionApi,
     PermissionAudience,
     PermissionBundle,
     PermissionMenuBinding,
   } from '../api/permission-bundles';
+  import {
+    platformPermissionApisPage,
+    platformPermissionApiBindingRead,
+    platformPermissionApiBindingUpdate,
+    platformPermissionBundleCreate,
+    platformPermissionBundlesPage,
+    platformPermissionBundleUpdate,
+    platformPermissionMenuBindingUpdate,
+  } from '../core/platform-shell-definitions';
 
   const props = defineProps<{
+    title: string;
     section: 'bundles' | 'apis' | 'menus';
     canApi: (method: string, path: string) => boolean;
+    directAuthorization?: boolean;
   }>();
-  const panelTitles = {
-    bundles: '权限包管理',
-    apis: 'API 目录与关联',
-    menus: '菜单与按钮权限',
-  };
   const panelDescriptions = {
-    bundles:
-      '维护权限包的名称、状态和来源。角色授权、API 关联与菜单引用分别在各自页面管理。',
-    apis: '查看接口目录、源默认权限和前置条件；按权限包维护本实例的 API 关联。',
-    menus:
-      '维护租户菜单和按钮引用的权限包；更改导航显示不会自动授予角色业务权限。',
+    bundles: '按安全域查看权限包，管理自建权限包的名称、状态和权限范围。',
+    apis: '按平台或租户安全域查找接口，查看请求方法、所属模块和访问条件。',
+    menus: '浏览租户后台的分组、页面和按钮，查看所关联的正式接口。',
   };
   const canCreate = computed(() =>
-    props.canApi('POST', '/platformapi/permission/bundles')
+    props.canApi(...platformPermissionBundleCreate.endpoints[0])
   );
   const canUpdate = computed(() =>
-    props.canApi('PUT', '/platformapi/permission/bundles')
+    props.canApi(...platformPermissionBundleUpdate.endpoints[0])
   );
   const canReadBundles = computed(() =>
-    props.canApi('GET', '/platformapi/permission/bundles')
+    props.canApi(...platformPermissionBundlesPage.endpoints[0])
+  );
+  const canReadApis = computed(() =>
+    props.canApi(...platformPermissionApisPage.endpoints[0])
   );
   const canReadBindings = computed(() =>
-    props.canApi('GET', '/platformapi/permission/apis/bindings')
+    props.canApi(...platformPermissionApiBindingRead.endpoints[0])
   );
   const canManage = computed(() =>
     props.section === 'menus'
-      ? props.canApi('PUT', '/platformapi/permission/menus/binding')
-      : props.canApi('PUT', '/platformapi/permission/apis/bindings')
+      ? props.canApi(...platformPermissionMenuBindingUpdate.endpoints[0])
+      : props.canApi(...platformPermissionApiBindingUpdate.endpoints[0])
   );
   const accessModeLabel = (mode: string) =>
     ((
       {
-        public: '公开',
-        authenticated: '登录后可用',
+        public: '访客权限',
+        public_tenant_module: '访客权限',
+        authenticated: '用户权限',
         context: '上下文接口',
         platform_permission: '平台权限',
         tenant_permission: '租户权限',
       } as Record<string, string>
     )[mode] || mode);
-  function chooseBundle(key: string) {
-    const bundle = bundles.value.find((item) => item.key === key);
-    if (bundle) void open(bundle);
-  }
   const audience = ref<PermissionAudience>('tenant');
+  const apiAudience = ref<PermissionAudience | 'all'>('all');
+  const { defaultExpanded, tableKey, setExpanded } = useTreeExpansion();
   const bundles = ref<PermissionBundle[]>([]);
   const apis = ref<PermissionApi[]>([]);
-  const loading = ref(false);
-  const detailLoading = ref(false);
-  const saving = ref(false);
-  const error = ref('');
-  const detailError = ref('');
   const search = ref('');
   const apiSearch = ref('');
+  const apiAccessFilter = ref('');
+  const apiAccessLabels = computed(() =>
+    [...new Set(apis.value.map((item) => accessModeLabel(item.access_mode)))].sort()
+  );
   const visible = ref(false);
   const selected = ref<PermissionBundle | null>(null);
   const editing = ref(false);
@@ -468,8 +523,6 @@
     ]);
   const selection = ref<string[]>([]);
   const menuBindings = ref<PermissionMenuBinding[]>([]);
-  const menuLoading = ref(false);
-  const menuError = ref('');
   const menuSearch = ref('');
   const menuVisible = ref(false);
   const selectedMenu = ref<PermissionMenuBinding | null>(null);
@@ -489,23 +542,33 @@
   );
   const visibleApis = computed(() =>
     apis.value.filter((item) =>
-      `${item.method} ${item.path} ${item.module_key}`
-        .toLowerCase()
-        .includes(apiSearch.value.toLowerCase().trim())
+      (apiAudience.value === 'all' || item.audience === apiAudience.value) &&
+      (props.section !== 'apis' || !apiAccessFilter.value || accessModeLabel(item.access_mode) === apiAccessFilter.value) &&
+      matchesApiDirectoryEntry(item, apiSearch.value.toLowerCase().trim())
     )
   );
+  const visibleApiTree = computed(() => apiDirectoryTree(visibleApis.value, (item) => item.audience));
   const activeTenantBundles = computed(() =>
     bundles.value.filter(
       (item) => item.audience === 'tenant' && item.status === 'active'
     )
   );
   const visibleMenuBindings = computed(() =>
-    menuBindings.value.filter((item) =>
-      `${item.name} ${item.page_path} ${item.action_key} ${item.permission_key}`
-        .toLowerCase()
-        .includes(menuSearch.value.toLowerCase().trim())
-    )
+    permissionMenuTree(menuBindings.value, menuSearch.value)
   );
+  // Resolve in memory from two bounded, independently authorized catalogs.
+  // No per-row HTTP fetch, no permission grant, and no fake direct API binding.
+  const effectiveApiIndex = computed(() => {
+    const directory = new Map(apis.value.map((row) => [row.id, row]));
+    return new Map(bundles.value
+      .filter((bundle) => bundle.audience === 'tenant')
+      .map((bundle) => [bundle.key, bundle.api_ids
+        .map((id) => directory.get(id))
+        .filter((api): api is PermissionApi =>
+          api !== undefined && api.audience === 'tenant' && api.status === 'active')]));
+  });
+  const effectiveMenuApis = (row: PermissionMenuBinding): PermissionApi[] =>
+    row.type === 'M' ? [] : (effectiveApiIndex.value.get(row.permission_key) ?? []);
   const canSaveMenuBinding = computed(() => {
     const row = selectedMenu.value;
     return (
@@ -532,17 +595,44 @@
     read: (page: number) => Promise<{ items: T[]; total: number }>
   ): Promise<T[]> {
     const first = await read(1);
-    const items = [...first.items];
-    const pages = Math.ceil(first.total / 100);
-    for (let page = 2; page <= pages; page += 1) {
-      const next = await read(page);
-      if (next.total !== first.total || !next.items.length)
-        throw new Error('权限目录在读取期间变化，请刷新后重试');
-      items.push(...next.items);
+    const pages = Math.min(100, Math.max(1, Math.ceil(first.total / 100)));
+    if (pages === 1) {
+      if (first.items.length !== first.total) throw new Error('权限目录未完整加载');
+      return [...first.items];
     }
+    const buckets: T[][] = new Array(pages);
+    buckets[0] = first.items;
+    let nextPage = 2;
+    const worker = async () => {
+      while (nextPage <= pages) {
+        const page = nextPage++;
+        const next = await read(page);
+        if (next.total !== first.total || !next.items.length)
+          throw new Error('权限目录在读取期间变化，请刷新后重试');
+        buckets[page - 1] = next.items;
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, pages - 1) }, () => worker()));
+    const items = buckets.flat();
     if (items.length !== first.total) throw new Error('权限目录未完整加载');
     return items;
   }
+
+  const { loading, error, run: runLoad, cancel: cancelLoad } = useAsyncAction(message);
+  const {
+    loading: detailLoading,
+    error: detailError,
+    run: runDetail,
+    cancel: cancelDetail,
+  } = useAsyncAction(message);
+  const {
+    loading: menuLoading,
+    error: menuLoadError,
+    run: runMenuLoad,
+    cancel: cancelMenuLoad,
+  } = useAsyncAction(message);
+  const menuError = computed(() => menuSaveError.value || menuLoadError.value);
+  const { loading: saving, run: runSave } = useAsyncAction(message);
 
   async function load() {
     const request = ++generation;
@@ -552,16 +642,26 @@
     selected.value = null;
     menuVisible.value = false;
     menuBindings.value = [];
-    menuError.value = '';
+    menuSaveError.value = '';
     bundles.value = [];
     apis.value = [];
-    error.value = '';
-    loading.value = true;
+    cancelLoad();
+    cancelDetail();
+    cancelMenuLoad();
     const scope = audience.value;
-    try {
+    await runLoad(async () => {
       if (props.section === 'menus') {
         await loadMenuBindings(request);
-        if (canReadBundles.value) {
+        if (canReadBundles.value && canReadApis.value) {
+          const [bundleRows, apiRows] = await Promise.all([
+            readAll((page) => api.permissionBundles('tenant', page)),
+            readAll((page) => api.permissionApis('tenant', page)),
+          ]);
+          if (request === generation) {
+            bundles.value = bundleRows;
+            apis.value = apiRows;
+          }
+        } else if (canReadBundles.value) {
           const rows = await readAll((page) =>
             api.permissionBundles('tenant', page)
           );
@@ -572,15 +672,19 @@
           api.permissionBundles(scope, page)
         );
         if (request === generation) bundles.value = rows;
-      } else {
-        const rows = await readAll((page) => api.permissionApis(scope, page));
-        if (request === generation) apis.value = rows;
-        if (canReadBundles.value && canReadBindings.value) {
-          const bundleRows = await readAll((page) =>
-            api.permissionBundles(scope, page)
-          );
-          if (request === generation) bundles.value = bundleRows;
+        if (canReadBindings.value && canReadApis.value) {
+          const apiRows = await readAll((page) => api.permissionApis(scope, page));
+          if (request === generation) apis.value = apiRows;
         }
+      } else {
+        const [tenant, platform] = await Promise.all([
+          readAll((page) => api.permissionApis('tenant', page)),
+          readAll((page) => api.permissionApis('platform', page)),
+        ]);
+        if (tenant.some((row) => row.audience !== 'tenant') || platform.some((row) => row.audience !== 'platform'))
+          throw new Error('权限目录安全域不一致');
+        if (request === generation) apis.value = [...tenant, ...platform];
+        return;
       }
       if (request !== generation) return;
       if (
@@ -588,36 +692,28 @@
         apis.value.some((row) => row.audience !== scope)
       )
         throw new Error('权限目录安全域不一致');
-    } catch (cause) {
-      if (request === generation) error.value = message(cause);
-    } finally {
-      if (request === generation) loading.value = false;
-    }
+    });
+  }
+
+  function runMenuListAction(command: 'catalog' | 'references') {
+    if (command === 'catalog') void load();
+    else void loadMenuBindings(generation);
   }
 
   async function loadMenuBindings(request: number) {
     menuVisible.value = false;
     selectedMenu.value = null;
-    menuError.value = '';
-    menuLoading.value = true;
-    try {
+    await runMenuLoad(async () => {
       const result = await api.permissionMenus();
       if (request !== generation || audience.value !== 'tenant') return;
       if (result.total !== result.items.length)
         throw new Error('菜单引用未完整加载');
       menuBindings.value = result.items;
-    } catch (cause) {
-      if (request === generation) {
-        menuBindings.value = [];
-        menuError.value = message(cause);
-      }
-    } finally {
-      if (request === generation) menuLoading.value = false;
-    }
+    });
   }
 
   function openMenuBinding(row: PermissionMenuBinding) {
-    if (!canManage.value || !canReadBundles.value) return;
+    if (row.type === 'M' || !canManage.value || !canReadBundles.value) return;
     selectedMenu.value = row;
     menuPermissionKey.value = row.permission_key;
     menuActionKey.value = row.action_key;
@@ -628,8 +724,7 @@
   async function saveMenuBinding() {
     if (!canSaveMenuBinding.value || !selectedMenu.value) return;
     const selected = selectedMenu.value;
-    saving.value = true;
-    try {
+    const result = await runSave(async () => {
       const row = await api.replacePermissionMenuBinding({
         menu_key: selected.menu_key,
         permission_key: menuPermissionKey.value || null,
@@ -646,13 +741,9 @@
       );
       menuVisible.value = false;
       ElMessage.success('菜单与按钮引用已保存');
-    } catch (cause) {
-      menuSaveError.value = `${message(
-        cause
-      )}。请关闭并刷新引用，核对最新状态后再操作。`;
-      menuError.value = menuSaveError.value;
-    } finally {
-      saving.value = false;
+    });
+    if (result.status === 'failed') {
+      menuSaveError.value = `${result.error}。请关闭并刷新引用，核对最新状态后再操作。`;
     }
   }
 
@@ -684,9 +775,8 @@
       !definition.value.name.trim()
     )
       return;
-    saving.value = true;
     definitionError.value = '';
-    try {
+    const result = await runSave(async () => {
       const bundle = editingBundle.value;
       const row = bundle
         ? await api.updatePermissionBundle({
@@ -708,23 +798,19 @@
       ];
       editing.value = false;
       ElMessage.success('权限包已保存');
-    } catch (cause) {
-      definitionError.value = message(cause);
-    } finally {
-      saving.value = false;
-    }
+    });
+    if (result.status === 'failed') definitionError.value = result.error;
   }
 
   async function open(bundle: PermissionBundle) {
-    if (!canReadBindings.value || props.section !== 'apis') return;
+    if (!canReadBindings.value || props.section !== 'bundles' || !canReadApis.value) return;
     const request = ++detailGeneration;
     visible.value = true;
-    detailLoading.value = true;
-    detailError.value = '';
+    cancelDetail();
     selected.value = null;
     selection.value = [];
     apiSearch.value = '';
-    try {
+    await runDetail(async () => {
       const row = await api.permissionBindings(bundle.key);
       if (request !== detailGeneration || !visible.value) return;
       if (row.key !== bundle.key || row.audience !== audience.value)
@@ -733,11 +819,7 @@
         throw new Error('关联 API 未完整包含于目录，不能编辑');
       selected.value = row;
       selection.value = [...row.api_ids];
-    } catch (cause) {
-      if (request === detailGeneration) detailError.value = message(cause);
-    } finally {
-      if (request === detailGeneration) detailLoading.value = false;
-    }
+    });
   }
 
   async function save() {
@@ -750,9 +832,8 @@
       detailError.value
     )
       return;
-    saving.value = true;
     const bundle = selected.value;
-    try {
+    const result = await runSave(async () => {
       const row = await api.replacePermissionBindings(
         bundle.key,
         bundle.revision,
@@ -766,15 +847,15 @@
       );
       ElMessage.success('API 关联已保存');
       visible.value = false;
-    } catch (cause) {
-      ElMessage.error(message(cause));
-    } finally {
-      saving.value = false;
-    }
+    });
+    if (result.status === 'failed') ElMessage.error(result.error);
   }
   watch(audience, load);
   watch(visible, (value) => {
-    if (!value) detailGeneration += 1;
+    if (!value) {
+      detailGeneration += 1;
+      cancelDetail();
+    }
   });
   onBeforeUnmount(() => {
     generation += 1;
@@ -784,11 +865,8 @@
 </script>
 
 <style scoped>
-  .binding-card {
-    margin-top: 18px;
-  }
-  .el-select {
-    min-width: min(320px, 80vw);
+  .permission-main-toolbar .el-input {
+    width: min(260px, 100%);
   }
   .permission-api-row {
     margin: 8px 0;

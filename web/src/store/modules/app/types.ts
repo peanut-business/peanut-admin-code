@@ -1,4 +1,5 @@
 import type { RouteRecordRaw } from 'vue-router';
+import type { MenuNavigationMode } from '@/router/menu-link';
 import type { ThemeColorPresetName, ThemeTone } from '@/layout/shell-presets';
 import type {
   ShellLayout,
@@ -16,6 +17,7 @@ export interface ServerMenuRecord {
   sort?: number;
   perms?: string;
   paths: string;
+  navigation_mode?: MenuNavigationMode;
   component?: string;
   is_cache?: number;
   is_show?: number;

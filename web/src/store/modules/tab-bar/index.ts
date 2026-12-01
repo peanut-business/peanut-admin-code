@@ -6,10 +6,7 @@ import {
   type ShellTab as TagProps,
   type ShellTabState as TabBarState,
 } from '@peanut-admin/ui-vue/tabs';
-import {
-  DEFAULT_ROUTE,
-  REDIRECT_ROUTE_NAME,
-} from '@/router/constants';
+import { DEFAULT_ROUTE, REDIRECT_ROUTE_NAME } from '@/router/constants';
 import { isString } from '@/utils/is';
 
 const BAN_LIST = [REDIRECT_ROUTE_NAME];

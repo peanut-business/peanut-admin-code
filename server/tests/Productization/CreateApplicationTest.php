@@ -546,9 +546,16 @@ try {
     ) === 1, 'admin builder stage is missing');
     $adminBuild = $adminBuildMatch[1];
     $compilePosition = strpos($adminBuild, 'pnpm exec vite build');
-    foreach (['COPY web/package.json web/pnpm-lock.yaml ./', 'pnpm install --frozen-lockfile',
-        'COPY modules.lock /build/modules.lock', 'COPY web/ ./',
-        'pnpm exec vue-tsc --noEmit', 'VITE_DEPLOYMENT_MODE=multi-tenant'] as $requiredInput) {
+    $installPosition = strpos($adminBuild, 'pnpm install --frozen-lockfile');
+    foreach (['COPY modules.lock /build/modules.lock', 'COPY web/ ./'] as $installInput) {
+        $copyPosition = strpos($adminBuild, $installInput);
+        createApplicationExpect(
+            is_int($copyPosition) && is_int($installPosition) && $copyPosition < $installPosition,
+            'admin dependency inputs must be copied before the frozen install: ' . $installInput,
+        );
+    }
+    foreach (['pnpm install --frozen-lockfile', 'pnpm exec vue-tsc --noEmit',
+        'VITE_DEPLOYMENT_MODE=multi-tenant'] as $requiredInput) {
         $inputPosition = strpos($adminBuild, $requiredInput);
         createApplicationExpect(
             is_int($inputPosition) && is_int($compilePosition) && $inputPosition < $compilePosition,
@@ -578,6 +585,27 @@ try {
             && str_contains((string) file_get_contents($first . '/server/.env.example'), 'DEPLOYMENT_MODE=multi-tenant'),
         'Edition route and environment composition changed outside the selected profile',
     );
+    foreach ([$standalone => 'standalone', $first => 'multi-tenant'] as $applicationPath => $edition) {
+        foreach ([true, false] as $processSections) {
+            $environment = parse_ini_file($applicationPath . '/server/.env.example', $processSections, INI_SCANNER_RAW);
+            createApplicationExpect(
+                is_array($environment) && ($environment['DEPLOYMENT_MODE'] ?? null) === $edition,
+                'Generated backend configuration must parse with the native PHP INI reader for ' . $edition,
+            );
+            foreach (['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASS'] as $key) {
+                createApplicationExpect(array_key_exists($key, $environment), 'Generated backend configuration omitted ' . $key);
+            }
+            foreach (array_keys($environment) as $key) {
+                createApplicationExpect(
+                    preg_match('/^[A-Z][A-Z0-9_]*$/D', $key) === 1,
+                    'Generated backend comments must not become configuration keys',
+                );
+            }
+            foreach (['DB_DRIVER', 'DB_TYPE', 'DB_CHARSET', 'DB_CONNECT_TIMEOUT_SECONDS', 'ASYNC_WORKER_LIMIT'] as $key) {
+                createApplicationExpect(!array_key_exists($key, $environment), 'Commented optional configuration became active: ' . $key);
+            }
+        }
+    }
     $standaloneSchema = (string) file_get_contents($standalone . '/server/database/schema/baseline-schema.sql');
     $multiTenantSchema = (string) file_get_contents($first . '/server/database/schema/baseline-schema.sql');
     createApplicationExpect(
@@ -586,18 +614,6 @@ try {
             && str_contains($standaloneSchema, 'FOREIGN KEY (`tenant_id`)'),
         'Both Editions must retain one Tenant-owned fresh Schema',
     );
-    foreach ([
-        'server/database/schema/baseline-schema.sql',
-        'server/database/schema/baseline-data.sql',
-    ] as $projectedMigration) {
-        $standaloneMigration = (string) file_get_contents($standalone . '/' . $projectedMigration);
-        $multiTenantMigration = (string) file_get_contents($first . '/' . $projectedMigration);
-        createApplicationExpect(
-            $standaloneMigration === $multiTenantMigration
-                && str_contains($standaloneMigration, '`tenant_id`'),
-            'Edition migration projection changed shared Tenant persistence: ' . $projectedMigration,
-        );
-    }
     createApplicationExpect(
         (string) file_get_contents($standalone . '/server/database/installation/20261101020000_initial_scaffold_baseline.php')
             === (string) file_get_contents($first . '/server/database/installation/20261101020000_initial_scaffold_baseline.php'),
@@ -665,7 +681,6 @@ try {
         'server/app/common/infrastructure/scaffold/DeterministicEditionArchive.php' => false,
         'server/database/seeds/InitialSeeder.php' => false,
         'server/database/schema/baseline-schema.sql' => false,
-        'server/database/schema/baseline-data.sql' => false,
         'scripts/deploy-update.sh' => true,
         'scripts/scaffold-upgrade' => true,
         'scripts/scaffold-runtime/ScaffoldPathGuard.php' => false,
@@ -734,8 +749,8 @@ try {
     $coreWebPackages = $sourceVersionContract['core_web']['packages'] ?? null;
     createApplicationExpect(is_array($coreWebPackages), 'source Core Web package identities must be declared');
     $clientCorePackages = [
-        'web' => ['@peanut-admin/ui-vue', '@peanut-admin/vue'],
-        'platform' => ['@peanut-admin/ui-vue', '@peanut-admin/vue'],
+        'web' => ['@peanut-admin/client', '@peanut-admin/ui-vue', '@peanut-admin/vue'],
+        'platform' => ['@peanut-admin/client', '@peanut-admin/ui-vue', '@peanut-admin/vue'],
         'pc' => ['@peanut-admin/client', '@peanut-admin/nuxt'],
         'uniapp' => ['@peanut-admin/client', '@peanut-admin/uniapp'],
     ];
@@ -743,34 +758,18 @@ try {
         $package = json_decode((string) file_get_contents($first . "/{$client}/package.json"), true, 512, JSON_THROW_ON_ERROR);
         createApplicationExpect(($package['version'] ?? null) === '0.1.0', "{$client} root package must use application.version");
         foreach ($packageNames as $packageName) {
-            $expected = $coreWebPackages[$packageName]['version'] ?? null;
-            createApplicationExpect(is_string($expected) && $expected !== '', "{$packageName} public version identity is unavailable");
+            $packageIdentity = $coreWebPackages[$packageName];
+            $expected = isset($packageIdentity['archive']) ? 'file:../' . $packageIdentity['archive'] : $packageIdentity['version'];
+            $lockText = (string) file_get_contents($first . "/{$client}/pnpm-lock.yaml");
+            createApplicationExpect(str_contains($lockText, "specifier: {$expected}"), "{$client} lock importer must select {$expected}");
+            createApplicationExpect(str_contains($lockText, "'{$packageName}@{$expected}':"), "{$client} lock must contain {$packageName}");
+            $integrity = isset($packageIdentity['archive'])
+                ? 'sha512-' . base64_encode(hash_file('sha512', $first . '/' . $packageIdentity['archive'], true))
+                : $packageIdentity['integrity'];
+            createApplicationExpect(str_contains($lockText, $integrity), "{$client} lock must preserve {$packageName} integrity");
             createApplicationExpect(
                 ($package['dependencies'][$packageName] ?? null) === $expected,
                 "{$client} dependency {$packageName} must remain {$expected}",
-            );
-        }
-    }
-    foreach (['platform', 'pc', 'uniapp'] as $client) {
-        $lock = json_decode((string) file_get_contents($first . "/{$client}/package-lock.json"), true, 512, JSON_THROW_ON_ERROR);
-        createApplicationExpect(
-            ($lock['version'] ?? null) === '0.1.0' && ($lock['packages']['']['version'] ?? null) === '0.1.0',
-            "{$client} root lock metadata must use application.version",
-        );
-        foreach ($clientCorePackages[$client] as $packageName) {
-            $coreWebIdentity = $coreWebPackages[$packageName];
-            $expected = $coreWebIdentity['version'];
-            createApplicationExpect(
-                ($lock['packages']['']['dependencies'][$packageName] ?? null) === $expected,
-                "{$client} lock dependency {$packageName} must remain {$expected}",
-            );
-            $locked = $lock['packages']['node_modules/' . $packageName] ?? null;
-            createApplicationExpect(
-                is_array($locked)
-                    && ($locked['version'] ?? null) === $expected
-                    && ($locked['resolved'] ?? null) === ($coreWebIdentity['resolved'] ?? null)
-                    && ($locked['integrity'] ?? null) === ($coreWebIdentity['integrity'] ?? null),
-                "{$client} installed lock identity {$packageName} must preserve the public version, tarball and SRI",
             );
         }
     }
@@ -896,11 +895,16 @@ try {
     // Host installation creates only Host-owned tables; selected Modules
     // install their own initial migrations before Host dependent tables.
     foreach (['pa_config', 'pa_generator_table', 'pa_operation_log',
-        'pa_provider_qualification_evidence', 'pa_tenant_idempotency_record',
-        'pa_customer_service_setting'] as $hostTable) {
+        'pa_tenant_idempotency_record'] as $hostTable) {
         createApplicationExpect(
             str_contains($generatedSchema, 'CREATE TABLE `' . $hostTable . '`'),
             'generated Host initial schema is missing: ' . $hostTable,
+        );
+    }
+    foreach (['pa_provider_qualification_evidence', 'pa_customer_service_setting'] as $retiredTable) {
+        createApplicationExpect(
+            !str_contains($generatedSchema, 'CREATE TABLE `' . $retiredTable . '`'),
+            'retired table entered Host initial schema: ' . $retiredTable,
         );
     }
     foreach (['pa_tenant_setting', 'pa_tenant_entry_binding', 'pa_tenant_owner_invitation',

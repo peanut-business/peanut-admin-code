@@ -8,6 +8,7 @@ import {
   readFileSync,
   readdirSync,
   realpathSync,
+  rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
@@ -136,6 +137,10 @@ for (const relative of [
   'web/tsconfig.json',
   'web/src/main.ts',
   'web/src/env.d.ts',
+  'web/src/directive/globals.d.ts',
+  'web/src/hooks/useCrudTable.ts',
+  'web/src/hooks/useCrudModal.ts',
+  'web/src/hooks/useCrudTab.ts',
 ]) {
   assert.equal(
     sha256(readFileSync(path.join(root, relative))),
@@ -170,6 +175,25 @@ const coreIdentity = {
   mode: selectedCore ? 'selected-compiled' : 'native-lock',
   packages: {},
 };
+// The generated replay and host sources share the same installed peers.
+// Use their canonical declarations to avoid duplicate Vue Ref identities.
+coreIdentity.peers = {};
+for (const name of ['vue', 'pinia', 'element-plus']) {
+  const packageRoot = path.join(webRoot, 'node_modules', name);
+  const manifest = JSON.parse(read(path.join(packageRoot, 'package.json')));
+  assert.equal(typeof manifest.types, 'string');
+  // Canonical package paths retain pnpm's transitive declaration resolution.
+  const types = exactFile(
+    realpathSync(path.resolve(packageRoot, manifest.types))
+  );
+  assert.ok(within(realpathSync(packageRoot), types));
+  corePaths[name] = [types];
+  coreIdentity.peers[name] = {
+    version: manifest.version,
+    types,
+    sha256: sha256(read(types)),
+  };
+}
 if (selectedCore) {
   const coreRoot = realpathSync(selectedCore);
   const commit = process.env.PEANUT_CRUD_CORE_COMMIT;
@@ -188,25 +212,6 @@ if (selectedCore) {
   );
   coreIdentity.commit = commit;
   coreIdentity.root = coreRoot;
-  // Compiled Core is consumed with the application's real peer packages,
-  // not the separate Core checkout's development Vue/Pinia type identities.
-  coreIdentity.peers = {};
-  for (const name of ['vue', 'pinia', 'element-plus']) {
-    const packageRoot = path.join(webRoot, 'node_modules', name);
-    const manifest = JSON.parse(read(path.join(packageRoot, 'package.json')));
-    assert.equal(typeof manifest.types, 'string');
-    // Canonical package paths retain pnpm's transitive declaration resolution.
-    const types = exactFile(
-      realpathSync(path.resolve(packageRoot, manifest.types))
-    );
-    assert.ok(within(realpathSync(packageRoot), types));
-    corePaths[name] = [types];
-    coreIdentity.peers[name] = {
-      version: manifest.version,
-      types,
-      sha256: sha256(read(types)),
-    };
-  }
   for (const name of ['client', 'vue', 'ui-vue']) {
     const packageRoot = path.join(coreRoot, 'packages', name);
     const manifest = JSON.parse(read(path.join(packageRoot, 'package.json')));
@@ -217,6 +222,16 @@ if (selectedCore) {
     const runtime = exactFile(path.resolve(packageRoot, entry.import));
     assert.ok(within(packageRoot, types) && within(packageRoot, runtime));
     corePaths[manifest.name] = [types];
+    if (name === 'ui-vue') {
+      const tabs = manifest.exports['./tabs'];
+      corePaths[`${manifest.name}/tabs`] = [
+        exactFile(path.resolve(packageRoot, tabs.types)),
+      ];
+      runtimeAliases.push({
+        find: `${manifest.name}/tabs`,
+        replacement: exactFile(path.resolve(packageRoot, tabs.import)),
+      });
+    }
     runtimeAliases.push({ find: manifest.name, replacement: runtime });
     coreIdentity.packages[manifest.name] = {
       version: manifest.version,
@@ -261,6 +276,10 @@ after(() => {
     path.join(reportDirectory, 'result.json'),
     JSON.stringify(report, null, 2) + '\n'
   );
+  // The test runner sets the final exit code after its suite hooks finish.
+  process.once('exit', (code) => {
+    if (code === 0) rmSync(work, { recursive: true, force: true });
+  });
   console.log(
     `CRUD_CONSUMER_REPORT ${path.join(reportDirectory, 'result.json')}`
   );
@@ -319,6 +338,12 @@ function resolveLocal(file, specifier) {
       return exactFile(path.join(outputRoot, relative));
     const host = path.join(root, relative);
     if (existsSync(host) && statSync(host).isFile()) return exactFile(host);
+    // A merged contribution also retains the pre-existing fixture route.
+    const fixtureModule = 'web/src/modules/fixture-delivery-record/';
+    if (file === fixtureModule + 'contribution.ts' && relative.startsWith(fixtureModule)) {
+      const fixture = path.join(webRoot, 'tests/fixtures/modules/fixture-delivery-record', relative.slice(fixtureModule.length));
+      if (existsSync(fixture) && statSync(fixture).isFile()) return exactFile(fixture);
+    }
   }
   assert.fail(`Missing generated consumer import: ${file} -> ${specifier}`);
 }
@@ -376,6 +401,9 @@ test('actual generated template components exist in the installed and registered
     const { descriptor } = sfc.parse(read(path.join(outputRoot, file)), {
       filename: file,
     });
+    assert.match(descriptor.template.content, /:fields="columns"/);
+    assert.match(descriptor.template.content, /column-storage-key="peanut:crud:[^"]+:columns"/);
+    assert.match(descriptor.template.content, /:audit-history="detailRecord\?\.audit_history"/);
     const compiledScript = sfc.compileScript(descriptor, {
       id: 'crud-consumer',
     });
@@ -433,7 +461,13 @@ test('real generated Vue/API files pass native strict vue-tsc with actual compon
       paths: { '@/*': [path.join(webRoot, 'src/*')], ...corePaths },
     },
     vueCompilerOptions: { strictTemplates: true },
-    files: [...files, path.join(webRoot, 'src/env.d.ts'), globalTypes],
+    files: [
+      ...files,
+      path.join(webRoot, 'src/env.d.ts'),
+      path.join(webRoot, 'src/directive/globals.d.ts'),
+      path.join(webRoot, 'src/router/typings.d.ts'),
+      globalTypes,
+    ],
     include: [],
     exclude: [],
   };
@@ -460,8 +494,19 @@ test('real generated Vue/API files pass native strict vue-tsc with actual compon
 });
 
 test('the unchanged generated SFCs compile through native Vite/Vue without externalizing missing packages', async () => {
-  const { build } = native('vite');
-  const vuePlugin = native('@vitejs/plugin-vue');
+  const { build, loadConfigFromFile } = native('vite');
+  const loaded = await loadConfigFromFile(
+    {
+      command: 'build',
+      mode: 'multi-tenant',
+      isSsrBuild: false,
+      isPreview: false,
+    },
+    path.join(webRoot, 'vite.config.ts'),
+    webRoot,
+    'silent'
+  );
+  assert.ok(loaded, 'The native Vite config must load');
   const logs = [];
   try {
     for (const [index, file] of views.entries()) {
@@ -470,7 +515,8 @@ test('the unchanged generated SFCs compile through native Vite/Vue without exter
         root: replayWeb,
         publicDir: false,
         logLevel: 'error',
-        plugins: [vuePlugin()],
+        plugins: loaded.config.plugins,
+        define: loaded.config.define,
         resolve: {
           alias: [
             { find: '@', replacement: path.join(webRoot, 'src') },
@@ -483,6 +529,7 @@ test('the unchanged generated SFCs compile through native Vite/Vue without exter
             entry: path.join(work, file),
             formats: ['es'],
             fileName: () => `crud-${index}.mjs`,
+            cssFileName: `crud-${index}`,
           },
           outDir: path.join(work, `dist-${index}`),
           emptyOutDir: false,
@@ -542,6 +589,14 @@ test('the generated page passes actual Element Plus interaction regressions', ()
         name
       );
       const manifest = JSON.parse(read(path.join(packageRoot, 'package.json')));
+      if (name === 'ui-vue') {
+        aliases.push({
+          find: `${manifest.name}/tabs`,
+          replacement: exactFile(
+            path.resolve(packageRoot, manifest.exports['./tabs'].import)
+          ),
+        });
+      }
       aliases.push({
         find: manifest.name,
         replacement: exactFile(

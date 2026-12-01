@@ -52,8 +52,9 @@
       "server/private/resources",
       "server/private/credential-maintenance",
       "server/private/credentials",
-      "server/private/storage",
       "server/private/collaboration",
+      "server/storage/public",
+      "server/storage/private",
       "server/public/uploads",
       "server/public/storage",
       "server/public/admin",
@@ -124,6 +125,15 @@
         "server/app/platform/http/middleware/PlatformInstanceToolMiddleware.php",
         "server/app/platform/http/middleware/PlatformLoginMiddleware.php",
         "server/app/platform/http/middleware/PlatformPermissionMiddleware.php",
+        "server/app/adminapi/services/auth/TenantSessionInfoQuery.php",
+        "server/app/common/contract/authorization/ConsumerMemberAccessPolicy.php",
+        "server/app/common/contract/authorization/ConsumerTenantAccessPolicy.php",
+        "server/app/common/infrastructure/module/ModuleExecutionBoundary.php",
+        "server/app/common/infrastructure/module/OfficialModuleMiddleware.php",
+        "server/app/common/services/authorization/AllowActiveTenantConsumerPolicy.php",
+        "server/app/common/services/authorization/AllowAuthenticatedMemberPolicy.php",
+        "server/app/platform/controller/SessionController.php",
+        "server/app/platform/services/developer/DeveloperCacheCatalog.php",
         "server/app/common/contract/module/ModuleGovernanceProvider.php",
         "server/app/common/contract/module/ModuleLifecycleCommands.php",
         "server/app/common/contract/module/ModuleQualificationQuery.php",
@@ -184,6 +194,7 @@
       "docs/development/agent-project-rules.md",
       "docs/development/request-cache-contract.md",
       "docs/development/ui-guidelines.md",
+      "docs/development/ui-components.md",
       "docs/development/charts.md",
       "docs/README.md",
       "docs/development/application-conventions.md",
@@ -221,6 +232,7 @@
       "paths": [
         "AGENTS.md",
         "SECURITY.md",
+        "deploy/legacy-env-migrate",
         "resources/codegraph-registry.json",
         "resources/service-registry.json",
         "resources/consumer-ready-control.json",
@@ -236,8 +248,9 @@
         "scripts/export-release-database",
         "scripts/package-scaffold-template.py",
         "scripts/check-test-integrity",
-        "scripts/consumer-module-reference-chain",
         "scripts/check-release-consistency",
+        "scripts/check-shared-host",
+        "scripts/shared-host-files.txt",
         "scripts/generate-release-legal.mjs",
         "scripts/publish-github-release",
         "scripts/release-template-artifacts.mjs",
@@ -331,7 +344,9 @@
         "SECURITY.md",
         "server/config/peanut.php",
         "web/src/peanut.overrides.ts",
+        "web/src/assets/style/application.less",
         "platform/src/peanut.overrides.ts",
+        "platform/src/application.css",
         "resources/project-resources.json"
       ],
       "prefixes": [
@@ -546,7 +561,7 @@
     },
     {
       "patterns": [
-        "(^|/)(composer\\.json|package\\.json|package-lock\\.json|pnpm-lock\\.yaml)$"
+        "(^|/)(composer\\.json|package\\.json|pnpm-lock\\.yaml)$"
       ],
       "transform": "package"
     },

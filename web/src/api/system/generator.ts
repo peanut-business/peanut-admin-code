@@ -103,6 +103,9 @@ export interface GeneratorPreviewFile {
   path: string;
   language: string;
   content: string;
+  operation: 'create' | 'merge' | 'unchanged' | 'conflict';
+  base_sha256?: string;
+  proposed_sha256?: string;
 }
 
 export interface GeneratorGenerateResult {
@@ -122,20 +125,20 @@ export interface GeneratorModel {
 
 export function getGeneratorSourceTables(params: GeneratorListParams) {
   return axios.get<GeneratorListRes<GeneratorSourceTable>>(
-    '/adminapi/generator/source-tables',
+    '/adminapi/v1/generator/generator/source-tables',
     { params }
   );
 }
 
 export function getGeneratorList(params: GeneratorListParams) {
   return axios.get<GeneratorListRes<GeneratorRecord>>(
-    '/adminapi/generator/lists',
+    '/adminapi/v1/generator/generator/lists',
     { params }
   );
 }
 
 export function getGeneratorDetail(id: number) {
-  return axios.get<GeneratorRecord>('/adminapi/generator/detail', {
+  return axios.get<GeneratorRecord>('/adminapi/v1/generator/generator/detail', {
     params: { id },
   });
 }
@@ -144,42 +147,42 @@ export function getGeneratorDetail(id: number) {
 // eslint-disable-next-line camelcase
 export function importGeneratorTables(table_names: string[]) {
   // eslint-disable-next-line camelcase
-  return axios.post('/adminapi/generator/import', { table_names });
+  return axios.post('/adminapi/v1/generator/generator/import', { table_names });
 }
 
 export function syncGenerator(id: number) {
-  return axios.post('/adminapi/generator/sync', { id });
+  return axios.post('/adminapi/v1/generator/generator/sync', { id });
 }
 
 export function updateGenerator(data: GeneratorUpdateForm) {
-  return axios.post('/adminapi/generator/update', data);
+  return axios.post('/adminapi/v1/generator/generator/update', data);
 }
 
 export function deleteGenerator(ids: number[]) {
-  return axios.post('/adminapi/generator/delete', { ids });
+  return axios.post('/adminapi/v1/generator/generator/delete', { ids });
 }
 
 export function previewGenerator(id: number) {
-  return axios.post<GeneratorPreviewFile[]>('/adminapi/generator/preview', {
+  return axios.post<GeneratorPreviewFile[]>('/adminapi/v1/generator/generator/preview', {
     id,
   });
 }
 
 export function generateGenerator(ids: number[]) {
-  return axios.post<GeneratorGenerateResult>('/adminapi/generator/generate', {
+  return axios.post<GeneratorGenerateResult>('/adminapi/v1/generator/generator/generate', {
     ids,
   });
 }
 
 export function getGeneratorModels() {
-  return axios.get<GeneratorModel[]>('/adminapi/generator/models');
+  return axios.get<GeneratorModel[]>('/adminapi/v1/generator/generator/models');
 }
 
 /** 下载只允许消费服务端签发的一次性令牌。 */
 export async function downloadGenerator(token: string): Promise<Blob> {
   const baseUrl = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
   const response = await fetch(
-    `${baseUrl}/adminapi/generator/download?token=${encodeURIComponent(token)}`,
+    `${baseUrl}/adminapi/v1/generator/generator/download?token=${encodeURIComponent(token)}`,
     { headers: { Authorization: `Bearer ${getToken() || ''}` } }
   );
   const contentType = response.headers.get('content-type') || '';

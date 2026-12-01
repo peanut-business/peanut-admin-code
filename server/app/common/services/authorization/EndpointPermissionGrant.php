@@ -14,8 +14,17 @@ final readonly class EndpointPermissionGrant
         $this->request->withMiddleware([self::class => [
             'context' => $context,
             'api_id' => $endpoint['id'],
+            'method' => $endpoint['method'] ?? null,
+            'path' => $endpoint['path'] ?? null,
             'permission_keys' => json_decode($endpoint['default_permission_keys'], true, 32, JSON_THROW_ON_ERROR),
         ]]);
+    }
+
+    public function isEndpoint(\PeanutAdmin\Kernel\Auth\TenantContext $context, string $method, string $path): bool
+    {
+        $grant = $this->request->middleware(self::class);
+        return is_array($grant) && $grant['context'] == $context
+            && $grant['method'] === $method && $grant['path'] === $path;
     }
 
     public function allows(object $context, string $key): bool

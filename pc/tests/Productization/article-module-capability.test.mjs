@@ -36,10 +36,10 @@ assert.equal(
 );
 
 for (const endpoint of [
-  'api/pc/index',
-  'api/article/cate',
-  'api/article/lists',
-  'api/article/collect',
+  'api/v1/article/consumer-article/pc-index',
+  'api/v1/article/consumer-article/cate',
+  'api/v1/article/consumer-article/lists',
+  'api/v1/article/consumer-article/collect',
 ]) {
   assert.equal(
     pcArticleApi.includes(`'${endpoint}'`),

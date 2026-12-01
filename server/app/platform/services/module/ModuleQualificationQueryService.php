@@ -52,34 +52,28 @@ final readonly class ModuleQualificationQueryService implements ModuleQualificat
             (string) $manifest->data['version'],
             (int) $manifest->data['schema_version'],
             $manifest->digest,
-            array_values($dependencies),
+            $dependencies,
         );
     }
 
     public function tenantModuleStates(int $tenantId): array
     {
-        if (!$this->tenantIsActive($tenantId)) {
+        if (!$this->tenantStates->tenantIsActive($tenantId)) {
             return [];
         }
 
-        $rows = $this->tenantStates->stateRows($tenantId);
-        $foundationKeys = array_fill_keys($this->foundationKeys(), true);
-        $rows = array_values(array_filter(
-            $rows,
-            static fn(array $row): bool => !isset($foundationKeys[(string) ($row['module_key'] ?? '')]),
-        ));
-        $states = array_map(
-            static fn(array $row): TenantModuleState => TenantModuleState::fromRow($row),
-            $rows,
-        );
-        foreach ($this->activeFoundations() as $moduleKey => $installation) {
+        $rows = $this->tenantStates->activeInstallationMetadata();
+        $this->registry->requireInstalledMany(array_column($rows, 'module_key'), false);
+        $states = [];
+        foreach ($rows as $installation) {
+            $moduleKey = (string) $installation['module_key'];
             $activatedAt = self::nullableDate($installation['activated_at'] ?? null);
             $states[] = new TenantModuleState(
                 0,
                 $tenantId,
                 $moduleKey,
                 'enabled',
-                'required_foundation',
+                'deployment',
                 (int) ($installation['revision'] ?? 0),
                 null,
                 null,
@@ -90,56 +84,19 @@ final readonly class ModuleQualificationQueryService implements ModuleQualificat
                 self::nullableDate($installation['updated_at'] ?? null),
             );
         }
-        usort($states, static fn(TenantModuleState $left, TenantModuleState $right): int => $left->moduleKey <=> $right->moduleKey);
 
         return $states;
     }
 
     public function activeTenantModuleKeys(int $tenantId): array
     {
-        if (!$this->tenantIsActive($tenantId)) {
+        if (!$this->tenantStates->tenantIsActive($tenantId)) {
             return [];
         }
 
-        $keys = $this->tenantStates->activeModuleKeys($tenantId);
-        array_push($keys, ...array_keys($this->activeFoundations()));
-        $keys = array_values(array_unique($keys));
-        sort($keys, SORT_STRING);
-
+        $keys = $this->tenantStates->activeInstallationKeys();
+        $this->registry->requireInstalledMany($keys, false);
         return $keys;
-    }
-
-    private function tenantIsActive(int $tenantId): bool
-    {
-        return $this->tenantStates->tenantIsActive($tenantId);
-    }
-
-    /** @return array<string,array<string,mixed>> */
-    private function activeFoundations(): array
-    {
-        $compiledKeys = array_fill_keys($this->registry->compiled()->moduleKeys(), true);
-        $rows = $this->tenantStates->activeInstallationMetadata();
-        $foundations = [];
-        foreach ($rows as $row) {
-            $moduleKey = (string) ($row['module_key'] ?? '');
-            if ($moduleKey === '' || !isset($compiledKeys[$moduleKey])
-                || !$this->registry->isRequiredTenantFoundation($moduleKey)) {
-                continue;
-            }
-            $foundations[$moduleKey] = $row;
-        }
-        $this->registry->requireInstalledMany(array_keys($foundations), false);
-
-        return $foundations;
-    }
-
-    /** @return list<string> */
-    private function foundationKeys(): array
-    {
-        return array_values(array_filter(
-            $this->registry->compiled()->moduleKeys(),
-            fn(string $moduleKey): bool => $this->registry->isRequiredTenantFoundation($moduleKey),
-        ));
     }
 
     private static function nullableDate(mixed $value): ?string

@@ -27,7 +27,7 @@ export function createSsrUpstream() {
     if (!['tenant-a.example.test', 'tenant-b.example.test'].includes(host)) {
       return send(421, 42100, null);
     }
-    if (url.pathname === '/api/index/config') {
+    if (url.pathname === '/api/v1/index/config') {
       if (state.mode === 'config-failure') return send(503, 50300, null);
       return send(200, 20000, {
         domain: host,
@@ -53,7 +53,7 @@ export function createSsrUpstream() {
         version: 'synthetic',
       });
     }
-    if (url.pathname === '/api/article/detail') {
+    if (url.pathname === '/api/v1/article/consumer-article/detail') {
       if (request.headers.token || request.headers.authorization) {
         if (state.mode === 'favorite-failure') return send(503, 50300, null);
         if (state.mode === 'favorite-expired') return send(401, 40100, null);
@@ -91,11 +91,11 @@ export function createSsrUpstream() {
       create_time: '2026-09-22 00:00:00',
       collect: true,
     };
-    if (url.pathname === '/api/pc/index')
+    if (url.pathname === '/api/v1/article/consumer-article/pc-index')
       return send(200, 20000, { all: [article], decorate: { data: [] } });
-    if (url.pathname === '/api/article/cate')
+    if (url.pathname === '/api/v1/article/consumer-article/cate')
       return send(200, 20000, [{ id: 1, name: 'News' }]);
-    if (url.pathname === '/api/article/lists')
+    if (url.pathname === '/api/v1/article/consumer-article/lists')
       return send(200, 20000, {
         lists: [article],
         count: 1,
@@ -103,19 +103,19 @@ export function createSsrUpstream() {
         pageSize: 12,
       });
     if (
-      url.pathname === '/api/article/addCollect' ||
-      url.pathname === '/api/article/cancelCollect'
+      url.pathname === '/api/v1/article/consumer-article/add-collect' ||
+      url.pathname === '/api/v1/article/consumer-article/cancel-collect'
     ) {
       if (state.mode === 'favorite-write-failure')
         return send(503, 50300, null);
       return send(200, 20000, null);
     }
-    if (url.pathname === '/api/index/policy')
+    if (url.pathname === '/api/v1/index/policy')
       return send(200, 20000, {
         title: 'Synthetic policy',
         content: '<p>Public policy</p>',
       });
-    if (url.pathname === '/api/user/info')
+    if (url.pathname === '/api/v1/member/member-self/info')
       return send(200, 20000, {
         id: 77,
         nickname: 'Synthetic Private Member',
@@ -126,10 +126,10 @@ export function createSsrUpstream() {
         birthday: '',
         user_money: '12.34',
       });
-    if (url.pathname === '/api/article/collect')
+    if (url.pathname === '/api/v1/article/consumer-article/collect')
       return send(200, 20000, { lists: [], count: 0, pageNo: 1, pageSize: 12 });
-    if (url.pathname === '/api/recharge/template') return send(200, 20000, []);
-    if (url.pathname === '/api/recharge/config')
+    if (url.pathname === '/api/v1/recharge/template') return send(200, 20000, []);
+    if (url.pathname === '/api/v1/payment/member-recharge/config')
       return send(200, 20000, { status: 1, min_amount: 1 });
     return send(404, 40400, null);
   });

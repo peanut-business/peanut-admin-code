@@ -177,13 +177,20 @@ final class ScaffoldUpgradeRunner
         return $this->previewSource($projectRoot, $fromManifestPath, $toManifestPath, $sourceSelection);
     }
 
-    private function previewSource(string $projectRoot, string $fromManifestPath, string $toManifestPath, ?array $sourceSelection, ?ScaffoldManifest &$verifiedTarget = null): array
+    private function previewSource(string $projectRoot, string $fromManifestPath, string $toManifestPath, ?array $sourceSelection, ?ScaffoldManifest &$verifiedTarget = null, ?string $installationAdopter = null): array
     {
         $root = ScaffoldPathGuard::projectRoot($projectRoot);
         [$application, $applicationDigest] = $this->applicationManifest($root, false);
         $from = ScaffoldManifest::load($fromManifestPath, true);
         $from->assertRecordedApplication($root, $application, $applicationDigest);
-        $application = $this->mergeProtectedInstallationSources($root, $application);
+        if ($installationAdopter !== null) {
+            if ($installationAdopter === '' || ($application['application']['package_identity'] ?? null) !== $installationAdopter
+                || !$from->isRecordedBaseline() || !isset($sourceSelection['template_package_path'])) {
+                throw new RuntimeException('SCAFFOLD_INSTALLATION_ADOPTION_IDENTITY_INVALID');
+            }
+            $this->assertInstallationIdle($root);
+        }
+        $application = $this->mergeProtectedInstallationSources($root, $application, $installationAdopter === null);
         $this->installationSnapshot($application);
         $to = ScaffoldManifest::load($toManifestPath);
         if ($to->isRecordedBaseline()) { throw new RuntimeException('SCAFFOLD_TARGET_REQUIRES_RELEASE_MANIFEST'); }
@@ -225,7 +232,39 @@ final class ScaffoldUpgradeRunner
                 }
             }
         }
-        $actions = $this->classify($root, $application, $from, $to, $fromParameters, $targetParameters, $versionContract);
+        $packageIdentity = [];
+        $targetInstallation = null;
+        if (isset($sourceSelection['template_package_path'])) {
+            $metadata = json_decode((string) file_get_contents($sourceSelection['template_package_path']), true, 512, JSON_THROW_ON_ERROR);
+            $packageIdentity['target_template_package'] = ['protocol' => $metadata['protocol'], 'version' => $metadata['version'],
+                'archive_sha256' => $metadata['archive']['sha256'],
+                'source' => $sourceSelection['channel'] === 'development' ? 'local' : 'official'];
+            if ($installationAdopter !== null || !$this->hasRuntimeState($root)) {
+                $createPath = ScaffoldPathGuard::existingFileWithin(dirname($sourceSelection['template_package_path']),
+                    dirname($sourceSelection['template_package_path']) . '/template-create.json', 'SCAFFOLD_TEMPLATE_CREATE_REQUIRED');
+                $createBytes = (string) file_get_contents($createPath);
+                if (hash('sha256', $createBytes) !== $metadata['create_manifest_sha256']) {
+                    throw new RuntimeException('SCAFFOLD_TEMPLATE_CREATE_CHANGED');
+                }
+                $create = json_decode($createBytes, true, 512, JSON_THROW_ON_ERROR);
+                if (array_key_exists('installation_migrations', $create['application_manifest'])) {
+                    $targetInstallation = $this->installationSnapshot($create['application_manifest']);
+                    ksort($targetInstallation, SORT_STRING);
+                    $packageIdentity['target_installation_migrations'] = $installationAdopter !== null ? $targetInstallation
+                        : $this->mergeInstallationSnapshot($targetInstallation, $application);
+                } elseif ($installationAdopter !== null) {
+                    throw new RuntimeException('SCAFFOLD_INSTALLATION_SNAPSHOT_INVALID');
+                }
+            }
+        }
+        if (!isset($packageIdentity['target_installation_migrations']) && array_key_exists('installation_migrations', $application)) {
+            $packageIdentity['target_installation_migrations'] = $application['installation_migrations'];
+        }
+        if ($installationAdopter !== null) {
+            $packageIdentity['installation_adopter'] = $installationAdopter;
+        }
+        $actions = $this->classify($root, $application, $from, $to, $fromParameters, $targetParameters, $versionContract,
+            $installationAdopter === null ? null : $targetInstallation);
         $pluginProjection = null;
         $pluginTarget = null;
         if (Semver::greaterThanOrEqualTo($from->version(), '3.0.0')) {
@@ -276,36 +315,13 @@ final class ScaffoldUpgradeRunner
             'app_owned_pre_sha256' => $appOwnedState['digest'],
             'module_projection' => $pluginProjection,
             'plugin_target' => $pluginTarget,
-        ];
+        ] + $packageIdentity;
         if ($development !== null) {
             $identity['source_relation'] = $development['relation'];
             $identity['development_source'] = ['profile' => $application['application']['profile'],
                 'workflow' => $workflow['selection'], 'workflow_present' => $workflow['present'],
                 'workflow_paths_sha256' => $workflow['paths'] === null ? null : hash('sha256', self::canonicalJson($workflow['paths'])),
                 'excluded_paths_sha256' => hash('sha256', self::canonicalJson($development['excluded_paths']))];
-        }
-        if (isset($sourceSelection['template_package_path'])) {
-            $metadata = json_decode((string) file_get_contents($sourceSelection['template_package_path']), true, 512, JSON_THROW_ON_ERROR);
-            $identity['target_template_package'] = ['protocol' => $metadata['protocol'], 'version' => $metadata['version'],
-                'archive_sha256' => $metadata['archive']['sha256'],
-                'source' => $sourceSelection['channel'] === 'development' ? 'local' : 'official'];
-            if (!$this->hasRuntimeState($root)) {
-                $createPath = ScaffoldPathGuard::existingFileWithin(dirname($sourceSelection['template_package_path']),
-                    dirname($sourceSelection['template_package_path']) . '/template-create.json', 'SCAFFOLD_TEMPLATE_CREATE_REQUIRED');
-                $createBytes = (string) file_get_contents($createPath);
-                if (hash('sha256', $createBytes) !== $metadata['create_manifest_sha256']) {
-                    throw new RuntimeException('SCAFFOLD_TEMPLATE_CREATE_CHANGED');
-                }
-                $create = json_decode($createBytes, true, 512, JSON_THROW_ON_ERROR);
-                if (array_key_exists('installation_migrations', $create['application_manifest'])) {
-                    $identity['target_installation_migrations'] = $this->mergeInstallationSnapshot(
-                        $this->installationSnapshot($create['application_manifest']), $application,
-                    );
-                }
-            }
-        }
-        if (!isset($identity['target_installation_migrations']) && array_key_exists('installation_migrations', $application)) {
-            $identity['target_installation_migrations'] = $application['installation_migrations'];
         }
         $verifiedTarget = $to;
         $planDigest = hash('sha256', self::canonicalJson([$identity, $actions]));
@@ -329,16 +345,42 @@ final class ScaffoldUpgradeRunner
         ];
     }
 
-    public function templatePreflight(string $projectRoot, string $toManifestPath, ?string $modeManifestPath = null, ?array $sourceSelection = null): array
+    public function templatePreflight(string $projectRoot, string $toManifestPath, ?string $modeManifestPath = null, ?array $sourceSelection = null, ?string $installationAdopter = null): array
     {
         $root = ScaffoldPathGuard::projectRoot($projectRoot);
-        return $this->locked($root, function (string $root) use ($toManifestPath, $modeManifestPath, $sourceSelection): array {
+        return $this->locked($root, function (string $root) use ($toManifestPath, $modeManifestPath, $sourceSelection, $installationAdopter): array {
             if (isset($sourceSelection['template_package_path'])) {
                 (new EditionUpgradePackage())->authenticateTemplate($root, dirname($sourceSelection['template_package_path']));
             }
             $from = ScaffoldManifest::writeRecordedBaseline($root, $modeManifestPath);
-            return $this->preflight($root, $from, $toManifestPath, $sourceSelection);
+            return $this->preflight($root, $from, $toManifestPath, $sourceSelection, $installationAdopter);
         });
+    }
+
+    private function withInstallationPlan(string $projectRoot, string $planPath, bool $validateTarget, callable $operation): array
+    {
+        return $this->locked($projectRoot, function (string $root) use ($planPath, $validateTarget, $operation): array {
+            $plan = $this->loadPlan($root, $planPath, $validateTarget);
+            if (!isset($plan['identity']['installation_adopter'])) { return $operation($root, $plan); }
+            $path = ScaffoldPathGuard::projectPath($root, 'server/private/installation/execution.lock');
+            ScaffoldPathGuard::ensureDirectory(dirname($path));
+            if (file_exists($path)) { ScaffoldPathGuard::existingFileWithin($root, $path, 'SCAFFOLD_INSTALLATION_LOCK_INVALID'); }
+            $lock = fopen($path, 'c+b');
+            if ($lock === false) { throw new RuntimeException('SCAFFOLD_INSTALLATION_LOCK_INVALID'); }
+            try {
+                if (!flock($lock, LOCK_EX | LOCK_NB)) { throw new RuntimeException('SCAFFOLD_INSTALLATION_IN_PROGRESS'); }
+                $this->assertInstallationIdle($root);
+                return $operation($root, $plan);
+            } finally {
+                fclose($lock);
+            }
+        });
+    }
+
+    private function assertInstallationIdle(string $root): void
+    {
+        $marker = ScaffoldPathGuard::projectPath($root, 'server/private/installation/executing.json');
+        if (file_exists($marker)) { throw new RuntimeException('SCAFFOLD_INSTALLATION_IN_PROGRESS'); }
     }
 
     private function hasRuntimeState(string $root): bool
@@ -349,10 +391,10 @@ final class ScaffoldUpgradeRunner
         return false;
     }
 
-    public function preflight(string $projectRoot, string $fromManifestPath, string $toManifestPath, ?array $sourceSelection = null): array
+    public function preflight(string $projectRoot, string $fromManifestPath, string $toManifestPath, ?array $sourceSelection = null, ?string $installationAdopter = null): array
     {
         $root = ScaffoldPathGuard::projectRoot($projectRoot);
-        $plan = $this->preview($root, $fromManifestPath, $toManifestPath, $sourceSelection);
+        $plan = $this->previewSource($root, $fromManifestPath, $toManifestPath, $sourceSelection, installationAdopter: $installationAdopter);
         if ($this->changesNotificationExecution($plan)) {
             $plan['notification_preflight'] = $this->hasRuntimeState($root)
                 ? $this->notificationExecutionPreflight($root)
@@ -419,8 +461,7 @@ final class ScaffoldUpgradeRunner
     /** Apply only the bytes and identities frozen by a fresh, ready plan. */
     public function apply(string $projectRoot, string $planPath): array
     {
-        return $this->locked($projectRoot, function (string $root) use ($planPath): array {
-            $plan = $this->loadPlan($root, $planPath, false);
+        return $this->withInstallationPlan($projectRoot, $planPath, false, function (string $root, array $plan): array {
             $ledger = $this->ledger($root);
             if ($plan['status'] !== 'ready') {
                 throw new RuntimeException('SCAFFOLD_PLAN_BLOCKED');
@@ -552,8 +593,7 @@ final class ScaffoldUpgradeRunner
 
     public function recover(string $projectRoot, string $planPath): array
     {
-        return $this->locked($projectRoot, function (string $root) use ($planPath): array {
-            $plan = $this->loadPlan($root, $planPath);
+        return $this->withInstallationPlan($projectRoot, $planPath, true, function (string $root, array $plan): array {
             $this->retainedUpstreamDeletions($root, $plan);
             $ledger = $this->ledger($root);
             $manifestPath = ScaffoldPathGuard::projectPath($root, '.peanut/upgrades/backups/' . $plan['candidate'] . '/recovery.json');
@@ -1014,7 +1054,7 @@ final class ScaffoldUpgradeRunner
         if (!isset($plan['identity']['development_source'])) { return $to; }
         $selection = $this->validateUpgradeSourceSelection($root, $plan['identity']['source_selection'], $to);
         $context = $plan['identity']['development_source'];
-        [$application] = $this->applicationManifest($root);
+        [$application] = $this->applicationManifest($root, checkProtectedBytes: !isset($plan['identity']['installation_adopter']));
         $base = $plan['identity']['from']['generation_source'] ?? [];
         if (($application['application']['profile'] ?? null) !== ($context['profile'] ?? null)
             || !is_bool($context['workflow_present'] ?? null)
@@ -1068,6 +1108,27 @@ final class ScaffoldUpgradeRunner
         ];
     }
 
+    private function matchesPublishedGeneration(
+        array $application,
+        string $repository,
+        string $channel,
+        string $version,
+        string $commit,
+        string $tree,
+        string $inventoryDigest,
+    ): bool {
+        $generation = $application['generation_source'] ?? null;
+        return is_array($generation)
+            && ($generation['repository'] ?? null) === $repository
+            && ($generation['channel'] ?? null) === $channel
+            && ($generation['release_version'] ?? null) === $version
+            && ($generation['inventory_sha256'] ?? null) === $inventoryDigest
+            && ($application['template']['version'] ?? null) === $version
+            && ($application['template']['inventory_sha256'] ?? null) === $inventoryDigest
+            && ScaffoldSourceIdentity::from($generation, true) === ['kind' => 'git', 'commit' => $commit, 'tree' => $tree]
+            && ScaffoldSourceIdentity::from($application['template'] ?? []) === ['kind' => 'git', 'commit' => $commit, 'tree' => $tree];
+    }
+
     private function assertReleaseChain(array $application, ScaffoldManifest $from, ScaffoldManifest $to, bool $allowSameVersion = false): void
     {
         if ((!$allowSameVersion && Semver::greaterThanOrEqualTo($from->version(), $to->version())) || ($application['template']['version'] ?? null) !== $from->version()
@@ -1084,25 +1145,13 @@ final class ScaffoldUpgradeRunner
             // instance into either current Edition implicitly.
             return;
         }
-        $expectedBootstrap = [
-            'kind' => 'real-default-tenant',
-            'code' => 'default',
-            'tenant_identity' => 'required',
-            'rbac' => 'required',
-            'execution_context' => 'PeanutAdmin\\Kernel\\Context\\TenantSystemContext',
-            'module_lifecycle' => 'required',
-        ];
         if (!in_array($name, ['standalone', 'multi-tenant'], true)
             || !is_array($applicationEdition) || ($applicationEdition['name'] ?? null) !== $name
             || !is_array($fromEdition) || ($fromEdition['name'] ?? null) !== $name
             || !is_array($toEdition) || ($toEdition['name'] ?? null) !== $name
             || ($toEdition['deployment_mode'] ?? null) !== $name
-            || ($toEdition['module_profile'] ?? null) !== 'official-default'
-            || ($toEdition['tenant_bootstrap'] ?? null) !== $expectedBootstrap
-            || (isset($applicationEdition['tenant_bootstrap'])
-                && $applicationEdition['tenant_bootstrap'] !== $expectedBootstrap)
-            || (isset($fromEdition['tenant_bootstrap'])
-                && $fromEdition['tenant_bootstrap'] !== $expectedBootstrap)) {
+            || !is_string($toEdition['module_profile'] ?? null) || ($toEdition['module_profile'] ?? '') === ''
+            || !is_array($toEdition['tenant_bootstrap'] ?? null)) {
             throw new RuntimeException('SCAFFOLD_EDITION_CHAIN_INVALID');
         }
     }
@@ -1119,6 +1168,7 @@ final class ScaffoldUpgradeRunner
         array $fromParameters,
         array $targetParameters,
         array $versionContract,
+        ?array $targetInstallation = null,
     ): array {
         $old = $from->files();
         $new = $to->files();
@@ -1129,9 +1179,10 @@ final class ScaffoldUpgradeRunner
                 $applicationFiles[$file['path']] = $file;
             }
         }
-        $installationSources = $this->hasRuntimeState($root) ? ($application['installation_migrations'] ?? []) : [];
+        $protectedSources = $targetInstallation === null ? ($application['installation_migrations'] ?? []) : [];
+        $installationSources = $this->hasRuntimeState($root) ? $protectedSources : [];
         $retainedInstallationSources = [];
-        foreach ($application['installation_migrations'] ?? [] as $path => $digest) {
+        foreach ($protectedSources as $path => $digest) {
             if (($applicationFiles[$path]['classification'] ?? null) !== 'app-owned') { continue; }
             $current = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $path), $path);
             if (!$current['present'] || $current['sha256'] !== $digest) {
@@ -1145,6 +1196,31 @@ final class ScaffoldUpgradeRunner
             $current = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $path), $path);
             if (!$current['present'] || $current['sha256'] !== $digest) {
                 throw new RuntimeException('SCAFFOLD_INSTALLATION_SOURCE_CHANGED: ' . $path);
+            }
+        }
+        // Only the two validated snapshots define this opt-in file set; never scan customer directories.
+        if ($targetInstallation !== null) {
+            foreach (($application['installation_migrations'] ?? []) + $targetInstallation as $path => $_) {
+                $after = $new[$path] ?? null;
+                $target = $targetInstallation[$path] ?? null;
+                if (preg_match('#^server/database/(?:(?:installation|migrations|seeds)/[^/]+\.php|schema/[^/]+\.sql)$#D', $path) !== 1
+                    || ($after === null) !== ($target === null)
+                    || ($after !== null && hash('sha256', $this->renderCurrentVersionArtifact($to, $after, $targetParameters, $versionContract)) !== $target)) {
+                    throw new RuntimeException('SCAFFOLD_INSTALLATION_TARGET_MISMATCH: ' . $path);
+                }
+                $current = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $path), $path);
+                if ($target === null && !$current['present']) {
+                    $action = $this->action($path, [], 'omit', 'installation_source_already_removed', false, $current, null);
+                } elseif ($target !== null && $current['sha256'] === $target && $current['mode'] === $after['mode']) {
+                    $action = $this->action($path, $after, 'preserve', 'already_at_target', false, $current, $target);
+                } elseif ($target !== null && !$current['present'] && !isset($applicationFiles[$path])) {
+                    $action = $this->action($path, $after, 'create', 'upstream_added', false, $current, $target);
+                } else {
+                    $action = $this->action($path, $after ?? [], 'conflict', 'installation_source_decision_required', true, $current, $target);
+                }
+                $action['installation_source_adoption'] = true;
+                $actions[] = $action;
+                unset($old[$path], $new[$path]);
             }
         }
         $renamedFrom = [];
@@ -1248,10 +1324,10 @@ final class ScaffoldUpgradeRunner
                 continue;
             }
             if ($after === null) {
-                // These Module sources and their consumed host export adapter moved to the independent Module application.
-                // A template removal cannot consent to deleting an application's development source.
-                if (preg_match('#^server/app/modules/peanut/(?:chart|chart_examples|article|member|payment|oauth|document|rich_text|collaboration|workflow|import_export|notification|entitlement_quota|artifact_revision)/#D', $path) === 1
-                    || preg_match('#^(?:(?:web|platform|uniapp)/src/modules|pc/modules)/peanut-(?:chart|chart-examples|article|member|payment|oauth|document|rich-text|collaboration|workflow|import-export|notification|entitlement-quota|artifact-revision)/#D', $path) === 1
+                // Module sources belong to their module packages/applications rather than the neutral scaffold template.
+                // A template removal must never silently delete module source directories.
+                if (str_starts_with($path, 'server/app/modules/')
+                    || preg_match('#^(?:(?:web|platform|uniapp)/src/modules|pc/modules)/#D', $path) === 1
                     || $path === 'server/app/common/infrastructure/export/OperationLogExportProvider.php') {
                     $actions[] = $this->action($path, $before ?? [], 'conflict', 'module_source_ownership_transition_required', true, $current, null);
                     continue;
@@ -1853,7 +1929,7 @@ final class ScaffoldUpgradeRunner
     {
         if (in_array(strtolower(basename($path)), [
             'module.json', 'plugin.json', 'modules.lock', 'plugins.lock',
-            'composer.json', 'composer.lock', 'package.json', 'package-lock.json', 'npm-shrinkwrap.json',
+            'composer.json', 'composer.lock', 'package.json',
             'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'yarn.lock', 'bun.lock', 'bun.lockb', 'contribution.ts',
         ], true)) {
             return false;
@@ -2681,17 +2757,29 @@ final class ScaffoldUpgradeRunner
         $preserve = array_fill_keys($preservePaths, true);
         $replace = array_fill_keys($replacePaths, true);
         $actions = $plan['actions'];
+        $resolved = $plan;
         foreach ($actions as &$action) {
             if (($action['conflict'] ?? null) !== true) {
                 continue;
             }
             $path = (string) $action['path'];
             $selectedResolution = isset($preserve[$path]) ? 'preserve' : 'replace';
+            if (!empty($action['installation_source_adoption']) && $selectedResolution === 'preserve') {
+                if ($action['target_sha256'] !== null && $action['current']['present']) {
+                    $resolved['identity']['target_installation_migrations'][$path] = $action['current']['sha256'];
+                } else {
+                    unset($resolved['identity']['target_installation_migrations'][$path]);
+                }
+                $action['action'] = 'omit';
+                $action['reason'] = 'installation_preserve_confirmed';
+                $action['conflict'] = false;
+                continue;
+            }
             $missingUpstreamRemoved = ($action['reason'] ?? null) === 'managed_file_missing'
                 && ($action['current']['present'] ?? null) === false
                 && ($action['target_sha256'] ?? null) === null;
             $upstreamRemoved = $missingUpstreamRemoved
-                || (in_array($action['reason'] ?? null, ['project_modified_upstream_removed', 'module_source_ownership_transition_required'], true)
+                || (in_array($action['reason'] ?? null, ['project_modified_upstream_removed', 'module_source_ownership_transition_required', 'installation_source_decision_required'], true)
                     && ($action['target_sha256'] ?? null) === null);
             if (isset($action['resolution_options'])
                 && (!is_array($action['resolution_options'])
@@ -2735,7 +2823,6 @@ final class ScaffoldUpgradeRunner
             $action['conflict'] = false;
         }
         unset($action);
-        $resolved = $plan;
         $resolved['actions'] = $actions;
         if (isset($resolved['identity']['plugin_target']['host_requirements'])) {
             $this->projectModuleHostCompatibility($resolved['identity']['plugin_target'], $root, $to ?? $this->planTarget($root, $plan),
@@ -2962,7 +3049,7 @@ final class ScaffoldUpgradeRunner
         }
     }
 
-    private function applicationManifest(string $root, bool $mergeProtectedInstallationSources = true): array
+    private function applicationManifest(string $root, bool $mergeProtectedInstallationSources = true, bool $checkProtectedBytes = true): array
     {
         $path = ScaffoldPathGuard::projectPath($root, '.peanut/application-manifest.json');
         if (!is_file($path) || is_link($path)) {
@@ -2974,26 +3061,22 @@ final class ScaffoldUpgradeRunner
             throw new RuntimeException('SCAFFOLD_APPLICATION_MANIFEST_INVALID');
         }
         $protocol = $data['protocol'] ?? null;
-        if (($data['schema_version'] ?? null) === 2 && $protocol === 'peanut.application-scaffold.v2') {
-            $version = $data['application']['version'] ?? null;
-        } elseif (($data['schema_version'] ?? null) === 1 && $protocol === 'peanut.application-scaffold.v1') {
-            $version = $this->legacyApplicationVersion($root);
-            $data['application']['version'] = $version;
-        } else {
+        if (($data['schema_version'] ?? null) !== 2 || $protocol !== 'peanut.application-scaffold.v2') {
             throw new RuntimeException('SCAFFOLD_APPLICATION_MANIFEST_INVALID');
         }
+        $version = $data['application']['version'] ?? null;
         if (preg_match('/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:[-+][0-9A-Za-z.-]+)?$/D', (string) $version) !== 1) {
             throw new RuntimeException('SCAFFOLD_APPLICATION_VERSION_INVALID');
         }
         if ($mergeProtectedInstallationSources) {
-            $data = $this->mergeProtectedInstallationSources($root, $data);
+            $data = $this->mergeProtectedInstallationSources($root, $data, $checkProtectedBytes);
             $this->installationSnapshot($data);
         }
         return [$data, 'sha256:' . hash('sha256', (string) $raw)];
     }
 
     /** Reconcile only the known retained-source duplicate produced by older native applies. */
-    private function mergeProtectedInstallationSources(string $root, array $application): array
+    private function mergeProtectedInstallationSources(string $root, array $application, bool $checkProtectedBytes): array
     {
         $snapshot = $application['installation_migrations'] ?? [];
         if (!is_array($snapshot)) { throw new RuntimeException('SCAFFOLD_INSTALLATION_SNAPSHOT_INVALID'); }
@@ -3015,9 +3098,11 @@ final class ScaffoldUpgradeRunner
                 || !is_string($source['sha256'] ?? null) || preg_match('/^[a-f0-9]{64}$/D', $source['sha256']) !== 1) {
                 throw new RuntimeException('SCAFFOLD_INSTALLATION_SNAPSHOT_INVALID');
             }
-            $current = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $path), $path);
-            if (!$current['present'] || $current['sha256'] !== $source['sha256'] || $current['mode'] !== ($source['mode'] ?? null)) {
-                throw new RuntimeException('SCAFFOLD_INSTALLATION_SOURCE_CHANGED: ' . $path);
+            if ($checkProtectedBytes) {
+                $current = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $path), $path);
+                if (!$current['present'] || $current['sha256'] !== $source['sha256'] || $current['mode'] !== ($source['mode'] ?? null)) {
+                    throw new RuntimeException('SCAFFOLD_INSTALLATION_SOURCE_CHANGED: ' . $path);
+                }
             }
             if (count($rows) > 1) {
                 if (count($rows) !== 2) { throw new RuntimeException('SCAFFOLD_INSTALLATION_SNAPSHOT_INVALID'); }
@@ -3084,38 +3169,6 @@ final class ScaffoldUpgradeRunner
             }
         }
         return $snapshot;
-    }
-
-    private function legacyApplicationVersion(string $root): string
-    {
-        $path = ScaffoldPathGuard::projectPath($root, 'RELEASE_METADATA.json');
-        if (!is_file($path) || is_link($path)) {
-            throw new RuntimeException('SCAFFOLD_LEGACY_APPLICATION_VERSION_UNAVAILABLE');
-        }
-        try {
-            $metadata = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
-        } catch (\JsonException $exception) {
-            throw new RuntimeException('SCAFFOLD_LEGACY_APPLICATION_VERSION_UNAVAILABLE', 0, $exception);
-        }
-        $candidates = [];
-        if (is_array($metadata)
-            && ($metadata['schema_version'] ?? null) === 2
-            && ($metadata['protocol'] ?? null) === 'peanut.release-metadata.v2'
-            && is_string($metadata['instance_version'] ?? null)) {
-            $candidates[] = $metadata['instance_version'];
-        }
-        if (is_array($metadata) && is_string($metadata['version'] ?? null)) {
-            $candidates[] = $metadata['version'];
-        }
-        if (is_array($metadata['application'] ?? null) && is_string($metadata['application']['version'] ?? null)) {
-            $candidates[] = $metadata['application']['version'];
-        }
-        $candidates = array_values(array_unique($candidates, SORT_STRING));
-        if (count($candidates) !== 1
-            || preg_match('/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:[-+][0-9A-Za-z.-]+)?$/D', $candidates[0]) !== 1) {
-            throw new RuntimeException('SCAFFOLD_LEGACY_APPLICATION_VERSION_AMBIGUOUS');
-        }
-        return $candidates[0];
     }
 
     private function regularFileState(string $path, string $relative): array
@@ -3219,7 +3272,7 @@ final class ScaffoldUpgradeRunner
     /** Reject any manifest, version authority, managed, app-owned, or release drift since preflight. */
     private function assertPlanFresh(string $root, array $plan): void
     {
-        [$application, $manifestDigest] = $this->applicationManifest($root);
+        [$application, $manifestDigest] = $this->applicationManifest($root, checkProtectedBytes: !isset($plan['identity']['installation_adopter']));
         if (!hash_equals($plan['identity']['application_manifest_sha256'], $manifestDigest)) {
             throw new RuntimeException('SCAFFOLD_PLAN_APPLICATION_LOCK_CHANGED');
         }
@@ -3234,7 +3287,6 @@ final class ScaffoldUpgradeRunner
         if (!hash_equals($plan['identity']['managed_pre_sha256'], $managed['digest'])) {
             throw new RuntimeException('SCAFFOLD_PLAN_PROJECT_CHANGED');
         }
-        [$application] = $this->applicationManifest($root);
         $app = $this->ownershipState($root, $application, 'app-owned');
         if (!hash_equals($plan['identity']['app_owned_pre_sha256'], $app['digest'])) {
             throw new RuntimeException('SCAFFOLD_PLAN_PROJECT_CHANGED');
@@ -3272,6 +3324,13 @@ final class ScaffoldUpgradeRunner
                 && ($application['installation_migrations'] ?? null) !== $plan['identity']['target_installation_migrations'])
             || ($application['edition'] ?? null) !== ($plan['identity']['edition'] ?? null)) {
             throw new RuntimeException('SCAFFOLD_VERIFY_APPLICATION_IDENTITY_MISMATCH');
+        }
+        foreach ($plan['actions'] as $action) {
+            if (!empty($action['installation_source_adoption']) && $action['target_sha256'] === null
+                && $action['reason'] !== 'installation_preserve_confirmed'
+                && $this->regularFileState(ScaffoldPathGuard::projectPath($root, $action['path']), $action['path'])['present']) {
+                throw new RuntimeException('SCAFFOLD_VERIFY_REMOVED_SOURCE_PRESENT: ' . $action['path']);
+            }
         }
         $actualAppOwned = $this->ownershipState(
             $root,
@@ -3326,6 +3385,7 @@ final class ScaffoldUpgradeRunner
             (string) $plan['manifest_paths']['to'],
             $plan['identity']['source_selection'] ?? null,
             $to,
+            $plan['identity']['installation_adopter'] ?? null,
         );
         if (isset($plan['resolution'])) {
             $resolution = $plan['resolution'];
@@ -3498,7 +3558,7 @@ final class ScaffoldUpgradeRunner
     /** Advance the scaffold identity and snapshot the current version used for this target rendering. */
     private function nextApplicationManifest(string $root, array $plan, ScaffoldManifest $to): array
     {
-        [$application] = $this->applicationManifest($root);
+        [$application] = $this->applicationManifest($root, checkProtectedBytes: !isset($plan['identity']['installation_adopter']));
         $retained = $this->retainedUpstreamDeletions($root, $plan);
         $adopted = $this->adoptedApplicationPaths($plan);
         $oldByPath = [];
@@ -3583,8 +3643,9 @@ final class ScaffoldUpgradeRunner
         $paths = [];
         foreach ($plan['actions'] as $action) {
             if (array_key_exists($action['path'], $plan['app_owned_pre_state'])
-                && ($action['reason'] ?? null) === 'conflict_replace_confirmed'
-                && in_array($action['action'], ['replace', 'regenerate', 'rename'], true)) {
+                && ((!empty($action['installation_source_adoption']) && $action['reason'] !== 'installation_preserve_confirmed')
+                    || (($action['reason'] ?? null) === 'conflict_replace_confirmed'
+                        && in_array($action['action'], ['replace', 'regenerate', 'rename'], true)))) {
                 $paths[$action['path']] = true;
             }
         }
@@ -3597,10 +3658,10 @@ final class ScaffoldUpgradeRunner
         $paths = [];
         foreach ($plan['actions'] as $action) {
             if (($action['action'] ?? null) === 'omit'
-                && in_array($action['reason'] ?? null, ['upstream_removed_preserve_confirmed', 'conflict_upstream_delete_confirmed', 'installation_source_retained', 'missing_file_preserve_confirmed'], true)) {
+                && in_array($action['reason'] ?? null, ['upstream_removed_preserve_confirmed', 'conflict_upstream_delete_confirmed', 'installation_source_retained', 'missing_file_preserve_confirmed', 'installation_preserve_confirmed'], true)) {
                 $this->assertActionFresh($root, $action);
                 if ($action['current']['present']
-                    || in_array($action['reason'], ['upstream_removed_preserve_confirmed', 'missing_file_preserve_confirmed'], true)) {
+                    || in_array($action['reason'], ['upstream_removed_preserve_confirmed', 'missing_file_preserve_confirmed', 'installation_preserve_confirmed'], true)) {
                     $paths[$action['path']] = true;
                 }
             }

@@ -1,130 +1,139 @@
 <template>
-  <div class="container">
-    <Breadcrumb :items="['menu.system', 'menu.system.log']" />
+  <PageContent class="pa-list-page">
+    <PageHeader>
+      <h1>{{ $t('menu.system.log') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('systemLog.page.description') }}
+      </p>
+    </PageHeader>
     <el-card class="general-card">
-      <template #header>{{ $t('menu.system.log') }}</template>
-      <el-row>
-        <el-col :span="18">
-          <el-form :model="formModel" label-position="left">
-            <el-row :gutter="16">
-              <el-col :span="8">
-                <el-form-item
-                  prop="username"
-                  :label="$t('systemLog.form.username')"
-                >
-                  <el-input
-                    v-model="formModel.username"
-                    clearable
-                    :placeholder="$t('systemLog.form.username.placeholder')"
-                  />
-                </el-form-item>
-              </el-col>
-              <el-col :span="8">
-                <el-form-item prop="uri" :label="$t('systemLog.form.uri')">
-                  <el-input
-                    v-model="formModel.uri"
-                    clearable
-                    :placeholder="$t('systemLog.form.uri.placeholder')"
-                  />
-                </el-form-item>
-              </el-col>
-              <el-col :span="8">
-                <el-form-item
-                  prop="method"
-                  :label="$t('systemLog.form.method')"
-                >
-                  <el-select
-                    v-model="formModel.method"
-                    clearable
-                    :placeholder="$t('systemLog.form.method.placeholder')"
-                  >
-                    <el-option
-                      v-for="option in methodOptions"
-                      :key="option.value"
-                      :label="option.label"
-                      :value="option.value"
-                    />
-                  </el-select>
-                </el-form-item>
-              </el-col>
-              <el-col :span="8">
-                <el-form-item prop="ip" :label="$t('systemLog.form.ip')">
-                  <el-input
-                    v-model="formModel.ip"
-                    clearable
-                    :placeholder="$t('systemLog.form.ip.placeholder')"
-                  />
-                </el-form-item>
-              </el-col>
-              <el-col :span="8">
-                <el-form-item
-                  prop="timeRange"
-                  :label="$t('systemLog.form.time')"
-                >
-                  <el-date-picker
-                    v-model="formModel.timeRange"
-                    type="datetimerange"
-                    value-format="YYYY-MM-DD HH:mm:ss"
-                    clearable
-                    style="width: 100%"
-                  />
-                </el-form-item>
-              </el-col>
-            </el-row>
-          </el-form>
-        </el-col>
-        <el-divider style="height: 84px" direction="vertical" />
-        <el-col :span="6" style="text-align: right">
-          <el-space direction="vertical" :size="18">
-            <el-button type="primary" :icon="Search" @click="search">
+      <PageToolbar class="pa-page-query" :label="$t('systemLog.form.search')">
+        <el-form
+          class="pa-page-filters"
+          :model="formModel"
+          label-position="left"
+          @submit.prevent="search"
+        >
+          <el-form-item prop="username" :label="$t('systemLog.form.username')">
+            <el-input
+              v-model="formModel.username"
+              clearable
+              :placeholder="$t('systemLog.form.username.placeholder')"
+            />
+          </el-form-item>
+          <el-form-item prop="uri" :label="$t('systemLog.form.uri')">
+            <el-input
+              v-model="formModel.uri"
+              clearable
+              :placeholder="$t('systemLog.form.uri.placeholder')"
+            />
+          </el-form-item>
+          <el-form-item prop="method" :label="$t('systemLog.form.method')">
+            <el-select
+              v-model="formModel.method"
+              clearable
+              :placeholder="$t('systemLog.form.method.placeholder')"
+            >
+              <el-option
+                v-for="option in methodOptions"
+                :key="option.value"
+                :label="option.label"
+                :value="option.value"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item prop="ip" :label="$t('systemLog.form.ip')">
+            <el-input
+              v-model="formModel.ip"
+              clearable
+              :placeholder="$t('systemLog.form.ip.placeholder')"
+            />
+          </el-form-item>
+          <el-form-item
+            class="pa-page-filter-range"
+            prop="timeRange"
+            :label="$t('systemLog.form.time')"
+          >
+            <el-date-picker
+              v-model="formModel.timeRange"
+              type="datetimerange"
+              value-format="YYYY-MM-DD HH:mm:ss"
+              clearable
+              style="width: 100%"
+            />
+          </el-form-item>
+          <div class="pa-page-filters__actions">
+            <el-button type="primary" :icon="Search" native-type="submit">
               {{ $t('systemLog.form.search') }}
             </el-button>
             <el-button :icon="Refresh" @click="reset">
               {{ $t('systemLog.form.reset') }}
             </el-button>
-          </el-space>
-        </el-col>
-      </el-row>
-      <el-divider style="margin-top: 0" />
-      <el-row style="margin-bottom: 16px">
-        <el-col :span="12">
-          <el-space>
-            <el-button
-              v-permission="['peanut.import-export.operation-log.export']"
-              plain
-              :icon="Download"
-              @click="openExport"
-            >
+          </div>
+        </el-form>
+      </PageToolbar>
+      <TableResultsToolbar>
+        <template #actions>
+          <TableActionsMenu
+            v-if="canExportLog"
+            :label="$t('page.tableActions')"
+            @command="openExport"
+          >
+            <el-dropdown-item command="export" :icon="Download">
               {{ $t('systemLog.operation.export') }}
-            </el-button>
-          </el-space>
-        </el-col>
-      </el-row>
-      <el-table row-key="id" :loading="loading" :data="renderData" border>
+            </el-dropdown-item>
+          </TableActionsMenu>
+        </template>
+      </TableResultsToolbar>
+      <el-alert
+        v-if="loadFailed && !loading"
+        class="pa-page-list-error"
+        :title="$t('page.listError')"
+        type="error"
+        :closable="false"
+        show-icon
+      >
+        <el-button link type="danger" @click="retryList">
+          {{ $t('page.retry') }}
+        </el-button>
+      </el-alert>
+      <el-table
+        v-if="!loadFailed"
+        v-loading="loading"
+        class="pa-page-table"
+        row-key="id"
+        :data="renderData"
+      >
         <el-table-column
           prop="id"
           :label="$t('systemLog.columns.id')"
-          width="80"
+          width="72"
         />
         <el-table-column
           prop="username"
           :label="$t('systemLog.columns.username')"
-          width="120"
+          min-width="160"
+          show-overflow-tooltip
         />
         <el-table-column
           prop="ip"
           :label="$t('systemLog.columns.ip')"
-          width="140"
+          width="128"
         />
-        <el-table-column prop="uri" :label="$t('systemLog.columns.uri')" />
-        <el-table-column :label="$t('systemLog.columns.method')" width="90"
+        <el-table-column
+          prop="uri"
+          :label="$t('systemLog.columns.uri')"
+          min-width="180"
+          show-overflow-tooltip
+        />
+        <el-table-column :label="$t('systemLog.columns.method')" width="84"
           ><template #default="{ row }"
             ><el-tag type="success">{{ row.method }}</el-tag></template
           ></el-table-column
         >
         <el-table-column
           :label="$t('systemLog.columns.params')"
-          width="240"
+          width="220"
           show-overflow-tooltip
           ><template #default="{ row }"
             ><el-text truncated>{{ row.params }}</el-text
@@ -133,24 +142,32 @@
             ></template
           ></el-table-column
         >
-        <el-table-column :label="$t('systemLog.columns.createTime')" width="180"
+        <el-table-column :label="$t('systemLog.columns.createTime')" width="165"
           ><template #default="{ row }">{{
             formatTime(row.create_time)
           }}</template></el-table-column
         >
+        <template #empty><el-empty :image-size="64" /></template>
       </el-table>
-      <el-pagination
-        v-model:current-page="pagination.current"
-        v-model:page-size="pagination.pageSize"
-        :total="pagination.total"
-        layout="total, prev, pager, next"
-        style="margin-top: 16px; justify-content: flex-end"
-        @current-change="onPageChange"
-      />
+      <nav
+        v-if="!loadFailed"
+        class="pa-page-pagination"
+        :aria-label="$t('page.pagination')"
+      >
+        <el-pagination
+          v-model:current-page="pagination.current"
+          v-model:page-size="pagination.pageSize"
+          :total="pagination.total"
+          layout="total, prev, pager, next"
+          :pager-count="5"
+          @current-change="onPageChange"
+        />
+      </nav>
     </el-card>
 
     <el-dialog
       v-model="exportVisible"
+      class="pa-page-form-dialog"
       :title="$t('systemLog.export.title')"
       :close-on-click-modal="false"
       width="540px"
@@ -219,15 +236,20 @@
         ></template
       >
     </el-dialog>
-  </div>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
   import { computed, ref, reactive } from 'vue';
+  import { PageContent, PageHeader, PageToolbar } from '@peanut-admin/ui-vue';
+  import TableActionsMenu from '@/components/crud/TableActionsMenu.vue';
+  import TableResultsToolbar from '@/components/crud/TableResultsToolbar.vue';
   import { useI18n } from 'vue-i18n';
   import { ElMessage } from 'element-plus';
   import { Download, Refresh, Search } from '@element-plus/icons-vue';
   import useLoading from '@/hooks/loading';
+  import { hasApiAccess } from '@/hooks/permission';
+  import { useRoute } from 'vue-router';
   import {
     getOperationLogList,
     getOperationLogExportInfo,
@@ -238,6 +260,15 @@
   } from '@/api/system/log';
 
   const { t } = useI18n();
+  const route = useRoute();
+  const canExportLog = computed(() =>
+    hasApiAccess(
+      'POST',
+      '/adminapi/v1/import-export/operation-log-export/export',
+      'peanut.import-export.operation-log.export',
+      route.path
+    )
+  );
   const { loading, setLoading } = useLoading(true);
   const renderData = ref<OperationLogRecord[]>([]);
   let latestRequest = 0;
@@ -275,34 +306,44 @@
     ElMessage.success('已复制');
   };
 
-  const fetchData = async (page = 1) => {
+  const loadFailed = ref(false);
+  let failedQuery: OperationLogParams | undefined;
+  const fetchData = async (page?: number, retryQuery?: OperationLogParams) => {
     latestRequest += 1;
     const requestId = latestRequest;
     setLoading(true);
+    loadFailed.value = false;
+    const params: OperationLogParams = retryQuery ?? {
+      username: formModel.value.username || undefined,
+      uri: formModel.value.uri || undefined,
+      method: formModel.value.method || undefined,
+      ip: formModel.value.ip || undefined,
+      start_time: formModel.value.timeRange[0] || undefined,
+      end_time: formModel.value.timeRange[1] || undefined,
+      page_no: page ?? 1,
+      page_size: pagination.pageSize,
+    };
     try {
-      const params: OperationLogParams = {
-        username: formModel.value.username || undefined,
-        uri: formModel.value.uri || undefined,
-        method: formModel.value.method || undefined,
-        ip: formModel.value.ip || undefined,
-        start_time: formModel.value.timeRange[0] || undefined,
-        end_time: formModel.value.timeRange[1] || undefined,
-        page_no: page,
-        page_size: pagination.pageSize,
-      };
       const { data } = await getOperationLogList(params);
       if (requestId !== latestRequest) return;
       renderData.value = data.lists;
       pagination.current = data.pageNo;
       pagination.total = data.count;
     } catch {
-      // The shared API interceptor already reports request and session errors.
+      if (requestId !== latestRequest) return;
+      failedQuery = params;
+      renderData.value = [];
+      pagination.total = 0;
+      loadFailed.value = true;
     } finally {
       if (requestId === latestRequest) setLoading(false);
     }
   };
   fetchData();
 
+  const retryList = () => {
+    if (failedQuery) fetchData(failedQuery.page_no, failedQuery);
+  };
   const search = () => fetchData(1);
   const onPageChange = (current: number) => fetchData(current);
   const reset = () => {
@@ -342,6 +383,7 @@
     page_size: pagination.pageSize,
   });
   const openExport = async () => {
+    if (!canExportLog.value) return;
     exportVisible.value = true;
     exportInfoLoading.value = true;
     try {
@@ -391,9 +433,3 @@
     name: 'SystemLog',
   };
 </script>
-
-<style scoped lang="less">
-  .container {
-    padding: 0 20px 20px 20px;
-  }
-</style>

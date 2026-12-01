@@ -13,6 +13,9 @@ final class DeployedModuleRegistryTest extends TestCase
 {
     protected function setUp(): void
     {
+        if (!class_exists(\PeanutAdmin\Modules\Identity\ModuleProvider::class)) {
+            self::markTestSkipped('Requires official module Identity.');
+        }
         $app = new \think\App((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/.local/tmp/deployed-module-registry');
         $app->config->set(['mode' => 'multi-tenant'], 'deployment');
     }
@@ -44,10 +47,10 @@ final class DeployedModuleRegistryTest extends TestCase
             512,
             JSON_THROW_ON_ERROR,
         );
-        self::assertContains('pa_menu_definition', ModuleSchema::tableNames());
+        self::assertContains('pa_system_menu', ModuleSchema::tableNames());
         self::assertContains('pa_module_installation', ModuleSchema::tableNames());
         self::assertContains('pa_module_migration', ModuleSchema::tableNames());
-        self::assertContains('pa_menu_definition', $identity['database']['owned_tables']);
+        self::assertContains('pa_system_menu', $identity['database']['owned_tables']);
         self::assertContains('pa_module_installation', $identity['database']['owned_tables']);
         self::assertNotContains('pa_module_migration', $identity['database']['owned_tables']);
 

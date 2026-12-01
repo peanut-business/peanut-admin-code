@@ -1,14 +1,16 @@
 export default {
   'systemAdmin.pagination.total': '{total} members',
   'menu.system.admin': 'Members',
-  'systemAdmin.page.description': 'Manage member accounts, organization and access',
+  'systemAdmin.page.description':
+    'Manage member accounts, organization and access',
   'systemAdmin.region.filters': 'Filter members',
   'systemAdmin.region.results': 'Member list',
   'systemAdmin.region.pagination': 'Member list pagination',
   'systemAdmin.section.identity': 'Basic information',
   'systemAdmin.section.organization': 'Organization and roles',
   'systemAdmin.section.security': 'Sign-in and security',
-  'systemAdmin.field.avatar.ownerTip': 'Members maintain their avatar in personal settings.',
+  'systemAdmin.field.avatar.ownerTip':
+    'Members maintain their avatar in personal settings.',
 
   'systemAdmin.operation.create': 'New Member',
   'systemAdmin.operation.search': 'Search',
@@ -64,8 +66,10 @@ export default {
   'systemAdmin.field.jobs.placeholder': 'Select jobs',
   'systemAdmin.field.roles': 'Roles',
   'systemAdmin.field.roles.placeholder': 'Select roles',
+  'systemAdmin.field.roles.defaultMember': 'Leave blank to use the Member role',
   'systemAdmin.field.roles.required': 'Select at least one role',
-  'systemAdmin.field.roles.ownerFixed': 'Keep the immutable tenant owner role; supplementary business roles may be added or removed.',
+  'systemAdmin.field.roles.ownerDemotionHint':
+    'Another authorized active tenant owner may remove this role. At least one active owner must remain. Removing a role does not suspend the member.',
   'systemAdmin.field.password': 'Password',
   'systemAdmin.field.password.addPlaceholder': 'Enter password',
   'systemAdmin.field.password.editPlaceholder': 'Leave blank to keep unchanged',

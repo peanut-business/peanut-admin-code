@@ -53,7 +53,7 @@ export const useAppStore = defineStore('app', () => {
     configRequest = (async () => {
       const { get } = useRequest();
       try {
-        config.value = await get('api/index/config', undefined, false);
+        config.value = await get('api/v1/index/config', undefined, false);
         loadError.value = null;
       } catch {
         loadError.value = 'TENANT_PUBLIC_CONFIG_UNAVAILABLE';

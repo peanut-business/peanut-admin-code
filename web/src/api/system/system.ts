@@ -26,9 +26,9 @@ export interface SystemInfo {
 }
 
 export function getSystemInfo() {
-  return axios.get<SystemInfo>('/adminapi/system/info');
+  return axios.get<SystemInfo>('/adminapi/v1/system/system/info');
 }
 
-export function clearSystemCache() {
-  return axios.post('/adminapi/system/clearCache');
+export function clearSystemCache(signal?: AbortSignal) {
+  return axios.post('/adminapi/v1/system/system/clear-cache', undefined, { signal });
 }

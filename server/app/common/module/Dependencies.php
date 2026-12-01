@@ -29,6 +29,19 @@ final readonly class Dependencies
         return $this->withLock(fn(): array => $this->prepare($plugin->moduleRoots, $resolver, $installed));
     }
 
+    /** Run adopted catalog code in a fresh PHP process through the existing native bridge.
+     * @return array<string,mixed>
+     */
+    public function synchronizeRuntimeCatalog(string $moduleKey): array
+    {
+        ModuleKey::fromString($moduleKey);
+        return $this->run(
+            ['php', '-d', 'zend.exception_ignore_args=1', $this->serverRoot . '/module'],
+            dirname($this->serverRoot),
+            json_encode(['operation' => 'sync', 'arguments' => ['--module=' . $moduleKey]], JSON_THROW_ON_ERROR),
+        );
+    }
+
     /** Verify release-machine output without changing native manifests or invoking build tools. */
     public function verifyInstalled(ModuleDescriptor $plugin, ModuleLockResolver $resolver, array $installed): array
     {
@@ -56,7 +69,7 @@ final readonly class Dependencies
      * @param null|callable(array<string,mixed>):array<string,mixed> $consume
      */
     public function prepareRelease(ModuleLockResolver $resolver, array $clients, ?array $selectedModuleKeys = null,
-        array $installed = [], ?callable $consume = null): array
+        array $installed = [], ?callable $consume = null, bool $publicRelease = false): array
     {
         if (PHP_SAPI !== 'cli') {
             throw new ModulePackageException('MODULE_RELEASE_PREPARATION_REQUIRED', 'Release preparation requires the deployment CLI.');
@@ -72,8 +85,8 @@ final readonly class Dependencies
             }
             $roots = $selected;
         }
-        return $this->withLock(function () use ($roots, $resolver, $installed, $clients, $consume): array {
-            $prepared = $this->prepare($roots, $resolver, $installed, $clients);
+        return $this->withLock(function () use ($roots, $resolver, $installed, $clients, $consume, $publicRelease): array {
+            $prepared = $this->prepare($roots, $resolver, $installed, $clients, publicRelease: $publicRelease);
             return $consume === null ? $prepared : $consume($prepared);
         });
     }
@@ -157,29 +170,15 @@ final readonly class Dependencies
             }
             foreach ($clients as $client => $modules) {
                 $directory = $project . '/' . $client;
-                if ($client === 'web') {
-                    $path = $directory . '/pnpm-workspace.yaml';
-                    $source = (string) file_get_contents($path);
-                    foreach ($modules as $module) {
-                        $source = preg_replace('/^[ \t]*-[ \t]*[\'\"]?' . preg_quote($module, '/') . '[\'\"]?[ \t]*(?:#[^\n]*)?\r?\n/m', '', $source);
-                    }
-                    if (file_put_contents($path, $source) === false) {
-                        throw new ModulePackageException('MODULE_DEPENDENCY_MANIFEST_WRITE_FAILED', 'Cannot update native pnpm workspace configuration.');
-                    }
-                    $operations[] = $this->run(['pnpm', 'install', '--prod=false', '--no-frozen-lockfile', '--strict-peer-dependencies', '--ignore-scripts'], $directory);
-                } else {
-                    $path = $directory . '/package.json';
-                    $package = $this->json($path);
-                    $workspaces = $package['workspaces'] ?? [];
-                    if (isset($workspaces['packages'])) {
-                        $workspaces['packages'] = array_values(array_diff($workspaces['packages'], $modules));
-                    } else {
-                        $workspaces = array_values(array_diff($workspaces, $modules));
-                    }
-                    $package['workspaces'] = $workspaces;
-                    $this->write($path, $package);
-                    $operations[] = $this->run(['npm', 'install', '--include=dev', '--strict-peer-deps', '--ignore-scripts', '--no-audit', '--no-fund'], $directory);
+                $path = $directory . '/pnpm-workspace.yaml';
+                $source = (string) file_get_contents($path);
+                foreach ($modules as $module) {
+                    $source = preg_replace('/^[ \t]*-[ \t]*[\'\"]?' . preg_quote($module, '/') . '[\'\"]?[ \t]*(?:#[^\n]*)?\r?\n/m', '', $source);
                 }
+                if (file_put_contents($path, $source) === false) {
+                    throw new ModulePackageException('MODULE_DEPENDENCY_MANIFEST_WRITE_FAILED', 'Cannot update native pnpm workspace configuration.');
+                }
+                $operations[] = $this->run(['pnpm', 'install', '--prod=false', '--no-frozen-lockfile', '--strict-peer-dependencies', '--ignore-scripts'], $directory);
             }
             return ['status' => 'dependencies-removed', 'operations' => $operations,
                 'frontend_adoption' => $this->adoptFrontend(array_keys($clients))];
@@ -206,7 +205,7 @@ final readonly class Dependencies
         }
     }
 
-    private function prepare(array $moduleRoots, ModuleLockResolver $resolver, array $installed, ?array $releaseClients = null, bool $verifyOnly = false): array
+    private function prepare(array $moduleRoots, ModuleLockResolver $resolver, array $installed, ?array $releaseClients = null, bool $verifyOnly = false, bool $publicRelease = false): array
     {
         $project = dirname($this->serverRoot);
         $known = [];
@@ -336,13 +335,21 @@ final readonly class Dependencies
             foreach ($runtimeRequirements as $requirements) {
                 PackageCheck::assertComposerRequirements($requirements);
             }
+            if ($verifyOnly) {
+                $developmentCli = PHP_SAPI === 'cli' && app()->isDebug()
+                    && app()->config->get('peanut.environment') === 'development'
+                    && !file_exists($this->serverRoot . '/.peanut/release-identity.json')
+                    && !is_link($this->serverRoot . '/.peanut/release-identity.json');
+                $this->assertPreparedPathMirrors($moduleRoots, $composer, $developmentCli ? ($localCore ?? []) : []);
+            }
             $frontend = [];
             foreach (array_keys($clients) as $client) {
-                $entry = $this->frontendEntry($client);
+                $publicEntry = $this->frontendEntry($client, true);
+                $entry = is_file($project . '/' . $publicEntry) ? $publicEntry : $this->frontendEntry($client);
                 if (!is_file($project . '/' . $entry)) {
                     throw new ModulePackageException('MODULE_RELEASE_PREPARATION_REQUIRED', 'Prepare the selected Module frontend through scripts/deploy-update.sh --prepare-release before HTTP installation.');
                 }
-                $this->verifyPublicBuild($client, $entry);
+                $this->verifyPublicBuild($entry);
                 $frontend[$client] = ['entry' => $entry];
             }
             return ['status' => 'dependencies-already-installed', 'operations' => [], 'optional_modules' => $optional, 'optional_packages' => [], 'frontend_adoption' => $frontend];
@@ -359,21 +366,9 @@ final readonly class Dependencies
         foreach ($clients as $client => $plan) {
             $directory = $project . '/' . $client;
             $path = $directory . '/package.json';
-            if ($client === 'web') {
-                $this->pnpmWorkspaces($directory, $plan['modules']);
-                $this->write($path, $plan['manifest']);
-                $operations[] = $this->run(['pnpm', 'install', '--prod=false', '--no-frozen-lockfile', '--strict-peer-dependencies', '--ignore-scripts'], $directory);
-            } else {
-                $workspaces = $plan['manifest']['workspaces'] ?? [];
-                if (isset($workspaces['packages'])) {
-                    $workspaces['packages'] = array_values(array_unique([...$workspaces['packages'], ...$plan['modules']]));
-                } else {
-                    $workspaces = array_values(array_unique([...$workspaces, ...$plan['modules']]));
-                }
-                $plan['manifest']['workspaces'] = $workspaces;
-                $this->write($path, $plan['manifest']);
-                $operations[] = $this->run(['npm', 'install', '--include=dev', '--strict-peer-deps', '--ignore-scripts', '--no-audit', '--no-fund'], $directory);
-            }
+            $this->pnpmWorkspaces($directory, $plan['modules']);
+            $this->write($path, $plan['manifest']);
+            $operations[] = $this->run(['pnpm', 'install', '--prod=false', '--no-frozen-lockfile', '--strict-peer-dependencies', '--ignore-scripts'], $directory);
             foreach ($plan['optional'] as $dependency) {
                 $present = is_dir($directory . '/' . $dependency['module'] . '/node_modules/' . $dependency['package'])
                     || is_dir($directory . '/node_modules/' . $dependency['package']);
@@ -381,23 +376,100 @@ final readonly class Dependencies
                     'unavailable_reason' => $present ? null : 'OPTIONAL_PACKAGE_NOT_INSTALLED'];
             }
         }
-        $frontend = $this->adoptFrontend(array_keys($clients));
+        $frontend = $this->adoptFrontend(array_keys($clients), $publicRelease);
         return ['status' => 'dependencies-installed', 'operations' => $operations, 'optional_modules' => $optional, 'optional_packages' => $optionalPackages, 'frontend_adoption' => $frontend];
     }
 
-    private function frontendEntry(string $client): string
+    /**
+     * Composer's installed version/lock cannot identify changes inside a mirrored path package.
+     * The preflight is read-only and limited to explicit selected Module source roots; routine
+     * HTTP admission must not hash the full Module tree for every request.
+     *
+     * @param array<string,string> $moduleRoots
+     * @param array<string,mixed> $composer
+     * @param array<string,?string> $localCore
+     */
+    private function assertPreparedPathMirrors(array $moduleRoots, array $composer, array $localCore): void
+    {
+        $repositories = $composer['repositories'] ?? [];
+        if (!is_array($repositories)) {
+            throw new ModulePackageException('MODULE_DEPENDENCY_SOURCE_CONFLICT', 'Composer repositories are invalid.');
+        }
+        foreach ($moduleRoots as $key => $root) {
+            $package = $this->json($root . '/composer.json');
+            $name = $package['name'] ?? null;
+            if (!is_string($name) || preg_match('#^[a-z0-9_.-]+/[a-z0-9_.-]+$#D', $name) !== 1) {
+                throw new ModulePackageException('MODULE_DEPENDENCY_SOURCE_CONFLICT', 'Module Composer package name is invalid.');
+            }
+            $relative = substr($root, strlen($this->serverRoot) + 1);
+            $mirroredPath = false;
+            foreach ($repositories as $repository) {
+                if (is_array($repository)
+                    && ($repository['type'] ?? null) === 'path'
+                    && ($repository['url'] ?? null) === $relative
+                    && ($repository['options']['symlink'] ?? false) === false) {
+                    $mirroredPath = true;
+                    break;
+                }
+            }
+            if (!$mirroredPath) {
+                continue;
+            }
+            $source = $root . '/src';
+            $target = $this->serverRoot . '/vendor/' . $name . '/src';
+            // The native local Core installer links the exact locked module directory.
+            $installed = dirname($target);
+            if (isset($localCore[$name]) && is_link($installed) && realpath($installed) === $root
+                && is_dir($source) && realpath($source) === $source && realpath($target) === $source) {
+                continue;
+            }
+            if (is_link($root) || is_link(dirname($target)) || is_link(dirname($source))
+                || is_link($target) || !is_dir($source) || !is_dir($target)
+                || realpath($source) !== $source || realpath($target) !== $target
+                || self::preparedMirrorDigests($source) !== self::preparedMirrorDigests($target)) {
+                throw new ModulePackageException(
+                    'MODULE_DEPENDENCY_SOURCE_MIRROR_CHANGED',
+                    "Selected Module {$key} differs from its installed Composer path mirror. Reprepare the selected locked package dependencies.",
+                );
+            }
+        }
+    }
+
+    /** @return array<string,string> */
+    private static function preparedMirrorDigests(string $directory): array
+    {
+        $result = [];
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::SELF_FIRST);
+        foreach ($files as $file) {
+            if ($file->isLink() || (!$file->isFile() && !$file->isDir())) {
+                throw new ModulePackageException('MODULE_DEPENDENCY_SOURCE_MIRROR_CHANGED', 'Composer path mirror contains an unsafe entry.');
+            }
+            if ($file->isFile()) {
+                $digest = hash_file('sha256', $file->getPathname());
+                if (!is_string($digest)) {
+                    throw new ModulePackageException('MODULE_DEPENDENCY_SOURCE_MIRROR_CHANGED', 'Composer path mirror cannot be hashed.');
+                }
+                $result[substr($file->getPathname(), strlen($directory) + 1)] = $digest;
+            }
+        }
+        ksort($result, SORT_STRING);
+        return $result;
+    }
+
+    private function frontendEntry(string $client, bool $publicRelease = false): string
     {
         return match ($client) {
             'web' => 'server/public/admin/index.html',
             'platform' => 'server/public/platform/index.html',
-            'pc' => 'pc/.output/server/index.mjs',
-            'uniapp' => 'uniapp/dist/build/h5/index.html',
+            'pc' => $publicRelease ? 'server/public/pc/index.html' : 'pc/.output/server/index.mjs',
+            'uniapp' => $publicRelease ? 'server/public/mobile/index.html' : 'uniapp/dist/build/h5/index.html',
             default => throw new ModulePackageException('MODULE_FRONTEND_ADOPTION_REQUIRED', 'The required client has no Module contribution reader.'),
         };
     }
 
     /** Build the clients whose native entries consume the selected Module contributions. */
-    private function adoptFrontend(array $clients): array
+    private function adoptFrontend(array $clients, bool $publicRelease = false): array
     {
         // Every package changes modules.lock, including backend-only packages.
         // Catalog activation reads its source hashes before any client is required.
@@ -420,17 +492,20 @@ final readonly class Dependencies
                 '--core-dir', $selection['web_core_dir'], '--client', implode(',', $clients)], $project);
         }
         foreach ($clients as $client) {
-            if (in_array($client, ['web', 'platform'], true)) {
-                $target = dirname($this->serverRoot) . '/' . dirname($this->frontendEntry($client));
+            $entry = $this->frontendEntry($client, $publicRelease);
+            $target = $project . '/' . dirname($entry);
+            if (str_starts_with($entry, 'server/public/')) {
                 if (is_link($this->serverRoot . '/public') || is_link($target) || (file_exists($target) && !is_dir($target))) {
-                    throw new ModulePackageException('MODULE_FRONTEND_TARGET_INVALID', 'The application admin static destination must be an ordinary directory.');
+                    throw new ModulePackageException('MODULE_FRONTEND_TARGET_INVALID', 'The application static destination must be an ordinary directory.');
                 }
             }
-            [$key, $command, $entry] = match ($client) {
-                'web' => ['admin-web', ['pnpm', 'run', 'build', '--mode', $edition, '--outDir', '../server/public/admin', '--emptyOutDir'], $this->frontendEntry($client)],
-                'platform' => ['platform-web', ['npm', 'run', 'build', '--', '--outDir', '../server/public/platform', '--emptyOutDir'], 'server/public/platform/index.html'],
-                'pc' => ['pc-web', ['npm', 'run', 'build'], 'pc/.output/server/index.mjs'],
-                'uniapp' => ['uniapp', ['npm', 'run', 'build:h5'], 'uniapp/dist/build/h5/index.html'],
+            [$key, $command] = match ($client) {
+                'web' => ['admin-web', ['pnpm', 'run', 'build', '--mode', $edition, '--outDir', $target, '--emptyOutDir']],
+                'platform' => ['platform-web', ['pnpm', 'run', 'build', '--outDir', $target, '--emptyOutDir']],
+                'pc' => ['pc-web', ['pnpm', 'run', $publicRelease ? 'generate:release' : 'build']],
+                default => ['uniapp', $publicRelease
+                    ? ['pnpm', 'run', 'build:h5', '--outDir', $target]
+                    : ['pnpm', 'run', 'build:h5']],
             };
             // Vite/Nuxt copy public inputs verbatim, including dotfiles and linked file contents.
             $publicInput = $project . '/' . $client . ($client === 'uniapp' ? '/src/static' : '/public');
@@ -438,7 +513,7 @@ final readonly class Dependencies
                 $this->verifyPublicAssets($publicInput);
             }
             $result = $this->run($command, dirname($this->serverRoot) . '/' . $client);
-            $this->verifyPublicBuild($client, $entry);
+            $this->verifyPublicBuild($entry);
             if (!is_file(dirname($this->serverRoot) . '/' . $entry)) {
                 throw new ModulePackageException('MODULE_FRONTEND_ADOPTION_REQUIRED', "The native {$key} build did not produce its application entry.");
             }
@@ -447,9 +522,9 @@ final readonly class Dependencies
         return $results;
     }
 
-    private function verifyPublicBuild(string $client, string $entry): void
+    private function verifyPublicBuild(string $entry): void
     {
-        $publicOutput = $client === 'pc' ? 'pc/.output/public' : dirname($entry);
+        $publicOutput = $entry === 'pc/.output/server/index.mjs' ? 'pc/.output/public' : dirname($entry);
         $this->verifyPublicAssets(dirname($this->serverRoot) . '/' . $publicOutput, built: true);
     }
 
@@ -613,7 +688,6 @@ final readonly class Dependencies
             'php' => 'php',
             'composer', 'local-core-composer' => 'php,composer',
             'pnpm', 'local-core-web' => 'node,pnpm',
-            'npm' => 'node,npm',
             default => throw new ModulePackageException('MODULE_DEPENDENCY_TOOLCHAIN_REQUIRED',
                 'No declared project-env scope for the selected native dependency tool.'),
         };
@@ -632,8 +706,7 @@ final readonly class Dependencies
         }
         if ($clients !== []) {
             $tools[] = 'node';
-            if (in_array('web', $clients, true)) { $tools[] = 'pnpm'; }
-            if (array_diff($clients, ['web']) !== []) { $tools[] = 'npm'; }
+            $tools[] = 'pnpm';
         }
         $report = $this->execute([$this->automaticEnvironmentPython(),
             $project . '/scripts/project-env', '--root', $project, '--state-root', $project,
@@ -646,7 +719,7 @@ final readonly class Dependencies
         }
     }
 
-    private function run(array $command, string $directory): array
+    private function run(array $command, string $directory, ?string $stdin = null): array
     {
         $project = dirname($this->serverRoot);
         $tool = $command[0];
@@ -665,7 +738,7 @@ final readonly class Dependencies
             return $this->execute([$this->automaticEnvironmentPython(),
                 $project . '/scripts/project-env', '--root', $project, '--state-root', $project,
                 '--tools', $this->automaticEnvironmentScope($tool), 'run', '--', ...$command],
-                $directory, $tool);
+                $directory, $tool, $stdin);
         }
         // Historical APPs still bind the original private host and explicit prepared state.
         $host = $this->json($project . '/.local/toolchain/host.json');
@@ -675,16 +748,23 @@ final readonly class Dependencies
         }
         $runner = [...$python, $project . '/scripts/project-env', '--root', $project];
         $this->execute([...$runner, 'prepare'], $project, 'project-env');
-        return $this->execute([...$runner, 'exec', '--', ...$command], $directory, $tool);
+        return $this->execute([...$runner, 'exec', '--', ...$command], $directory, $tool, $stdin);
     }
 
-    private function execute(array $command, string $directory, string $tool): array
+    private function execute(array $command, string $directory, string $tool, ?string $stdin = null): array
     {
         $output = tmpfile();
         if ($output === false) { throw new ModulePackageException('MODULE_DEPENDENCIES_UNAVAILABLE', 'Cannot capture native dependency output.'); }
+        $input = null;
         try {
+            if ($stdin !== null) {
+                $input = tmpfile();
+                if ($input === false || fwrite($input, $stdin) !== strlen($stdin) || !rewind($input)) {
+                    throw new ModulePackageException('MODULE_DEPENDENCY_PROCESS_FAILED', 'Cannot prepare native operation input.');
+                }
+            }
             $process = proc_open($command,
-                [0 => ['file', '/dev/null', 'r'], 1 => $output, 2 => $output], $pipes, $directory);
+                [0 => $input ?? ['file', '/dev/null', 'r'], 1 => $output, 2 => $output], $pipes, $directory);
             if (!is_resource($process)) {
                 throw new ModulePackageException('MODULE_DEPENDENCY_PROCESS_FAILED', 'Cannot start the registered dependency tool.');
             }
@@ -697,6 +777,9 @@ final readonly class Dependencies
             }
             return ['tool' => $tool, 'exit_code' => $exit, 'directory' => $directory, 'output' => $text];
         } finally {
+            if (is_resource($input)) {
+                fclose($input);
+            }
             fclose($output);
         }
     }

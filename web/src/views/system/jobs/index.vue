@@ -1,162 +1,150 @@
 <template>
-  <PageContent>
-    <PageHeader><h1>{{ $t('menu.system.jobs') }}</h1></PageHeader>
+  <PageContent class="pa-list-page">
+    <PageHeader>
+      <h1>{{ $t('menu.system.jobs') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('systemJobs.page.description') }}
+      </p>
+      <template #actions>
+        <el-button
+          v-permission="['core.job.create']"
+          type="primary"
+          @click="handleAdd"
+        >
+          <template #icon><Plus /></template>
+          {{ $t('systemJobs.operation.create') }}
+        </el-button>
+      </template>
+    </PageHeader>
     <el-card class="general-card">
-      <PageToolbar :label="$t('systemJobs.form.search')">
-        <el-form
-          class="pa-page-filters"
-          :model="formModel"
-          label-position="left"
-          label-width="80px"
-          @submit.prevent="search"
-        >
-          <el-form-item prop="name" :label="$t('systemJobs.form.name')">
-            <el-input
-              v-model="formModel.name"
-              clearable
-              :placeholder="$t('systemJobs.form.name.placeholder')"
-              @keyup.enter="search"
-            />
-          </el-form-item>
-          <el-form-item prop="code" :label="$t('systemJobs.form.code')">
-            <el-input
-              v-model="formModel.code"
-              clearable
-              :placeholder="$t('systemJobs.form.code.placeholder')"
-              @keyup.enter="search"
-            />
-          </el-form-item>
-          <el-form-item prop="status" :label="$t('systemJobs.form.status')">
-            <el-select
-              v-model="formModel.status"
-              clearable
-              :placeholder="$t('systemJobs.form.status.placeholder')"
-            >
-              <el-option
-                v-for="option in statusOptions"
-                :key="option.value"
-                :label="option.label"
-                :value="option.value"
-              />
-            </el-select>
-          </el-form-item>
-          <el-form-item class="pa-page-filters__actions" label-width="0">
-            <el-space>
-              <el-button type="primary" @click="search">
-                <template #icon><Search /></template>
-                {{ $t('systemJobs.form.search') }}
-              </el-button>
-              <el-button @click="reset">
-                <template #icon><Refresh /></template>
-                {{ $t('systemJobs.form.reset') }}
-              </el-button>
-            </el-space>
-          </el-form-item>
-        </el-form>
-      </PageToolbar>
-      <el-divider />
-      <el-row style="margin-bottom: 16px">
-        <el-col :span="12">
-          <el-space>
-            <el-button
-              v-permission="['core.job.create']"
-              type="primary"
-              @click="handleAdd"
-            >
-              <template #icon><Plus /></template>
-              {{ $t('systemJobs.operation.create') }}
-            </el-button>
-            <el-button @click="openExport">
-              <template #icon><Download /></template>
-              {{ $t('systemJobs.operation.export') }}
-            </el-button>
-          </el-space>
-        </el-col>
-      </el-row>
-      <el-table
-        class="pa-page-table"
-        row-key="id"
-        v-loading="loading"
+      <CrudPage
+        :loading="loading"
         :data="renderData"
+        :error="listError"
+        :pagination="pagination"
+        :fields="columns"
+        :column-storage-key="columnStorageKey"
+        row-key="id"
+        table-class="pa-page-table"
         border
+        hide-search-actions
+        pagination-layout="total, prev, pager, next"
+        @page-change="fetchList"
+        @retry="fetchList(pagination.page)"
       >
-        <el-table-column
-          prop="id"
-          :label="$t('systemJobs.columns.id')"
-          width="80"
-        />
-        <el-table-column
-          prop="name"
-          :label="$t('systemJobs.columns.name')"
-          min-width="180"
-        />
-        <el-table-column
-          prop="code"
-          :label="$t('systemJobs.columns.code')"
-          width="160"
-        />
-        <el-table-column
-          prop="sort"
-          :label="$t('systemJobs.columns.sort')"
-          width="80"
-        />
-        <el-table-column
-          prop="remark"
-          :label="$t('systemJobs.columns.remark')"
-          min-width="220"
-        />
-        <el-table-column
-          prop="create_time"
-          :label="$t('systemJobs.columns.createTime')"
-          width="180"
-        />
-        <el-table-column :label="$t('systemJobs.columns.status')" width="90"
-          ><template #default="{ row }"
-            ><el-switch
-              v-permission="['core.job.update']"
-              :model-value="row.status === 1"
-              @change="(v: string | number | boolean) => handleStatus(row, v as boolean)" /></template
-        ></el-table-column>
-        <el-table-column
-          :label="$t('systemJobs.columns.operations')"
-          width="160"
-          ><template #default="{ row }"
-            ><el-space
-              ><el-button
-                v-permission="['core.job.update']"
-                link
-                size="small"
-                @click="handleEdit(row)"
-                >{{ $t('systemJobs.operation.edit') }}</el-button
-              ><el-popconfirm
-                :title="$t('systemJobs.delete.confirm')"
-                @confirm="handleDelete(row)"
-                ><template #reference
-                  ><el-button
-                    v-permission="['core.job.archive']"
-                    link
-                    type="danger"
-                    size="small"
-                    >{{ $t('systemJobs.operation.delete') }}</el-button
-                  ></template
-                ></el-popconfirm
-              ></el-space
-            ></template
-          ></el-table-column
-        >
-      </el-table>
-      <el-pagination
-        v-model:current-page="pagination.current"
-        v-model:page-size="pagination.pageSize"
-        :total="pagination.total"
-        layout="total, prev, pager, next"
-        style="margin-top: 16px; justify-content: flex-end"
-        @current-change="onPageChange"
-      />
+        <template #search>
+          <PageToolbar :label="$t('systemJobs.form.search')">
+            <el-form
+              class="pa-page-filters"
+              :model="formModel"
+              label-position="left"
+              label-width="80px"
+              @submit.prevent="search"
+            >
+              <el-form-item prop="name" :label="$t('systemJobs.form.name')">
+                <el-input
+                  v-model="formModel.name"
+                  clearable
+                  :placeholder="$t('systemJobs.form.name.placeholder')"
+                />
+              </el-form-item>
+              <el-form-item prop="code" :label="$t('systemJobs.form.code')">
+                <el-input
+                  v-model="formModel.code"
+                  clearable
+                  :placeholder="$t('systemJobs.form.code.placeholder')"
+                />
+              </el-form-item>
+              <el-form-item prop="status" :label="$t('systemJobs.form.status')">
+                <el-select
+                  v-model="formModel.status"
+                  clearable
+                  :placeholder="$t('systemJobs.form.status.placeholder')"
+                >
+                  <el-option
+                    v-for="option in statusOptions"
+                    :key="option.value"
+                    :label="option.label"
+                    :value="option.value"
+                  />
+                </el-select>
+              </el-form-item>
+              <el-form-item class="pa-page-filters__actions" label-width="0">
+                <el-space>
+                  <el-button type="primary" native-type="submit">
+                    <template #icon><Search /></template>
+                    {{ $t('systemJobs.form.search') }}
+                  </el-button>
+                  <el-button @click="reset">
+                    <template #icon><Refresh /></template>
+                    {{ $t('systemJobs.form.reset') }}
+                  </el-button>
+                </el-space>
+              </el-form-item>
+            </el-form>
+          </PageToolbar>
+        </template>
+        <template #toolbar>
+          <TableActionsMenu
+            :label="$t('page.tableActions')"
+            @command="openExport"
+          >
+            <el-dropdown-item command="export" :icon="Download">
+              {{ $t('systemJobs.operation.export') }}
+            </el-dropdown-item>
+          </TableActionsMenu>
+        </template>
+        <template #columns>
+          <el-table-column :label="$t('systemJobs.columns.status')" width="90"
+            ><template #default="{ row }"
+              ><el-switch
+                v-if="canModify('status')"
+                :model-value="row.status === 1"
+                @change="(v: string | number | boolean) => handleStatus(row, v as boolean)"
+              />
+              <el-tag v-else :type="row.status === 1 ? 'success' : 'info'">
+                {{
+                  row.status === 1
+                    ? $t('systemJobs.status.normal')
+                    : $t('systemJobs.status.stopped')
+                }}
+              </el-tag></template
+            ></el-table-column
+          >
+          <el-table-column
+            :label="$t('systemJobs.columns.operations')"
+            width="160"
+            ><template #default="{ row }"
+              ><el-space
+                ><el-button
+                  v-if="canModify('update')"
+                  link
+                  size="small"
+                  @click="handleEdit(row)"
+                  >{{ $t('systemJobs.operation.edit') }}</el-button
+                ><el-popconfirm
+                  :title="$t('systemJobs.delete.confirm')"
+                  @confirm="handleDelete(row)"
+                  ><template #reference
+                    ><el-button
+                      v-permission="['core.job.archive']"
+                      link
+                      type="danger"
+                      size="small"
+                      >{{ $t('systemJobs.operation.delete') }}</el-button
+                    ></template
+                  ></el-popconfirm
+                ></el-space
+              ></template
+            ></el-table-column
+          >
+        </template>
+      </CrudPage>
     </el-card>
 
     <el-dialog
       v-model="modalVisible"
+      class="pa-page-form-dialog"
       :title="
         isEdit
           ? $t('systemJobs.modal.editTitle')
@@ -187,8 +175,8 @@
         </el-form-item>
         <el-form-item prop="remark" :label="$t('systemJobs.field.remark')">
           <el-input
-            type="textarea"
             v-model="form.remark"
+            type="textarea"
             :placeholder="$t('systemJobs.field.remark.placeholder')"
             maxlength="200"
             show-word-limit
@@ -215,6 +203,7 @@
 
     <el-dialog
       v-model="exportVisible"
+      class="pa-page-form-dialog"
       :title="$t('systemJobs.export.title')"
       :close-on-click-modal="false"
       width="540px"
@@ -288,12 +277,17 @@
 
 <script lang="ts" setup>
   import { PageContent, PageHeader, PageToolbar } from '@peanut-admin/ui-vue';
+  import TableActionsMenu from '@/components/crud/TableActionsMenu.vue';
   import { computed, ref, reactive } from 'vue';
   import { useI18n } from 'vue-i18n';
+  import { useRoute } from 'vue-router';
   import { ElMessage } from 'element-plus';
-  import type { FormInstance } from 'element-plus';
   import { Download, Plus, Refresh, Search } from '@element-plus/icons-vue';
-  import useLoading from '@/hooks/loading';
+  import { hasMenuAction, hasPermission } from '@/hooks/permission';
+  import { useUserStore } from '@/store';
+  import CrudPage from '@/components/crud/CrudPage.vue';
+  import useCrudModal from '@/hooks/useCrudModal';
+  import useCrudTable from '@/hooks/useCrudTable';
   import {
     getJobsList,
     getJobsExportInfo,
@@ -309,59 +303,70 @@
   } from '@/api/system/jobs';
 
   const { t } = useI18n();
-  const { loading, setLoading } = useLoading(true);
-  const renderData = ref<JobsRecord[]>([]);
+  const route = useRoute();
+  const userStore = useUserStore();
+  const columnStorageKey = computed(
+    () =>
+      `peanut:jobs:columns:${window.location.host}:${userStore.tenantName}:${userStore.id}`
+  );
+  const columns = computed(() => [
+    { key: 'id', label: t('systemJobs.columns.id'), width: 80 },
+    { key: 'name', label: t('systemJobs.columns.name'), width: 180 },
+    { key: 'code', label: t('systemJobs.columns.code'), width: 160 },
+    { key: 'sort', label: t('systemJobs.columns.sort'), width: 80 },
+    { key: 'remark', label: t('systemJobs.columns.remark'), width: 220 },
+    {
+      key: 'create_time',
+      label: t('systemJobs.columns.createTime'),
+      width: 180,
+    },
+  ]);
+  const canAccess = (permission: string) =>
+    hasPermission(permission, route.path);
+  const canModify = (action: 'update' | 'status') =>
+    hasMenuAction(`core.job.${action}`, route.path, 'core.job.update');
 
-  const generateFormModel = () => ({
+  const initialFilters = {
     name: '',
     code: '',
     status: '' as number | '',
+  };
+  const {
+    data: records,
+    loading,
+    error: listError,
+    pagination,
+    searchForm: formModel,
+    fetchList,
+    handleSearch: search,
+    handleReset: reset,
+    handleDelete: remove,
+  } = useCrudTable<JobsRecord, typeof initialFilters>({
+    initialFilters,
+    initialPageSize: 15,
+    load: async ({ filters, page, pageSize, signal }) => {
+      const params = { ...filters, page_no: page, page_size: pageSize };
+      const { data } = await getJobsList(params, signal);
+      return {
+        items: reactive(data.lists),
+        total: data.count,
+        page: data.pageNo,
+        pageSize,
+      };
+    },
+    deleteRecord: (record, signal) => deleteJobs(record.id, signal),
+    errorMessage: (error) =>
+      error instanceof Error ? error.message : String(error),
   });
-  const formModel = ref(generateFormModel());
-
-  const pagination = reactive({
-    current: 1,
-    pageSize: 15,
-    total: 0,
-    showTotal: true,
-  });
+  const renderData = computed(() => [...records.value]);
+  fetchList();
 
   const statusOptions = computed(() => [
     { label: t('systemJobs.status.normal'), value: 1 },
     { label: t('systemJobs.status.stopped'), value: 0 },
   ]);
 
-  const fetchData = async (page = 1) => {
-    setLoading(true);
-    try {
-      const params: JobsListParams = {
-        ...formModel.value,
-        page_no: page,
-        page_size: pagination.pageSize,
-      };
-      const { data } = await getJobsList(params);
-      renderData.value = data.lists;
-      pagination.current = data.pageNo;
-      pagination.total = data.count;
-    } finally {
-      setLoading(false);
-    }
-  };
-  fetchData();
-
-  const search = () => fetchData(1);
-  const onPageChange = (current: number) => fetchData(current);
-  const reset = () => {
-    formModel.value = generateFormModel();
-    fetchData(1);
-  };
-
   // ---- 弹窗 & 表单 ----
-  const modalVisible = ref(false);
-  const isEdit = ref(false);
-  const submitLoading = ref(false);
-  const formRef = ref<FormInstance>();
-
   const defaultForm = (): JobsForm => ({
     id: undefined,
     name: '',
@@ -370,7 +375,34 @@
     status: 1,
     remark: '',
   });
-  const form = reactive<JobsForm>(defaultForm());
+  const {
+    create: handleAdd,
+    edit: handleEdit,
+    submit: handleSubmit,
+    visible: modalVisible,
+    form,
+    formRef,
+    mode,
+    submitLoading,
+  } = useCrudModal<JobsForm, JobsRecord>({
+    canOpen: (intent) => {
+      if (intent === 'view') return false;
+      return intent === 'create' ? canAccess('core.job.create') : canModify('update');
+    },
+    createForm: defaultForm,
+    editForm: (record) => ({ ...defaultForm(), ...record }),
+    save: async (values, intent, signal) => {
+      const { name, code, sort, status, remark, id } = values;
+      const payload = { name, code, sort, status, remark };
+      if (intent === 'edit') await editJobs({ ...payload, id }, signal);
+      else await addJobs(payload, signal);
+    },
+    onSaved: async () => {
+      ElMessage.success(t('systemJobs.tip.success'));
+      await fetchList();
+    },
+  });
+  const isEdit = computed(() => mode.value === 'edit');
 
   const rules = {
     name: [
@@ -384,52 +416,14 @@
     code: [{ required: true, message: t('systemJobs.field.code.required') }],
   };
 
-  const resetForm = (patch: Partial<JobsForm> = {}) => {
-    Object.assign(form, defaultForm(), patch);
-  };
-
-  const handleAdd = () => {
-    isEdit.value = false;
-    resetForm();
-    modalVisible.value = true;
-  };
-
-  const handleEdit = (record: JobsRecord) => {
-    isEdit.value = true;
-    resetForm({ ...record });
-    modalVisible.value = true;
-  };
-
-  const handleSubmit = async () => {
-    const valid = await formRef.value?.validate().catch(() => false);
-    if (!valid) return false;
-    submitLoading.value = true;
-    try {
-      const payload = {
-        name: form.name,
-        code: form.code,
-        sort: form.sort,
-        status: form.status,
-        remark: form.remark,
-      };
-      if (isEdit.value) await editJobs({ ...payload, id: form.id });
-      else await addJobs(payload);
+  const handleDelete = async (record: JobsRecord) => {
+    if (canAccess('core.job.archive') && (await remove(record))) {
       ElMessage.success(t('systemJobs.tip.success'));
-      modalVisible.value = false;
-      await fetchData(pagination.current);
-      return true;
-    } finally {
-      submitLoading.value = false;
     }
   };
 
-  const handleDelete = async (record: JobsRecord) => {
-    await deleteJobs(record.id);
-    ElMessage.success(t('systemJobs.tip.success'));
-    await fetchData(pagination.current);
-  };
-
   const handleStatus = async (record: JobsRecord, enabled: boolean) => {
+    if (!canModify('status')) return;
     await updateJobsStatus(record.id, enabled ? 1 : 0);
     record.status = enabled ? 1 : 0;
     record.status_desc = enabled
@@ -440,7 +434,7 @@
   };
 
   // ---- 两阶段导出 ----
-  const listParams = (page = pagination.current): JobsListParams => ({
+  const listParams = (page = pagination.page): JobsListParams => ({
     name: formModel.value.name || undefined,
     code: formModel.value.code || undefined,
     status: formModel.value.status === '' ? undefined : formModel.value.status,
@@ -519,6 +513,3 @@
     name: 'SystemJobs',
   };
 </script>
-
-<style scoped lang="less">
-</style>

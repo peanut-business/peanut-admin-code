@@ -45,3 +45,11 @@ export const permissionEvaluator = registry.get(
 
 export const coreOverrideDiagnostics = registry.diagnostics;
 export const workspaceShell = resolveWorkspaceShell(registry, 'tenant');
+export const loginExtra = registry.get('peanut.shell.component.login-extra');
+export const navbarActions = registry.get(
+  'peanut.shell.component.navbar-actions'
+);
+export const workbenchExtra = registry.get(
+  'peanut.shell.component.workbench-extra'
+);
+export const footerOverride = registry.get('peanut.shell.component.footer');

@@ -9,7 +9,9 @@ import {
   type ShellLayout,
   type ShellNavigationMode,
 } from '@peanut-admin/ui-vue';
-import { reactive } from 'vue';
+import { computed, reactive } from 'vue';
+import adminSettings from '../../../web/src/config/settings.json';
+import { themeColorPresets } from '../../../web/src/assets/style/admin-palette';
 
 type PlatformPreset = 'admin' | 'workspace';
 interface PlatformUserOptions {
@@ -84,6 +86,18 @@ export const platformPresentation = reactive<PlatformPresentation>(
     navigationMode: platformUserOptions.navigationModes[0] ?? 'tree',
   }
 );
+
+export const platformTheme = computed<ShellThemeInput>(() => {
+  const theme = platformPresentation.theme;
+  const palette = themeColorPresets.enterprise;
+  const surfaces = theme.mode === 'dark' ? palette.dark : palette.light;
+
+  return {
+    ...theme,
+    tokens: { '--pa-shell-sidebar-width': `${adminSettings.menuWidth}px`, ...theme.tokens },
+    colors: { ...palette.colors, ...surfaces, ...theme.colors },
+  };
+});
 
 export function selectPlatformPreset(preset: PlatformPreset) {
   if (!platformUserOptions.presets.includes(preset)) return;

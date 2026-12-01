@@ -71,7 +71,7 @@ test('valid public detail retains content without authenticated collection state
       return article;
     },
   });
-  assert.deepEqual(calls, [['api/article/detail', { id: 7 }, false]]);
+  assert.deepEqual(calls, [['api/v1/article/consumer-article/detail', { id: 7 }, false]]);
   assert.equal(result.content, article.content);
   for (const key of ['collect', 'user_id', 'token', 'email'])
     assert.equal(Object.hasOwn(result, key), false);
@@ -138,7 +138,7 @@ test('personal collection state uses the existing authenticated endpoint and val
     ),
     true
   );
-  assert.deepEqual(calls, [['api/article/detail', { id: 7 }]]);
+  assert.deepEqual(calls, [['api/v1/article/consumer-article/detail', { id: 7 }]]);
   for (const value of [null, {}, { collect: 1 }, { collect: 'true' }])
     await assert.rejects(
       api.getArticleCollectState({ get: async () => value }, 7),

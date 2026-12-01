@@ -79,7 +79,7 @@ class DecorationSchemaService
             if (!is_string($item['name'] ?? null)) {
                 throw new \RuntimeException('Tabbar 名称格式无效');
             }
-            $name = trim((string) ($item['name'] ?? ''));
+            $name = trim((string) $item['name']);
             if ($name === '' || mb_strlen($name) > 20) {
                 throw new \RuntimeException('Tabbar 名称不能为空且最多 20 个字');
             }
@@ -119,13 +119,24 @@ class DecorationSchemaService
     /** Admin editors retain stable references; delivery URLs are presentation only. @return array<string,string> */
     public function resourceUrls(array $value): array
     {
-        $urls = [];
-        foreach ($value as $key => $child) {
-            if (is_array($child)) {
-                $urls += $this->resourceUrls($child);
-            } elseif (in_array((string) $key, self::IMAGE_KEYS, true) && is_string($child) && $child !== '') {
-                $urls[$child] = $this->assets->forRead($child);
+        $refs = [];
+        $collect = static function (array $node) use (&$collect, &$refs): void {
+            foreach ($node as $key => $child) {
+                if (is_array($child)) {
+                    $collect($child);
+                } elseif (in_array((string) $key, self::IMAGE_KEYS, true) && is_string($child) && $child !== '') {
+                    $refs[$child] = true;
+                }
             }
+        };
+        $collect($value);
+        if ($refs === []) {
+            return [];
+        }
+        $resolved = $this->assets->forReadMany(array_keys($refs));
+        $urls = [];
+        foreach (array_keys($refs) as $raw) {
+            $urls[$raw] = $resolved[trim($raw)] ?? '';
         }
         return $urls;
     }
@@ -182,7 +193,7 @@ class DecorationSchemaService
         ?ArticleQueries $articles,
     ): void {
         $expected = self::COMPONENTS[$type];
-        $names = array_map(static fn($item) => is_array($item) ? (string) ($item['name'] ?? '') : '', $components);
+        $names = array_map(static fn($item) => is_array($item) ? (string) $item['name'] : '', $components);
         $sortedNames = $names;
         $sortedExpected = $expected;
         sort($sortedNames);
@@ -281,12 +292,8 @@ class DecorationSchemaService
             }
             return;
         }
-        if ($name === 'pc-banner') {
-            self::binary($content['enabled'] ?? null, 'PC Banner 启用状态');
-            self::validateItems($context, $content['data'] ?? null, 1, 10, false, true, $articles);
-            return;
-        }
-        throw new \RuntimeException('未知装修组件');
+        self::binary($content['enabled'] ?? null, 'PC Banner 启用状态');
+        self::validateItems($context, $content['data'] ?? null, 1, 10, false, true, $articles);
     }
 
     private static function validateItems(

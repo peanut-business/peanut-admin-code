@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace app\adminapi\services\system;
 
-use think\facade\Cache;
+use app\common\infrastructure\runtime\FileCache;
 
 /**
  * 系统维护逻辑
@@ -42,15 +42,15 @@ class SystemApplicationService
                 'remark'  => '',
             ],
             [
-                'dir'     => '/public/storage',
-                'require' => 'storage目录可写',
-                'status'  => self::directoryWritable('public/storage'),
+                'dir'     => '/storage/public',
+                'require' => 'storage/public目录可写',
+                'status'  => self::directoryWritable('storage/public'),
                 'remark'  => '',
             ],
             [
-                'dir'     => '/private/storage',
-                'require' => 'private/storage目录可写且不公开',
-                'status'  => self::directoryWritable('private/storage'),
+                'dir'     => '/storage/private',
+                'require' => 'storage/private目录可写且不公开',
+                'status'  => self::directoryWritable('storage/private'),
                 'remark'  => '',
             ],
         ];
@@ -62,14 +62,9 @@ class SystemApplicationService
         ];
     }
 
-    /**
-     * 清除系统缓存
-     */
-    public function clearCache(): bool
+    public function clearCache(int $tenantId): void
     {
-        Cache::tag('application:v1')->clear();
-        del_target_dir(root_path() . 'runtime/file', true);
-        return true;
+        FileCache::clearRebuildable($tenantId);
     }
 
     /** 只读取目录元数据，不创建探针文件。 */

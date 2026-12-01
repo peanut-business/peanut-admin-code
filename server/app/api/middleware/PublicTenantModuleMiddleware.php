@@ -58,23 +58,20 @@ final class PublicTenantModuleMiddleware
             );
         }
 
-        return $this->executionContexts->run(
+        return $this->executionContexts->runHttp(
             ConsumerExecutionContext::publicTenant($context),
             function () use ($moduleKey, $next, $operation, $request) {
-                // An empty key denotes an application-owned capability without a Module manifest.
-                if ($moduleKey !== '') {
-                    try {
-                        $this->modules->assertHttp($moduleKey, $operation);
-                    } catch (ModuleException $exception) {
-                        if ($moduleKey === 'peanut.article') {
-                            throw ApiProblem::fromEnvelope(
-                                '文章模块当前不可用',
-                                ['error_code' => $exception->errorCode],
-                                40400,
-                            );
-                        }
-                        throw $exception;
+                try {
+                    $this->modules->assertHttp($moduleKey, $operation);
+                } catch (ModuleException $exception) {
+                    if ($moduleKey === 'peanut.article') {
+                        throw ApiProblem::fromEnvelope(
+                            '文章模块当前不可用',
+                            ['error_code' => $exception->errorCode],
+                            40400,
+                        );
                     }
+                    throw $exception;
                 }
 
                 return $next($request);

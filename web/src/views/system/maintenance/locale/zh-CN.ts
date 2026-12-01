@@ -1,4 +1,6 @@
 export default {
+  'systemMaintenance.page.description':
+    '检查服务器环境和目录权限，并按需清理系统缓存。',
   'menu.system.maintenance': '系统维护',
   'systemMaintenance.server.title': '服务器信息',
   'systemMaintenance.env.title': '环境检测',

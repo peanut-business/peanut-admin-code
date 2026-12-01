@@ -1,4 +1,11 @@
 export default {
+  'systemDept.results.actions': 'Table actions',
+  'systemDept.results.refresh': 'Refresh list',
+  'systemDept.results.loading': 'Loading departments…',
+  'systemDept.results.matches': '{count} matches (parent paths excluded)',
+  'systemDept.results.more': 'Load next page',
+  'systemDept.page.description':
+    'Manage department hierarchy, leads, and status in the organization.',
   'menu.system.dept': 'Department',
 
   'systemDept.operation.create': 'New Department',

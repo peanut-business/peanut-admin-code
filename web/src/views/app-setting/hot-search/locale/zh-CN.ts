@@ -1,4 +1,5 @@
 export default {
+  'hotSearch.page.description': '配置搜索页展示的热门关键词及其顺序。',
   'menu.appSetting': '应用设置',
   'menu.appSetting.hotSearch': '热门搜索',
 
@@ -9,6 +10,7 @@ export default {
   'hotSearch.field.sort': '排序',
 
   'hotSearch.operation.addWord': '添加搜索词',
+  'hotSearch.operation.removeWord': '移除第 {index} 个搜索词',
   'hotSearch.operation.save': '保存',
 
   'hotSearch.tip.success': '操作成功',

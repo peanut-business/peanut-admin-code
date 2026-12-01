@@ -48,10 +48,10 @@ final class PlatformPermissionMiddleware
             throw \app\common\http\ApiProblem::fromEnvelope('Platform route permission metadata changed; synchronize the catalogue.', null, 40300);
         }
         $permissions = $this->sessions->permissionKeys($context);
-        if (array_diff($prerequisites, $permissions) !== []) {
+        if ($prerequisites !== [] && array_diff($prerequisites, $this->sessions->prerequisiteKeys($context)) !== []) {
             throw \app\common\http\ApiProblem::fromEnvelope('Platform prerequisite permission is required.', null, 40300);
         }
-        $allowed = array_intersect($this->apis->permissionKeys($endpoint), $permissions) !== [];
+        $allowed = $this->sessions->allowsEndpoint($context, $endpoint, $permissions);
         if (!$allowed) {
             throw \app\common\http\ApiProblem::fromEnvelope('Platform permission is required.', null, 40300);
         }

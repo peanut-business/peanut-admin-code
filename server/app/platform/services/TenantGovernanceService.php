@@ -96,6 +96,23 @@ final readonly class TenantGovernanceService
     }
 
     /** @return array<string,mixed> */
+    public function updateProfile(
+        PlatformOperatorContext $operator,
+        int $tenantId,
+        int $expectedRevision,
+        string $name,
+        string $displayName,
+        string $locale,
+        string $timezone,
+        string $changeReason,
+    ): array {
+        return $this->administration->updateTenant(
+            $operator->core, $tenantId, $expectedRevision, $name,
+            $displayName, $locale, $timezone, $changeReason,
+        );
+    }
+
+    /** @return array<string,mixed> */
     public function transition(
         PlatformOperatorContext $operator,
         int $tenantId,

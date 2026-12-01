@@ -1,8 +1,24 @@
 <template>
-  <div class="container">
-    <Breadcrumb :items="['menu.decoration', 'menu.decoration.tabbar']" />
+  <PageContent class="pa-page-stack">
+    <PageHeader>
+      <h1>{{ $t('menu.decoration.tabbar') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('decoration.tabbar.description') }}
+      </p>
+      <template #actions>
+        <el-button
+          v-if="canSave()"
+          type="primary"
+          :disabled="loading"
+          :loading="submitLoading"
+          @click="handleSubmit"
+        >
+          {{ $t('page.save') }}
+        </el-button>
+      </template>
+    </PageHeader>
     <div v-loading="loading">
-      <el-card class="general-card" header="Tabbar">
+      <el-card class="general-card">
         <el-alert type="info" :closable="false" style="margin-bottom: 16px">
           首项固定显示并指向首页；其余项目可调整名称、图标、链接和显示状态。总项数为
           2～5，至少保留 2 个可见项。
@@ -146,7 +162,7 @@
                   </el-form-item>
                 </el-space>
                 <el-form-item label="业务链接">
-                  <el-space fill>
+                  <el-space fill wrap>
                     <el-select
                       v-model="item.link.target_type"
                       style="width: 150px"
@@ -155,9 +171,7 @@
                     >
                       <el-option label="站内页面" value="shop" />
                       <el-option
-                        :label="
-                          articleOptions.length ? '文章' : '文章（暂无可选项）'
-                        "
+                        :label="articleOptionLabel"
                         value="article"
                         :disabled="articleOptions.length === 0"
                       />
@@ -218,23 +232,17 @@
             <el-button v-if="form.list.length < 5" @click="addItem"
               >添加 Tabbar 项</el-button
             >
-            <div class="actions">
-              <el-button
-                v-permission="['peanut.settings.manage']"
-                type="primary"
-                :loading="submitLoading"
-                @click="handleSubmit"
-                >保存</el-button
-              >
-            </div>
           </section>
         </div>
       </el-card>
     </div>
-  </div>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
+  import { useRoute } from 'vue-router';
+  import { hasMenuAction } from '@/hooks/permission';
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { computed, reactive, ref } from 'vue';
   import { ElMessage } from 'element-plus';
   import FilePicker from '@/components/file-picker/index.vue';
@@ -242,14 +250,16 @@
   import type { FileRecord } from '@/api/file-provider';
   import {
     getDecorationTabbar,
-    getDecorationArticleOptions,
     saveDecorationTabbar,
     type DecorationLink,
-    type DecorationArticleOption,
     type DecorationTabbar,
     type DecorationTabbarItem,
   } from '@/api/decoration';
+  import useDecorationArticleOptions from '../article-options';
 
+  const route = useRoute();
+  const canSave = () =>
+    hasMenuAction('peanut.settings.decoration-tabbar.save', route.path, 'peanut.settings.manage');
   const emptyLink = (): DecorationLink => ({
     target_type: 'shop',
     target: 'home',
@@ -269,7 +279,8 @@
   });
   const loading = ref(true);
   const submitLoading = ref(false);
-  const articleOptions = ref<DecorationArticleOption[]>([]);
+  const { articleOptions, articleOptionLabel, loadArticleOptions } =
+    useDecorationArticleOptions();
   const images = usePublicImageReferences();
   const visibleItems = computed(() =>
     form.list.filter((item) => item.is_show === 1)
@@ -293,10 +304,6 @@
     } finally {
       loading.value = false;
     }
-  };
-  const loadArticleOptions = async () => {
-    const { data } = await getDecorationArticleOptions();
-    articleOptions.value = data;
   };
   load();
   loadArticleOptions();
@@ -334,6 +341,7 @@
 
   const validColor = (value: string) => /^#[0-9a-f]{6}$/i.test(value);
   const handleSubmit = async () => {
+    if (!canSave()) return;
     if (
       !validColor(form.style.default_color) ||
       !validColor(form.style.selected_color)
@@ -380,21 +388,18 @@
 </script>
 
 <style scoped lang="less">
-  .container {
-    padding: 0 20px 20px;
-  }
   .style-form {
     max-width: 560px;
   }
   .tabbar-workbench {
     display: grid;
     grid-template-columns: 340px minmax(0, 1fr);
-    gap: 20px;
+    gap: var(--pa-shell-spacing);
     align-items: start;
   }
   .preview-pane {
     position: sticky;
-    top: 76px;
+    top: 0;
   }
   .preview-title {
     margin-bottom: 10px;
@@ -404,7 +409,7 @@
   }
   .phone-preview {
     display: flex;
-    width: 320px;
+    width: min(320px, 100%);
     min-height: 610px;
     padding: 10px;
     flex-direction: column;
@@ -466,17 +471,16 @@
     object-fit: cover;
     border-radius: 4px;
   }
-  .actions {
-    margin-top: 20px;
-  }
   .card-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    gap: var(--pa-shell-gap);
   }
   @media (max-width: 1200px) {
     .tabbar-workbench {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
     .preview-pane {
       position: static;

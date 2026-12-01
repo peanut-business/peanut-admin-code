@@ -4,28 +4,55 @@ declare(strict_types=1);
 
 namespace app\platform\controller;
 
+use app\common\services\authorization\GeneratedApiCatalog;
+use think\App;
+
 use PeanutAdmin\Modules\Identity\Authorization\ApiPermissionCatalog;
 use PeanutAdmin\Kernel\Authorization\Application\AdminAccessException;
 use PeanutAdmin\Kernel\Authorization\Application\PageRequest;
 use PeanutAdmin\Modules\Identity\Audit\AuditService;
 use PeanutAdmin\Modules\Identity\Menu\MenuAdministrationService;
+use PeanutAdmin\Modules\Identity\Platform\Authorization\PlatformRoleDirectGrantStore;
 use think\facade\Db;
 
-/**
- * @property-read ApiPermissionCatalog $catalog
- * @property-read AuditService $audit
- * @property-read MenuAdministrationService $menus
- */
 final class PermissionApiController extends BasePlatformController
 {
-    protected string $catalogClass = ApiPermissionCatalog::class;
-    protected string $auditClass = AuditService::class;
-    protected string $menusClass = MenuAdministrationService::class;
-
+    public function __construct(
+        App $app,
+        protected readonly ApiPermissionCatalog $catalog,
+        protected readonly AuditService $audit,
+        protected readonly MenuAdministrationService $menus,
+    ) {
+        parent::__construct($app);
+    }
     public function menus()
     {
+        if ($this->usesDirectAuthorization()) {
+            throw AdminAccessException::notFound();
+        }
         $this->fields($this->request->get(), []);
+        // The native menu owner returns C/A bindings only. Include the real
+        // tenant-scoped directory records as read-only parents instead of
+        // manufacturing labels or a second menu catalog in the frontend.
+        // This read has no effect on role permissions or instance API grants.
         $items = $this->menus->permissionBindings();
+        $directories = Db::name('system_menu')->where('scope', 'tenant')
+            ->where('type', 'group')->field('key,parent_key,name')
+            ->order('sort_order,id')->select()->toArray();
+        foreach ($directories as $directory) {
+            $row = [
+                'menu_key' => (string) $directory['key'],
+                'parent_key' => $directory['parent_key'] === null ? null : (string) $directory['parent_key'],
+                'type' => 'M',
+                'name' => (string) $directory['name'],
+                'page_path' => '',
+                'action_key' => '',
+                'permission_key' => '',
+                'default_permission_key' => '',
+            ];
+            $row['revision'] = hash('sha256', json_encode($row, JSON_THROW_ON_ERROR));
+            $items[] = $row;
+        }
         return $this->data(['items' => $items, 'total' => count($items)]);
     }
 
@@ -42,18 +69,22 @@ final class PermissionApiController extends BasePlatformController
             || ($input['action_key'] !== null && (!is_string($input['action_key']) || trim($input['action_key']) !== $input['action_key'] || strlen($input['action_key']) > 200))) {
             throw AdminAccessException::invalid('MENU_BINDING_INVALID', 'A menu identity, permission, action and revision are required.');
         }
-        $context = $this->platformContext?->core ?? throw new \DomainException('PLATFORM_CONTEXT_REQUIRED');
+        $context = $this->platformContext->core ?? throw new \DomainException('PLATFORM_CONTEXT_REQUIRED');
         return $this->data(Db::transaction(function () use ($input, $context): array {
+            $this->assertLegacyWritesOpen();
             $result = $this->menus->replacePermissionBinding($input['menu_key'], $input['permission_key'], $input['action_key'],
                 $input['expected_revision'], app(\app\common\contract\module\ModuleQualificationQuery::class));
             $this->audit->platform($context->operatorId, $context->accountId, $context->requestId,
-                'permission.menu.replaced', 'platform.permission.menu.manage', targetType: 'menu', targetId: $input['menu_key'], before: $result['before'], after: $result['after']);
+                'permission.menu.replaced', 'platform.tenant.menu.manage', targetType: 'menu', targetId: $input['menu_key'], before: $result['before'], after: $result['after']);
             return $result['after'];
         }));
     }
 
     public function bundles()
     {
+        if ($this->usesDirectAuthorization()) {
+            throw AdminAccessException::notFound();
+        }
         [$input, $page, $audience, $search] = $this->listInput(false);
         return $this->data($this->catalog->bundles($page, $audience, $search)
             + ['page_no' => $page->page, 'page_size' => $page->pageSize]);
@@ -66,12 +97,16 @@ final class PermissionApiController extends BasePlatformController
         if (!in_array($status, ['', 'active', 'retired'], true)) {
             throw AdminAccessException::invalid('API_INPUT_INVALID', 'Invalid API status.');
         }
-        return $this->data($this->catalog->apis($page, $audience, $search, $status)
-            + ['page_no' => $page->page, 'page_size' => $page->pageSize]);
+        $result = $this->catalog->apis($page, $audience, $search, $status);
+        $result['items'] = GeneratedApiCatalog::withDisplayMetadata($result['items'], $audience);
+        return $this->data($result + ['page_no' => $page->page, 'page_size' => $page->pageSize]);
     }
 
     public function detail()
     {
+        if ($this->usesDirectAuthorization()) {
+            throw AdminAccessException::notFound();
+        }
         $input = $this->fields($this->request->get(), ['permission_key']);
         return $this->data($this->catalog->bundle($this->key($input['permission_key'] ?? null)));
     }
@@ -85,8 +120,9 @@ final class PermissionApiController extends BasePlatformController
         if (!in_array($audience, ['tenant', 'platform'], true)) {
             throw AdminAccessException::invalid('API_INPUT_INVALID', 'A valid audience is required.');
         }
-        $context = $this->platformContext?->core ?? throw new \DomainException('PLATFORM_CONTEXT_REQUIRED');
+        $context = $this->platformContext->core ?? throw new \DomainException('PLATFORM_CONTEXT_REQUIRED');
         return $this->data(Db::transaction(function () use ($key, $name, $audience, $context): array {
+            $this->assertLegacyWritesOpen();
             $after = $this->catalog->createCustom($key, $name, $audience);
             $this->audit->platform($context->operatorId, $context->accountId, $context->requestId,
                 'permission.created', 'platform.permission.bundle.manage', targetType: 'permission', targetId: $key, after: $after);
@@ -107,8 +143,9 @@ final class PermissionApiController extends BasePlatformController
             throw AdminAccessException::invalid('API_INPUT_INVALID', 'A valid status is required.');
         }
         $revision = $this->positive($input['expected_revision']);
-        $context = $this->platformContext?->core ?? throw new \DomainException('PLATFORM_CONTEXT_REQUIRED');
+        $context = $this->platformContext->core ?? throw new \DomainException('PLATFORM_CONTEXT_REQUIRED');
         return $this->data(Db::transaction(function () use ($key, $name, $status, $revision, $context): array {
+            $this->assertLegacyWritesOpen();
             $before = $this->catalog->bundle($key);
             $after = $this->catalog->updateCustom($key, $name, $status, $revision);
             $this->audit->platform($context->operatorId, $context->accountId, $context->requestId,
@@ -138,8 +175,9 @@ final class PermissionApiController extends BasePlatformController
         }
         $key = $this->key($input['permission_key'] ?? null);
         $revision = $this->positive($input['expected_revision']);
-        $context = $this->platformContext?->core ?? throw new \DomainException('PLATFORM_CONTEXT_REQUIRED');
+        $context = $this->platformContext->core ?? throw new \DomainException('PLATFORM_CONTEXT_REQUIRED');
         return $this->data(Db::transaction(function () use ($key, $revision, $ids, $context): array {
+            $this->assertLegacyWritesOpen();
             $before = $this->catalog->bundle($key);
             $after = $this->catalog->replace($key, $revision, $ids, app(\PeanutAdmin\Kernel\Module\ModuleAvailability::class));
             $this->audit->platform($context->operatorId, $context->accountId, $context->requestId,
@@ -147,6 +185,22 @@ final class PermissionApiController extends BasePlatformController
                 targetType: 'permission', targetId: $key, before: $before, after: $after);
             return $after;
         }));
+    }
+
+    private function assertLegacyWritesOpen(): void
+    {
+        if ($this->usesDirectAuthorization(lock: true)) {
+            throw AdminAccessException::conflict(
+                'PLATFORM_LEGACY_AUTHORIZATION_CLOSED',
+                'Use the menu API and role node management endpoints.',
+            );
+        }
+    }
+
+    private function usesDirectAuthorization(bool $lock = false): bool
+    {
+        return class_exists(PlatformRoleDirectGrantStore::class)
+            && app(PlatformRoleDirectGrantStore::class)->source($lock) === 'direct';
     }
 
     private function listInput(bool $apis): array

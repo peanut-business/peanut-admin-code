@@ -23,7 +23,7 @@ use PeanutAdmin\Modules\Ops\Domain\Logs\TenantDiagnosticAttributes;
 class OperationLogMiddleware
 {
     /** 不记录的动作后缀（避免日志模块自我刷屏） */
-    protected array $except = ['log/clear'];
+    protected array $except = ['v1/log/operation-log/clear'];
 
     public function __construct(
         private readonly CurrentExecutionContext $executionContext,
@@ -60,11 +60,11 @@ class OperationLogMiddleware
             return $response;
         } catch (\Throwable $exception) {
             $problem = $this->problems->map($exception);
-            $httpStatus = $problem?->httpStatus ?? 500;
+            $httpStatus = $problem->httpStatus ?? 500;
             $outcome = in_array($httpStatus, [401, 403], true)
                 ? AuditOutcome::Denied
                 : AuditOutcome::Error;
-            $reasonCode = $problem?->errorCode ?? 'UNHANDLED_EXCEPTION';
+            $reasonCode = $problem->errorCode ?? 'UNHANDLED_EXCEPTION';
             throw $exception;
         } finally {
             if (in_array(strtoupper((string) $request->method()), ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {

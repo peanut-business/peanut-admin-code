@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace tests\Unit;
 
 use app\adminapi\services\generator\GeneratorRenderService;
+use app\common\validate\ListsValidate;
 use Tests\Support\GeneratorFixtureApplication;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -43,6 +44,11 @@ final class GeneratorDeclaredCrudTemplateTest extends TestCase
         self::assertArrayHasKey($backend . '/route/generated/generated-note.php', $byPath);
         self::assertArrayHasKey($backend . '/api/metadata/generated/generated-note.php', $byPath);
 
+        self::assertStringContainsString(
+            "protected \$table = 'pa_fixture_generated_note';",
+            $byPath[$backend . '/src/Model/GeneratedNote.php']['content'],
+        );
+
         $controller = $byPath[$backend . '/src/Controller/GeneratedNoteController.php']['content'];
         self::assertStringContainsString('namespace PeanutAdmin\\Fixtures\\DeliveryRecord\\Controller;', $controller);
         self::assertStringContainsString("CRUD_PRIMARY_KEY = 'uuid'", $controller);
@@ -50,10 +56,14 @@ final class GeneratorDeclaredCrudTemplateTest extends TestCase
         self::assertStringContainsString('CRUD_WRITABLE_FIELDS', $controller);
 
         $service = $byPath[$backend . '/src/Service/GeneratedNoteService.php']['content'];
+        self::assertStringContainsString('extends AbstractCrudService', $service);
+        self::assertStringContainsString('protected function query(TenantContext $context): BaseQuery', $service);
+        self::assertStringContainsString("where('tenant_id', \$context->tenantId)", $service);
+        self::assertStringContainsString('protected function configureListQuery(', $service);
+        self::assertStringContainsString('protected function configureDetailQuery(', $service);
         self::assertStringContainsString('private const LIST_FIELDS', $service);
         self::assertStringContainsString('private const DETAIL_FIELDS', $service);
         self::assertStringContainsString('array_intersect_key($data, array_flip($fields))', $service);
-        self::assertStringContainsString("=== false", $service);
         self::assertStringContainsString("GENERATED_NOTE_SAVE_FAILED", $service);
         self::assertStringContainsString("GENERATED_NOTE_DELETE_FAILED", $service);
         self::assertStringNotContainsString("'tenant_id',\n", self::constantBlock($service, 'LIST_FIELDS'));
@@ -95,17 +105,60 @@ final class GeneratorDeclaredCrudTemplateTest extends TestCase
         $openApi = self::evaluatePhp(
             $byPath[$backend . '/api/metadata/generated/generated-note.php']['content'],
         );
-        $detailOperation = $openApi['paths']['/adminapi/fixture.delivery-record.generated-note.detail']['get'];
+        self::assertIsArray($openApi);
+        $detailOperation = $openApi['paths']['/adminapi/v1/fixture/delivery-record/generated-note/detail']['get'];
+        self::assertArrayHasKey(422, $detailOperation['responses']);
         self::assertSame(
             '#/components/schemas/GeneratedNotePrimaryKey',
             $detailOperation['parameters'][0]['schema']['$ref'],
         );
         self::assertSame(
             '#/components/schemas/GeneratedNoteCreateRequest',
-            $openApi['paths']['/adminapi/fixture.delivery-record.generated-note.add']['post']['requestBody']['content']['application/json']['schema']['$ref'],
+            $openApi['paths']['/adminapi/v1/fixture/delivery-record/generated-note/add']['post']['requestBody']['content']['application/json']['schema']['$ref'],
         );
         self::assertArrayNotHasKey('tenant_id', $openApi['components']['schemas']['GeneratedNoteDetail']['properties']);
         self::assertArrayNotHasKey('api_secret', $openApi['components']['schemas']['GeneratedNoteDetail']['properties']);
+        $detail = $openApi['components']['schemas']['GeneratedNoteDetail'];
+        self::assertFalse($detail['additionalProperties']);
+        self::assertNotContains('audit_history', $detail['required']);
+        self::assertSame(['id', 'occurred_at', 'before', 'after'], $detail['properties']['audit_history']['items']['required']);
+        self::assertStringContainsString("function diffFields(): array { return array (", $service);
+        self::assertMatchesRegularExpression("/diffFields\(\).*?'owner_uuid'.*?'title'.*?'body'.*?;/s", $service);
+        self::assertDoesNotMatchRegularExpression("/diffFields\(\)[^;]*'api_secret'/s", $service);
+    }
+
+    public function testRenderedValidatorSharesPaginationRulesAndRejectsMalformedScalarInput(): void
+    {
+        $definition = self::definition();
+        $definition['entity_name'] = 'ValidatedNote';
+        $definition['columns'][0] = [
+            'column_name' => 'id', 'php_type' => 'int', 'is_pk' => true, 'is_required' => true, 'is_lists' => true,
+        ];
+        $definition['columns'][] = [
+            'column_name' => 'state', 'php_type' => 'int', 'is_insert' => true, 'is_query' => true,
+            'column_type' => "enum('0','1')",
+        ];
+        $files = array_column(GeneratorRenderService::render($definition, $this->fixtureApplication->root), 'content', 'path');
+        self::evaluatePhp($files['server/app/modules/fixture/delivery_record/src/Validation/ValidatedNoteValidate.php']);
+
+        $class = \PeanutAdmin\Fixtures\DeliveryRecord\Validation\ValidatedNoteValidate::class;
+        self::assertInstanceOf(ListsValidate::class, new $class());
+        self::assertTrue((new $class())->scene('lists')->check(['page_no' => '2', 'page_size' => '100', 'state' => '1']));
+        foreach ([
+            ['page_no' => '1.5'],
+            ['page_no' => '1e2'],
+            ['page_no' => true],
+            ['page_size' => '101'],
+            ['page_size' => [15]],
+            ['title' => ['malformed']],
+            ['state' => '0.5'],
+            ['state' => '2'],
+        ] as $params) {
+            self::assertFalse((new $class())->scene('lists')->check($params));
+        }
+
+        self::assertTrue((new $class())->scene('edit')->check(['id' => '42', 'title' => 'valid']));
+        self::assertFalse((new $class())->scene('edit')->check(['id' => '4.2', 'title' => 'valid']));
     }
 
     public function testUnregisteredModuleAndUnsupportedCompositePrimaryKeyFailClosed(): void
@@ -177,6 +230,51 @@ final class GeneratorDeclaredCrudTemplateTest extends TestCase
         GeneratorRenderService::render($definition, $this->fixtureApplication->root);
     }
 
+    public function testExplicitBatchCapabilitiesGenerateMatchingRoutesPermissionsAndValidation(): void
+    {
+        $definition = self::definition();
+        $definition['entity_name'] = 'BatchGeneratedNote';
+        $definition['columns'][] = ['column_name' => 'state', 'php_type' => 'int', 'column_type' => 'int', 'is_update' => true];
+        $definition['tree_config'] = ['capabilities' => ['batchDelete' => true, 'batchUpdateStatus' => true, 'statusField' => 'state']];
+        $files = array_column(GeneratorRenderService::render($definition, $this->fixtureApplication->root), 'content', 'path');
+        $base = 'server/app/modules/fixture/delivery_record';
+        $controller = $files[$base . '/src/Controller/BatchGeneratedNoteController.php'];
+        $route = $files[$base . '/route/generated/batch-generated-note.php'];
+        $permissions = json_decode($files[$base . '/resources/permissions.json'], true, 64, JSON_THROW_ON_ERROR);
+        $openApi = self::evaluatePhp($files[$base . '/api/metadata/generated/batch-generated-note.php']);
+        $view = $files['web/src/modules/fixture-delivery-record/generated/batch-generated-note/index.vue'];
+        foreach (['batchDelete' => 'batch-delete', 'batchUpdateStatus' => 'batch-update-status'] as $action => $urlAction) {
+            self::assertStringContainsString("'$action' => true", $controller);
+            self::assertStringContainsString("batch-generated-note.$action", $route);
+            self::assertContains('fixture.delivery-record.batch-generated-note.' . $action, array_column($permissions, 'key'));
+            self::assertArrayHasKey('/adminapi/v1/fixture/delivery-record/batch-generated-note/' . $urlAction, $openApi['paths']);
+            self::assertStringContainsString("batch-generated-note.$action", $view);
+        }
+        self::assertStringContainsString("statusField(): ?string { return 'state'; }", $files[$base . '/src/Service/BatchGeneratedNoteService.php']);
+        self::evaluatePhp($files[$base . '/src/Validation/BatchGeneratedNoteValidate.php']);
+        $class = \PeanutAdmin\Fixtures\DeliveryRecord\Validation\BatchGeneratedNoteValidate::class;
+        self::assertTrue((new $class())->scene('batchDelete')->check(['ids' => ['a', 'b']]));
+        self::assertFalse((new $class())->scene('batchDelete')->check(['ids' => []]));
+        self::assertTrue((new $class())->scene('batchUpdateStatus')->check(['ids' => ['a'], 'status' => 0]));
+        self::assertFalse((new $class())->scene('batchUpdateStatus')->check(['ids' => ['a'], 'status' => 'bad']));
+    }
+
+    public function testTreeDeclarationRetainsCustomParentAndScopedDeleteContract(): void
+    {
+        $definition = self::definition();
+        $definition['template_type'] = 'tree';
+        $definition['tree_config'] = ['parent_field' => 'parent_uuid', 'label_field' => 'title'];
+        $definition['columns'][] = [
+            'column_name' => 'parent_uuid', 'php_type' => 'string', 'column_type' => 'varchar(36)',
+            'is_insert' => true, 'is_update' => true, 'is_lists' => true,
+        ];
+        $files = array_column(GeneratorRenderService::render($definition, $this->fixtureApplication->root), 'content', 'path');
+        $service = $files['server/app/modules/fixture/delivery_record/src/Service/GeneratedNoteService.php'];
+        self::assertStringContainsString('extends AbstractTreeCrudService', $service);
+        self::assertStringContainsString("parentField(): string { return 'parent_uuid'; }", $service);
+        self::assertStringContainsString('GENERATED_NOTE_HAS_CHILDREN', $service);
+    }
+
     public function testDefaultIntegerIdContractRemainsExplicit(): void
     {
         $definition = self::definition();
@@ -189,10 +287,94 @@ final class GeneratorDeclaredCrudTemplateTest extends TestCase
         $controller = $files['server/app/modules/fixture/delivery_record/src/Controller/GeneratedIntegerNoteController.php'];
         self::assertStringContainsString("CRUD_PRIMARY_KEY = 'id'", $controller);
         self::assertStringContainsString("CRUD_PRIMARY_KEY_TYPE = 'int'", $controller);
-        self::assertStringContainsString('getGeneratedIntegerNoteDetail(id: number)', $files['web/src/modules/fixture-delivery-record/generated/generated-integer-note/api.ts']);
+        self::assertStringContainsString('getGeneratedIntegerNoteDetail(id: number, signal?: AbortSignal)', $files['web/src/modules/fixture-delivery-record/generated/generated-integer-note/api.ts']);
     }
 
     /** @return array<string,mixed> */
+    public function testGenerationRejectsATableOwnedByAnotherModule(): void
+    {
+        $root = $this->fixtureApplication->root;
+        $foreign = $root . '/server/app/modules/fixture/other';
+        mkdir($foreign, 0775, true);
+        file_put_contents($foreign . '/module.json', json_encode([
+            'key' => 'fixture.other',
+            'database' => ['owned_tables' => ['pa_fixture_generated_note']],
+        ], JSON_THROW_ON_ERROR));
+
+        $this->expectExceptionMessage('数据表已由其他模块拥有：pa_fixture_generated_note（fixture.other）');
+        GeneratorRenderService::render(self::definition(), $root);
+    }
+
+    public function testGenerationRejectsCoreReservedTable(): void
+    {
+        $definition = array_replace(self::definition(), ['table_name' => 'pa_tenant_idempotency_record']);
+        $this->expectExceptionMessage('数据表由 Core 保留：pa_tenant_idempotency_record');
+        GeneratorRenderService::render($definition, $this->fixtureApplication->root);
+    }
+
+    public function testGenerationRejectsRetiredTableInTargetModule(): void
+    {
+        $root = $this->fixtureApplication->root;
+        $path = $root . '/server/app/modules/fixture/delivery_record/module.json';
+        $manifest = json_decode(file_get_contents($path), true, 64, JSON_THROW_ON_ERROR);
+        $manifest['database']['retired_tables'] = ['pa_fixture_generated_note'];
+        file_put_contents($path, json_encode($manifest, JSON_THROW_ON_ERROR));
+
+        $this->expectExceptionMessage('数据表已退役：pa_fixture_generated_note（fixture.delivery-record）');
+        GeneratorRenderService::render(self::definition(), $root);
+    }
+
+    public function testSeveralGeneratedResourcesKeepAllOpenApiPaths(): void
+    {
+        $root = $this->fixtureApplication->root;
+        $metadata = $root . '/server/app/modules/fixture/delivery_record/api/metadata';
+        foreach (['GeneratedNote', 'SecondNote', 'ThirdNote'] as $index => $entity) {
+            $definition = array_replace(self::definition(), [
+                'entity_name' => $entity,
+                'table_name' => 'pa_fixture_note_' . $index,
+            ]);
+            foreach (GeneratorRenderService::render($definition, $root) as $file) {
+                $target = $root . '/' . $file['path'];
+                if (!is_dir(dirname($target))) {
+                    mkdir(dirname($target), 0775, true);
+                }
+                self::assertNotFalse(file_put_contents($target, $file['content']));
+            }
+        }
+
+        $contract = require $metadata . '/openapi.php';
+        foreach (['generated-note', 'second-note', 'third-note'] as $resource) {
+            self::assertArrayHasKey('/adminapi/v1/fixture/delivery-record/' . $resource . '/lists', $contract['paths']);
+        }
+    }
+
+    public function testSourceModuleConsumerContractSurvivesGeneratedOpenApiMerge(): void
+    {
+        $root = $this->fixtureApplication->root;
+        $directory = 'server/app/modules/fixture/delivery_record/api/metadata';
+        mkdir($root . '/' . $directory, 0775, true);
+        file_put_contents($root . '/' . $directory . '/openapi.php', <<<'PHP'
+<?php
+$authored = ['paths' => ['/authored' => []]];
+return array_replace_recursive($authored, require __DIR__ . '/consumer.php');
+PHP);
+        file_put_contents($root . '/' . $directory . '/consumer.php', '<?php return ["paths" => ["/consumer" => []]];');
+
+        foreach (GeneratorRenderService::render(self::definition(), $root) as $file) {
+            if (str_starts_with($file['path'], $directory . '/')) {
+                $target = $root . '/' . $file['path'];
+                if (!is_dir(dirname($target))) {
+                    mkdir(dirname($target), 0775, true);
+                }
+                self::assertNotFalse(file_put_contents($target, $file['content']));
+            }
+        }
+        $contract = require $root . '/' . $directory . '/openapi.php';
+        foreach (['/authored', '/consumer', '/adminapi/v1/fixture/delivery-record/generated-note/lists'] as $path) {
+            self::assertArrayHasKey($path, $contract['paths']);
+        }
+    }
+
     public static function definition(): array
     {
         return [
@@ -226,15 +408,13 @@ final class GeneratorDeclaredCrudTemplateTest extends TestCase
         return (string) ($matches[1] ?? '');
     }
 
-    private static function evaluatePhp(string $source): array
+    private static function evaluatePhp(string $source): mixed
     {
-        $path = tempnam(sys_get_temp_dir(), 'peanut-generator-openapi-');
+        $path = tempnam(sys_get_temp_dir(), 'peanut-generator-php-');
         self::assertIsString($path);
         self::assertNotFalse(file_put_contents($path, $source));
         try {
-            $value = require $path;
-            self::assertIsArray($value);
-            return $value;
+            return require $path;
         } finally {
             unlink($path);
         }
