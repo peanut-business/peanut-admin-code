@@ -40,7 +40,7 @@ final class PublicApiArtifactCheckTest extends TestCase
         $result = $this->runCheck();
 
         self::assertSame(0, $result['status'], $result['stderr']);
-        self::assertStringContainsString('OPENAPI-CHECK-001 passed: 4 generated artifacts', $result['stdout']);
+        self::assertStringContainsString('OPENAPI-CHECK-001 passed: 5 generated artifacts', $result['stdout']);
         self::assertSame($before, $this->artifactContents());
 
         $openApi = json_decode(
@@ -235,6 +235,19 @@ final class PublicApiArtifactCheckTest extends TestCase
             (string) file_get_contents($this->sourceRoot . '/scripts/generate-api-contracts.php'),
         );
         self::writeFile(
+            $this->applicationRoot . '/scripts/generate-platform-role-source.mjs',
+            (string) file_get_contents($this->sourceRoot . '/scripts/generate-platform-role-source.mjs'),
+        );
+        self::writeFile($this->applicationRoot . '/platform/src/core/platform-shell-definitions.ts', <<<'TS'
+export const platformShellPreviewDefinitions = [{
+  key: 'platform.fixture',
+  parentKey: null,
+  type: 'group',
+  label: 'Fixture',
+  endpoints: [],
+}];
+TS);
+        self::writeFile(
             $this->applicationRoot . '/scripts/check-openapi',
             (string) file_get_contents($this->sourceRoot . '/scripts/check-openapi'),
         );
@@ -379,7 +392,7 @@ return ['paths' => [
     ]],
 ]];
 PHP);
-        foreach (['platform.php', 'permission-bundles.php', 'installation.php', 'common.php'] as $filename) {
+        foreach (['platform.php', 'permission-bundles.php', 'menu-api-binding.php', 'installation.php', 'common.php'] as $filename) {
             self::writeFile(
                 $this->applicationRoot . '/server/app/api/metadata/application/' . $filename,
                 "<?php\ndeclare(strict_types=1);\n\nreturn [];\n",
@@ -458,6 +471,7 @@ PHP);
         $paths = [
             $this->applicationRoot . '/server/generated/openapi.json',
             $this->applicationRoot . '/server/generated/api-catalog.json',
+            $this->applicationRoot . '/server/generated/platform-role-source.json',
             $this->applicationRoot . '/web/src/generated/openapi.d.ts',
             $this->applicationRoot . '/web/src/modules/official-sample/generated/openapi.ts',
         ];
