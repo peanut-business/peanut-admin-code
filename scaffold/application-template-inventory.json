@@ -8744,7 +8744,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "7f95d42bf18b033cc984349ebf2a0a15d95c9689dcc7be36a93ea27cf98f63c9"
+            "source_sha256": "3202bf7caa8ac3673dbf26171be8b5ba5269c8c75bc1847adec09db8b2cfc55d"
         },
         {
             "path": "server/app/platform/controller/PlatformRoleNodeWriteController.php",
@@ -8758,7 +8758,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a36c5ce97c28bd5a31c077486922480758bc1d030227b11d26264408b9b71cf6"
+            "source_sha256": "035c5b2d03852203362b2e924dc35bcabbda405b4459416f21fa17453b6781a9"
         },
         {
             "path": "server/app/platform/controller/PlatformStorageController.php",
