@@ -60,7 +60,7 @@ final class DemoAccountPolicyBoundaryTest extends TestCase
         self::assertFalse($policy->enabled());
         self::assertFalse($policy->isDemoEmail('demo@example.test'));
         self::assertFalse($policy->platformMutationLocked(101));
-        self::assertFalse($policy->mutationLocked(['username' => 'demo@example.test'], 'admin/edit'));
+        self::assertFalse($policy->mutationLocked(['username' => 'demo@example.test'], 'auth/admin/edit'));
         $policy->assertPasswordChangeAllowed(101);
         foreach (['bootstrapPassword', 'credentialHash'] as $method) {
             try {
@@ -84,9 +84,9 @@ final class DemoAccountPolicyBoundaryTest extends TestCase
             self::assertFalse($policy->platformMutationLocked($accountId));
             $policy->assertPasswordChangeAllowed($accountId);
         }
-        self::assertTrue($policy->mutationLocked(['username' => 'demo@example.test'], '/ADMIN/EDIT/'));
+        self::assertTrue($policy->mutationLocked(['username' => 'demo@example.test'], '/AUTH/ADMIN/EDIT/'));
         self::assertTrue($policy->mutationLocked(['username' => 'demo@example.test'], 'core.menu.manage'));
-        self::assertFalse($policy->mutationLocked(['username' => 'normal@example.test'], 'admin/edit'));
+        self::assertFalse($policy->mutationLocked(['username' => 'normal@example.test'], 'auth/admin/edit'));
         self::assertFalse($policy->mutationLocked(['username' => 'demo@example.test'], 'article/read'));
         $this->expectException(\DomainException::class);
         $this->expectExceptionMessage('演示账号密码已锁定，不能在页面中修改');
