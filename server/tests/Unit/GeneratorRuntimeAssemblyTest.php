@@ -75,11 +75,11 @@ final class GeneratorRuntimeAssemblyTest extends TestCase
         require $routeFile;
         $endpoints = \PeanutRouteInventoryRoute::endpoints();
         self::assertCount(5, $endpoints);
-        self::assertSame('/adminapi/fixture.delivery-record.runtime-note.list', $endpoints[0]['path']);
+        self::assertSame('/adminapi/v1/fixture/delivery-record/runtime-note/lists', $endpoints[0]['path']);
         self::assertSame('fixture.delivery-record.runtime-note.list', $endpoints[0]['permission']);
 
         $openApi = require $this->temporary . '/' . $backend . '/api/metadata/openapi.php';
-        self::assertArrayHasKey('/adminapi/fixture.delivery-record.runtime-note.list', $openApi['paths']);
+        self::assertArrayHasKey('/adminapi/v1/fixture/delivery-record/runtime-note/lists', $openApi['paths']);
         self::assertArrayNotHasKey('tenant_id', $openApi['components']['schemas']['RuntimeNoteDetail']['properties']);
         self::assertArrayNotHasKey('api_secret', $openApi['components']['schemas']['RuntimeNoteDetail']['properties']);
         self::assertSame(
@@ -88,10 +88,10 @@ final class GeneratorRuntimeAssemblyTest extends TestCase
         );
         self::assertSame(
             '#/components/schemas/RuntimeNoteUpdateRequest',
-            $openApi['paths']['/adminapi/fixture.delivery-record.runtime-note.edit']['post']['requestBody']['content']['application/json']['schema']['$ref'],
+            $openApi['paths']['/adminapi/v1/fixture/delivery-record/runtime-note/edit']['post']['requestBody']['content']['application/json']['schema']['$ref'],
         );
         $listParameters = array_column(
-            $openApi['paths']['/adminapi/fixture.delivery-record.runtime-note.list']['get']['parameters'],
+            $openApi['paths']['/adminapi/v1/fixture/delivery-record/runtime-note/lists']['get']['parameters'],
             'schema',
             'name',
         );
@@ -179,16 +179,16 @@ final class GeneratorRuntimeAssemblyTest extends TestCase
         $app->instance(\PeanutAdmin\Fixtures\DeliveryRecord\Service\RuntimeNoteService::class, $stub);
 
         $route = new Route($app);
-        $route->get('fixture.delivery-record.runtime-note.list', [
+        $route->get('v1/fixture/delivery-record/runtime-note/lists', [
             \PeanutAdmin\Fixtures\DeliveryRecord\Controller\RuntimeNoteController::class,
             'lists',
         ]);
-        $route->post('fixture.delivery-record.runtime-note.add', [
+        $route->post('v1/fixture/delivery-record/runtime-note/add', [
             \PeanutAdmin\Fixtures\DeliveryRecord\Controller\RuntimeNoteController::class,
             'add',
         ]);
 
-        $listRequest = $this->request('GET', 'fixture.delivery-record.runtime-note.list')
+        $listRequest = $this->request('GET', 'v1/fixture/delivery-record/runtime-note/lists')
             ->withGet(['title' => 'visible', 'page_no' => 1]);
         $app->instance(Request::class, $listRequest);
         $listResponse = $store->run($this->adminContext(), static fn() => $route->dispatch($listRequest));
@@ -196,7 +196,7 @@ final class GeneratorRuntimeAssemblyTest extends TestCase
         self::assertSame('note-A', $listResponse->getData()['data']['lists'][0]['uuid']);
         self::assertSame(['title' => 'visible', 'page_no' => 1], $stub->lastList);
 
-        $addRequest = $this->request('POST', 'fixture.delivery-record.runtime-note.add')
+        $addRequest = $this->request('POST', 'v1/fixture/delivery-record/runtime-note/add')
             ->withPost(['title' => 'created', 'body' => 'body']);
         $app->instance(Request::class, $addRequest);
         $addResponse = $store->run($this->adminContext(), static fn() => $route->dispatch($addRequest));
@@ -240,7 +240,7 @@ final class GeneratorRuntimeAssemblyTest extends TestCase
         $mapped = array_column($endpoints, 'permission', 'path');
         self::assertSame(
             'fixture.delivery-record.soft-runtime-note.purge',
-            $mapped['/adminapi/fixture.delivery-record.soft-runtime-note.purge'],
+            $mapped['/adminapi/v1/fixture/delivery-record/soft-runtime-note/purge'],
         );
 
         $app = new App($this->temporary . '/soft-runtime-app');
@@ -267,11 +267,11 @@ final class GeneratorRuntimeAssemblyTest extends TestCase
         $app->instance(\PeanutAdmin\Fixtures\DeliveryRecord\Service\SoftRuntimeNoteService::class, $stub);
 
         $route = new Route($app);
-        $route->post('fixture.delivery-record.soft-runtime-note.purge', [
+        $route->post('v1/fixture/delivery-record/soft-runtime-note/purge', [
             \PeanutAdmin\Fixtures\DeliveryRecord\Controller\SoftRuntimeNoteController::class,
             'purge',
         ]);
-        $request = $this->request('POST', 'fixture.delivery-record.soft-runtime-note.purge')
+        $request = $this->request('POST', 'v1/fixture/delivery-record/soft-runtime-note/purge')
             ->withPost(['ids' => ['note-A', 'note-B', 'note-A']]);
         $app->instance(Request::class, $request);
         $response = $store->run($this->adminContext(), static fn() => $route->dispatch($request));

@@ -75,7 +75,7 @@ final class GeneratorSoftDeleteContractTest extends TestCase
         self::assertArrayNotHasKey('delete_time', $openApi['components']['schemas']['SoftGeneratedNoteDetail']['properties']);
         self::assertSame(
             '#/components/schemas/SoftGeneratedNoteBatchRequest',
-            $openApi['paths']['/adminapi/fixture.delivery-record.soft-generated-note.restore']['post']['requestBody']['content']['application/json']['schema']['$ref'],
+            $openApi['paths']['/adminapi/v1/fixture/delivery-record/soft-generated-note/restore']['post']['requestBody']['content']['application/json']['schema']['$ref'],
         );
         foreach ([
             'add' => 'SoftGeneratedNoteCreateRequest',
@@ -86,7 +86,7 @@ final class GeneratorSoftDeleteContractTest extends TestCase
         ] as $action => $schema) {
             self::assertSame(
                 '#/components/schemas/' . $schema,
-                $openApi['paths']['/adminapi/fixture.delivery-record.soft-generated-note.' . $action]['post']['requestBody']['content']['application/json']['schema']['$ref'],
+                $openApi['paths']['/adminapi/v1/fixture/delivery-record/soft-generated-note/' . $action]['post']['requestBody']['content']['application/json']['schema']['$ref'],
             );
         }
         self::assertSame(
@@ -94,7 +94,7 @@ final class GeneratorSoftDeleteContractTest extends TestCase
             $openApi['components']['schemas']['SoftGeneratedNoteBatchRequest']['properties']['ids']['items']['$ref'],
         );
         $listParameters = array_column(
-            $openApi['paths']['/adminapi/fixture.delivery-record.soft-generated-note.list']['get']['parameters'],
+            $openApi['paths']['/adminapi/v1/fixture/delivery-record/soft-generated-note/lists']['get']['parameters'],
             'schema',
             'name',
         );
