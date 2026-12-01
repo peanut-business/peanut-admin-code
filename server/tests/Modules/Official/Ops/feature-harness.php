@@ -250,6 +250,11 @@ final class Dispatcher implements OpsTaskDispatcher
     {
         return $this->tasks[$taskKey] ?? throw OpsConsoleException::taskNotFound();
     }
+
+    public function findMany(PlatformContext $context, array $taskKeys): array
+    {
+        return array_map(fn(string $taskKey): OpsTask => $this->find($context, $taskKey), $taskKeys);
+    }
 }
 
 final class MaintenanceStore implements MaintenanceWindowStore
