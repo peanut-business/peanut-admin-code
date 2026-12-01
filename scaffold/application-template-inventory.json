@@ -9108,7 +9108,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "38f5b70faca00d37ceb2c25d3bdc234af16479b7e6aeb36eaeea46b6e75ea901"
+            "source_sha256": "ce5eabdb2b24d6cfd68918bdc09aa5d0b967cda826e93ae08548065b56d851ca"
         },
         {
             "path": "server/app/platform/infrastructure/module/ModuleLockResolver.php",
