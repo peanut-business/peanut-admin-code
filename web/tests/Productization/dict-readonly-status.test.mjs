@@ -16,13 +16,13 @@ function expression(n,k,arg){return n.props.find(p=>p.type===7&&p.name===k&&(arg
 const col=find(descriptor.template.ast,n=>n.tag==='el-table-column'&&expression(n,'bind','label')?.includes('systemDict.columns.status'))[0];
 assert.ok(col);
 test('reference-code type status shows read-only enabled/disabled and preserves manager switch',async()=>{
-  const tsEvent='(v: string | number | boolean) => handleStatus(row, v as boolean)';
-  assert.ok(col.loc.source.includes(tsEvent));
+  const tsEvent=/\(v: string \| number \| boolean\)\s*=>\s*handleStatus\(row, v as boolean\)/;
+  assert.match(col.loc.source,tsEvent);
   const render=compile('<div>'+col.loc.source.replace(tsEvent,'(v) => handleStatus(row,v)')+'</div>');
   const tr={'systemDict.columns.status':'状态','systemDict.status.enabled':'启用','systemDict.status.disabled':'禁用'};
   async function view(canEdit,is_disable){
     const calls=[];
-    const app=createSSRApp({setup:()=>({canManageDict:()=>{calls.push('peanut.reference-codes.manage');return canEdit;},handleStatus:()=>{throw Error('readonly render cannot mutate');}}),render});
+    const app=createSSRApp({setup:()=>({canManageDict:(action)=>{calls.push(action);return canEdit;},handleStatus:()=>{throw Error('readonly render cannot mutate');}}),render});
     app.config.globalProperties.$t=k=>tr[k]??k;
     app.component('el-table-column',{setup(_,ctx){return()=>h('div',{},ctx.slots.default?.({row:{id:7,is_disable}}))}});
     app.component('el-switch',{props:['modelValue'],setup(p){return()=>h('button',{'data-test':'dict-edit'},p.modelValue?'on':'off')}});
@@ -34,7 +34,7 @@ test('reference-code type status shows read-only enabled/disabled and preserves 
     assert.match(out.markup,/data-test="dict-readonly"/);
     assert.ok(out.markup.includes(label));
     assert.doesNotMatch(out.markup,/data-test="dict-edit"/);
-    assert.deepEqual(out.calls,['peanut.reference-codes.manage']);
+    assert.deepEqual(out.calls,['status']);
   }
   const owner=await view(true,0);
   assert.match(owner.markup,/data-test="dict-edit"/);
@@ -46,9 +46,9 @@ test('ReferenceCodes read route and manage mutation remain independently guarded
   assert.match(r,/name: 'SystemDict'/);
   assert.match(r,/tenantModuleKey: 'peanut.reference-codes'/);
   assert.match(r,/requiredPermissions: \['peanut.reference-codes.read'\]/);
-  assert.match(backend,/Route::get\('dict\/type\/lists',[^\n]*'peanut_permission' => 'peanut.reference-codes.read'/);
-  assert.match(backend,/Route::post\('dict\/type\/status',[^\n]*'peanut_permission' => 'peanut.reference-codes.manage'/);
-  assert.match(source,/hasPermission\('peanut.reference-codes.manage', route.path\)/);
+  assert.match(backend,/Route::get\('v1\/reference-codes\/dict-type\/lists',[^\n]*'peanut_permission' => 'peanut.reference-codes.read'/);
+  assert.match(backend,/Route::post\('v1\/reference-codes\/dict-type\/update-status',[^\n]*'peanut_permission' => 'peanut.reference-codes.manage'/);
+  assert.match(source,/hasMenuAction\(\s*`peanut\.reference-codes\.dictionary\.type-\$\{action\}`,\s*route\.path,\s*'peanut\.reference-codes\.manage'/);
   const locale=readFileSync(root+'src/views/system/dict/locale/zh-CN.ts','utf8');
   assert.match(locale,/'systemDict.status.enabled': '启用'/);
   assert.match(locale,/'systemDict.status.disabled': '禁用'/);
@@ -79,7 +79,7 @@ test('ReferenceCodes data drawer also keeps status visible without manage permis
   assert.match(await view(false,1),/禁用/);
   assert.doesNotMatch(await view(false,1),/data-test="dict-change"/);
   assert.match(await view(true,0),/data-test="dict-change"/);
-  assert.match(drawerSource,/hasPermission\('peanut.reference-codes.manage', route.path\)/);
+  assert.match(drawerSource,/hasMenuAction\(\s*`peanut\.reference-codes\.dictionary\.data-\$\{action\}`,\s*route\.path,\s*'peanut\.reference-codes\.manage'/);
 });
 
 test('ReferenceCodes data drawer makes list failures visible and retryable without losing prior rows',async()=>{
@@ -90,12 +90,12 @@ test('ReferenceCodes data drawer makes list failures visible and retryable witho
   assert.ok(alert,'list loading failure needs an accessible alert');
   assert.match(expression(alert,'if'),/listError && !loading/);
   const button=find(alert,n=>n.tag==='el-button')[0];
-  assert.match(expression(button,'on','click'),/fetchData\(pagination.current\)/);
+  assert.equal(expression(button,'on','click'),'retryList');
   const render=compile('<div>'+alert.loc.source+'</div>');
   async function view(failed,loading,rows){
     const app=createSSRApp({setup:()=>({
       listError:failed,loading,renderData:rows,pagination:{current:2},
-      fetchData:()=>{throw Error('SSR retry must never make a request')},
+      retryList:()=>{throw Error('SSR retry must never make a request')},
     }),render});
     app.config.globalProperties.$t=k=>({
       'systemDict.data.loadFailed':'加载失败，请重试',
@@ -110,8 +110,9 @@ test('ReferenceCodes data drawer makes list failures visible and retryable witho
   assert.match(await view(true,false,[{id:1}]),/加载失败，当前仍显示上次结果/);
   assert.doesNotMatch(await view(true,true,[]),/data-test="retry"/);
   assert.doesNotMatch(await view(false,false,[]),/data-test="load-error"/);
-  assert.match(file,/catch\s*\{\s*if \(sequence === requestSequence\) listError\.value = true/);
-  assert.match(file,/if \(sequence !== requestSequence\) return/);
+  assert.match(file,/catch\s*\{\s*if \(sequence === requestSequence && props\.visible\)\s*\{\s*failedQuery\.value = params;\s*listError\.value = true/);
+  assert.match(file,/if \(sequence !== requestSequence \|\| !props\.visible\) return/);
+  assert.match(file,/fetchData\(failedQuery\.value\.page_no \?\? 1, failedQuery\.value\)/);
   assert.match(file,/previous\[1\] !== typeId/);
   for(const name of ['zh-CN','en-US']){
     const locale=readFileSync(root+'src/views/system/dict/locale/'+name+'.ts','utf8');

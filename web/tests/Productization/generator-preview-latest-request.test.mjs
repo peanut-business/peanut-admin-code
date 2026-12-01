@@ -27,6 +27,8 @@ function deferred() {
 function fixture() {
   const requests = [];
   let onDestroy;
+  const canPreview = { value: true };
+  let permissionChanged;
   const scriptToExecute = ts.transpileModule(
     actual + '\nexports.controls = { previewVisible, previewFiles, previewActiveKey, previewLoading, previewError, previewRecord, closePreview, openPreview, retryPreview };',
     { fileName: file + '.ts', compilerOptions: {
@@ -37,6 +39,11 @@ function fixture() {
   const exports = {};
   runInNewContext(scriptToExecute.outputText, {
     exports,
+    canPreview,
+    watch: (source, callback) => {
+      assert.equal(source, canPreview);
+      permissionChanged = callback;
+    },
     ref: (value) => ({ value }),
     onBeforeUnmount: (callback) => { onDestroy = callback; },
     previewGenerator: (id) => {
@@ -45,7 +52,7 @@ function fixture() {
       return request.promise;
     },
   }, { filename: file });
-  return { ui: exports.controls, requests, destroy: () => onDestroy() };
+  return { ui: exports.controls, requests, destroy: () => onDestroy(), revoke: () => { canPreview.value = false; permissionChanged(false); } };
 }
 const row = (id) => ({ id });
 const output = (path) => ({ path, content: path, language: 'ts', operation: 'create' });
@@ -94,6 +101,18 @@ test('a failed preview is not an empty successful generation, and user retry loa
   assert.equal(f.ui.previewError.value, '');
   assert.equal(f.ui.previewLoading.value, false);
   assert.equal(f.ui.previewFiles.value[0].path, 'retry-success.ts');
+});
+
+test('permission revocation closes the preview and ignores the pending response', async () => {
+  const f = fixture();
+  const pending = f.ui.openPreview(row(6));
+  f.revoke();
+  f.requests[0].resolve({ data: [output('late.ts')] });
+  await pending;
+  assert.equal(f.ui.previewVisible.value, false);
+  assert.equal(f.ui.previewFiles.value.length, 0);
+  await f.ui.openPreview(row(7));
+  assert.equal(f.requests.length, 1);
 });
 
 test('unmount invalidates in-flight request without altering private preview state afterwards', async () => {

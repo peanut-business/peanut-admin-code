@@ -45,7 +45,7 @@ test('actual Jobs status cell shows a readable state when edit permission is abs
     const checks = [];
     const app = createSSRApp({
       setup: () => ({
-        canAccess: (key) => { checks.push(key); return editAllowed; },
+        canModify: (key) => { checks.push(key); return editAllowed; },
         handleStatus: () => { throw Error('SSR may never submit a mutation'); },
       }),
       render,
@@ -79,7 +79,7 @@ test('actual Jobs status cell shows a readable state when edit permission is abs
   assert.match(enabled.html, /status-readonly/);
   assert.match(enabled.html, /启用/);
   assert.doesNotMatch(enabled.html, /status-mutation/);
-  assert.deepEqual(enabled.checks, ['core.job.update']);
+  assert.deepEqual(enabled.checks, ['status']);
   const stopped = await renderFor(false, 0);
   assert.match(stopped.html, /status-readonly/);
   assert.match(stopped.html, /停用/);
@@ -87,7 +87,7 @@ test('actual Jobs status cell shows a readable state when edit permission is abs
   const authorized = await renderFor(true, 1);
   assert.match(authorized.html, /status-mutation/);
   assert.doesNotMatch(authorized.html, /status-readonly/);
-  assert.deepEqual(authorized.checks, ['core.job.update']);
+  assert.deepEqual(authorized.checks, ['status']);
 });
 
 test('Jobs consumes existing CRUD loading, retry, search/reset, columns and scoped permissions', () => {
@@ -107,12 +107,15 @@ test('Jobs consumes existing CRUD loading, retry, search/reset, columns and scop
   assert.equal(expression(page[0], 'on', 'retry'), 'fetchList(pagination.page)');
   assert.equal(expression(page[0], 'on', 'page-change'), 'fetchList');
   const buttons = allElements(template, (node) => node.tag === 'el-button');
-  for (const name of ['search', 'reset']) {
-    assert.ok(buttons.some((node) => expression(node, 'on', 'click') === name), name);
-  }
+  const searchForm = allElements(template, (node) => node.tag === 'el-form' && expression(node, 'on', 'submit') === 'search')[0];
+  assert.ok(searchForm);
+  assert.ok(allElements(searchForm, (node) => node.tag === 'el-button' &&
+    node.props.some((prop) => prop.name === 'native-type' && prop.value?.content === 'submit')).length);
+  assert.ok(buttons.some((node) => expression(node, 'on', 'click') === 'reset'));
   assert.match(source, /useCrudTable<JobsRecord/);
   assert.match(source, /useCrudModal<JobsForm/);
   assert.match(source, /:column-storage-key="columnStorageKey"/);
+  assert.match(source, /hasMenuAction\(`core\.job\.\$\{action\}`, route\.path, 'core\.job\.update'\)/);
   assert.match(source, /hasPermission\(permission, route\.path\)/);
   assert.match(source, /:saved-views|columnStorageKey/);
   assert.match(source, /peanut:jobs:columns:\$\{window\.location\.host\}:\$\{userStore\.tenantName\}:\$\{userStore\.id\}/);
@@ -142,8 +145,8 @@ test('Jobs consumes existing CRUD loading, retry, search/reset, columns and scop
   assert.match(route, /name: 'SystemJobs'/);
   assert.match(route, /requiredPermissions: \['core\.job\.read'\]/);
   const apiRoutes = readFileSync(web + '../server/route/admin.php', 'utf8');
-  assert.match(apiRoutes, /Route::get\('jobs\/lists',[^\n]*'peanut_permission' => 'core\.job\.read'/);
-  assert.match(apiRoutes, /Route::post\('jobs\/status',[^\n]*'peanut_permission' => 'core\.job\.update'/);
+  assert.match(apiRoutes, /Route::get\('v1\/dept\/jobs\/lists',[^\n]*'peanut_permission' => 'core\.job\.read'/);
+  assert.match(apiRoutes, /Route::post\('v1\/dept\/jobs\/update-status',[^\n]*'peanut_permission' => 'core\.job\.update'/);
   assert.match(source, /v-permission="\['core\.job\.create'\]"/);
   assert.match(source, /v-permission="\['core\.job\.archive'\]"/);
 });

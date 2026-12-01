@@ -12,7 +12,7 @@ const filename = fileURLToPath(new URL('../../src/views/dev-tools/code/index.vue
 const { descriptor, errors } = compiler.parse(readFileSync(filename, 'utf8'), { filename });
 assert.deepEqual(errors, []);
 const script = descriptor.scriptSetup?.content ?? '';
-const begin = script.indexOf('  const { loading, setLoading } = useLoading(true);');
+const begin = script.indexOf('  const { loading, setLoading } = useLoading(');
 const end = script.indexOf('  const handleImport = async', begin);
 assert.ok(begin !== -1 && end > begin, 'Use current Generator UI source rather than a duplicate implementation');
 const actual = script.slice(begin, end);
@@ -36,6 +36,8 @@ function fixture() {
   const exports = {};
   runInNewContext(code.outputText, {
     exports,
+    canList: { value: true },
+    canImport: { value: true },
     ref: (value) => ({ value }),
     reactive: (value) => value,
     useLoading: (initial) => {
