@@ -72,6 +72,7 @@ export async function prepareModulePages(configEnv, targetRoot = defaultRoot) {
   );
   const paths = new Set(pages.pages.map((page) => page.path));
   const adapters = new Map();
+  const weixinPageSources = new Map();
   const slots = new Map();
   for (const contribution of contributions) {
     for (const page of contribution.pages ?? []) {
@@ -88,10 +89,10 @@ export async function prepareModulePages(configEnv, targetRoot = defaultRoot) {
       paths.add(page.path);
       const { component, ...nativePage } = page;
       const destination = resolve(sourceRoot, `${page.path}.vue`);
-      adapters.set(
-        destination,
-        pageAdapter(moduleSource(contribution.entry, component, sourceRoot))
-      );
+      const source = moduleSource(contribution.entry, component, sourceRoot);
+      adapters.set(destination, pageAdapter(source));
+      if (process.env.UNI_PLATFORM === 'mp-weixin')
+        weixinPageSources.set(destination, resolve(dirname(contribution.entry), component));
       pages.pages.push(nativePage);
     }
     for (const [name, component] of Object.entries(contribution.slots ?? {})) {
@@ -134,12 +135,20 @@ export async function prepareModulePages(configEnv, targetRoot = defaultRoot) {
   );
   return {
     name: 'peanut-module-pages',
-    resolveId(id) {
+    enforce: 'pre',
+    resolveId(id, importer) {
+      // Relative imports in a routed SFC still belong to its Module directory.
+      const source = importer && weixinPageSources.get(importer.split('?')[0]);
+      if (source && id.startsWith('.'))
+        return this.resolve(id, source, { skipSelf: true });
       return id === 'virtual:peanut-module-contributions'
         ? '\0peanut-module-contributions'
         : null;
     },
     load(id) {
+      // WeChat emits the WXML next to the SFC that it compiles as the page.
+      const source = weixinPageSources.get(id);
+      if (source) return readFileSync(source, 'utf8');
       if (id !== '\0peanut-module-contributions') return null;
       return `export const moduleKeys = ${JSON.stringify(
         contributions.map((c) => c.moduleKey)
