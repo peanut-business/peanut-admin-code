@@ -20,12 +20,14 @@ use PeanutAdmin\Kernel\Auth\ValidatedTenantSession;
 use PeanutAdmin\Kernel\Menu\MenuDefinition;
 use PeanutAdmin\Kernel\Module\CompiledModuleRegistry;
 use PeanutAdmin\Kernel\Module\ManifestDocument;
+use PeanutAdmin\Kernel\Module\ModuleAvailability;
 use PeanutAdmin\Modules\Identity\Authorization\ThinkPhpTenantAuthorizationRepository;
 use PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery;
 use PeanutAdmin\Modules\Identity\Contract\TenantAuthorizationQuery;
 use PeanutAdmin\Modules\Identity\Membership\Query\ThinkPhpTenantMemberDirectory;
 use PeanutAdmin\Modules\Identity\Menu\MenuAdministrationService;
 use PeanutAdmin\Modules\Identity\Menu\ThinkPhpMenuCatalogRepository;
+use PeanutAdmin\Modules\Identity\Module\ModuleAvailabilityService;
 use PeanutAdmin\Modules\Identity\Module\TenantEntitlementService;
 
 $rbacAssertions = 0;
@@ -64,6 +66,9 @@ try {
     ThinkPhpTestConnection::fromPdo($pdo);
     $app = think\Container::getInstance();
     $app->config->set(['mode' => 'multi-tenant'], 'deployment');
+    $cache = require $serverRoot . '/config/cache.php';
+    $cache['stores']['file']['prefix'] .= 'rbac-fixture:' . bin2hex(random_bytes(8)) . ':';
+    $app->config->set($cache, 'cache');
     // Only Identity's authorization mechanism is exercised; no optional business implementation is loaded.
     $manifest = ManifestDocument::fromObject($serverRoot . '/fixtures/rbac', json_decode(
         '{"schema_version":1,"key":"fixture.rbac","name":"RBAC fixture","version":"1.0.0","tenant":{"enableable":true,"requires":[]}}',
@@ -72,6 +77,7 @@ try {
     $registry = new CompiledModuleRegistry([$manifest], [], [], [], hash('sha256', $manifest->digest));
     $entitlements = new TenantEntitlementService($registry);
     $app->instance(TenantEntitlementService::class, $entitlements);
+    $app->instance(ModuleAvailability::class, new ModuleAvailabilityService($registry));
     $queries = new TenantAuthorizationQuery(new ThinkPhpTenantMemberDirectory(), $registry);
     $current = new CurrentExecutionContext(new ExecutionContextStore());
     $directory = new AdminDirectoryQuery($current);
