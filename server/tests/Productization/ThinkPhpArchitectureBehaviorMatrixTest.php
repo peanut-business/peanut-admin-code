@@ -10,6 +10,8 @@ use app\common\http\PageResult;
 use app\common\validate\InputValidator;
 use app\common\model\TenantOwnedModel;
 use app\common\model\dept\Jobs;
+use app\common\services\authorization\AllowActiveTenantConsumerPolicy;
+use app\common\services\authorization\AllowAuthenticatedMemberPolicy;
 use app\common\services\XlsxExportService;
 use app\adminapi\services\dept\JobsApplicationService;
 use app\common\infrastructure\module\ModuleExecutionBoundary;
@@ -554,8 +556,13 @@ try {
 $contextFailure = false;
 try {
     $emptyRegistry = new \PeanutAdmin\Kernel\Module\CompiledModuleRegistry([], [], [], [], hash('sha256', ''));
-    (new ModuleExecutionBoundary($current, new ThinkPhpModuleRuntimeRepository($emptyRegistry, new \PeanutAdmin\Modules\Identity\Module\TenantEntitlementService($emptyRegistry)), new \PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery($current)))
-        ->assertWorker('official.article');
+    (new ModuleExecutionBoundary(
+        $current,
+        new ThinkPhpModuleRuntimeRepository($emptyRegistry),
+        new \PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery($current),
+        new AllowActiveTenantConsumerPolicy(),
+        new AllowAuthenticatedMemberPolicy(),
+    ))->assertWorker('official.article');
 } catch (DomainException $exception) {
     $contextFailure = $exception->getMessage() === 'EXECUTION_CONTEXT_REQUIRED';
 }

@@ -200,10 +200,10 @@ $manifests = array_map(static fn(string $root) => $loader->load($root), $moduleR
 $manifest = $manifests[0];
 $registry = $compiler->compile($manifests);
 pluginModuleContractExpect(
-    ($historicalTableOwners['pa_data_permission_group'] ?? null) === 'peanut.identity',
+    ($historicalTableOwners['pa_data_permission'] ?? null) === 'peanut.identity',
     'current protected Identity manifest lost data-permission table ownership',
 );
-foreach (['pa_data_permission_group', 'pa_file', 'pa_tenant_idempotency_record'] as $claimedTable) {
+foreach (['pa_data_permission', 'pa_file', 'pa_tenant_idempotency_record'] as $claimedTable) {
     $invalidOwner = json_decode(json_encode($manifest->object, JSON_THROW_ON_ERROR), false, 512, JSON_THROW_ON_ERROR);
     $invalidOwner->database->owned_tables[] = $claimedTable;
     try {
