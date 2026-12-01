@@ -119,12 +119,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - &consumer-php
-        name: Set up PHP
+      - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3.24'
-          tools: composer:2.10.2
+          tools: composer:2.10.2, phpstan:2.3.7
           coverage: none
       - name: Install the tool's locked dependencies
         working-directory: server
@@ -321,12 +320,13 @@ jobs:
           "$consumer/scripts/project-composer" prepare
           python3 - "$consumer" <<'PY'
           import json, os, pathlib, shutil, sys
-          app=pathlib.Path(sys.argv[1]); tools={name:str(pathlib.Path(shutil.which(name)).resolve()) for name in ("php","node","pnpm","python3")}
+          app=pathlib.Path(sys.argv[1]); tools={name:str(pathlib.Path(shutil.which(name)).resolve()) for name in ("php","node","npm","pnpm","python3")}
           commands={name:[tools[name]] for name in ("php","node","python3")}
+          commands["npm"]=[tools["node"],tools["npm"]]
           commands["pnpm"]=[tools["node"],os.environ["PEANUT_CI_PNPM_CLI"]]
           commands["composer"]=[tools["php"],str(app/".local/toolchain/composer-2.10.2.phar")]
           host={"schema_version":1,"commands":commands,"extra_path":[p for p in os.environ["PATH"].split(os.pathsep) if pathlib.Path(p).is_dir()],
-            "caches":{name:str(app/".local/toolchain/cache"/name) for name in ("pnpm","composer")},"watch_paths":["tools/toolchain.json"]}
+            "caches":{name:str(app/".local/toolchain/cache"/name) for name in ("npm","pnpm","composer")},"watch_paths":["tools/toolchain.json"]}
           for path in host["caches"].values(): pathlib.Path(path).mkdir(parents=True, exist_ok=True)
           (app/".local/toolchain/host.json").write_text(json.dumps(host))
           PY
@@ -503,7 +503,13 @@ jobs:
           node-version: '22.23.2'
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
-      - *consumer-php
+      - &consumer-php
+        name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3.24'
+          tools: composer:2.10.2
+          coverage: none
       - *prepare-static-backend
       - *install-host-tools
       - name: Install dependencies
