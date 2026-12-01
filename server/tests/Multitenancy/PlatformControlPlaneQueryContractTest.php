@@ -19,7 +19,6 @@ platformQueryExpect(!str_contains($hostQuerySource, 'Db::'), 'Platform query ada
 $controllerSource = (string) file_get_contents(
     $serverRoot . '/app/platform/controller/PlatformControlPlaneQueryController.php',
 );
-$routesSource = peanut_route_registry_source($serverRoot);
 
 // Parse current ThinkPHP calls rather than assuming the retired raw-SQL representation still exists.
 require_once $serverRoot . '/vendor/autoload.php';
@@ -66,8 +65,6 @@ platformQueryExpect(
     'Platform Module catalog no longer consumes the Module Governance qualification contract',
 );
 
-$genericTenantList = strpos($routesSource, "tenants',");
-platformQueryExpect($genericTenantList !== false, 'generic Tenant list route is missing');
 foreach ([
     'operators' => 'platform.operator.read',
     'roles' => 'platform.role.read',
@@ -93,17 +90,33 @@ foreach (['pa_member', 'pa_article', 'pa_recharge_order', 'pa_config', 'pa_file'
         "Platform query crossed into a Tenant business table: {$businessTable}",
     );
 }
-foreach ([
-    "tenants/detail",
-    "tenants/invitations",
-    "tenants/owner",
-    "tenants/modules",
-] as $specificRoute) {
-    $specificPosition = strpos($routesSource, $specificRoute);
+$tenantList = '/platformapi/v1/platform-tenant/lists';
+$tenantRoutes = [
+    $tenantList => ['PlatformTenantController', 'lists', 'platform.tenant.read'],
+    '/platformapi/v1/platform-tenant/detail' => ['PlatformTenantController', 'detail', 'platform.tenant.read'],
+    '/platformapi/v1/platform-tenant-invitation/lists' => ['PlatformTenantInvitationController', 'lists', 'platform.tenant.provision-owner'],
+    '/platformapi/v1/platform-control-plane-query/owner' => ['PlatformControlPlaneQueryController', 'owner', 'platform.tenant.read'],
+    '/platformapi/v1/platform-control-plane-query/module-states' => ['PlatformControlPlaneQueryController', 'moduleStates', 'platform.tenant.read'],
+];
+$getRoutes = [];
+foreach (peanut_route_endpoint_inventory($serverRoot)['endpoints'] as $endpoint) {
+    if ($endpoint['method'] === 'GET') {
+        $getRoutes[$endpoint['path']] = $endpoint;
+    }
+}
+foreach ($tenantRoutes as $path => [$controller, $action, $permission]) {
+    $route = $getRoutes[$path] ?? [];
+    $middleware = array_column($route['middleware'] ?? [], 'arguments', 'class');
     platformQueryExpect(
-        $specificPosition !== false && $specificPosition < $genericTenantList,
-        "generic Tenant list shadows specific route: {$specificRoute}",
+        ($route['controller'] ?? null) === 'app\\platform\\controller\\' . $controller
+            && ($route['action'] ?? null) === $action
+            && isset($middleware[app\platform\http\middleware\PlatformLoginMiddleware::class])
+            && ($middleware[app\platform\http\middleware\PlatformPermissionMiddleware::class] ?? null) === [$permission],
+        "Platform Tenant query route must reach its permission-bound handler: {$path}",
     );
+    if ($path !== $tenantList) {
+        platformQueryExpect(!str_starts_with($path, $tenantList), "Tenant list shadows specific route: {$path}");
+    }
 }
 
 echo "PLATFORM-CONTROL-PLANE-QUERY-CONTRACT-001 passed\n";
