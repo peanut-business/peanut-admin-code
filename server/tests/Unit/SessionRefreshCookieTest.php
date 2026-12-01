@@ -27,6 +27,7 @@ use PeanutAdmin\Modules\Identity\Auth\TenantAuthentication;
 use PeanutAdmin\Modules\Identity\Auth\TenantAuthRepository;
 use PeanutAdmin\Modules\Identity\Auth\TenantAuthService;
 use PeanutAdmin\Modules\Identity\Auth\TenantTokenPair;
+use PeanutAdmin\Modules\Identity\Authorization\ApiPermissionCatalog;
 use PeanutAdmin\Modules\Identity\Http\TenantAuthEndpoint;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
@@ -97,13 +98,16 @@ final class SessionRefreshCookieTest extends TestCase
         $repository = $this->createMock(PlatformAuthRepository::class);
         $repository->expects(self::never())->method('sessionByTokenHash');
         $permissions = $this->createStub(PlatformAuthorizationRepository::class);
+        $request = new Request();
         $sessions = new PlatformOperatorSessionService(
             new PlatformAuthService($repository, new PasswordHasher(), new SystemClock(), new TokenIssuer(), str_repeat('h', 32)),
             new \app\platform\services\PlatformApiAuthorization(
                 new PlatformAuthorizationEvaluator($permissions, new RevisionPermissionCache()),
-                new \app\common\services\authorization\EndpointPermissionGrant(new Request()),
+                new \app\common\services\authorization\EndpointPermissionGrant($request),
             ),
             $permissions,
+            new ApiPermissionCatalog(),
+            $request,
         );
         foreach (['', 'pa_pat_current'] as $accessToken) {
             $refresh = PlatformRequest::refreshToken($this->request($cookies, $accessToken));
