@@ -119,12 +119,19 @@ final class DataPolicyAdminServiceTest extends DatabaseTestCase
             $policy['groups'][1]['conditions'][0]['target_set']['targets'],
             'target_id',
         ));
-        self::assertSame($policy, $this->service->get(
+        $reloaded = $this->service->get(
             $this->context->tenantId,
             $this->roleId,
             'example.work-item',
             'list',
-        ));
+        );
+        foreach (['created_at', 'updated_at'] as $field) {
+            self::assertInstanceOf(\think\model\type\DateTime::class, $policy[$field]);
+            self::assertInstanceOf(\think\model\type\DateTime::class, $reloaded[$field]);
+            self::assertEquals($policy[$field], $reloaded[$field], $field);
+            unset($policy[$field], $reloaded[$field]);
+        }
+        self::assertSame($policy, $reloaded);
         $this->expectAdminError('PRECONDITION_REQUIRED', fn(): array => $this->service->replace(
             $this->context,
             $this->roleId,
