@@ -304,21 +304,25 @@ SQL);
         'rejected closed Tenant transition changed persisted state',
     );
 
-    $route = peanut_route_registry_source(((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server'));
-    lifecycleExpect(
-        str_contains($route, "Route::post('tenants/provision'")
-            && str_contains($route, "PlatformPermissionMiddleware::class, 'platform.tenant.provision-owner'")
-            && str_contains($route, "Route::post('tenants/activate'")
-            && str_contains($route, "Route::post('tenants/close'")
-            && str_contains($route, "PlatformPermissionMiddleware::class, 'platform.tenant.lifecycle'"),
-        'platform lifecycle HTTP routes lost their dedicated permissions',
-    );
-    $resendRoute = strpos($route, "Route::post('tenants/invitations/resend'");
-    $inviteRoute = strpos($route, "Route::post('tenants/invitations'");
-    lifecycleExpect(
-        $resendRoute !== false && $inviteRoute !== false && $resendRoute < $inviteRoute,
-        'specific invitation actions must precede the prefix-sensitive invitation collection route',
-    );
+    $route = peanut_route_registry_source($serverRoot);
+    foreach ([
+        'platform-tenant-invitation/provision' => ['PlatformTenantInvitationController', 'provision', 'platform.tenant.create'],
+        'platform-tenant-invitation/resend' => ['PlatformTenantInvitationController', 'resend', 'platform.tenant.provision-owner'],
+        'platform-tenant-invitation/invite' => ['PlatformTenantInvitationController', 'invite', 'platform.tenant.provision-owner'],
+        'platform-tenant/activate' => ['PlatformTenantController', 'activate', 'platform.tenant.lifecycle'],
+        'platform-tenant/close' => ['PlatformTenantController', 'close', 'platform.tenant.lifecycle'],
+    ] as $path => [$controller, $action, $permission]) {
+        $declaration = "Route::post('v1/{$path}', [{$controller}::class, '{$action}'])";
+        $start = strpos($route, $declaration);
+        $end = $start === false ? false : strpos($route, ';', $start);
+        lifecycleExpect(
+            $end !== false && str_contains(
+                substr($route, $start, $end - $start),
+                "PlatformPermissionMiddleware::class, '{$permission}'",
+            ),
+            'platform lifecycle HTTP route lost its handler or permission: ' . $path,
+        );
+    }
 
     echo "PM01-PLATFORM-TENANT-LIFECYCLE-HTTP-001 passed; assertions={$GLOBALS['lifecycleExpectAssertions']}\n";
 } finally {
