@@ -14232,6 +14232,32 @@
             ]
         },
         {
+            "path": "server/tests/Support/ReferenceChain/ReferenceChainCommands.php",
+            "target": "server/tests/Support/ReferenceChain/ReferenceChainCommands.php",
+            "classification": "excluded",
+            "owner": "template-source-only",
+            "transform": "copy",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ]
+        },
+        {
+            "path": "server/tests/Support/ReferenceChain/ReferenceChainService.php",
+            "target": "server/tests/Support/ReferenceChain/ReferenceChainService.php",
+            "classification": "excluded",
+            "owner": "template-source-only",
+            "transform": "copy",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ]
+        },
+        {
             "path": "server/tests/Support/RegisteredMysqlTestResource.php",
             "target": "server/tests/Support/RegisteredMysqlTestResource.php",
             "classification": "excluded",
