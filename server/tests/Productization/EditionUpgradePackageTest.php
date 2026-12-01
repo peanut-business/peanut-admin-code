@@ -189,12 +189,11 @@ function editionUpgradeModuleTree(
     $writer = new ModuleArtifactWriter($projectRoot . '/server', false);
     $writer->make($key, $version, [$key . '=' . $moduleRoot]);
     $writer->writeLock();
-    $managedPaths = [
-        $frontendRoot . '/package.json',
-        $frontendRoot . '/contribution.ts',
-        'modules.lock',
+    $managedPaths = ['modules.lock'];
+    $appOwnedPaths = [
+        $moduleRoot . '/module.json', $moduleRoot . '/composer.json', $moduleRoot . '/src/ModuleProvider.php',
+        $frontendRoot . '/package.json', $frontendRoot . '/contribution.ts',
     ];
-    $appOwnedPaths = [$moduleRoot . '/module.json', $moduleRoot . '/composer.json', $moduleRoot . '/src/ModuleProvider.php'];
     $contents = static function (array $paths) use ($projectRoot): array {
         $files = [];
         foreach ($paths as $path) {
@@ -451,7 +450,8 @@ try {
     editionUpgradeExpect($nativeCode === 0 && $nativeError === ''
         && ($nativePlan['status'] ?? null) === 'ready'
         && !file_exists($project . '/.fixture-host'),
-        'native source plan unexpectedly required host/DB maintenance: ' . $nativeError);
+        'native source preflight failed (exit ' . $nativeCode . '): ' . $nativeError
+            . json_encode($nativePlan['impact']['must_resolve'] ?? $nativePlan['error'] ?? $nativePlan['status'] ?? null));
 
     $prepared = (new EditionUpgradePackage())->prepare($project, $package);
     $runner = new ScaffoldUpgradeRunner();
