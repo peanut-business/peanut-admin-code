@@ -270,6 +270,7 @@ final class FunctionalAuthorizationTest extends DatabaseTestCase
     public function testPermissionMiddlewareUsesExplicitAudienceAndMatchRule(): void
     {
         [$tenantId, $memberId] = $this->tenantMember('tenant-middleware');
+        $this->licenseTenantModules($tenantId, []);
         $roleId = $this->tenantRole($tenantId, $memberId, 'reader');
         $this->grantTenantPermission($tenantId, $roleId, $this->permissionId('core.member.read'));
         $middleware = new PermissionMiddleware($this->tenantEvaluator(), $this->platformEvaluator());
