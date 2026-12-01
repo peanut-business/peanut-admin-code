@@ -26,12 +26,15 @@ use PeanutAdmin\Modules\Identity\Platform\Authorization\ThinkPhpPlatformAuthoriz
 use PeanutAdmin\Kernel\Platform\Authorization\PlatformAuthorizationEvaluator;
 use PeanutAdmin\Modules\Identity\Platform\Bootstrap\BootstrapService;
 use PeanutAdmin\Modules\Identity\Platform\Application\PlanLicenseAdminService;
+use PeanutAdmin\Modules\Identity\Platform\Application\PlanDirectEntitlements;
 use PeanutAdmin\Modules\Identity\Module\TenantEntitlementService;
 use PeanutAdmin\Kernel\Module\CompiledModuleRegistry;
 use app\common\execution\CurrentExecutionContext;
 use app\common\execution\ExecutionContextStore;
 use app\common\http\ApiProblem;
 use app\platform\controller\PlanLicenseController;
+use app\platform\controller\SessionController;
+use app\platform\http\middleware\PlatformHostMiddleware;
 use app\platform\http\middleware\PlatformLoginMiddleware;
 use app\platform\http\middleware\PlatformPermissionMiddleware;
 use PeanutAdmin\Kernel\Host\ApplicationHostPolicy;
@@ -74,9 +77,10 @@ function poBootstrap(): BootstrapService
     return new BootstrapService(new AuditService(), new PasswordHasher(), new PasswordPolicy());
 }
 
-function poSessions(): PlatformOperatorSessionService
+function poSessions(?think\Request $request = null): PlatformOperatorSessionService
 {
     $repository = new ThinkPhpPlatformAuthorizationRepository();
+    $request ??= new think\Request();
     return new PlatformOperatorSessionService(
         new PlatformAuthService(
             new ThinkPhpPlatformAuthRepository(),
@@ -85,10 +89,35 @@ function poSessions(): PlatformOperatorSessionService
             new TokenIssuer(),
             str_repeat('p', 32),
         ),
-        new PlatformApiAuthorization(new PlatformAuthorizationEvaluator($repository, new RevisionPermissionCache()), new EndpointPermissionGrant(new think\Request())),
+        new PlatformApiAuthorization(new PlatformAuthorizationEvaluator($repository, new RevisionPermissionCache()), new EndpointPermissionGrant($request)),
         $repository,
+        new ApiPermissionCatalog(),
+        $request,
     );
 }
+
+$serverRoot = (getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server';
+$routes = array_column(peanut_route_endpoint_inventory($serverRoot)['endpoints'], null, 'path');
+foreach ([
+    ['POST', 'v1/plan-license/create', 'create', 'platform.plan.manage'],
+    ['PUT', 'v1/plan-license/update', 'update', 'platform.plan.manage'],
+    ['PUT', 'v1/plan-license/update-license', 'updateLicense', 'platform.tenant.license.manage'],
+] as [$method, $path, $action, $permission]) {
+    $route = $routes['/platformapi/' . $path] ?? [];
+    poExpect(
+        ($route['method'] ?? null) === $method && $route['controller'] === PlanLicenseController::class
+            && $route['action'] === $action && $route['middleware'] === [
+                ['class' => PlatformLoginMiddleware::class, 'arguments' => []],
+                ['class' => PlatformPermissionMiddleware::class, 'arguments' => [$permission]],
+            ],
+        'plan/license write route lost its production login/permission chain',
+    );
+}
+$loginRoute = $routes['/platformapi/v1/session/login'] ?? [];
+poExpect(($loginRoute['method'] ?? null) === 'POST' && $loginRoute['controller'] === SessionController::class
+    && $loginRoute['action'] === 'login'
+    && $loginRoute['middleware'] === [['class' => PlatformHostMiddleware::class, 'arguments' => []]],
+    'independent platform login route and host guard are missing');
 
 $database = RegisteredMysqlTestResource::configuredDatabaseName();
 [$pdo, $createdDatabase] = RegisteredMysqlTestResource::openEmptyDatabase($database);
@@ -205,7 +234,7 @@ SQL);
     // Shared plans/licenses replace the retired per-tenant module mutation model.
     $registry = new CompiledModuleRegistry([], [], [], [], 'platform-plan-license-boundary');
     $entitlements = new TenantEntitlementService($registry);
-    $plans = new PlanLicenseAdminService($registry, $entitlements, new AuditService());
+    $plans = new PlanLicenseAdminService($registry, $entitlements, new AuditService(), new PlanDirectEntitlements($entitlements));
     $app = think\Container::getInstance();
     $contexts = new ExecutionContextStore();
     $current = new CurrentExecutionContext($contexts);
@@ -214,10 +243,9 @@ SQL);
     $app->config->set(require ((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server') . '/config/route.php', 'route');
     $apis = new ApiPermissionCatalog();
     $apis->synchronize(json_decode((string) file_get_contents(((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server') . '/generated/api-catalog.json'), true, 512, JSON_THROW_ON_ERROR), [], false);
-    $loginMiddleware = new PlatformLoginMiddleware($contexts, $current,
-        new ApplicationHostPolicy('multi-tenant', ['platform-boundary.example.test'], new TenantEntryBindingResolver()), $sessions);
+    $hostPolicy = new ApplicationHostPolicy('multi-tenant', ['platform-boundary.example.test'], new TenantEntryBindingResolver());
     $writeHttp = static function (string $method, string $path, string $action, string $permission, array $input, string $requestId) use (
-        $app, $contexts, $current, $sessions, $access, $apis, $registry, $entitlements, $loginMiddleware,
+        $app, $contexts, $current, $access, $apis, $registry, $hostPolicy,
     ): array {
         $request = (new think\Request())->withHeader([
             'authorization' => 'Bearer ' . $access, 'x-request-id' => $requestId,
@@ -227,12 +255,14 @@ SQL);
         $route = new think\Route($app);
         $request->setRule($route->rule($path, [PlanLicenseController::class, $action], $method));
         $app->instance(think\Request::class, $request);
+        $sessions = poSessions($request);
+        $loginMiddleware = new PlatformLoginMiddleware($contexts, $current, $hostPolicy, $sessions);
         $permissions = new PlatformPermissionMiddleware($current, $sessions, new DemoAccountPolicy(false, []),
-            $apis, new EndpointPermissionGrant($request), new ModuleAvailabilityService($registry, $entitlements));
+            $apis, new EndpointPermissionGrant($request), new ModuleAvailabilityService($registry));
         try {
             $response = $loginMiddleware->handle($request,
                 static fn($authenticated) => $permissions->handle($authenticated,
-                    static fn() => $app->make(PlanLicenseController::class)->{$action}(), $permission));
+                    static fn() => $app->make(PlanLicenseController::class, [], true)->{$action}(), $permission));
             $body = $response->getData();
             poExpect($body['code'] === 20000 && is_array($body['data']), 'plan/license HTTP action did not return its normal response');
             return $body['data'];
@@ -240,17 +270,17 @@ SQL);
             poExpect($contexts->isEmpty(), 'plan/license HTTP context was not restored');
         }
     };
-    $plan = $writeHttp('POST', 'plans', 'create', 'platform.plan.manage', [
-        'code' => 'boundary-plan', 'name' => 'Boundary plan', 'module_keys' => [],
-        'permission_keys' => [], 'change_reason' => 'Platform boundary fixture',
+    $plan = $writeHttp('POST', 'v1/plan-license/create', 'create', 'platform.plan.manage', [
+        'code' => 'boundary-plan', 'name' => 'Boundary plan', 'change_reason' => 'Platform boundary fixture',
     ], 'pm01-entitlement-plan-write');
-    poExpect($plan['revision'] === 1 && $plan['module_keys'] === [] && $plan['permission_keys'] === [], 'plan write did not preserve explicit selections');
+    poExpect($plan['revision'] === 1 && $plan['code'] === 'boundary-plan'
+        && $plans->menuEntitlements($plan['id'])['menu_ids'] === [], 'plan write did not preserve an empty entitlement selection');
     $licenseInput = [
         'tenant_id' => $candidate->tenantId, 'plan_id' => $plan['id'], 'status' => 'active',
         'effective_at' => '2020-01-01T00:00:00Z', 'expires_at' => null,
         'expected_revision' => 0, 'change_reason' => 'Platform boundary fixture',
     ];
-    $license = $writeHttp('PUT', 'tenants/license', 'updateLicense', 'platform.tenant.license.manage', $licenseInput, 'pm01-entitlement-license-write');
+    $license = $writeHttp('PUT', 'v1/plan-license/update-license', 'updateLicense', 'platform.tenant.license.manage', $licenseInput, 'pm01-entitlement-license-write');
     poExpect((int) $license['license']['revision'] === 1 && (int) $license['license']['plan_id'] === $plan['id'], 'tenant license did not use the selected plan/revision');
     $audits = $pdo->query("SELECT event_type,action,operator_id,account_id,target_type,target_id,after_json FROM pa_platform_audit_event WHERE request_id IN ('pm01-entitlement-plan-write','pm01-entitlement-license-write') ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
     poExpect(array_column($audits, 'event_type') === ['plan.saved', 'tenant.license.saved'], 'plan/license success audit events are incomplete');
@@ -262,7 +292,7 @@ SQL);
     $entitlementSnapshot = static function () use ($pdo): array {
         return [
             $pdo->query('SELECT * FROM pa_plan ORDER BY id')->fetchAll(PDO::FETCH_ASSOC),
-            $pdo->query('SELECT * FROM pa_plan_module ORDER BY plan_id,module_key')->fetchAll(PDO::FETCH_ASSOC),
+            $pdo->query('SELECT * FROM pa_plan_menu ORDER BY plan_id,menu_id')->fetchAll(PDO::FETCH_ASSOC),
             $pdo->query('SELECT * FROM pa_plan_permission ORDER BY plan_id,permission_key')->fetchAll(PDO::FETCH_ASSOC),
             $pdo->query('SELECT * FROM pa_tenant_license ORDER BY id')->fetchAll(PDO::FETCH_ASSOC),
             $pdo->query('SELECT id,revision,authorization_revision FROM pa_tenant ORDER BY id')->fetchAll(PDO::FETCH_ASSOC),
@@ -272,16 +302,16 @@ SQL);
     };
     $updatePlan = [
         'id' => $plan['id'], 'expected_revision' => 1, 'name' => 'Changed boundary plan',
-        'status' => 'active', 'module_keys' => [], 'permission_keys' => [],
+        'status' => 'active',
         'change_reason' => 'Platform boundary fixture update',
     ];
     $updateLicense = array_replace($licenseInput, ['expected_revision' => 1, 'status' => 'suspended']);
     $beforeRollback = $entitlementSnapshot();
     $pdo->exec("ALTER TABLE pa_platform_audit_event ADD CONSTRAINT chk_entitlement_audit_failure CHECK (request_id <> 'pm01-entitlement-rollback')");
     try {
-        poRejected(static fn() => $writeHttp('PUT', 'plans', 'update', 'platform.plan.manage', $updatePlan, 'pm01-entitlement-rollback'), 'chk_entitlement_audit_failure');
+        poRejected(static fn() => $writeHttp('PUT', 'v1/plan-license/update', 'update', 'platform.plan.manage', $updatePlan, 'pm01-entitlement-rollback'), 'chk_entitlement_audit_failure');
         poExpect($entitlementSnapshot() === $beforeRollback, 'failed plan audit did not roll back plan/details/tenant revision');
-        poRejected(static fn() => $writeHttp('PUT', 'tenants/license', 'updateLicense', 'platform.tenant.license.manage', $updateLicense, 'pm01-entitlement-rollback'), 'chk_entitlement_audit_failure');
+        poRejected(static fn() => $writeHttp('PUT', 'v1/plan-license/update-license', 'updateLicense', 'platform.tenant.license.manage', $updateLicense, 'pm01-entitlement-rollback'), 'chk_entitlement_audit_failure');
         poExpect($entitlementSnapshot() === $beforeRollback, 'failed license audit did not roll back license/tenant revision');
     } finally {
         $pdo->exec('ALTER TABLE pa_platform_audit_event DROP CHECK chk_entitlement_audit_failure');
@@ -293,8 +323,8 @@ SQL);
     poRejected(static fn() => $sessions->assertAllowed($context, 'platform.tenant.license.manage'), 'AUTHZ_PERMISSION_DENIED');
     $beforeRevokedWrites = $entitlementSnapshot();
     foreach ([
-        ['plans', 'update', 'platform.plan.manage', $updatePlan],
-        ['tenants/license', 'updateLicense', 'platform.tenant.license.manage', $updateLicense],
+        ['v1/plan-license/update', 'update', 'platform.plan.manage', $updatePlan],
+        ['v1/plan-license/update-license', 'updateLicense', 'platform.tenant.license.manage', $updateLicense],
     ] as [$path, $action, $permission, $input]) {
         $denied = false;
         try {
@@ -305,21 +335,6 @@ SQL);
         poExpect($denied, 'revoked platform role did not receive a permission denial at the HTTP write boundary');
         poExpect($entitlementSnapshot() === $beforeRevokedWrites, 'revoked platform role mutated plan/license/tenant state or audit');
     }
-
-    $routeSource = peanut_route_registry_source(((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server'));
-    foreach ([
-        ['post', 'plans', 'create', 'platform.plan.manage'],
-        ['put', 'plans', 'update', 'platform.plan.manage'],
-        ['put', 'tenants/license', 'updateLicense', 'platform.tenant.license.manage'],
-    ] as [$method, $path, $action, $permission]) {
-        $declaration = "Route::{$method}('{$path}', [\\app\\platform\\controller\\PlanLicenseController::class, '{$action}'])";
-        $pattern = '~' . preg_quote($declaration, '~') . "\\s*->completeMatch\\(\\)->middleware\\(PlatformLoginMiddleware::class\\)\\s*"
-            . "->middleware\\(PlatformPermissionMiddleware::class, '" . preg_quote($permission, '~') . "'\\);~";
-        poExpect(preg_match($pattern, $routeSource) === 1, 'plan/license write route lost its production login/permission chain');
-    }
-    poExpect(is_string($routeSource) && str_contains($routeSource, "Route::post('session/login'"), 'independent platform route prefix is missing');
-    poExpect(str_contains($routeSource, 'PlatformLoginMiddleware::class'), 'platform routes lack their dedicated login guard');
-    poExpect(str_contains($routeSource, "'platform.tenant.read'"), 'platform tenant route lacks explicit RBAC');
 
     echo "PM01-PLATFORM-OPERATOR-BOUNDARY-001 passed; assertions={$GLOBALS['poExpectAssertions']}\n";
 } finally {

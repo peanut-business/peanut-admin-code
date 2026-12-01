@@ -7,6 +7,10 @@ require_once __DIR__ . '/../Support/CiBootstrap.php';
 require_once ((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server') . '/route/registry_source.php';
 
 use app\platform\services\PlatformOperatorSessionService;
+use app\platform\controller\PlatformAccessController;
+use app\platform\http\middleware\PlatformLoginMiddleware;
+use app\platform\http\middleware\PlatformPermissionMiddleware;
+use PeanutAdmin\Modules\Identity\Authorization\ApiPermissionCatalog;
 use app\platform\services\PlatformApiAuthorization;
 use app\common\services\authorization\EndpointPermissionGrant;
 use PeanutAdmin\Modules\Identity\Audit\AuditService;
@@ -47,6 +51,7 @@ function platformAccessHttpExpect(bool $condition, string $message): void
 function platformAccessHttpSessions(): PlatformOperatorSessionService
 {
     $permissions = new ThinkPhpPlatformAuthorizationRepository();
+    $request = new think\Request();
     return new PlatformOperatorSessionService(
         new PlatformAuthService(
             new ThinkPhpPlatformAuthRepository(),
@@ -55,41 +60,40 @@ function platformAccessHttpSessions(): PlatformOperatorSessionService
             new TokenIssuer(),
             str_repeat('a', 32),
         ),
-        new PlatformApiAuthorization(new PlatformAuthorizationEvaluator($permissions, new RevisionPermissionCache()), new EndpointPermissionGrant(new think\Request())),
+        new PlatformApiAuthorization(new PlatformAuthorizationEvaluator($permissions, new RevisionPermissionCache()), new EndpointPermissionGrant($request)),
         $permissions,
+        new ApiPermissionCatalog(),
+        $request,
     );
 }
 
 $serverRoot = ((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server');
-$routes = peanut_route_registry_source($serverRoot);
+$routes = array_column(peanut_route_endpoint_inventory($serverRoot)['endpoints'], null, 'path');
 $composition = (string) file_get_contents($serverRoot . '/app/AppService.php');
 $controller = (string) file_get_contents($serverRoot . '/app/platform/controller/PlatformAccessController.php');
 $problemMapper = (string) file_get_contents($serverRoot . '/app/common/http/ApiProblemMapper.php');
 $accessService = (string) file_get_contents($serverRoot . '/app/modules/peanut/identity/src/Platform/Application/PlatformAccessAdminService.php');
 
 $expectedRoutes = [
-    'operators/create' => ['createOperator', 'platform.operator.create'],
-    'operators/update' => ['updateOperator', 'platform.operator.update'],
-    'operators/roles/replace' => ['replaceOperatorRoles', 'platform.operator.role.assign'],
-    'operators/activate' => ['activateOperator', 'platform.operator.lifecycle'],
-    'operators/suspend' => ['suspendOperator', 'platform.operator.lifecycle'],
-    'operators/close' => ['closeOperator', 'platform.operator.lifecycle'],
-    'roles/create' => ['createRole', 'platform.role.create'],
-    'roles/update' => ['updateRole', 'platform.role.update'],
-    'roles/archive' => ['archiveRole', 'platform.role.archive'],
-    'roles/permissions/replace' => ['replaceRolePermissions', 'platform.role.permission.assign'],
+    'create-operator' => ['createOperator', 'platform.operator.create'],
+    'update-operator' => ['updateOperator', 'platform.operator.update'],
+    'replace-operator-roles' => ['replaceOperatorRoles', 'platform.operator.role.assign'],
+    'activate-operator' => ['activateOperator', 'platform.operator.lifecycle'],
+    'suspend-operator' => ['suspendOperator', 'platform.operator.lifecycle'],
+    'close-operator' => ['closeOperator', 'platform.operator.lifecycle'],
+    'create-role' => ['createRole', 'platform.role.create'],
+    'update-role' => ['updateRole', 'platform.role.update'],
+    'archive-role' => ['archiveRole', 'platform.role.archive'],
+    'replace-role-permissions' => ['replaceRolePermissions', 'platform.role.permission.assign'],
 ];
 foreach ($expectedRoutes as $path => [$action, $permission]) {
-    $pattern = sprintf(
-        "~Route::post\\('%s', \\[PlatformAccessController::class, '%s'\\]\\)\\s*"
-        . "->middleware\\(PlatformLoginMiddleware::class\\)\\s*"
-        . "->middleware\\(PlatformPermissionMiddleware::class, '%s'\\);~",
-        preg_quote($path, '~'),
-        preg_quote($action, '~'),
-        preg_quote($permission, '~'),
-    );
+    $route = $routes['/platformapi/v1/platform-access/' . $path] ?? [];
     platformAccessHttpExpect(
-        preg_match($pattern, $routes) === 1,
+        ($route['method'] ?? null) === 'POST' && $route['controller'] === PlatformAccessController::class
+            && $route['action'] === $action && $route['middleware'] === [
+                ['class' => PlatformLoginMiddleware::class, 'arguments' => []],
+                ['class' => PlatformPermissionMiddleware::class, 'arguments' => [$permission]],
+            ],
         "{$path} lost its exact action or platform permission wiring",
     );
     platformAccessHttpExpect(

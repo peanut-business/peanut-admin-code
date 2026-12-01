@@ -9,7 +9,12 @@ require_once ((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . 
 use app\platform\services\PlatformOperatorSessionService;
 use app\platform\services\PlatformTenantQueryService;
 use app\platform\services\PlatformApiAuthorization;
+use app\platform\controller\PlatformControlPlaneQueryController;
+use app\platform\controller\PlatformTenantController;
+use app\platform\http\middleware\PlatformLoginMiddleware;
+use app\platform\http\middleware\PlatformPermissionMiddleware;
 use app\common\services\authorization\EndpointPermissionGrant;
+use PeanutAdmin\Kernel\Auth\AuthException;
 use PeanutAdmin\Modules\Identity\Auth\Persistence\ThinkPhpPlatformAuthRepository;
 use PeanutAdmin\Modules\Identity\Auth\PlatformAuthService;
 use PeanutAdmin\Kernel\Auth\SystemClock;
@@ -17,6 +22,7 @@ use PeanutAdmin\Kernel\Auth\TokenIssuer;
 use PeanutAdmin\Kernel\Authorization\Application\AdminAccessException;
 use PeanutAdmin\Kernel\Authorization\Application\PageRequest;
 use PeanutAdmin\Modules\Identity\Authorization\CorePermissionCatalogSynchronizer;
+use PeanutAdmin\Modules\Identity\Authorization\ApiPermissionCatalog;
 use PeanutAdmin\Modules\Identity\Authorization\Persistence\ThinkPhpAuthorizationCatalogRepository;
 use PeanutAdmin\Modules\Identity\Audit\AuditService;
 use PeanutAdmin\Kernel\Authorization\RevisionPermissionCache;
@@ -53,6 +59,7 @@ function platformTenantReadBootstrap(): BootstrapService
 function platformTenantReadSessions(): PlatformOperatorSessionService
 {
     $repository = new ThinkPhpPlatformAuthorizationRepository();
+    $request = new think\Request();
     return new PlatformOperatorSessionService(
         new PlatformAuthService(
             new ThinkPhpPlatformAuthRepository(),
@@ -61,8 +68,10 @@ function platformTenantReadSessions(): PlatformOperatorSessionService
             new TokenIssuer(),
             str_repeat('r', 32),
         ),
-        new PlatformApiAuthorization(new PlatformAuthorizationEvaluator($repository, new RevisionPermissionCache()), new EndpointPermissionGrant(new think\Request())),
+        new PlatformApiAuthorization(new PlatformAuthorizationEvaluator($repository, new RevisionPermissionCache()), new EndpointPermissionGrant($request)),
         $repository,
+        new ApiPermissionCatalog(),
+        $request,
     );
 }
 
@@ -90,6 +99,24 @@ SQL);
         'updated_at' => $now,
     ]);
     $pdo->exec("INSERT INTO pa_platform_operator (account_id,display_name,status,created_at,updated_at) VALUES ({$accountId},'No Access','active','{$now}','{$now}')");
+}
+
+$serverRoot = (getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server';
+$routes = array_column(peanut_route_endpoint_inventory($serverRoot)['endpoints'], null, 'path');
+foreach ([
+    'platform-tenant/lists' => [PlatformTenantController::class, 'lists'],
+    'platform-tenant/detail' => [PlatformTenantController::class, 'detail'],
+    'platform-control-plane-query/module-states' => [PlatformControlPlaneQueryController::class, 'moduleStates'],
+] as $path => [$controller, $action]) {
+    $route = $routes['/platformapi/v1/' . $path] ?? [];
+    platformTenantReadExpect(
+        ($route['method'] ?? null) === 'GET' && $route['controller'] === $controller
+            && $route['action'] === $action && $route['middleware'] === [
+                ['class' => PlatformLoginMiddleware::class, 'arguments' => []],
+                ['class' => PlatformPermissionMiddleware::class, 'arguments' => ['platform.tenant.read']],
+            ],
+        "{$path} is missing its dedicated platform tenant read guard",
+    );
 }
 
 $database = RegisteredMysqlTestResource::configuredDatabaseName();
@@ -144,7 +171,7 @@ SQL);
     );
 
     $before = [];
-    foreach (['pa_tenant', 'pa_tenant_member', 'pa_plan', 'pa_plan_module', 'pa_tenant_license', 'pa_platform_audit_event', 'pa_tenant_audit_event'] as $table) {
+    foreach (['pa_tenant', 'pa_tenant_member', 'pa_plan', 'pa_plan_menu', 'pa_tenant_license', 'pa_platform_audit_event', 'pa_tenant_audit_event'] as $table) {
         $before[$table] = (int) $pdo->query("SELECT COUNT(*) FROM {$table}")->fetchColumn();
     }
 
@@ -199,12 +226,12 @@ SQL);
             'permission denial changed shape',
         );
     }
-    foreach (['pa_tat_' . str_repeat('a', 43), 'admin-session-token'] as $wrongAudience) {
+    foreach (['pa_tat_' . str_repeat('a', 43) => 'AUTH_AUDIENCE_MISMATCH', 'admin-session-token' => 'AUTH_TOKEN_INVALID'] as $token => $expectedError) {
         try {
-            $sessions->context($wrongAudience, 'pm01-tenant-read-wrong-audience');
+            $sessions->context($token, 'pm01-tenant-read-wrong-audience');
             throw new RuntimeException('non-platform audience unexpectedly established PlatformContext');
-        } catch (Throwable $exception) {
-            platformTenantReadExpect($exception->getMessage() !== '', 'wrong-audience denial lost its shape');
+        } catch (AuthException $exception) {
+            platformTenantReadExpect($exception->errorCode === $expectedError && $exception->httpStatus === 401, 'wrong-audience denial lost its shape');
         }
     }
 
@@ -214,14 +241,6 @@ SQL);
             "platform Tenant read changed {$table}",
         );
     }
-
-    $route = peanut_route_registry_source(((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server'));
-    platformTenantReadExpect(
-        str_contains($route, "Route::get('tenants'")
-            && str_contains($route, "Route::get('tenants/detail'")
-            && substr_count($route, "PlatformPermissionMiddleware::class, 'platform.tenant.read'") >= 3,
-        'platform Tenant read routes are not guarded by the dedicated permission',
-    );
 
     echo "PM01-PLATFORM-TENANT-READ-001 passed; assertions={$GLOBALS['platformTenantReadExpectAssertions']}\n";
 } finally {

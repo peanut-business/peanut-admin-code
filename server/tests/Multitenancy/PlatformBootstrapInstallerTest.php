@@ -16,6 +16,7 @@ use PeanutAdmin\Kernel\Identity\PasswordHasher;
 use PeanutAdmin\Kernel\Identity\PasswordPolicy;
 use PeanutAdmin\Modules\Identity\Audit\AuditService;
 use PeanutAdmin\Modules\Identity\Authorization\CorePermissionCatalogSynchronizer;
+use PeanutAdmin\Modules\Identity\Authorization\ApiPermissionCatalog;
 use PeanutAdmin\Modules\Identity\Authorization\Persistence\ThinkPhpAuthorizationCatalogRepository;
 use PeanutAdmin\Modules\Identity\Platform\Bootstrap\BootstrapService;
 use PeanutAdmin\Modules\Identity\Policy\DemoAccountPolicy;
@@ -57,6 +58,7 @@ function mt05BootstrapPlatformSessions(PDO $pdo): PlatformOperatorSessionService
 {
     ThinkPhpTestConnection::fromPdo($pdo);
     $permissions = new ThinkPhpPlatformAuthorizationRepository();
+    $request = new think\Request();
     return new PlatformOperatorSessionService(
         new PlatformAuthService(
             new ThinkPhpPlatformAuthRepository(),
@@ -65,8 +67,10 @@ function mt05BootstrapPlatformSessions(PDO $pdo): PlatformOperatorSessionService
             new TokenIssuer(),
             str_repeat('h', 32),
         ),
-        new PlatformApiAuthorization(new PlatformAuthorizationEvaluator($permissions, new RevisionPermissionCache()), new EndpointPermissionGrant(new think\Request())),
+        new PlatformApiAuthorization(new PlatformAuthorizationEvaluator($permissions, new RevisionPermissionCache()), new EndpointPermissionGrant($request)),
         $permissions,
+        new ApiPermissionCatalog(),
+        $request,
     );
 }
 
