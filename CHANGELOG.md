@@ -2,6 +2,12 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.18-rc.59] - 2026-12-01
+
+- Start new Standalone and Multi-tenant installations with one host schema baseline and the regenerated host seed. Both templates ship with an empty module lock.
+- Adopt PHP Core and Web Core 5.1.3. Align the versioned API routes, direct tenant authorization, navigation, and module administration with the module development application.
+- Tenant runtime composition requires Identity module packages with the direct authorization and menu presentation contracts used by this version. Modules remain independently versioned and installed.
+
 ## [5.1.17] - 2026-11-16
 
 - Update the released PHP Core dependency from `peanut-admin/core` 5.1.1 to 5.1.2, including the exact published Composer lock and public Core source reference; retain Web Core 5.1.2 and existing Module versions.

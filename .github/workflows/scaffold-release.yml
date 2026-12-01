@@ -221,8 +221,11 @@ jobs:
           transport_name=scaffold-template-qualification
           if [[ "$PACK_ONLY" == true ]]; then transport_name=scaffold-template-identity; fi
           test ! -e "$RUNNER_TEMP/$transport_name.tgz"
-          # Tar retains hidden defaults, executable modes and any partial CLI target.
-          tar -czf "$RUNNER_TEMP/$transport_name.tgz" -C "$RUNNER_TEMP" -- "${inputs[@]}"
+          # The CLI creates runtime storage links outside the template inputs.
+          tar -czf "$transport_name.tgz" -C "$RUNNER_TEMP" \
+            --exclude='template-qualification/cli-create-standalone/server/public/storage' \
+            --exclude='template-qualification/cli-create-multi-tenant/server/public/storage' \
+            -- "${inputs[@]}"
           cd "$RUNNER_TEMP"
           sha256sum "$transport_name.tgz" | tee "$transport_name.tgz.sha256"
           echo "sha256=$(cut -d ' ' -f1 "$transport_name.tgz.sha256")" >> "$GITHUB_OUTPUT"
