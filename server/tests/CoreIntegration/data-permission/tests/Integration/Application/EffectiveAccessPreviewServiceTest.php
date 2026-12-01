@@ -245,7 +245,7 @@ SQL)->fetchColumn();
             $this->tenantId,
             $accountId,
             $this->subjectMemberId,
-            'parity-test',
+            'admin-web',
             new DateTimeImmutable('2026-07-19T08:00:00Z'),
             1,
         1), 'req_effective_access_parity');
@@ -287,7 +287,8 @@ SQL)->fetchColumn();
         self::assertStringContainsString('`preview_record`.`tenant_id`', $conditionalSql);
         self::assertStringContainsString(' OR ', $conditionalSql);
         self::assertStringContainsString('`preview_record`.`created_by_member_id`', $conditionalSql);
-        self::assertStringContainsString('EXISTS (', $conditionalSql);
+        self::assertStringContainsString('`preview_record`.`project_id` IN (', $conditionalSql);
+        self::assertStringContainsString(' OR `preview_record`.`project_id` = ', $conditionalSql);
 
         foreach (['preview.h-no-policy', 'preview.i-global-targeted'] as $resourceKey) {
             self::assertTrue($summaries[$resourceKey]['data_access']['runtime_decision_required']);
@@ -403,7 +404,7 @@ SQL)->fetchColumn();
             new ConditionProviderRegistry(),
         );
         $providers = new ResourceProviderRegistry();
-        $providers->registerQuery('hidden.provider', $provider);
+        $providers->register('hidden.provider', $provider);
 
         return new DataPermissionEngine(
             $this->catalog,
@@ -544,7 +545,7 @@ SQL)->fetchColumn();
         return $this->insert('pa_data_permission', [
             'tenant_id' => $this->tenantId,
             'role_id' => $roleId,
-            'resource_key' => 'preview.g-conditional',
+            'resource_key' => 'preview.g-conditional:inspect',
             'scope_type' => 'rules',
             'condition_groups_json' => json_encode($groups, JSON_THROW_ON_ERROR),
             'status' => $status,
