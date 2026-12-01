@@ -37,8 +37,11 @@ final class IdempotencyRepositoryTest extends DatabaseTestCase
         try {
             (new IdempotencyService())->completeTenant($scope, $record->id, 200, ['data' => ['ok' => true]]);
             self::fail('Tenant storage without tenant_id must be rejected before writing.');
-        } catch (\RuntimeException $exception) {
-            self::assertSame('TENANT_PERSISTENCE_SCHEMA_MODE_MISMATCH', $exception->getMessage());
+        } catch (\think\db\exception\PDOException $exception) {
+            $error = $exception->getData()['PDO Error Info'];
+            self::assertSame('42S22', $error['SQLSTATE']);
+            self::assertSame(1054, $error['Driver Error Code']);
+            self::assertStringContainsString('pa_tenant_idempotency_record.tenant_id', $error['Driver Error Message']);
         }
 
         self::assertSame(
