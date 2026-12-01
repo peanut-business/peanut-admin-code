@@ -136,9 +136,10 @@ test('concurrent search/reset and unmount invalidate stale responses without los
 });
 
 test('type list preserves read-only controls and both language keys', () => {
-  assert.match(source, /hasPermission\('peanut.reference-codes.manage', route.path\)/);
-  assert.match(source, /v-if="canManageDict\(\)"/);
-  assert.match(source, /v-permission="\['peanut.reference-codes.manage'\]"/);
+  assert.match(source, /hasMenuAction\(\s*`peanut\.reference-codes\.dictionary\.type-\$\{action\}`,\s*route\.path,\s*'peanut\.reference-codes\.manage'/);
+  for (const action of ['add', 'edit', 'delete', 'status']) {
+    assert.ok(source.includes(`v-if="canManageDict('${action}')"`), action);
+  }
   for (const locale of ['zh-CN', 'en-US']) {
     const text = readFileSync(root + 'src/views/system/dict/locale/' + locale + '.ts', 'utf8');
     for (const name of ['loadFailed', 'loadFailedRetained', 'retry']) {

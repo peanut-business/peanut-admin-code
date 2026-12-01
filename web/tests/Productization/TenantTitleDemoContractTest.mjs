@@ -87,9 +87,11 @@ expect(
 const loginController = read(
   'server/app/adminapi/controller/auth/LoginController.php'
 );
+const sessionInfo = read('server/app/adminapi/services/auth/TenantSessionInfoQuery.php');
 expect(
-  loginController.includes('switchable_tenant_count') &&
-    loginController.includes('$this->demoAccounts->isDemoEmail('),
+  loginController.includes('$sessionInfo->get($this->adminInfo)') &&
+    sessionInfo.includes("($admin['switchable_tenant_count'] ?? 0) > 1") &&
+    sessionInfo.includes("$this->demoAccounts->isDemoEmail((string) $admin['username'])"),
   'Tenant switch or demo-account capability is not account-specific'
 );
 

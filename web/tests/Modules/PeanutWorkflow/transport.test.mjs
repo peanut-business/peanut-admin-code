@@ -1,7 +1,10 @@
-import { test } from 'node:test';
+import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
-import { createWorkflowApi } from '../../../.local/w20-tests/modules/peanut-workflow/api.js';
-import { createWorkflowTransport } from '../../../.local/w20-tests/modules/peanut-workflow/transport.js';
+import { createWorkflowApi } from '../../../src/modules/peanut-workflow/api';
+import { createWorkflowTransport } from '../../../src/modules/peanut-workflow/transport';
+
+vi.mock('@/api/tenant-session-fetch', () => ({ tenantSessionFetch: vi.fn() }));
+
 const task = {
   work_item_key: '9007199254740993',
   instance_key: '9007199254740994',
@@ -91,7 +94,7 @@ test('transport uses exact frozen request shapes, revision checks, bigint IDs an
       false
     );
     assert.deepEqual(calls.at(-1), {
-      url: `/adminapi/api/v1/workflow/tasks/${task.work_item_key}/claim`,
+      url: `/adminapi/v1/workflow/workflow/claim/${task.work_item_key}`,
       body: revisions,
       key: 'claim-key',
     });
@@ -104,7 +107,7 @@ test('transport uses exact frozen request shapes, revision checks, bigint IDs an
       comment: '理由',
       attachment_file_keys: [],
     });
-    assert.ok(calls.at(-1).url.endsWith('/decisions'));
+    assert.ok(calls.at(-1).url.endsWith(`/decide/${task.work_item_key}`));
     await api.taskAction(
       task,
       instance,
@@ -119,7 +122,7 @@ test('transport uses exact frozen request shapes, revision checks, bigint IDs an
       attachment_file_keys: [],
       input: {},
     });
-    assert.ok(calls.at(-1).url.endsWith('/completions'));
+    assert.ok(calls.at(-1).url.endsWith(`/complete/${task.work_item_key}`));
     await api.taskAction(task, instance, 'return', '补正', 'return-key');
     assert.deepEqual(calls.at(-1).body, {
       ...revisions,
