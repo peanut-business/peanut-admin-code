@@ -351,7 +351,8 @@ CREATE TABLE pa_module_installation (
   installed_version TEXT NOT NULL,
   manifest_schema_version INTEGER NOT NULL,
   manifest_digest TEXT NOT NULL,
-  status TEXT NOT NULL
+  status TEXT NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 1
 );
 SQL);
     $currentManifest = (new ManifestLoader())->load(
