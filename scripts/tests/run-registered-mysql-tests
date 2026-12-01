@@ -122,7 +122,10 @@ run_suite() {
   printf 'MySQL suite=%s child_exit=%d behavior_exit=%d post_preflight_exit=%d\n' \
     "$target" "$child_status" "$status" "$post_status"
   # An unsafe schema must never be passed to the next independent suite.
-  [[ "$post_status" == 0 ]] || exit "$post_status"
+  if [[ "$post_status" != 0 ]]; then
+    [[ "$status" == 0 ]] || exit "$status"
+    exit "$post_status"
+  fi
   return "$status"
 }
 
@@ -195,6 +198,35 @@ application_mysql_test() {
     server/tests/Productization/ModuleRuntimeGovernanceTest.php) return 0 ;;
     *) return 1 ;;
   esac
+}
+
+run_registered_suites() {
+  local mode="$1" suite_count=0 first_failure=0 target status
+  local -a failed_suites=() arguments
+  preflight
+  while IFS= read -r target; do
+    [[ -f "$ROOT/$target" ]] || { echo "ERROR: registered MySQL target is missing: $target" >&2; exit 2; }
+    arguments=()
+    if [[ "$target" == server/tests/Productization/ConsumerModuleMemberRuntimeTest.php ]]; then
+      arguments=(-- --mysql)
+    fi
+    if run_suite "$target" "${arguments[@]+${arguments[@]}}"; then
+      :
+    else
+      status=$?
+      [[ "$mode" == --ci-service ]] || exit "$status"
+      [[ "$first_failure" != 0 ]] || first_failure="$status"
+      failed_suites+=("$target")
+    fi
+    suite_count=$((suite_count + 1))
+  done < <(registered_mysql_tests)
+  [[ "$suite_count" -gt 0 ]] || { echo 'ERROR: registered MySQL selected zero suites' >&2; exit 2; }
+  if [[ "$first_failure" != 0 ]]; then
+    printf 'Registered MySQL 8.4 gate: FAIL (%d of %d suites)\n' "${#failed_suites[@]}" "$suite_count" >&2
+    printf '  %s\n' "${failed_suites[@]}" >&2
+    exit "$first_failure"
+  fi
+  echo "Registered MySQL 8.4 gate: PASS ($suite_count suites with native assertion/check evidence)"
 }
 
 if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
@@ -349,30 +381,4 @@ if [[ "$mode" == --ci-service ]]; then
 fi
 
 export PEANUT_INTEGRATION=1
-suite_count=0
-failed_suites=()
-first_failure=0
-preflight
-while IFS= read -r target; do
-  [[ -f "$ROOT/$target" ]] || { echo "ERROR: registered MySQL target is missing: $target" >&2; exit 2; }
-  arguments=()
-  if [[ "$target" == server/tests/Productization/ConsumerModuleMemberRuntimeTest.php ]]; then
-    arguments=(-- --mysql)
-  fi
-  if run_suite "$target" "${arguments[@]+${arguments[@]}}"; then
-    :
-  else
-    status=$?
-    [[ "$mode" == --ci-service ]] || exit "$status"
-    [[ "$first_failure" != 0 ]] || first_failure="$status"
-    failed_suites+=("$target")
-  fi
-  suite_count=$((suite_count + 1))
-done < <(registered_mysql_tests)
-[[ "$suite_count" -gt 0 ]] || { echo 'ERROR: registered MySQL selected zero suites' >&2; exit 2; }
-if [[ "$first_failure" != 0 ]]; then
-  printf 'Registered MySQL 8.4 gate: FAIL (%d of %d suites)\n' "${#failed_suites[@]}" "$suite_count" >&2
-  printf '  %s\n' "${failed_suites[@]}" >&2
-  exit "$first_failure"
-fi
-echo "Registered MySQL 8.4 gate: PASS ($suite_count suites with native assertion/check evidence)"
+run_registered_suites "$mode"
