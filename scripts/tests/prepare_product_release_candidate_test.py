@@ -369,11 +369,11 @@ class PrepareProductReleaseCandidateTest(unittest.TestCase):
 
         def fake_run(command: list[str], *, cwd: Path | None = None, dry_run: bool = False) -> None:
             if command[0] == "pnpm":
-                self.assertEqual(
-                    command,
-                    ["pnpm", "--dir", str(self.root / "web"), "install", "--frozen-lockfile", "--ignore-scripts"],
-                )
-                events.append("pnpm-web-install")
+                self.assertEqual(command[1], "--dir")
+                self.assertEqual(command[3:], ["install", "--frozen-lockfile", "--ignore-scripts"])
+                self.assertEqual(cwd, self.root)
+                directory = Path(command[2]).relative_to(self.root).as_posix()
+                events.append(f"pnpm-install:{directory}")
                 return
             script = Path(command[1]).name
             events.append(script)
@@ -410,8 +410,14 @@ class PrepareProductReleaseCandidateTest(unittest.TestCase):
                 patch.object(candidate, "node_command", return_value="node"):
             candidate.prepare("4.0.0-rc.5", "4.0.0-rc.3", "752476a811a5d16ea816d5206e3c03814a81fe6a",
                               "4.0.0-rc.4", "e7e00110b999d5f91ecf7b5861415810a5fcb14c")
-            self.assertEqual(events, [
-                "pnpm-web-install",
+            self.assertCountEqual(events[:-3], [
+                "pnpm-install:web",
+                "pnpm-install:platform",
+                "pnpm-install:pc",
+                "pnpm-install:uniapp",
+                "pnpm-install:tools/quality",
+            ])
+            self.assertEqual(events[-3:], [
                 "generate-api-contracts.php",
                 "generate-release-legal.mjs",
                 "build-application-template-inventory",
