@@ -75,7 +75,7 @@ final class PlatformRoleAuthorizationController extends BasePlatformController
     {
         $params = $this->request->get();
         $this->requireFields($params, ['tenant_id', 'role_id']);
-        $nodes = $this->roles()->platformNodes(
+        $nodes = app(RoleAdminService::class)->platformNodes(
             $this->positive($params['tenant_id']),
             $this->positive($params['role_id']),
         );
@@ -124,14 +124,6 @@ final class PlatformRoleAuthorizationController extends BasePlatformController
             ];
         }
         return $rows;
-    }
-
-    private function roles(): RoleAdminService
-    {
-        if (!method_exists(RoleAdminService::class, 'platformNodes')) {
-            throw AdminAccessException::conflict('TENANT_DIRECT_AUTHORIZATION_INACTIVE', 'The direct role source is not available.');
-        }
-        return app(RoleAdminService::class);
     }
 
     private function requireFields(array $params, array $required, array $optional = []): void
