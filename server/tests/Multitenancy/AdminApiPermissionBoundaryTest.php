@@ -15,7 +15,6 @@ use PeanutAdmin\Modules\Identity\Policy\DemoAccountPolicy;
 use app\common\policy\permission\RegisteredAdminPermissionPolicy;
 use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Kernel\Auth\ValidatedTenantSession;
-use app\common\dto\authorization\AdminPrincipal;
 use app\common\infrastructure\authorization\CoreTenantModuleAdminBridge;
 use app\common\services\authorization\EndpointPermissionGrant;
 use app\platform\infrastructure\module\ThinkPhpModuleGovernanceProvider;
@@ -24,6 +23,8 @@ use PeanutAdmin\Kernel\Module\ModuleAvailability;
 use PeanutAdmin\Kernel\Tenancy\TenantScope;
 use PeanutAdmin\Modules\Identity\Authorization\ApiPermissionCatalog;
 use PeanutAdmin\Modules\Identity\Authorization\CorePermissionCatalog;
+use PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeAuthorization;
+use PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeGrantStore;
 use PeanutAdmin\Modules\Identity\Authorization\ThinkPhpTenantAuthorizationRepository;
 use PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery;
 use PeanutAdmin\Modules\Identity\Contract\TenantAuthorizationQuery;
@@ -74,6 +75,30 @@ function problemPayload(callable $operation): array
     throw new RuntimeException('middleware denial did not throw ApiProblem');
 }
 
+function adminAuthorizationFixture(
+    think\App $app,
+    PDO $database,
+    CurrentExecutionContext $current,
+    think\Request $request,
+    ModuleAvailability $modules,
+    string $serverRoot,
+): AdminAuthorizationService {
+    $registry = new CompiledModuleRegistry([], [], [], [], 'admin-api-boundary');
+    $entitlements = new TenantEntitlementService($registry);
+    $app->instance(TenantRoleNodeAuthorization::class, new TenantRoleNodeAuthorization(
+        new ApiPermissionCatalog(), $modules, $entitlements, new TenantRoleNodeGrantStore(),
+    ));
+    $identity = new TenantAuthorizationQuery(new ThinkPhpTenantMemberDirectory(), $registry);
+    $bridge = new CoreTenantModuleAdminBridge(
+        new ThinkPhpModuleGovernanceProvider($serverRoot, [], ThinkPhpTestConnection::moduleCatalogs($database), $registry),
+        new ThinkPhpTenantAuthorizationRepository($entitlements, $identity),
+        new ThinkPhpMenuCatalogRepository($entitlements), $identity, new MenuAdministrationService(), $entitlements,
+    );
+    return new AdminAuthorizationService(
+        $bridge, new RegisteredAdminPermissionPolicy(), new AdminDirectoryQuery($current), new EndpointPermissionGrant($request), $current,
+    );
+}
+
 $policy = new RegisteredAdminPermissionPolicy();
 $registered = ['core.generator.read', 'core.member.update'];
 expectAdminApiBoundary($policy->canAccess(false, 'core.generator.read', $registered, ['core.generator.read']), 'registered grant must pass');
@@ -86,20 +111,22 @@ expectAdminApiBoundary(!$policy->canAccess(false, 'core.member.update', ['core.m
 $executionContexts = new ExecutionContextStore();
 $current = new CurrentExecutionContext($executionContexts);
 $root = (getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3));
+$serverRoot = $root . '/server';
 $temporary = $root . '/.local/tmp/admin-api-permission-boundary';
 if (!is_dir($temporary) && !mkdir($temporary, 0700, true) && !is_dir($temporary)) {
     throw new RuntimeException('ADMIN_API_TEST_DIRECTORY_UNAVAILABLE');
 }
 $app = new think\App($temporary);
 $database = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-ThinkPhpTestConnection::fromPdo($database);
 $database->exec(<<<'SQL'
     CREATE TABLE pa_system_api (id TEXT PRIMARY KEY, method TEXT, path TEXT, audience TEXT, module_key TEXT, access_mode TEXT, status TEXT, default_permission_keys TEXT, prerequisite_permission_keys TEXT);
     CREATE TABLE pa_permission (id INTEGER PRIMARY KEY, "key" TEXT, module_key TEXT, status TEXT);
     CREATE TABLE pa_permission_api (id INTEGER PRIMARY KEY, permission_id INTEGER, api_id TEXT);
+    CREATE TABLE pa_tenant (id INTEGER PRIMARY KEY, role_authorization_source TEXT);
+    INSERT INTO pa_tenant VALUES (101,'legacy');
     SQL);
 // Consume real generated endpoint identities; the instance deliberately has no bundle bindings.
-$catalog = json_decode(file_get_contents(((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server') . '/generated/api-catalog.json'), true, 512, JSON_THROW_ON_ERROR);
+$catalog = json_decode(file_get_contents($serverRoot . '/generated/api-catalog.json'), true, 512, JSON_THROW_ON_ERROR);
 $insert = $database->prepare('INSERT INTO pa_system_api VALUES (?,?,?,?,?,?,?,?,?)');
 foreach ($catalog['endpoints'] as $endpoint) {
     if ($endpoint['application'] !== 'adminapi' || $endpoint['owner']['type'] !== 'application') {
@@ -109,33 +136,24 @@ foreach ($catalog['endpoints'] as $endpoint) {
         $endpoint['auth']['mode'], 'active', json_encode($endpoint['default_permission_keys'], JSON_THROW_ON_ERROR),
         json_encode($endpoint['prerequisite_permission_keys'], JSON_THROW_ON_ERROR)]);
 }
-$registry = new CompiledModuleRegistry([], [], [], [], 'admin-api-boundary');
-$entitlements = new TenantEntitlementService($registry);
-$identity = new TenantAuthorizationQuery(new ThinkPhpTenantMemberDirectory(), $registry);
-$bridge = new CoreTenantModuleAdminBridge(
-    new ThinkPhpModuleGovernanceProvider(((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server'), [], ThinkPhpTestConnection::moduleCatalogs($database), $registry),
-    new ThinkPhpTenantAuthorizationRepository($entitlements, $identity),
-    new ThinkPhpMenuCatalogRepository($entitlements), $identity, new MenuAdministrationService(), $entitlements,
-);
 $request = new think\Request();
 $router = new think\Route($app);
 $requestFor = static function (string $method, string $path) use ($request, $router): think\Request {
     $request->setMethod($method)->setPathinfo($path)->setRule($router->rule($path, static fn() => null, $method));
-    $request->withMiddleware([AdminAuthorizationService::class => null]);
     return $request;
 };
-$authorization = new AdminAuthorizationService($bridge, $policy, new AdminDirectoryQuery($current), new EndpointPermissionGrant($request), $current);
 $modules = new class implements ModuleAvailability {
     public function assertAvailable(TenantScope $scope, string $moduleKey, DateTimeImmutable $now, bool $lock = false): void { throw new LogicException('Unexpected Module admission'); }
     public function assertDeployment(string $moduleKey, bool $lock = false): void { throw new LogicException('Unexpected Module admission'); }
     public function assertTenant(TenantScope $scope, string $moduleKey, DateTimeImmutable $now, bool $lock = false): void { throw new LogicException('Unexpected Module admission'); }
 };
-$accessConfig = require ((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server') . '/config/admin_api_access.php';
+$authorization = adminAuthorizationFixture($app, $database, $current, $request, $modules, $serverRoot);
+$accessConfig = require $serverRoot . '/config/admin_api_access.php';
 $middleware = new AuthMiddleware(
     $current,
     $authorization,
     new AdminApiAccessRegistry((int) $accessConfig['version'], $accessConfig),
-    new DemoAccountPolicy(false, []), new ApiPermissionCatalog(), $modules, $entitlements,
+    new DemoAccountPolicy(false, []), new ApiPermissionCatalog(), $modules,
 );
 $tenant = TenantContext::fromValidatedSession(new ValidatedTenantSession(
     7,
@@ -161,42 +179,40 @@ $next = static function ($request) use (&$nextCalls): string {
     return 'allowed';
 };
 
-$anonymous = $requestFor('GET', 'admin/self');
+$anonymous = $requestFor('GET', 'v1/auth/admin/self');
 $anonymousDenial = problemPayload(static fn() => $middleware->handle($anonymous, $next));
 expectAdminApiBoundary($anonymousDenial === ['code' => 40100, 'msg' => '请先登录', 'data' => null], 'anonymous denial shape changed');
 
 think\facade\Db::startTrans();
-$authenticated = $requestFor('GET', 'admin/self');
+$authenticated = $requestFor('GET', 'v1/auth/admin/self');
 expectAdminApiBoundary(
     $executionContexts->run($execution, static fn() => $middleware->handle($authenticated, $next)) === 'allowed',
     'authenticated-only route must pass after login',
 );
 expectAdminApiBoundary($nextCalls === 1, 'authenticated-only route did not reach its controller exactly once');
 
-$authenticatedWrongMethod = $requestFor('POST', 'admin/self');
+$authenticatedWrongMethod = $requestFor('POST', 'v1/auth/admin/self');
 $wrongMethodDenial = problemPayload(static fn() => $executionContexts->run(
     $execution,
     static fn() => $middleware->handle($authenticatedWrongMethod, $next),
 ));
 expectAdminApiBoundary($wrongMethodDenial === ['code' => 40300, 'msg' => 'API 未登记或已退役', 'data' => null], 'wrong method must fail the exact API registration gate');
 
-$protected = $requestFor('GET', 'menu/lists');
-$principal = AdminPrincipal::fromArray($execution->principal);
-$protected->withMiddleware([AdminAuthorizationService::class => ['context' => $tenant, 'principal' => $principal]]);
+$protected = $requestFor('GET', 'v1/auth/menu/lists');
 $noGrant = problemPayload(static fn() => $executionContexts->run($execution, static fn() => $middleware->handle($protected, $next)));
 expectAdminApiBoundary($noGrant === ['code' => 40300, 'msg' => '暂无访问权限', 'data' => null], 'registered API with no instance permission bindings must be denied');
-expectAdminApiBoundary($protected->middleware(AdminAuthorizationService::class) === null, 'authorization handoff must be consumed');
+expectAdminApiBoundary($protected->middleware(EndpointPermissionGrant::class) === null, 'a denied API must not establish a permission grant');
 
-// A foreign-tenant principal cannot reuse the trusted request/context handoff.
-$foreignPrincipal = AdminPrincipal::fromArray([...$execution->principal, 'tenant_id' => 202]);
-$protected->withMiddleware([AdminAuthorizationService::class => ['context' => $tenant, 'principal' => $foreignPrincipal]]);
-$foreignDecision = $authorization->decideApiForRequest($protected, $tenant, ['path' => '/adminapi/menu/lists'], ['core.menu.read']);
+// A foreign-tenant principal cannot use another tenant's validated session.
+$endpoint = ['path' => '/adminapi/v1/auth/menu/lists'];
+$foreignExecution = new AdminExecutionContext($tenant, $execution->operation(), [...$execution->principal, 'tenant_id' => 202]);
+$foreignDecision = $executionContexts->run($foreignExecution, static fn() =>
+    $authorization->decideApiForRequest($protected, $tenant, $endpoint, ['core.menu.read']));
 expectAdminApiBoundary(!$foreignDecision->allowed && $foreignDecision->reason === 'INVALID_TENANT_ADMIN_CONTEXT', 'foreign principal must fail identity validation before considering API grants');
-$protected->withMiddleware([AdminAuthorizationService::class => ['context' => $tenant, 'principal' => $foreignPrincipal]]);
-$crossTenant = problemPayload(static fn() => $executionContexts->run($execution, static fn() => $middleware->handle($protected, $next)));
+$crossTenant = problemPayload(static fn() => $executionContexts->run($foreignExecution, static fn() => $middleware->handle($protected, $next)));
 expectAdminApiBoundary($crossTenant === ['code' => 40300, 'msg' => '暂无访问权限', 'data' => null], 'cross-tenant principal must not reach the controller');
-$contextDecision = $authorization->decideApiForRequest($protected, $tenant, ['path' => '/adminapi/menu/lists'], ['core.menu.read']);
-expectAdminApiBoundary(!$contextDecision->allowed && $contextDecision->reason === 'INVALID_TENANT_ADMIN_CONTEXT', 'consumed handoff must not be replayable');
+$contextDecision = $authorization->decideApiForRequest($protected, $tenant, $endpoint, ['core.menu.read']);
+expectAdminApiBoundary(!$contextDecision->allowed && $contextDecision->reason === 'INVALID_TENANT_ADMIN_CONTEXT', 'the request must not be replayable outside the scoped execution context');
 expectAdminApiBoundary($nextCalls === 1, 'a rejected API reached its controller');
 think\facade\Db::rollback();
 
@@ -215,8 +231,10 @@ expectAdminApiBoundary(str_contains($platformPermissionSource, "str_starts_with(
 expectAdminApiBoundary(!str_contains($platformLoginSource, 'AdminTokenService'), 'Platform login must not use Tenant Admin sessions');
 
 $schema = strtolower((string) file_get_contents(((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server') . '/database/schema/baseline-schema.sql'));
-$initialSeeder = (string) file_get_contents(((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server') . '/database/seeds/InitialSeeder.php');
-expectAdminApiBoundary(str_contains($initialSeeder, 'CorePermissionCatalogSynchronizer'), 'fresh installation must synchronize the native Core catalog');
+$catalogApplier = (string) file_get_contents($serverRoot . '/app/platform/infrastructure/module/ModuleCatalogApplier.php');
+$identityAuthorization = (string) file_get_contents($serverRoot . '/app/modules/peanut/identity/src/Authorization/ModuleAuthorizationCatalogSynchronizer.php');
+expectAdminApiBoundary(str_contains($catalogApplier, '$this->authorization->synchronize($compiledScope)')
+    && str_contains($identityAuthorization, 'CorePermissionCatalogSynchronizer'), 'module activation must synchronize the native Core catalog');
 foreach (['core.member.update', 'core.menu.read', 'core.menu.manage', 'core.generator.generate'] as $exactPermission) {
     expectAdminApiBoundary(in_array($exactPermission, CorePermissionCatalog::TENANT, true), 'exact Core permission is missing: ' . $exactPermission);
 }
@@ -229,20 +247,21 @@ expectAdminApiBoundary(!str_contains($schema, 'pa_system_role_menu'), 'retired r
 
 
 // Preserve the 059 platform audience, deny-side-effect and identity-release matrix.
-(static function (): void {
+(static function () use ($modules, $serverRoot, $accessConfig): void {
     global $checks;
 $cachePath = (getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/.local/tmp/admin-api-permission-boundary/' . bin2hex(random_bytes(6)) . '/';
 $app = new think\App($cachePath);
 $app->config->set(['default' => 'file', 'stores' => ['file' => ['type' => 'File', 'path' => $cachePath . 'cache/']]], 'cache');
 $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-ThinkPhpTestConnection::fromPdo($pdo);
 $pdo->exec(<<<'SQL'
     CREATE TABLE pa_system_api (id TEXT PRIMARY KEY, method TEXT, path TEXT, audience TEXT, module_key TEXT, access_mode TEXT, status TEXT, default_permission_keys TEXT, prerequisite_permission_keys TEXT);
     CREATE TABLE pa_permission (id INTEGER PRIMARY KEY, "key" TEXT, module_key TEXT, status TEXT);
     CREATE TABLE pa_permission_api (id INTEGER PRIMARY KEY, permission_id INTEGER, api_id TEXT);
+    CREATE TABLE pa_tenant (id INTEGER PRIMARY KEY, role_authorization_source TEXT);
     CREATE TABLE business_writes (id INTEGER PRIMARY KEY);
+    INSERT INTO pa_tenant VALUES (101,'legacy');
     INSERT INTO pa_system_api VALUES
-      ('self','GET','/adminapi/admin/self','tenant','peanut.admin','authenticated','active','[]','[]'),
+      ('self','GET','/adminapi/v1/auth/admin/self','tenant','peanut.admin','authenticated','active','[]','[]'),
       ('protected','POST','/adminapi/secure','tenant','peanut.admin','tenant_permission','active','["app.write"]','[]'),
       ('platform','GET','/platformapi/secure','platform','platform','platform_permission','active','["platform.read"]','["platform.prerequisite"]');
     INSERT INTO pa_permission VALUES (1,'platform.read','platform','active');
@@ -252,15 +271,7 @@ $catalog = new ApiPermissionCatalog();
 $store = new ExecutionContextStore();
 $current = new CurrentExecutionContext($store);
 $empty = static fn(string $class): object => (new ReflectionClass($class))->newInstanceWithoutConstructor();
-$modules = new class implements ModuleAvailability {
-    public function assertAvailable(\PeanutAdmin\Kernel\Tenancy\TenantScope $scope, string $moduleKey, DateTimeImmutable $now, bool $lock = false): void {}
-    public function assertDeployment(string $moduleKey, bool $lock = false): void {}
-    public function assertTenant(\PeanutAdmin\Kernel\Tenancy\TenantScope $scope, string $moduleKey, DateTimeImmutable $now, bool $lock = false): void {}
-};
 $demo = new DemoAccountPolicy(false, []);
-$admin = new AuthMiddleware($current, $empty(AdminAuthorizationService::class),
-    new AdminApiAccessRegistry(1, require ((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server') . '/config/admin_api_access.php'),
-    $demo, $catalog, $modules, new TenantEntitlementService(new CompiledModuleRegistry([], [], [], [], 'security-fixture')));
 $tenant = TenantContext::fromValidatedSession(new ValidatedTenantSession(
     7, 'synthetic-admin-session', 101, 7007, 7, 'admin-web', new DateTimeImmutable('2031-01-01'), 1, 1,
 ), 'admin-api-permission-request');
@@ -283,6 +294,10 @@ $request = static function (string $path, string $method = 'GET') use ($app): th
     $request->setRule((new think\Route($app))->rule($path, static fn() => null, $method));
     return $request->withGet(['tenant_id' => 999, 'token' => 'forged']);
 };
+$protectedRequest = $request('secure', 'POST');
+$authorization = adminAuthorizationFixture($app, $pdo, $current, $protectedRequest, $modules, $serverRoot);
+$admin = new AuthMiddleware($current, $authorization,
+    new AdminApiAccessRegistry((int) $accessConfig['version'], $accessConfig), $demo, $catalog, $modules);
 $nextCalls = 0;
 $next = static function () use (&$nextCalls, $pdo): string {
     ++$nextCalls;
@@ -315,21 +330,23 @@ expectAdminApiBoundary(!$policy->canAccess(false, 'unknown', $registered, ['unkn
 expectAdminApiBoundary($policy->canAccess(true, 'admin/status', $registered, []), 'root registered policy failed');
 expectAdminApiBoundary(!$policy->canAccess(true, 'admin/edit', $registered, []), 'root bypassed registration');
 expectAdminApiBoundary(!$policy->canAccess(false, 'admin/status', ['admin/edit'], ['admin/edit']), 'runtime alias granted permission');
-$deny(fn() => $admin->handle($request('admin/self'), $next), 401, '请先登录');
-$deny(fn() => $store->run($platformExecution, fn() => $admin->handle($request('admin/self'), $next)), 401);
-expectAdminApiBoundary($store->run($execution, fn() => $admin->handle($request('admin/self'), $next)) === 'allowed', 'authenticated endpoint refused');
+$deny(fn() => $admin->handle($request('v1/auth/admin/self'), $next), 401, '请先登录');
+$deny(fn() => $admin->handle($protectedRequest, $next), 401, '请先登录');
+$deny(fn() => $store->run($platformExecution, fn() => $admin->handle($request('v1/auth/admin/self'), $next)), 401);
+expectAdminApiBoundary($store->run($execution, fn() => $admin->handle($request('v1/auth/admin/self'), $next)) === 'allowed', 'authenticated endpoint refused');
 expectAdminApiBoundary($nextCalls === 1 && $store->isEmpty(), 'allowed path failed to release context');
-$deny(fn() => $store->run($execution, fn() => $admin->handle($request('admin/self', 'POST'), $next)), 403, 'API 未登记或已退役');
+$deny(fn() => $store->run($execution, fn() => $admin->handle($request('v1/auth/admin/self', 'POST'), $next)), 403, 'API 未登记或已退役');
 $deny(fn() => $store->run($execution, fn() => $admin->handle($request('unknown'), $next)), 403);
-// Missing trusted LoginMiddleware handoff must fail even for a root principal.
-$deny(fn() => $store->run($execution, fn() => $admin->handle($request('secure', 'POST'), $next)), 403);
+// A valid root principal still needs an eligible permission binding for a protected endpoint.
+$deny(fn() => $store->run($execution, fn() => $admin->handle($protectedRequest, $next)), 403, '暂无访问权限');
 $pdo->exec("UPDATE pa_system_api SET status='retired' WHERE id='self'");
 $app->cache->clear();
-$deny(fn() => $store->run($execution, fn() => $admin->handle($request('admin/self'), $next)), 403);
+$deny(fn() => $store->run($execution, fn() => $admin->handle($request('v1/auth/admin/self'), $next)), 403);
 $platformRequest = $request('secure');
 $grant = new EndpointPermissionGrant($platformRequest);
 $sessions = new PlatformOperatorSessionService($empty(PlatformAuthService::class),
-    new PlatformApiAuthorization(new PlatformAuthorizationEvaluator($permissions, new RevisionPermissionCache()), $grant), $permissions);
+    new PlatformApiAuthorization(new PlatformAuthorizationEvaluator($permissions, new RevisionPermissionCache()), $grant),
+    $permissions, $catalog, $platformRequest);
 $platform = new PlatformPermissionMiddleware($current, $sessions, $demo, $catalog, $grant, $modules);
 $callPlatform = fn() => $platform->handle($platformRequest, $next, 'platform.read');
 $deny($callPlatform, 401);
