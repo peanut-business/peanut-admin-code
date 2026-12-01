@@ -10,14 +10,17 @@ use PDO;
 use PDOStatement;
 use PeanutAdmin\Kernel\Module\CompiledModuleRegistry;
 use PeanutAdmin\Kernel\Module\ManifestDocument;
+use PeanutAdmin\Kernel\Module\ModuleException;
 use PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries;
+use PeanutAdmin\Modules\Identity\Module\TenantEntitlementService;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
 use think\App;
 use think\DbManager;
+use think\db\exception\PDOException;
 
-/** Native query/registry on synthetic SQLite; only the MySQL clock token is adapted, not predicates or parameters. */
+/** Native Identity and deployment queries on synthetic SQLite. */
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState(false)]
 final class TenantModuleStateBoundaryTest extends TestCase
@@ -26,7 +29,7 @@ final class TenantModuleStateBoundaryTest extends TestCase
     private TenantModuleStateQueries $queries;
     private ModuleQualificationQueryService $qualification;
     private TenantModuleStateFixtureConnection $connection;
-    private string $clock = '2031-01-01 12:00:00.000';
+    private TenantEntitlementService $entitlements;
 
     protected function setUp(): void
     {
@@ -42,30 +45,32 @@ final class TenantModuleStateBoundaryTest extends TestCase
         require_once $root . '/server/vendor/topthink/framework/src/helper.php';
         $app = new App($temporary . '/case-' . bin2hex(random_bytes(5)));
         $this->database = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-        $this->database->sqliteCreateFunction('qualification_clock', fn(int $precision): string => $this->clock, 1);
         $this->connection = new TenantModuleStateFixtureConnection($this->database);
         $manager = new \SharedPdoDbManager($this->connection);
         $this->connection->setDb($manager);
         $app->instance(DbManager::class, $manager);
         $this->database->exec(<<<'SQL'
             CREATE TABLE pa_tenant (id INTEGER PRIMARY KEY, status TEXT);
-            CREATE TABLE pa_tenant_module (id INTEGER PRIMARY KEY, tenant_id INTEGER, module_key TEXT, status TEXT, source TEXT DEFAULT 'fixture', config_revision INTEGER DEFAULT 7, effective_at TEXT, expires_at TEXT, enabled_at TEXT, disabled_at TEXT, disabled_reason TEXT, created_at TEXT, updated_at TEXT, config_json TEXT DEFAULT 'private-fixture-config');
             CREATE TABLE pa_module_installation (module_key TEXT PRIMARY KEY, installed_version TEXT, manifest_schema_version INTEGER, manifest_digest TEXT, status TEXT, revision INTEGER, activated_at TEXT, created_at TEXT, updated_at TEXT, last_error_code TEXT DEFAULT NULL);
-            CREATE TABLE pa_plan (id INTEGER PRIMARY KEY, code TEXT, name TEXT, revision INTEGER);
-            CREATE TABLE pa_plan_module (plan_id INTEGER, module_key TEXT);
+            CREATE TABLE pa_plan (id INTEGER PRIMARY KEY, code TEXT, name TEXT, revision INTEGER, menu_selection_configured INTEGER NOT NULL);
             CREATE TABLE pa_tenant_license (id INTEGER PRIMARY KEY, tenant_id INTEGER, plan_id INTEGER, status TEXT, effective_at TEXT, expires_at TEXT, revision INTEGER);
-            INSERT INTO pa_plan VALUES (1,'active','Active',1),(2,'foreign','Foreign',1);
-            INSERT INTO pa_tenant_license VALUES (1,1,1,'active','2000-01-01',NULL,7),(2,2,2,'active','2000-01-01',NULL,8);
-            INSERT INTO pa_plan_module VALUES (1,'fixture.current'),(1,'fixture.always'),(1,'fixture.foundation'),(2,'fixture.foreign');
-            INSERT INTO pa_tenant VALUES (1,'active'),(2,'closed'),(3,'provisioning');
-            INSERT INTO pa_tenant_module (id,tenant_id,module_key,status,effective_at,expires_at) VALUES
-                (1,1,'fixture.current','enabled','2031-01-01 12:00:00.000','2031-01-01 12:00:00.001'),
-                (2,1,'fixture.expired','enabled',NULL,'2031-01-01 12:00:00.000'),
-                (3,1,'fixture.future','enabled','2031-01-01 12:00:00.001',NULL),
-                (4,1,'fixture.disabled','disabled',NULL,NULL),
-                (5,1,'fixture.always','enabled',NULL,NULL),
-                (6,1,'fixture.foundation','disabled',NULL,NULL),
-                (7,2,'fixture.foreign','enabled',NULL,NULL);
+            CREATE TABLE pa_permission (id INTEGER PRIMARY KEY, "key" TEXT, module_key TEXT, status TEXT);
+            CREATE TABLE pa_plan_permission (plan_id INTEGER, permission_key TEXT);
+            CREATE TABLE pa_permission_api (permission_id INTEGER, api_id TEXT);
+            CREATE TABLE pa_plan_menu (plan_id INTEGER, menu_id INTEGER);
+            CREATE TABLE pa_system_menu (id INTEGER PRIMARY KEY, module_key TEXT);
+            CREATE TABLE pa_menu_api_binding (menu_id INTEGER, tenant_id INTEGER, api_id TEXT);
+            CREATE TABLE pa_system_api (id TEXT PRIMARY KEY, module_key TEXT);
+            CREATE TABLE pa_tenant_node_capability (menu_id INTEGER, module_key TEXT);
+            CREATE TABLE pa_plan_api_entitlement (plan_id INTEGER, api_id TEXT);
+            CREATE TABLE pa_tenant_standalone_api (api_id TEXT, required_module_key TEXT);
+            CREATE TABLE pa_plan_node_capability (plan_id INTEGER, capability_key TEXT);
+            CREATE TABLE pa_tenant_direct_operation (capability_key TEXT, module_key TEXT);
+            INSERT INTO pa_plan VALUES (1,'active','Active',1,0),(2,'foreign','Foreign',1,0),(3,'unassigned','Unassigned',1,1);
+            INSERT INTO pa_tenant_license VALUES (1,1,1,'active','2000-01-01',NULL,7),(2,4,2,'active','2000-01-01',NULL,8);
+            INSERT INTO pa_permission VALUES (1,'fixture.current.read','fixture.current','active'),(2,'fixture.foreign.read','fixture.foreign','active');
+            INSERT INTO pa_plan_permission VALUES (1,'fixture.current.read'),(2,'fixture.foreign.read');
+            INSERT INTO pa_tenant VALUES (1,'active'),(2,'closed'),(3,'provisioning'),(4,'active');
             SQL);
         $manifests = [];
         foreach (['fixture.foundation' => true, 'fixture.current' => false, 'fixture.always' => false, 'fixture.foreign' => false] as $key => $foundation) {
@@ -82,6 +87,7 @@ final class TenantModuleStateBoundaryTest extends TestCase
         $app->instance(CompiledModuleRegistry::class, $compiled);
         $this->queries = new TenantModuleStateQueries();
         $this->qualification = new ModuleQualificationQueryService(new DeployedTenantModuleRegistry($compiled), $this->queries);
+        $this->entitlements = new TenantEntitlementService($compiled, $this->queries);
     }
 
     public function testPublicOwnerBoundaryDoesNotExposeConfigurationOrQueries(): void
@@ -92,38 +98,46 @@ final class TenantModuleStateBoundaryTest extends TestCase
         self::assertStringContainsString('TenantModuleStateQueries $tenantStates', $source);
         self::assertStringNotContainsString("Db::name('tenant')", $source);
         self::assertStringNotContainsString("Db::name('tenant_module')", $source);
-        foreach ($this->queries->stateRows(1) as $row) {
-            self::assertArrayNotHasKey('config_json', $row);
-            self::assertSame(1, $row['tenant_id']);
+        foreach ($this->qualification->tenantModuleStates(1) as $state) {
+            self::assertArrayNotHasKey('config_json', $state->toArray());
+            self::assertSame(1, $state->tenantId);
         }
     }
 
     public function testLicenseWindowAndTenantIsolationRemainEnforced(): void
     {
-        self::assertSame(['fixture.always', 'fixture.current', 'fixture.foundation'], $this->queries->activeModuleKeys(1));
+        $deployed = ['fixture.always', 'fixture.current', 'fixture.foreign', 'fixture.foundation'];
+        self::assertSame($deployed, $this->qualification->activeTenantModuleKeys(1));
+        self::assertSame($deployed, $this->qualification->activeTenantModuleKeys(4));
+        self::assertContains('fixture.current.read', $this->entitlements->permissionKeys(1));
+        self::assertNotContains('fixture.foreign.read', $this->entitlements->permissionKeys(1));
+        self::assertContains('fixture.foreign.read', $this->entitlements->permissionKeys(4));
+        self::assertNotContains('fixture.current.read', $this->entitlements->permissionKeys(4));
+
         $this->database->exec("UPDATE pa_tenant_license SET expires_at='2000-01-02' WHERE tenant_id=1");
-        app()->delete(\PeanutAdmin\Modules\Identity\Module\TenantEntitlementService::class);
-        self::assertSame(['fixture.foundation'], $this->queries->activeModuleKeys(1));
-        self::assertSame(['fixture.foreign', 'fixture.foundation'], $this->queries->activeModuleKeys(2));
+        self::assertSame('expired', $this->entitlements->licenses(1)[0]['state']);
+        self::assertNotContains('fixture.current.read', $this->entitlements->permissionKeys(1));
+        self::assertContains('fixture.foreign.read', $this->entitlements->permissionKeys(4));
+
         $this->database->exec("UPDATE pa_tenant_license SET expires_at=NULL,effective_at='2099-01-01' WHERE tenant_id=1");
-        app()->delete(\PeanutAdmin\Modules\Identity\Module\TenantEntitlementService::class);
-        self::assertSame(['fixture.foundation'], $this->queries->activeModuleKeys(1));
-        self::assertSame('disabled', $this->queries->stateRows(1)[0]['status']);
-        self::assertSame([], $this->queries->stateRows(0));
-        self::assertSame([], $this->queries->activeModuleKeys(0));
+        self::assertSame('upcoming', $this->entitlements->licenses(1)[0]['state']);
+        self::assertNotContains('fixture.current.read', $this->entitlements->permissionKeys(1));
+        self::assertSame($deployed, $this->qualification->activeTenantModuleKeys(1));
     }
 
     public function testRequiredFoundationIsProjectedOnceAndOnlyAfterInstallationValidation(): void
     {
-        self::assertSame(['fixture.always', 'fixture.current', 'fixture.foundation'], $this->qualification->activeTenantModuleKeys(1));
+        $this->database->exec("UPDATE pa_module_installation SET status='maintenance' WHERE module_key='fixture.foreign'");
+        $expected = ['fixture.always', 'fixture.current', 'fixture.foundation'];
+        self::assertSame($expected, $this->qualification->activeTenantModuleKeys(1));
         $states = $this->qualification->tenantModuleStates(1);
+        self::assertSame($expected, array_column($states, 'moduleKey'));
         $foundation = array_values(array_filter($states, static fn($state): bool => $state->moduleKey === 'fixture.foundation'));
         self::assertCount(1, $foundation);
-        self::assertSame('required_foundation', $foundation[0]->source);
+        self::assertSame('deployment', $foundation[0]->source);
         self::assertSame('enabled', $foundation[0]->status);
         self::assertSame(0, $foundation[0]->id);
         self::assertSame(9, $foundation[0]->configRevision);
-        self::assertCount(3, $states);
     }
 
     public function testInstallationStateProjectionIsBoundedAndPreservesMissingRows(): void
@@ -153,25 +167,35 @@ final class TenantModuleStateBoundaryTest extends TestCase
     public function testFoundationManifestMismatchStillFailsInsteadOfGrantingItsAvailability(): void
     {
         $this->database->exec("UPDATE pa_module_installation SET manifest_digest='wrong' WHERE module_key='fixture.foundation'");
-        $this->expectException(\PeanutAdmin\Kernel\Module\ModuleException::class);
+        $this->expectException(ModuleException::class);
+        $this->expectExceptionMessage('Installed Module manifest does not match the deployment registry: fixture.foundation');
         $this->qualification->activeTenantModuleKeys(1);
     }
 
     public function testLifecycleUsageIsNotReducedToCurrentlyUsableTenantModules(): void
     {
-        $this->database->exec("INSERT INTO pa_plan_module VALUES (2,'fixture.current'),(3,'fixture.current'),(3,'fixture.expired'),(3,'fixture.future')");
-        $counts = $this->queries->enabledCounts();
-        self::assertSame(3, $counts['fixture.current']);
-        self::assertSame(1, $counts['fixture.expired']);
-        self::assertSame(1, $counts['fixture.future']);
-        self::assertArrayNotHasKey('fixture.disabled', $counts);
-        self::assertSame(1, $counts['fixture.foundation']);
-        self::assertTrue($this->queries->hasEnabledModules(['fixture.expired']));
-        self::assertTrue($this->queries->hasEnabledModules(['fixture.foreign']));
-        self::assertFalse($this->queries->hasEnabledModules(['fixture.disabled', 'fixture.missing']));
-        self::assertFalse($this->queries->hasEnabledModules([]));
-        self::assertSame(['fixture.current', 'fixture.current', 'fixture.current', 'fixture.expired'], $this->queries->enabledModuleReferences(['fixture.expired', 'fixture.current']));
-        self::assertSame([], $this->queries->enabledModuleReferences([]));
+        $this->database->exec(<<<'SQL'
+            INSERT INTO pa_permission VALUES (3,'fixture.obsolete.read','fixture.obsolete','active');
+            INSERT INTO pa_plan_permission VALUES (3,'fixture.obsolete.read');
+            INSERT INTO pa_system_menu VALUES (10,'fixture.current'),(11,'fixture.undeployed');
+            INSERT INTO pa_plan_menu VALUES (1,10),(3,10),(3,11);
+            INSERT INTO pa_system_api VALUES ('fixture-api','fixture.current');
+            INSERT INTO pa_plan_api_entitlement VALUES (3,'fixture-api');
+            SQL);
+        $counts = $this->queries->planReferenceCounts();
+        self::assertSame(2, $counts['fixture.current']);
+        self::assertSame(1, $counts['fixture.foreign']);
+        self::assertSame(1, $counts['fixture.undeployed']);
+        self::assertArrayNotHasKey('fixture.obsolete', $counts);
+        self::assertTrue($this->queries->hasPlanReferences(['fixture.undeployed']));
+        self::assertTrue($this->queries->hasPlanReferences(['fixture.foreign']));
+        self::assertFalse($this->queries->hasPlanReferences(['fixture.obsolete', 'fixture.missing']));
+        self::assertFalse($this->queries->hasPlanReferences([]));
+        $selection = ['fixture.undeployed', 'fixture.current'];
+        $expected = ['fixture.current', 'fixture.undeployed'];
+        self::assertSame($expected, $this->queries->referencedModuleKeys($selection));
+        self::assertSame($expected, \think\facade\Db::transaction(fn() => $this->queries->referencedModuleKeys($selection, lock: true)));
+        self::assertSame([], $this->queries->referencedModuleKeys([]));
     }
 
     public function testLifecycleConsumersKeepTheGuardButDoNotReadThePrivateStateTable(): void
@@ -239,22 +263,24 @@ final class TenantModuleStateBoundaryTest extends TestCase
         self::assertSame(12, $sites);
     }
 
-    public function testMissingLifecycleLedgerIsNotTreatedAsNoEnabledConsumers(): void
+    public function testMissingPlanLedgerCannotRemoveLifecycleProtection(): void
     {
-        $this->database->exec('DROP TABLE pa_plan_module');
-        $this->expectException(\Throwable::class);
-        $this->queries->hasEnabledModules(['fixture.current']);
+        $this->database->exec('DROP TABLE pa_plan_menu');
+        $this->expectException(PDOException::class);
+        $this->expectExceptionMessage('no such table: pa_plan_menu');
+        $this->queries->hasPlanReferences(['fixture.current']);
     }
 
-    public function testMissingStateLedgerDoesNotSilentlyReturnAnEmptyGrantSet(): void
+    public function testMissingInstallationLedgerDoesNotReportEmptyAvailability(): void
     {
-        $this->database->exec('DROP TABLE pa_plan_module');
-        $this->expectException(\Throwable::class);
+        $this->database->exec('DROP TABLE pa_module_installation');
+        $this->expectException(PDOException::class);
+        $this->expectExceptionMessage('no such table: pa_module_installation');
         $this->qualification->activeTenantModuleKeys(1);
     }
 }
 
-/** The production clock spelling is recorded before substituting the unsupported SQLite syntax. */
+/** Records statement count for bounded installation reads. */
 final class TenantModuleStateFixtureConnection extends \think\db\connector\Sqlite
 {
     public array $observedSql = [];
@@ -272,6 +298,6 @@ final class TenantModuleStateFixtureConnection extends \think\db\connector\Sqlit
     public function getPDOStatement(string $sql, array $bind = [], bool $master = false, bool $procedure = false): PDOStatement
     {
         $this->observedSql[] = $sql;
-        return parent::getPDOStatement(str_replace('CURRENT_TIMESTAMP(3)', 'qualification_clock(3)', \ThinkPhpTestConnection::sqliteBinaryModuleKey($sql)), $bind, $master, $procedure);
+        return parent::getPDOStatement(\ThinkPhpTestConnection::sqliteBinaryModuleKey($sql), $bind, $master, $procedure);
     }
 }
