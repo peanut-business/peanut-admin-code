@@ -272,7 +272,6 @@ SQL,
                 'created_at' => self::NOW,
                 'updated_at' => self::NOW,
             ]);
-            Db::name('plan_module')->insert(['plan_id' => $planId, 'module_key' => 'fixture']);
             foreach (array_keys($this->permissions) as $permissionKey) {
                 Db::name('plan_permission')->insert(['plan_id' => $planId, 'permission_key' => $permissionKey]);
             }
@@ -350,19 +349,23 @@ SQL,
 
     private function seedPolicies(): void
     {
-        $readId = $this->policy($this->readerRole, 'fixture.record', 'core.specified_objects', ['A', 'B']);
-        $writeId = $this->policy($this->writerRole, 'fixture.record', 'core.specified_objects', ['A']);
         foreach (['list', 'detail', 'export', 'job', 'aggregate'] as $operation) {
-            $this->policyIds[$operation] = $readId;
+            $this->policyIds[$operation] = $this->policy(
+                $this->readerRole, 'fixture.record:' . $operation, 'core.specified_objects', ['A', 'B'],
+            );
         }
         foreach (['create', 'update', 'delete', 'batch', 'import', 'bulk-write', 'policy-publish'] as $operation) {
-            $this->policyIds[$operation] = $writeId;
+            $this->policyIds[$operation] = $this->policy(
+                $this->writerRole, 'fixture.record:' . $operation, 'core.specified_objects', ['A'],
+            );
         }
-        $referenceId = $this->policy($this->readerRole, 'fixture.reference', 'core.tenant_all', []);
-        $this->policyIds['reference-list'] = $referenceId;
-        $this->policyIds['reference-use'] = $referenceId;
+        foreach (['list', 'use'] as $operation) {
+            $this->policyIds['reference-' . $operation] = $this->policy(
+                $this->readerRole, 'fixture.reference:' . $operation, 'core.tenant_all', [],
+            );
+        }
         $this->policyIds['unregistered-reference-list'] = $this->policy(
-            $this->readerRole, 'fixture.reference-unregistered', 'core.tenant_all', [],
+            $this->readerRole, 'fixture.reference-unregistered:list', 'core.tenant_all', [],
         );
     }
 
@@ -392,9 +395,7 @@ SQL,
             new ConditionProviderRegistry(),
         );
         foreach (['fixture.record.standard' => $recordProvider, 'fixture.reference.standard' => $referenceProvider] as $key => $provider) {
-            $providers->registerQuery($key, $provider);
-            $providers->registerTarget($key, $provider);
-            $providers->registerCreate($key, $provider);
+            $providers->register($key, $provider);
         }
         $resolvers = new TargetResolverRegistry();
         $resolvers->register('fixture.project.resolver', new FixtureTargetResolver('fixture.project'));
@@ -406,6 +407,7 @@ SQL,
 
         $registry = $this->registry();
         $entitlements = new \PeanutAdmin\Modules\Identity\Module\TenantEntitlementService($registry);
+        \think\Container::getInstance()->instance(\PeanutAdmin\Modules\Identity\Module\TenantEntitlementService::class, $entitlements);
         $queries = new \PeanutAdmin\Modules\Identity\Contract\TenantAuthorizationQuery(
             new \PeanutAdmin\Modules\Identity\Membership\Query\ThinkPhpTenantMemberDirectory(), $registry,
         );

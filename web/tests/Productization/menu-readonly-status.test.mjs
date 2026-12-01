@@ -24,8 +24,8 @@ const col=descend(descriptor.template.ast,n=>
   n.tag==='el-table-column'&&expr(n,'bind','label')?.includes('systemMenu.columns.status'))[0];
 assert.ok(col);
 test('real Admin Menu status cell shows read-only active, disabled and retired without modification',async()=>{
-  const tsEvent='(v: string | number | boolean) => handleStatus(row, v as boolean)';
-  assert.ok(col.loc.source.includes(tsEvent));
+  const tsEvent=/\(v: string \| number \| boolean\)\s*=>\s*handleStatus\(row, v as boolean\)/;
+  assert.match(col.loc.source,tsEvent);
   const render=compile('<div>'+col.loc.source.replace(tsEvent,'(v) => handleStatus(row,v)')+'</div>');
   const dictionary={
     'systemMenu.columns.status':'状态',
@@ -36,7 +36,7 @@ test('real Admin Menu status cell shows read-only active, disabled and retired w
   async function check(permission,status,is_disable) {
     const calls=[];
     const app=createSSRApp({setup:()=>({
-      canManageMenus:()=>{calls.push('core.menu.manage');return permission;},
+      canManageMenus:(action)=>{calls.push(action);return permission;},
       handleStatus:()=>{throw Error('read-only render cannot write')}
     }),render});
     app.config.globalProperties.$t=(key)=>dictionary[key]??key;
@@ -50,23 +50,23 @@ test('real Admin Menu status cell shows read-only active, disabled and retired w
     assert.match(out.html,/data-test="menu-status-text"/);
     assert.ok(out.html.includes(label),out.html);
     assert.doesNotMatch(out.html,/data-test="menu-toggle"/);
-    assert.deepEqual(out.calls,['core.menu.manage']);
+    assert.deepEqual(out.calls,['status']);
   }
   const allowed=await check(true,'active',0);
   assert.match(allowed.html,/data-test="menu-toggle"/);
   assert.doesNotMatch(allowed.html,/data-test="menu-status-text"/);
-  assert.deepEqual(allowed.calls,['core.menu.manage']);
+  assert.deepEqual(allowed.calls,['status']);
 });
 test('real Menu page keeps native read/write permission and status API separate',()=>{
   const router=readFileSync(root+'src/router/routes/modules/system.ts','utf8');
   const routes=readFileSync(root+'../server/route/admin.php','utf8');
-  assert.match(router,/name: 'SystemMenu'[\s\S]*?instanceTool: true/);
-  assert.match(router,/requiredPermissions: \['core.menu.read'\]/);
-  assert.match(router,/instanceTool: true/);
-  assert.match(routes,/Route::get\('menu.lists',[^\n]*'peanut_permission' => 'core.menu.read'/);
-  assert.match(routes,/Route::post\('menu.status',[^\n]*'peanut_permission' => 'core.menu.manage'/);
-  assert.match(source,/hasPermission\('core.menu.manage', route.path\)/);
-  assert.match(source,/<el-table[\s\S]*:data="renderData"/);
+  const menuRoute = router.split("name: 'SystemMenu'")[1].split('tenantMenuCatalogRoute')[0];
+  assert.match(menuRoute,/requiredPermissions: \['core.menu.read'\]/);
+  assert.match(menuRoute,/readOnly: import\.meta\.env\.VITE_DEPLOYMENT_MODE === 'multi-tenant'/);
+  assert.match(routes,/Route::get\('v1\/auth\/menu\/lists',[^\n]*'peanut_permission' => 'core.menu.read'/);
+  assert.match(routes,/Route::post\('v1\/auth\/menu\/update-status',[^\n]*'peanut_permission' => 'core.menu.manage'/);
+  assert.match(source,/!props\.readOnly &&\s*hasMenuAction\(\s*`core\.menu\.management\.\$\{action\}`,\s*directAuthorization\.value \? '' : route\.path,\s*'core\.menu\.manage'/);
+  assert.equal(expr(descend(descriptor.template.ast,n=>n.tag==='el-table')[0],'bind','data'),'result.rows');
   for(const locale of ['zh-CN','en-US']){
     const loc=readFileSync(root+'src/views/system/menu/locale/'+locale+'.ts','utf8');
     for(const key of ['enabled','disabled','retired'])assert.ok(loc.includes('systemMenu.status.'+key));

@@ -2,10 +2,14 @@
 
 declare(strict_types=1);
 
+use app\common\contract\authorization\ConsumerMemberAccessPolicy;
+use app\common\contract\authorization\ConsumerTenantAccessPolicy;
 use app\common\execution\CurrentExecutionContext;
 use app\common\execution\ExecutionContextStore;
 use app\common\execution\SystemExecutionContext;
 use app\common\infrastructure\module\ModuleExecutionBoundary;
+use app\common\services\authorization\AllowActiveTenantConsumerPolicy;
+use app\common\services\authorization\AllowAuthenticatedMemberPolicy;
 use PeanutAdmin\Kernel\Context\TenantSystemContext;
 use PeanutAdmin\Kernel\Module\ModuleException;
 use PeanutAdmin\Kernel\Module\ModuleRuntimeRepository;
@@ -107,7 +111,8 @@ final class HostTenantIdentityBoundaryTest extends TestCase
     {
         $this->app->instance(CurrentExecutionContext::class, $this->current);
         $this->app->instance(ModuleRuntimeRepository::class, $this->createStub(ModuleRuntimeRepository::class));
-        self::assertCount(3, (new ReflectionClass(ModuleExecutionBoundary::class))->getConstructor()->getParameters());
+        $this->app->bind(ConsumerTenantAccessPolicy::class, AllowActiveTenantConsumerPolicy::class);
+        $this->app->bind(ConsumerMemberAccessPolicy::class, AllowAuthenticatedMemberPolicy::class);
         self::assertInstanceOf(AdminDirectoryQuery::class, (new ReflectionProperty(ModuleExecutionBoundary::class, 'tenants'))->getValue($this->app->make(ModuleExecutionBoundary::class)));
     }
 
@@ -159,7 +164,12 @@ final class HostTenantIdentityBoundaryTest extends TestCase
 
     private function boundary(ModuleRuntimeRepository $modules): ModuleExecutionBoundary
     {
-        self::assertCount(3,(new ReflectionClass(ModuleExecutionBoundary::class))->getConstructor()->getParameters());
-        return new ModuleExecutionBoundary($this->current,$modules,$this->directory);
+        return new ModuleExecutionBoundary(
+            $this->current,
+            $modules,
+            $this->directory,
+            $this->createStub(ConsumerTenantAccessPolicy::class),
+            $this->createStub(ConsumerMemberAccessPolicy::class),
+        );
     }
 }

@@ -68,7 +68,30 @@ try {
     $resolver = new ModuleLockResolver($root . '/server', '../modules.lock');
     $app = new think\App($root . '/server');
     $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-    $pdo->exec("CREATE TABLE pa_module_installation(module_key TEXT PRIMARY KEY,status TEXT); CREATE TABLE pa_plan_module(plan_id INTEGER,module_key TEXT); CREATE TABLE pa_business_probe(id INTEGER,value TEXT); CREATE TABLE pa_migrations(version TEXT); INSERT INTO pa_business_probe VALUES (1,'retained'); INSERT INTO pa_migrations VALUES ('20261103010001'); INSERT INTO pa_module_installation VALUES ('acme.base','active'),('acme.child','active');");
+    $pdo->exec(<<<'SQL'
+        CREATE TABLE pa_module_installation (module_key TEXT PRIMARY KEY, status TEXT);
+        CREATE TABLE pa_business_probe (id INTEGER, value TEXT);
+        CREATE TABLE pa_migrations (version TEXT);
+        CREATE TABLE pa_plan (id INTEGER PRIMARY KEY, menu_selection_configured INTEGER);
+        CREATE TABLE pa_plan_menu (plan_id INTEGER, menu_id INTEGER);
+        CREATE TABLE pa_system_menu (id INTEGER PRIMARY KEY, module_key TEXT);
+        CREATE TABLE pa_menu_api_binding (menu_id INTEGER, tenant_id INTEGER, api_id TEXT);
+        CREATE TABLE pa_system_api (id TEXT PRIMARY KEY, module_key TEXT);
+        CREATE TABLE pa_tenant_license (plan_id INTEGER, tenant_id INTEGER);
+        CREATE TABLE pa_tenant_node_capability (menu_id INTEGER, module_key TEXT);
+        CREATE TABLE pa_plan_api_entitlement (plan_id INTEGER, api_id TEXT);
+        CREATE TABLE pa_tenant_standalone_api (api_id TEXT, required_module_key TEXT);
+        CREATE TABLE pa_plan_node_capability (plan_id INTEGER, capability_key TEXT);
+        CREATE TABLE pa_tenant_direct_operation (capability_key TEXT, module_key TEXT);
+        CREATE TABLE pa_plan_permission (plan_id INTEGER, permission_key TEXT);
+        CREATE TABLE pa_permission (id INTEGER PRIMARY KEY, key TEXT, module_key TEXT);
+        CREATE TABLE pa_permission_api (permission_id INTEGER, api_id TEXT);
+        INSERT INTO pa_business_probe VALUES (1,'retained');
+        INSERT INTO pa_migrations VALUES ('20261103010001');
+        INSERT INTO pa_module_installation VALUES ('acme.base','active'),('acme.child','active');
+        INSERT INTO pa_plan VALUES (7,1);
+        INSERT INTO pa_system_menu VALUES (11,'acme.base');
+        SQL);
     $connection = ThinkPhpTestConnection::fromPdo($pdo);
     $states = new TenantModuleStateQueries();
     retirementExpect(ModuleLifecyclePolicy::activeBusinessDependents($resolver, ['acme.base']) === ['acme.child->acme.base'], 'Active dependent was not reported');
@@ -81,20 +104,24 @@ try {
     retirementExpect(ModuleLifecyclePolicy::installedBusinessDependents($resolver, ['acme.base'], $states) === ['acme.child->acme.base'], 'Failed installation lost its dependency protection');
     $pdo->exec("UPDATE pa_module_installation SET status='uninstalled' WHERE module_key='acme.child'");
     retirementExpect(ModuleLifecyclePolicy::installedBusinessDependents($resolver, ['acme.base'], $states) === [], 'Retired history still acts as an installed dependent');
-    $pdo->exec("INSERT INTO pa_plan_module VALUES (7,'acme.base')");
-    retirementExpect($states->hasEnabledModules(['acme.base']), 'Existing plan reference was ignored');
-    retirementExpect($states->enabledReferencesForUpdate(['acme.base']) === ['acme.base'], 'Native plan reference projection changed');
-    $pdo->exec('DELETE FROM pa_plan_module');
-    retirementExpect(!$states->hasEnabledModules(['acme.base']), 'Removed plan reference still prevents retirement');
+    $pdo->exec("INSERT INTO pa_plan_menu VALUES (7,11)");
+    retirementExpect($states->hasPlanReferences(['acme.base']), 'Existing plan reference was ignored');
+    retirementExpect($states->referencedModuleKeys(['acme.base'], lock: true) === ['acme.base'], 'Native plan reference projection changed');
+    $pdo->exec('DELETE FROM pa_plan_menu');
+    retirementExpect(!$states->hasPlanReferences(['acme.base']), 'Removed plan reference still prevents retirement');
     $protected = ManifestDocument::fromObject($root, (object) ['key' => 'acme.base', 'lifecycle' => (object) ['protected' => true]]);
     try { ModuleLifecyclePolicy::assertMutable(['acme.base' => $protected]); throw new RuntimeException('Protected Module admitted for retirement'); }
     catch (ModuleLifecycleException $exception) { retirementExpect($exception->errorCode === 'MODULE_LIFECYCLE_PROTECTED', 'Unexpected protected Module rejection'); }
     retirementExpect($pdo->query('SELECT value FROM pa_business_probe WHERE id=1')->fetchColumn() === 'retained', 'Policy modified business data');
     retirementExpect($pdo->query('SELECT version FROM pa_migrations')->fetchColumn() === '20261103010001', 'Policy modified migration history');
     $connection->free(); // SQLite requires the last native query cursor to be released before DDL.
-    $pdo->exec('DROP TABLE pa_plan_module');
+    $pdo->exec('DROP TABLE pa_plan_menu');
     $failed = false;
-    try { $states->hasEnabledModules(['acme.base']); } catch (Throwable) { $failed = true; }
+    try {
+        $states->hasPlanReferences(['acme.base']);
+    } catch (Throwable $exception) {
+        $failed = str_contains($exception->getMessage(), 'no such table: pa_plan_menu');
+    }
     retirementExpect($failed, 'A missing native plan ledger was silently accepted');
     echo "MODULE-RETIREMENT-POLICY-001 passed assertions={$assertions}; native ThinkPHP/SQLite policy, not MySQL uninstall execution\n";
 } finally {

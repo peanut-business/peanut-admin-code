@@ -3,7 +3,14 @@
 declare(strict_types=1);
 
 /** Static contract for flat admin CRUD controllers composed with CrudTrait. */
-require dirname(__DIR__, 2) . '/vendor/autoload.php';
+$serverRoot = (getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server';
+require_once $serverRoot . '/vendor/autoload.php';
+
+use PeanutAdmin\Kernel\Auth\TenantContext;
+use PeanutAdmin\Kernel\Auth\ValidatedTenantSession;
+use app\common\execution\AdminExecutionContext;
+use app\common\execution\CurrentExecutionContext;
+use app\common\execution\ExecutionContextStore;
 
 function expectAdminTenantCrud(bool $condition, string $message): void
 {
@@ -31,6 +38,12 @@ function expectCrudConstant(ReflectionClass $class, string $name, mixed $expecte
 $base = 'app\\adminapi\\controller\\BaseAdminController';
 $trait = 'app\\common\\traits\\CrudTrait';
 $actions = ['lists', 'detail', 'add', 'edit', 'delete', 'updateStatus'];
+$app = new think\App($serverRoot);
+$contexts = new ExecutionContextStore();
+$app->instance(CurrentExecutionContext::class, new CurrentExecutionContext($contexts));
+$session = new ValidatedTenantSession(1, 'crud-contract-session', 101, 301, 501, 'admin-web', new DateTimeImmutable('2035-01-01'), 1, 1);
+$tenant = TenantContext::fromValidatedSession($session, 'crud-contract-request');
+$execution = new AdminExecutionContext($tenant, 'crud.contract', ['id' => $tenant->memberId]);
 
 expectAdminTenantCrud(trait_exists($trait), $trait . ' is not autoloadable');
 foreach ([
@@ -64,28 +77,32 @@ foreach ([
     expectAdminTenantCrud(in_array($trait, class_uses($className), true), $className . ' must compose CrudTrait directly');
 
     $constructor = $class->getConstructor();
-    expectAdminTenantCrud(
-        $constructor?->getDeclaringClass()->getName() === app\BaseController::class
-            && count($constructor->getParameters()) === 1
-            && $constructor->getParameters()[0]->getType()?->getName() === think\App::class,
-        $className . ' must inherit the native App constructor',
-    );
+    $parameters = $constructor?->getParameters() ?? [];
     $propertyName = $contract['property'];
-    $property = $class->getProperty($propertyName . 'Class');
     expectAdminTenantCrud(
-        $property->isProtected()
-            && !$property->isStatic()
-            && $property->getType()?->getName() === 'string'
-            && $property->getDefaultValue() === $contract['service'],
-        $className . ' must expose protected string $' . $propertyName . 'Class',
+        $constructor?->getDeclaringClass()->getName() === $className
+            && count($parameters) === 2
+            && $parameters[0]->getType()?->getName() === think\App::class
+            && $parameters[1]->getName() === $propertyName
+            && $parameters[1]->getType()?->getName() === $contract['service']
+            && $parameters[1]->isPromoted(),
+        $className . ' must use the native App and inject its typed CRUD service',
     );
+    $property = $class->getProperty($propertyName);
     expectAdminTenantCrud(
-        str_contains(
-            (string) $class->getDocComment(),
-            '@property-read ' . basename(str_replace('\\', '/', $contract['service'])) . ' $' . $propertyName,
-        ),
-        $className . ' must expose the accurate readonly property type',
+        !$property->isPublic() && $property->isReadOnly(),
+        $className . ' must keep its injected CRUD service readonly and non-public',
     );
+    $contextMethod = $class->getMethod('resolveCrudContext');
+    $service = (new ReflectionClass($contract['service']))->newInstanceWithoutConstructor();
+    $controller = $class->newInstance($app, $service);
+    expectAdminTenantCrud(
+        $contextMethod->isProtected()
+            && $contextMethod->getReturnType()?->getName() === TenantContext::class
+            && $contexts->run($execution, fn() => $contextMethod->invoke($controller)) === $tenant,
+        $className . ' must resolve CRUD from the authenticated TenantContext',
+    );
+    expectAdminTenantCrud($class->getMethod('crudService')->invoke($controller) === $service, $className . ' must use the injected CRUD service');
     if (($contract['soft_delete'] ?? false) === true) {
         foreach (['recycleLists', 'recycleDetail', 'restore', 'forceDelete'] as $softDeleteAction) {
             expectAdminTenantCrud($class->hasMethod($softDeleteAction), $className . ' is missing ' . $softDeleteAction . '()');
@@ -112,9 +129,9 @@ foreach ([
 // the dedicated Module application, not the selected base scaffold.
 
 foreach ([
-    dirname(__DIR__, 2) . '/app/adminapi/controller/AbstractTenantCrudController.php',
-    dirname(__DIR__, 2) . '/app/adminapi/controller/dept/AbstractOrgCrudController.php',
-    dirname(__DIR__, 2) . '/app/Modules/Official/Article/Http/Controller/AbstractArticleCrudController.php',
+    $serverRoot . '/app/adminapi/controller/AbstractTenantCrudController.php',
+    $serverRoot . '/app/adminapi/controller/dept/AbstractOrgCrudController.php',
+    $serverRoot . '/app/Modules/Official/Article/Http/Controller/AbstractArticleCrudController.php',
 ] as $removedBase) {
     expectAdminTenantCrud(!is_file($removedBase), 'obsolete CRUD base remains: ' . $removedBase);
 }

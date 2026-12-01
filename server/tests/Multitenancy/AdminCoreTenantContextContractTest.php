@@ -30,7 +30,7 @@ function expectFirstTenantContext(string $class, array $methods): void
 function serviceMethod(string $source, string $method): string
 {
     expectAdminCoreContext(
-        preg_match('/public function ' . $method . '\\(.*?(?=\\n    (?:\/\\*\\*|public function|private function)|\\n})/s', $source, $match) === 1,
+        preg_match('/(?:public|private) function ' . $method . '\\(.*?(?=\\n    (?:\/\\*\\*|public function|private function)|\\n})/s', $source, $match) === 1,
         'application service method is missing: ' . $method,
     );
 
@@ -52,7 +52,7 @@ function expectContextCalls(string $source, string $service, array $methods): vo
 
 expectFirstTenantContext(
     PeanutAdmin\Modules\Identity\Authorization\Application\RoleAdminService::class,
-    ['create', 'update', 'archive', 'replacePermissions'],
+    ['create', 'update', 'archive', 'replacePermissions', 'replaceNodes'],
 );
 expectFirstTenantContext(
     PeanutAdmin\Modules\Identity\Organization\Application\DepartmentAdminService::class,
@@ -78,9 +78,18 @@ expectContextCalls($role, 'RoleApplicationService', [
     'edit' => ['update'],
     'delete' => ['archive'],
 ]);
+$replacePermissions = serviceMethod($rolePermissions, 'replace');
 expectAdminCoreContext(
-    preg_match('/->replacePermissions\(\s*\$this->tenantAdminContext\(\)\s*,/', serviceMethod($rolePermissions, 'replace')) === 1,
-    'RolePermissionController::replace() must pass the authenticated TenantContext to the permission command',
+    preg_match('/\$actor\s*=\s*\$this->tenantAdminContext\(\)\s*;/', $replacePermissions) === 1
+        && preg_match('/->replacePermissions\(\s*\$actor\s*,/', $replacePermissions) === 1
+        && preg_match('/\$this->replaceNodes\(\s*\$actor\s*\)/', $replacePermissions) === 1,
+    'RolePermissionController::replace() must use the authenticated TenantContext for both permission sources',
+);
+$replaceNodes = serviceMethod($rolePermissions, 'replaceNodes');
+expectAdminCoreContext(
+    preg_match('/replaceNodes\(\s*TenantContext\s+\$actor\s*\)/', $replaceNodes) === 1
+        && preg_match('/->replaceNodes\(\s*\$actor\s*,/', $replaceNodes) === 1,
+    'RolePermissionController::replaceNodes() must forward the authenticated TenantContext to the node command',
 );
 expectContextCalls($department, 'DeptApplicationService', [
     'add' => ['create'],

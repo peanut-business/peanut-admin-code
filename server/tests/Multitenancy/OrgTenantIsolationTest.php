@@ -85,12 +85,11 @@ INSERT INTO pa_role(id,tenant_id,`key`,name,is_builtin,status,created_at,updated
  (2,202,'core.tenant-owner','Beta owner',1,'active',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3));
 INSERT INTO pa_member_role(tenant_id,tenant_member_id,role_id,assigned_at) VALUES
  (101,501,1,UTC_TIMESTAMP(3)),(202,502,2,UTC_TIMESTAMP(3));
-INSERT INTO pa_system_menu (id,type,name,perms,is_disable,menu_key,module_key) VALUES
- (1,'C','Role list','core.role.read',0,'fixture.role.read','peanut.identity'),
- (2,'C','Role edit','core.role.update',0,'fixture.role.update','peanut.identity');
-INSERT INTO pa_permission (`key`,module_key,type,name,manifest_version,created_at,updated_at) VALUES
- ('core.role.read','core','api','Role list','1.0.0',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3)),
- ('core.role.update','core','api','Role edit','1.0.0',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3));
+INSERT INTO pa_plan (id,code,name,status,menu_selection_configured,created_at,updated_at) VALUES
+ (1,'organization','Organization fixture','active',0,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3));
+INSERT INTO pa_tenant_license (tenant_id,plan_id,status,effective_at,created_at,updated_at) VALUES
+ (101,1,'active',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3)),
+ (202,1,'active',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3));
 SQL);
 }
 

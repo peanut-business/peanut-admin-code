@@ -16,7 +16,7 @@ app_uid=$(id -u www-data)
 app_gid=$(id -g www-data)
 mkdir -p "$fixture/server/docker/secrets" "$fixture/server/private/installation" \
     "$fixture/server/private/resources/pending" "$fixture/server/storage/private" \
-    "$fixture/server/runtime/upgrade" "$fixture/server/storage/public"
+    "$fixture/server/runtime/upgrade" "$fixture/server/storage/public" "$fixture/server/public"
 for dir in cache log session temp storage generator file; do mkdir -p "$fixture/server/runtime/$dir"; done
 chmod 0700 "$fixture/server/docker/secrets"
 printf 'synthetic-token\n' > "$fixture/server/docker/secrets/install-token"

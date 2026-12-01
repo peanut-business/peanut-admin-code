@@ -119,12 +119,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - &consumer-php
-        name: Set up PHP
+      - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3.24'
-          tools: composer:2.10.2
+          tools: composer:2.10.2, phpstan:2.3.7
           coverage: none
       - name: Install the tool's locked dependencies
         working-directory: server
@@ -144,7 +143,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: peanut-opensource/peanut-module-code
-          ref: dev
+          ref: a931ae24978c9d1f1a9a52a32c2194321d3b1a9e
           path: .local/official-module-source
           persist-credentials: false
 
@@ -286,13 +285,13 @@ jobs:
           consumer="$RUNNER_TEMP/peanut-ci-module-host-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           packages="$RUNNER_TEMP/peanut-ci-official-modules"
           mkdir -p "$packages"
-          gh release download v1.0.0-rc.2 --repo peanut-opensource/peanut-module-code --dir "$packages" \
+          gh release download v1.0.1-rc.1 --repo peanut-opensource/peanut-module-code --dir "$packages" \
             --pattern module-release-index.json \
-            --pattern peanut.content-tools-1.0.2.tar --pattern peanut.file-1.0.47.tar \
-            --pattern peanut.identity-4.0.0-rc.62.tar --pattern peanut.integration-1.0.29.tar \
-            --pattern peanut.ops-1.0.34.tar --pattern peanut.reference-codes-1.0.27.tar \
-            --pattern peanut.settings-1.0.28.tar --pattern peanut.task-1.0.34.tar
-          printf '%s  %s\n' 2d80801dca75524641e37f2d57b64ec918c14f9febb25375f5c4b4a4460a6f18 \
+            --pattern peanut.content-tools-1.0.4-rc.5.tar --pattern peanut.file-1.0.50-rc.26.tar \
+            --pattern peanut.identity-4.0.1-rc.23.tar --pattern peanut.integration-1.0.31-rc.7.tar \
+            --pattern peanut.ops-1.0.35-rc.8.tar --pattern peanut.reference-codes-1.0.29-rc.7.tar \
+            --pattern peanut.settings-1.0.30-rc.3.tar --pattern peanut.task-1.0.36-rc.10.tar
+          printf '%s  %s\n' 4560ea2c251f89c58aa7be723836c2707c247f46670e89108f88385cc4ad3351 \
             "$packages/module-release-index.json" | sha256sum --check
           php scripts/create-app --name="CI Module Host" --slug=ci-module-host --package=ci/module-host \
             --edition=multi-tenant --profile=standard --workflow=none --target="$consumer" \
@@ -310,7 +309,7 @@ jobs:
             $request=["schema_version"=>1,"protocol"=>"peanut.module-source-composition-request.v1","edition"=>"multi-tenant",
               "composition_sha256"=>hash_file("sha256",$app."/server/config/module_composition.json"),"preset"=>"standard","optional"=>[],
               "index"=>["path"=>$packages."/module-release-index.json","sha256"=>hash_file("sha256",$packages."/module-release-index.json"),
-                "repository"=>"peanut-opensource/peanut-module-code","tag"=>"v1.0.0-rc.2","commit"=>"afa5b346ff3ca0640cf1631912a96ed3c010f9ea"],"archives"=>$archives];
+                "repository"=>"peanut-opensource/peanut-module-code","tag"=>$index["tag"],"commit"=>$index["commit"]],"archives"=>$archives];
             file_put_contents($packages."/composition.json",json_encode($request,JSON_THROW_ON_ERROR));
           ' "$consumer" "$packages"
           php -r 'echo json_encode(["operation"=>"adopt","arguments"=>["--composition=".$argv[1]]],JSON_THROW_ON_ERROR);' \
@@ -321,12 +320,13 @@ jobs:
           "$consumer/scripts/project-composer" prepare
           python3 - "$consumer" <<'PY'
           import json, os, pathlib, shutil, sys
-          app=pathlib.Path(sys.argv[1]); tools={name:str(pathlib.Path(shutil.which(name)).resolve()) for name in ("php","node","pnpm","python3")}
+          app=pathlib.Path(sys.argv[1]); tools={name:str(pathlib.Path(shutil.which(name)).resolve()) for name in ("php","node","npm","pnpm","python3")}
           commands={name:[tools[name]] for name in ("php","node","python3")}
+          commands["npm"]=[tools["node"],tools["npm"]]
           commands["pnpm"]=[tools["node"],os.environ["PEANUT_CI_PNPM_CLI"]]
           commands["composer"]=[tools["php"],str(app/".local/toolchain/composer-2.10.2.phar")]
           host={"schema_version":1,"commands":commands,"extra_path":[p for p in os.environ["PATH"].split(os.pathsep) if pathlib.Path(p).is_dir()],
-            "caches":{name:str(app/".local/toolchain/cache"/name) for name in ("pnpm","composer")},"watch_paths":["tools/toolchain.json"]}
+            "caches":{name:str(app/".local/toolchain/cache"/name) for name in ("npm","pnpm","composer")},"watch_paths":["tools/toolchain.json"]}
           for path in host["caches"].values(): pathlib.Path(path).mkdir(parents=True, exist_ok=True)
           (app/".local/toolchain/host.json").write_text(json.dumps(host))
           PY
@@ -373,6 +373,13 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         run: scripts/ci-producer prepare "$RUNNER_TEMP/ci-producer"
 
+      - name: Prepare the first-install consumer artifacts
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: ${{ env.PEANUT_CI_APPLICATION_ROOT }}
+        env:
+          PHP_ENV_NAME: ci
+        run: scripts/deploy-update.sh --prepare-first-install
+
       - name: Run broad server gates
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -380,6 +387,7 @@ jobs:
           TMPDIR: ${{ github.workspace }}/.local/tmp/server-gate-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           mkdir -p -m 0700 "$TMPDIR"
+          export PEANUT_TEST_PYTHON3_PATH="$(command -v python3)"
           ./scripts/ci-server-check.sh --broad "--application-root=$PEANUT_CI_APPLICATION_ROOT" --env-file "$PEANUT_CI_BACKEND_ENV"
 
       - name: Remove isolated backend environment
@@ -503,7 +511,13 @@ jobs:
           node-version: '22.23.2'
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
-      - *consumer-php
+      - &consumer-php
+        name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3.24'
+          tools: composer:2.10.2
+          coverage: none
       - *prepare-static-backend
       - *install-host-tools
       - name: Install dependencies

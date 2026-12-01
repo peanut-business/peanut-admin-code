@@ -58,10 +58,8 @@ final class SystemMenuPermissionBoundaryTest extends TestCase
         $this->database->exec(<<<'SQL'
             CREATE TABLE pa_permission (id INTEGER PRIMARY KEY, "key" TEXT COLLATE NOCASE UNIQUE, module_key TEXT, status TEXT);
             CREATE TABLE pa_system_menu (id INTEGER PRIMARY KEY, is_disable INTEGER, scope TEXT DEFAULT 'tenant', status TEXT DEFAULT 'active', required_permission_id INTEGER, instance_permission_id INTEGER);
-            CREATE TABLE pa_tenant_module (tenant_id INTEGER, module_key TEXT, status TEXT, effective_at TEXT, expires_at TEXT);
-            CREATE TABLE pa_plan (id INTEGER PRIMARY KEY, code TEXT, name TEXT, revision INTEGER);
+            CREATE TABLE pa_plan (id INTEGER PRIMARY KEY, code TEXT, name TEXT, revision INTEGER, menu_selection_configured INTEGER NOT NULL);
             CREATE TABLE pa_tenant_license (id INTEGER PRIMARY KEY, tenant_id INTEGER, plan_id INTEGER, status TEXT, effective_at TEXT, expires_at TEXT, revision INTEGER);
-            CREATE TABLE pa_plan_module (plan_id INTEGER, module_key TEXT);
             CREATE TABLE pa_plan_permission (plan_id INTEGER, permission_key TEXT);
             CREATE TABLE pa_module_installation (module_key TEXT, status TEXT);
             CREATE TABLE pa_tenant (id INTEGER PRIMARY KEY, status TEXT, authorization_revision INTEGER, updated_at TEXT);
@@ -72,7 +70,7 @@ final class SystemMenuPermissionBoundaryTest extends TestCase
             INSERT INTO pa_role VALUES (1,101,'application.reader','Before','Before description',0,'active',1,NULL,NULL);
             INSERT INTO pa_permission VALUES (1,'app.active','peanut.admin','active'),(2,'app.retired','peanut.admin','retired'),(3,'module.unavailable','official.unavailable','active'),(4,'unowned.active',NULL,'active'),(5,'hidden.active','peanut.admin','active');
             ALTER TABLE pa_permission ADD COLUMN name TEXT;
-            INSERT INTO pa_plan VALUES (1,'menu-boundary','Menu boundary',1);
+            INSERT INTO pa_plan VALUES (1,'menu-boundary','Menu boundary',1,0);
             INSERT INTO pa_tenant_license VALUES (1,101,1,'active','2000-01-01',NULL,1);
             INSERT INTO pa_plan_permission VALUES (1,'app.active'),(1,'app.retired'),(1,'module.unavailable'),(1,'unowned.active'),(1,'hidden.active');
             INSERT INTO pa_system_menu (id,required_permission_id,is_disable) VALUES (1,1,0),(2,2,0),(3,3,0),(4,NULL,0),(5,4,0),(6,5,1),(7,NULL,0),(8,1,0);
@@ -84,7 +82,6 @@ final class SystemMenuPermissionBoundaryTest extends TestCase
         $this->identity = new TenantAuthorizationQuery($members, $registry);
         $qualification = $this->createStub(ModuleQualificationQuery::class);
         $qualification->method('installedModules')->willReturn([]);
-        $qualification->method('activeTenantModuleKeys')->willReturn(['official.unavailable']);
         $provider = (new ReflectionClass(ThinkPhpModuleGovernanceProvider::class))->newInstanceWithoutConstructor();
         (new ReflectionProperty($provider, 'qualificationInstance'))->setValue($provider, $qualification);
         $menus = $this->createStub(MenuCatalogRepository::class);

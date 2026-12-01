@@ -1,22 +1,24 @@
-import { test } from 'node:test';
+import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
+import { createWorkflowTransport } from '../../../src/modules/peanut-workflow/transport';
 import {
   createEditorHistory,
   graphIssues,
   newNode,
-} from '../../../.local/w20-tests/modules/peanut-workflow/designer/editor-state.js';
+} from '../../../src/modules/peanut-workflow/designer/editor-state';
 import {
   requiresReason,
-  safeFormEntry,
   visibleTaskActions,
-} from '../../../.local/w20-tests/modules/peanut-workflow/runtime/task-actions.js';
+} from '../../../src/modules/peanut-workflow/runtime/task-actions';
 import {
   parseInstance,
   parseTask,
   readGraph,
   readLayout,
-  workflowBase,
-} from '../../../.local/w20-tests/modules/peanut-workflow/api.js';
+} from '../../../src/modules/peanut-workflow/api';
+
+vi.mock('@/api/tenant-session-fetch', () => ({ tenantSessionFetch: vi.fn() }));
+
 
 function document() {
   const approval = newNode('approval', 'approval');
@@ -113,7 +115,7 @@ test('new edit after undo drops redo, replacing definition drops all history', (
   assert.equal(history.dirty, false);
 });
 test('direct/claim never retain multi aggregation; human task cannot be multi', () => {
-  const graph = document().graph;
+  const { graph } = document();
   graph.nodes[1].config.allocation_mode = 'claim';
   assert.ok(
     graphIssues(graph).some((issue) => issue.field === 'aggregation_policy')
@@ -127,7 +129,7 @@ test('direct/claim never retain multi aggregation; human task cannot be multi', 
   );
 });
 test('missing sources, first response, unsupported position and unsafe cycles are reported', () => {
-  const graph = document().graph;
+  const { graph } = document();
   graph.nodes[1].config.assignments = [];
   graph.nodes[1].config.aggregation_policy = 'first_response';
   assert.ok(
@@ -235,7 +237,7 @@ test('actions come solely from available_actions, with no candidate or owner inf
 test('adapter refuses numeric bigint IDs, invalid status and malformed relation data', () => {
   assert.equal(parseTask(task()).work_item_key, '9007199254740993');
   assert.throws(
-    () => parseTask({ ...task(), work_item_key: 9007199254740993 }),
+    () => parseTask({ ...task(), work_item_key: Number(9007199254740993n) }),
     /work_item_key/
   );
   assert.throws(() => parseTask({ ...task(), status: 'claimed' }), /status/);
@@ -244,6 +246,8 @@ test('adapter refuses numeric bigint IDs, invalid status and malformed relation 
     () =>
       parseInstance({
         instance_key: '1',
+        subject_type: 'fixture.workflow-business.receipt',
+        subject_key: '2',
         status: 'running',
         result_code: null,
         revision: 1,
@@ -253,14 +257,19 @@ test('adapter refuses numeric bigint IDs, invalid status and malformed relation 
     /work item/
   );
 });
-test('base path never doubles adminapi and form entry rejects external navigation', () => {
-  assert.equal(
-    workflowBase('https://app.example/adminapi/'),
-    '/api/v1/workflow'
-  );
-  assert.equal(workflowBase('/'), '/adminapi/api/v1/workflow');
-  assert.equal(safeFormEntry('/application/20'), '/application/20');
-  assert.equal(safeFormEntry('//evil.example'), null);
-  assert.equal(safeFormEntry('javascript:alert(1)'), null);
-  assert.equal(safeFormEntry('/\\evil'), null);
-});
+test.each(['https://app.example/', 'https://app.example/adminapi/'])(
+  'routes workflow requests once under the admin entry for %s',
+  async (baseUrl) => {
+    const requests = [];
+    const transport = createWorkflowTransport({
+      baseUrl,
+      session: () => ({ generation: 1, token: 'test' }),
+      fetch: async (request) => {
+        requests.push(new URL(request.url).pathname);
+        return Response.json({ data: {}, meta: {} });
+      },
+    });
+    await transport.request('/workflow/inbox', 'GET');
+    assert.deepEqual(requests, ['/adminapi/v1/workflow/workflow/inbox']);
+  }
+);

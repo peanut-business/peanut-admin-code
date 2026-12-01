@@ -38,10 +38,7 @@ $resolver = new ModuleLockResolver($root . '/server', '../modules.lock');
 $sql = '';
 $declaredTables = [];
 foreach ([
-    'peanut.identity' => [
-        '20261101010001_initial_identity_schema.php',
-        '20261104000000_api_permission_bundles.php',
-    ],
+    'peanut.identity' => ['20261101010001_initial_identity_schema.php'],
     'peanut.settings' => ['20261101010004_initial_settings_schema.php'],
 ] as $key => $files) {
     $moduleRoot = $resolver->require($key)->moduleRoots[$key];

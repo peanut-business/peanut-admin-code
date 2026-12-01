@@ -37,22 +37,20 @@ final class KernelMigrationTest extends DatabaseTestCase
         'pa_system_menu',
         'pa_tenant_idempotency_record',
         'pa_platform_idempotency_record',
-        'pa_system_menu',
         'pa_job',
         'pa_member_job',
-        'pa_source_read_grant',
         'pa_tenant_owner_invitation',
         'pa_tenant_entry_binding',
         'pa_data_permission',
-        'pa_data_permission_target_set',
-        'pa_data_permission_group',
-        'pa_data_permission_target',
-        'pa_data_permission_condition',
         'pa_system_api',
-        'pa_permission_api_config',
+        'pa_menu_api_binding_state',
+        'pa_menu_api_binding',
         'pa_permission_api',
         'pa_plan',
-        'pa_plan_module',
+        'pa_plan_menu',
+        'pa_tenant_node_capability',
+        'pa_plan_node_capability',
+        'pa_plan_api_entitlement',
         'pa_plan_permission',
         'pa_tenant_license',
         'pa_migrations',
@@ -76,7 +74,12 @@ final class KernelMigrationTest extends DatabaseTestCase
         foreach (self::TABLES as $table) {
             self::assertTrue($this->tableExists($table), "Missing migrated table {$table}");
         }
+        self::assertFalse($this->tableExists('pa_plan_module'));
         self::assertFalse($this->tableExists('pa_tenant_module'));
+        self::assertFalse($this->tableExists('pa_data_permission_target_set'));
+        self::assertFalse($this->tableExists('pa_data_permission_group'));
+        self::assertFalse($this->tableExists('pa_data_permission_target'));
+        self::assertFalse($this->tableExists('pa_data_permission_condition'));
         self::assertFalse($this->tableExists('pa_protected_resource'));
         self::assertFalse($this->tableExists('pa_resource_operation'));
         self::assertFalse($this->tableExists('pa_resource_operation_permission'));

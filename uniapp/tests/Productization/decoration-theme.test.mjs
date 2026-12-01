@@ -36,6 +36,7 @@ function fixture({ pages = [], setColor = () => {} } = {}) {
   runInNewContext(compiled, {
     exports,
     require: (name) => {
+      if (name === '@/module-contributions') return { pageAvailable: () => false };
       assert.equal(name, '@/utils/request');
       return {
         http: new Proxy(

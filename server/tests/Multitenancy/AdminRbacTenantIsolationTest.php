@@ -20,12 +20,14 @@ use PeanutAdmin\Kernel\Auth\ValidatedTenantSession;
 use PeanutAdmin\Kernel\Menu\MenuDefinition;
 use PeanutAdmin\Kernel\Module\CompiledModuleRegistry;
 use PeanutAdmin\Kernel\Module\ManifestDocument;
+use PeanutAdmin\Kernel\Module\ModuleAvailability;
 use PeanutAdmin\Modules\Identity\Authorization\ThinkPhpTenantAuthorizationRepository;
 use PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery;
 use PeanutAdmin\Modules\Identity\Contract\TenantAuthorizationQuery;
 use PeanutAdmin\Modules\Identity\Membership\Query\ThinkPhpTenantMemberDirectory;
 use PeanutAdmin\Modules\Identity\Menu\MenuAdministrationService;
 use PeanutAdmin\Modules\Identity\Menu\ThinkPhpMenuCatalogRepository;
+use PeanutAdmin\Modules\Identity\Module\ModuleAvailabilityService;
 use PeanutAdmin\Modules\Identity\Module\TenantEntitlementService;
 
 $rbacAssertions = 0;
@@ -64,6 +66,9 @@ try {
     ThinkPhpTestConnection::fromPdo($pdo);
     $app = think\Container::getInstance();
     $app->config->set(['mode' => 'multi-tenant'], 'deployment');
+    $cache = require $serverRoot . '/config/cache.php';
+    $cache['stores']['file']['prefix'] .= 'rbac-fixture:' . bin2hex(random_bytes(8)) . ':';
+    $app->config->set($cache, 'cache');
     // Only Identity's authorization mechanism is exercised; no optional business implementation is loaded.
     $manifest = ManifestDocument::fromObject($serverRoot . '/fixtures/rbac', json_decode(
         '{"schema_version":1,"key":"fixture.rbac","name":"RBAC fixture","version":"1.0.0","tenant":{"enableable":true,"requires":[]}}',
@@ -71,6 +76,8 @@ try {
     ));
     $registry = new CompiledModuleRegistry([$manifest], [], [], [], hash('sha256', $manifest->digest));
     $entitlements = new TenantEntitlementService($registry);
+    $app->instance(TenantEntitlementService::class, $entitlements);
+    $app->instance(ModuleAvailability::class, new ModuleAvailabilityService($registry));
     $queries = new TenantAuthorizationQuery(new ThinkPhpTenantMemberDirectory(), $registry);
     $current = new CurrentExecutionContext(new ExecutionContextStore());
     $directory = new AdminDirectoryQuery($current);
@@ -105,9 +112,8 @@ INSERT INTO pa_member_role (tenant_id,tenant_member_id,role_id,assigned_at) VALU
 INSERT INTO pa_permission (`key`,module_key,type,name,status,manifest_version,created_at,updated_at) VALUES
  ('fixture.rbac.export','fixture.rbac','api','Fixture export','active','1','{$now}','{$now}'),
  ('fixture.dictionary.read','peanut.admin','api','Application dictionary','active','1','{$now}','{$now}');
-INSERT INTO pa_plan (id,code,name,status,revision,created_at,updated_at) VALUES
- (1,'alpha','Alpha','active',1,'{$now}','{$now}'),(2,'beta','Beta','active',1,'{$now}','{$now}');
-INSERT INTO pa_plan_module (plan_id,module_key) VALUES (1,'fixture.rbac');
+INSERT INTO pa_plan (id,code,name,status,revision,menu_selection_configured,created_at,updated_at) VALUES
+ (1,'alpha','Alpha','active',1,0,'{$now}','{$now}'),(2,'beta','Beta','active',1,0,'{$now}','{$now}');
 INSERT INTO pa_plan_permission (plan_id,permission_key) VALUES
  (1,'fixture.rbac.export'),(1,'fixture.dictionary.read'),(2,'fixture.dictionary.read');
 INSERT INTO pa_tenant_license (tenant_id,plan_id,status,effective_at,revision,created_at,updated_at) VALUES

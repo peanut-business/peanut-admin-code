@@ -57,7 +57,7 @@ final class ModuleRuntimeSchemaTest extends DatabaseTestCase
         ]));
     }
 
-    public function testPdoRuntimeGuardsTheCurrentLicenseAndSuspension(): void
+    public function testModuleRuntimeFollowsInstallationAndTenantStateIndependentlyOfLicense(): void
     {
         $this->runner->migrate();
         $now = new DateTimeImmutable('2026-07-16T12:00:00Z');
@@ -86,19 +86,22 @@ final class ModuleRuntimeSchemaTest extends DatabaseTestCase
             'created_at' => $timestamp,
             'updated_at' => $timestamp,
         ]);
-        $repository = new ThinkPhpModuleRuntimeRepository($this->fixtureModuleRegistry(['example.target']), $this->fixtureEntitlements(['example.target']));
+        $registry = $this->fixtureModuleRegistry(['example.target']);
+        $repository = new ThinkPhpModuleRuntimeRepository($registry);
 
         $this->database->prepare('UPDATE pa_module_installation SET manifest_digest = ? WHERE module_key = ?')->execute([
-            $this->fixtureModuleRegistry(['example.target'])->requireManifest('example.target')->digest, 'example.target',
+            $registry->requireManifest('example.target')->digest, 'example.target',
         ]);
         $this->licenseTenantModules($tenantId, ['example.target']);
         (new ModuleGuard($repository))->assertMemberAccess($tenantId, 'example.target', true, $now);
-        self::assertSame(1, $repository->tenantModule($tenantId, 'example.target')->authorizationRevision);
+        self::assertSame(2, $repository->tenantModule($tenantId, 'example.target')->authorizationRevision);
 
         $this->database->exec("UPDATE pa_tenant_license SET status = 'suspended', revision = revision + 1 WHERE tenant_id = {$tenantId}");
-        $disabled = $repository->tenantModule($tenantId, 'example.target');
-        self::assertSame('disabled', $disabled->status);
-        self::assertSame(2, $disabled->authorizationRevision);
+        self::assertSame('enabled', $repository->tenantModule($tenantId, 'example.target')->status);
+        $licenses = $this->fixtureEntitlements(['example.target'])->licenses($tenantId);
+        self::assertFalse($licenses[0]['effective']);
+        $this->database->exec("UPDATE pa_tenant SET status = 'suspended', authorization_revision = authorization_revision + 1 WHERE id = {$tenantId}");
+        self::assertNull($repository->tenantModule($tenantId, 'example.target'));
         $this->expectException(\PeanutAdmin\Kernel\Module\ModuleException::class);
         $this->expectExceptionMessage('disabled for tenant');
         (new ModuleGuard($repository))->assertMemberAccess($tenantId, 'example.target', true, $now);

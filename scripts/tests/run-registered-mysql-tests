@@ -99,18 +99,21 @@ suite_success_pattern() {
 
 run_suite() {
   local target="$1" log child_status status post_status expected
+  local -a pipeline_status
   shift
-  expected="^$(suite_success_pattern "$target")"
-  log="$(mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/peanut-admin-real-mysql.log.XXXXXX")"
+  expected="^$(suite_success_pattern "$target")" || exit $?
+  log="$(mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/peanut-admin-real-mysql.log.XXXXXX")" || exit $?
   logs+=("$log")
-  set +e
   run_php_with_backend_environment "$php_binary" "$ROOT/scripts/run-php-test" \
     "--application-root=$application_root" "--env-file=$environment_file" --fail-on-skipped "$target" "$@" 2>&1 | tee "$log"
-  child_status=${PIPESTATUS[0]}
+  pipeline_status=("${PIPESTATUS[@]}")
+  child_status=${pipeline_status[0]}
   status="$child_status"
-  set -e
   if [[ "$status" != 0 ]]; then
     echo "ERROR: real MySQL suite failed: $target" >&2
+  elif [[ "${pipeline_status[1]}" != 0 ]]; then
+    echo "ERROR: real MySQL suite log could not be written: $target" >&2
+    status=${pipeline_status[1]}
   elif ! grep -Eq "$expected" "$log"; then
     echo "ERROR: real MySQL suite did not report its expected assertion/check count: $target" >&2
     status=1
@@ -118,8 +121,12 @@ run_suite() {
   if preflight; then post_status=0; else post_status=$?; fi
   printf 'MySQL suite=%s child_exit=%d behavior_exit=%d post_preflight_exit=%d\n' \
     "$target" "$child_status" "$status" "$post_status"
-  [[ "$status" == 0 ]] || return "$status"
-  return "$post_status"
+  # An unsafe schema must never be passed to the next independent suite.
+  if [[ "$post_status" != 0 ]]; then
+    [[ "$status" == 0 ]] || exit "$status"
+    exit "$post_status"
+  fi
+  return "$status"
 }
 
 # Unit tests and the static gate source only these pure helpers. The real
@@ -191,6 +198,35 @@ application_mysql_test() {
     server/tests/Productization/ModuleRuntimeGovernanceTest.php) return 0 ;;
     *) return 1 ;;
   esac
+}
+
+run_registered_suites() {
+  local mode="$1" suite_count=0 first_failure=0 target status
+  local -a failed_suites=() arguments
+  preflight
+  while IFS= read -r target; do
+    [[ -f "$ROOT/$target" ]] || { echo "ERROR: registered MySQL target is missing: $target" >&2; exit 2; }
+    arguments=()
+    if [[ "$target" == server/tests/Productization/ConsumerModuleMemberRuntimeTest.php ]]; then
+      arguments=(-- --mysql)
+    fi
+    if run_suite "$target" "${arguments[@]+${arguments[@]}}"; then
+      :
+    else
+      status=$?
+      [[ "$mode" == --ci-service ]] || exit "$status"
+      [[ "$first_failure" != 0 ]] || first_failure="$status"
+      failed_suites+=("$target")
+    fi
+    suite_count=$((suite_count + 1))
+  done < <(registered_mysql_tests)
+  [[ "$suite_count" -gt 0 ]] || { echo 'ERROR: registered MySQL selected zero suites' >&2; exit 2; }
+  if [[ "$first_failure" != 0 ]]; then
+    printf 'Registered MySQL 8.4 gate: FAIL (%d of %d suites)\n' "${#failed_suites[@]}" "$suite_count" >&2
+    printf '  %s\n' "${failed_suites[@]}" >&2
+    exit "$first_failure"
+  fi
+  echo "Registered MySQL 8.4 gate: PASS ($suite_count suites with native assertion/check evidence)"
 }
 
 if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
@@ -345,16 +381,4 @@ if [[ "$mode" == --ci-service ]]; then
 fi
 
 export PEANUT_INTEGRATION=1
-suite_count=0
-preflight
-while IFS= read -r target; do
-  [[ -f "$ROOT/$target" ]] || { echo "ERROR: registered MySQL target is missing: $target" >&2; exit 2; }
-  if [[ "$target" == server/tests/Productization/ConsumerModuleMemberRuntimeTest.php ]]; then
-    run_suite "$target" -- --mysql
-  else
-    run_suite "$target"
-  fi
-  suite_count=$((suite_count + 1))
-done < <(registered_mysql_tests)
-[[ "$suite_count" -gt 0 ]] || { echo 'ERROR: registered MySQL selected zero suites' >&2; exit 2; }
-echo "Registered MySQL 8.4 gate: PASS ($suite_count suites with native assertion/check evidence)"
+run_registered_suites "$mode"

@@ -93,8 +93,7 @@ foreach (['peanut.identity', 'peanut.file', 'peanut.content-tools'] as $moduleKe
         ->execute([$moduleKey, $manifest->data['version'], $manifest->data['schema_version'], $manifest->digest]);
 }
 $app->make(\app\platform\infrastructure\module\ModuleCatalogApplier::class)->apply($registry, ['peanut.identity', 'peanut.file', 'peanut.content-tools']);
-$pdo->exec("INSERT INTO pa_plan(id,code,name,status,created_at,updated_at) VALUES(1,'fixture-file','File fixture','active',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))");
-$pdo->exec("INSERT INTO pa_plan_module(plan_id,module_key) VALUES(1,'peanut.file')");
+$pdo->exec("INSERT INTO pa_plan(id,code,name,status,menu_selection_configured,created_at,updated_at) VALUES(1,'fixture-file','File fixture','active',0,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))");
 $pdo->exec("INSERT INTO pa_plan_permission(plan_id,permission_key) SELECT 1,`key` FROM pa_permission WHERE module_key='peanut.file'");
 $pdo->exec("INSERT INTO pa_tenant_license(tenant_id,plan_id,status,effective_at,created_at,updated_at) SELECT id,1,'active','2020-01-01 00:00:00.000',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3) FROM pa_tenant");
 $pdo->exec("INSERT INTO pa_role(id,tenant_id,`key`,name,is_builtin,status,created_at,updated_at) VALUES(601,101,'core.tenant-owner','Alpha owner',1,'active',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3)),(602,202,'core.tenant-owner','Beta owner',1,'active',UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))");

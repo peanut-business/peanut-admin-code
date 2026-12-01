@@ -26,6 +26,10 @@ use PeanutAdmin\Modules\Identity\Menu\MenuAdministrationService;
 use PeanutAdmin\Kernel\Authorization\TenantAuthorizationRepository;
 use PeanutAdmin\Kernel\Authorization\EffectivePermissionSet;
 use PeanutAdmin\Kernel\Menu\MenuCatalogRepository;
+use PeanutAdmin\Kernel\Module\ModuleAvailability;
+use PeanutAdmin\Modules\Identity\Authorization\ApiPermissionCatalog;
+use PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeAuthorization;
+use PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeGrantStore;
 use PHPUnit\Framework\TestCase;
 use think\App;
 
@@ -45,14 +49,17 @@ final class DepartmentHostStatusBoundaryTest extends TestCase
         }
         $root = (getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3));
         require_once $root . '/server/vendor/topthink/framework/src/helper.php';
-        new App($root . '/.local/tmp/department-host-status');
+        $app = new App($root . '/.local/tmp/department-host-status');
         $this->pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $this->pdo->sqliteCreateFunction('UTC_TIMESTAMP', static fn(int $precision): string => '2031-01-02 00:00:00.000', 1);
         \ThinkPhpTestConnection::fromPdo($this->pdo);
         $this->pdo->exec(<<<'SQL'
             CREATE TABLE pa_tenant (id INTEGER PRIMARY KEY,status TEXT,authorization_revision INTEGER,updated_at TEXT);
-            CREATE TABLE pa_plan (id INTEGER PRIMARY KEY,code TEXT,name TEXT,revision INTEGER);
-            CREATE TABLE pa_tenant_license (id INTEGER PRIMARY KEY,tenant_id INTEGER,plan_id INTEGER);
+            CREATE TABLE pa_plan (id INTEGER PRIMARY KEY,code TEXT,name TEXT,revision INTEGER,menu_selection_configured INTEGER);
+            CREATE TABLE pa_plan_permission (plan_id INTEGER,permission_key TEXT);
+            CREATE TABLE pa_tenant_license (id INTEGER PRIMARY KEY,tenant_id INTEGER,plan_id INTEGER,status TEXT,effective_at TEXT,expires_at TEXT,revision INTEGER);
+            INSERT INTO pa_plan VALUES (1,'fixture.legacy','Legacy test plan',1,0);
+            INSERT INTO pa_tenant_license VALUES (1,101,1,'active','2020-01-01',NULL,1);
             INSERT INTO pa_tenant VALUES (101,'active',1,NULL),(202,'active',1,NULL);
             CREATE TABLE pa_department (id INTEGER PRIMARY KEY AUTOINCREMENT,tenant_id INTEGER,parent_id INTEGER,code TEXT,name TEXT,leader TEXT,leader_member_id INTEGER,mobile TEXT,sort_order INTEGER,status TEXT,revision INTEGER DEFAULT 1,created_at TEXT,updated_at TEXT);
             CREATE TABLE pa_tenant_member (id INTEGER PRIMARY KEY,tenant_id INTEGER,primary_department_id INTEGER,status TEXT);
@@ -82,6 +89,10 @@ final class DepartmentHostStatusBoundaryTest extends TestCase
             $tenant === 101 && $member === 601 ? new TenantMemberSummary(101, 601, 501, 'Department actor', 1, 1, 1, 1) : null);
         $members->method('activeMembershipCount')->willReturn(1);
         $registry = new \PeanutAdmin\Kernel\Module\CompiledModuleRegistry([], [], [], [], 'department-host');
+        $entitlements = new \PeanutAdmin\Modules\Identity\Module\TenantEntitlementService($registry);
+        $app->instance(TenantRoleNodeAuthorization::class, new TenantRoleNodeAuthorization(
+            new ApiPermissionCatalog(), $this->createStub(ModuleAvailability::class), $entitlements, new TenantRoleNodeGrantStore(),
+        ));
         $identity = new TenantAuthorizationQuery($members, $registry);
         $grants = $this->createStub(TenantAuthorizationRepository::class);
         $grants->method('permissions')->willReturn(new EffectivePermissionSet([
@@ -91,9 +102,7 @@ final class DepartmentHostStatusBoundaryTest extends TestCase
             (new \ReflectionClass(ThinkPhpModuleGovernanceProvider::class))->newInstanceWithoutConstructor(),
             $grants,
             $this->createStub(MenuCatalogRepository::class), $identity, new MenuAdministrationService(),
-            new \PeanutAdmin\Modules\Identity\Module\TenantEntitlementService(
-                new \PeanutAdmin\Kernel\Module\CompiledModuleRegistry([], [], [], [], 'fixture-department'),
-            ),
+            $entitlements,
         );
         $policy = $this->createStub(AdminPermissionPolicy::class);
         $policy->method('canAccess')->willReturnCallback(static fn(bool $root, string $uri, iterable $registered, iterable $granted): bool =>

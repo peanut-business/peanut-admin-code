@@ -228,8 +228,9 @@ SQL);
 
     public function testSharedMasterVisibilityUsageAndMissingProviderAreFailClosed(): void
     {
+        $constraints = new ThinkPhpQueryConstraintApplier();
         $query = Db::table('fixture_reference')->alias('reference');
-        (new ThinkPhpQueryConstraintApplier(new \PeanutAdmin\Modules\Identity\access\Infrastructure\ThinkPhpTargetSetConstraintApplier()))->apply($query, $this->fixture->engine->queryConstraint(
+        $constraints->apply($query, $this->fixture->engine->queryConstraint(
             $this->fixture->alphaContext,
             'fixture.reference',
             'list',
@@ -237,7 +238,7 @@ SQL);
         self::assertSame(['PRIVATE_A', 'PUBLIC'], $query->order('id')->column('id'));
 
         $targeted = Db::table('fixture_reference')->alias('reference');
-        (new ThinkPhpQueryConstraintApplier(new \PeanutAdmin\Modules\Identity\access\Infrastructure\ThinkPhpTargetSetConstraintApplier()))->apply($targeted, $this->fixture->engine->queryConstraint(
+        $constraints->apply($targeted, $this->fixture->engine->queryConstraint(
             $this->fixture->alphaContext,
             'fixture.reference',
             'list',
@@ -266,14 +267,12 @@ SQL);
         ));
     }
 
-    public function testOwnerCoreFallbackRereadsTenantStatusWithoutCatalogRowsOrLicense(): void
+    public function testOwnerCoreFallbackRequiresAnActiveTenantAndLicenseWithoutCatalogRow(): void
     {
         $key = 'core.role.read';
         // This fixture normally synchronizes Core's catalog; omit this one definition to exercise the owner fallback.
         $this->database->exec("DELETE FROM pa_permission WHERE `key` = '{$key}'");
         self::assertSame(0, (int) $this->query("SELECT COUNT(*) FROM pa_permission WHERE `key` = '{$key}'")->fetchColumn());
-        $this->database->exec("DELETE FROM pa_tenant_license WHERE tenant_id = {$this->fixture->alphaTenantId}");
-        self::assertSame(0, (int) $this->query("SELECT COUNT(*) FROM pa_tenant_license WHERE tenant_id = {$this->fixture->alphaTenantId}")->fetchColumn());
         $this->database->exec("UPDATE pa_role SET `key` = 'core.tenant-owner', is_builtin = 1 "
             . "WHERE tenant_id = {$this->fixture->alphaTenantId} AND `key` = 'fixture-reader'");
         $roles = $this->query('SELECT * FROM pa_role ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
@@ -284,6 +283,12 @@ SQL);
 
         $this->database->exec("UPDATE pa_tenant SET status = 'suspended', security_revision = security_revision + 1 "
             . "WHERE id = {$this->fixture->alphaTenantId}");
+        self::assertFalse($repository->permissionsForKeys($actor, [$key])->allows($key));
+        $this->database->exec("UPDATE pa_tenant SET status = 'active', security_revision = security_revision + 1 "
+            . "WHERE id = {$this->fixture->alphaTenantId}");
+        self::assertTrue($repository->permissionsForKeys($actor, [$key])->allows($key));
+        $this->database->exec("DELETE FROM pa_tenant_license WHERE tenant_id = {$this->fixture->alphaTenantId}");
+        self::assertSame(0, (int) $this->query("SELECT COUNT(*) FROM pa_tenant_license WHERE tenant_id = {$this->fixture->alphaTenantId}")->fetchColumn());
         self::assertFalse($repository->permissionsForKeys($actor, [$key])->allows($key));
         self::assertSame($roles, $this->query('SELECT * FROM pa_role ORDER BY id')->fetchAll(PDO::FETCH_ASSOC));
     }
@@ -341,7 +346,7 @@ SQL);
             new DateTimeImmutable('2026-07-16T12:00:00Z'),
             1,
         1), 'request-sentinel');
-        $this->expectDataError('AUTHZ_MODULE_UNAVAILABLE', fn() => $this->fixture->engine->queryConstraint(
+        $this->expectDataError('AUTHZ_PERMISSION_DENIED', fn() => $this->fixture->engine->queryConstraint(
             $sentinel,
             'fixture.record',
             'list',

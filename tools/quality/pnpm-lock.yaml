@@ -8,6 +8,9 @@ importers:
 
   .:
     devDependencies:
+      '@types/node':
+        specifier: 22.20.7
+        version: 22.20.7
       '@vue/test-utils':
         specifier: 2.4.11
         version: 2.4.11(@vue/compiler-dom@3.5.40)(@vue/server-renderer@3.5.40)(vue@3.5.40(typescript@5.9.3))
@@ -22,10 +25,10 @@ importers:
         version: 5.9.3
       vite:
         specifier: 8.3.3
-        version: 8.3.3(@types/node@26.6.3)
+        version: 8.3.3(@types/node@22.20.7)
       vitest:
         specifier: 4.1.10
-        version: 4.1.10(@types/node@26.6.3)(happy-dom@20.10.6)(vite@8.3.3(@types/node@26.6.3))
+        version: 4.1.10(@types/node@22.20.7)(happy-dom@20.10.6)(vite@8.3.3(@types/node@22.20.7))
       vue:
         specifier: 3.5.40
         version: 3.5.40(typescript@5.9.3)
@@ -171,8 +174,8 @@ packages:
   '@types/estree@1.0.9':
     resolution: {integrity: sha512-GhdPgy1el4/ImP05X05Uw4cw2/M93BCUmnEvWZNStlCzEKME4Fkk+YpoA5OiHNQmoS7Cafb8Xa3Pya8m1Qrzeg==}
 
-  '@types/node@26.6.3':
-    resolution: {integrity: sha512-dsqMQQoeTLqu9wynDD00q573mNzso3IdQOAfHRJqLCcmCFPoGo9A1bDpUcv/9tnKpErQWv9uKeGfl37EIS02Yg==}
+  '@types/node@22.20.7':
+    resolution: {integrity: sha512-F/Mcc4pD3YwXQCG50hb8BjB5RmrOere6hge7n2XHf0V8tpkZOVEjwYv9Ql7n0MpMn8Bv7+q12P9w6UHsBm0Sfw==}
 
   '@types/whatwg-mimetype@3.0.2':
     resolution: {integrity: sha512-c2AKvDT8ToxLIOUlN51gTiHXflsfIFisS4pO7pDPoKouJCESkhZnEy623gwP9laCy5lnLDAw1vAzu2vM2YLOrA==}
@@ -593,8 +596,8 @@ packages:
     engines: {node: '>=14.17'}
     hasBin: true
 
-  undici-types@8.9.0:
-    resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
+  undici-types@6.21.0:
+    resolution: {integrity: sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ==}
 
   vite@8.3.3:
     resolution: {integrity: sha512-cTAldKPImjg6c+gk48U19POPn3GCBzZwpdsN8ZMEEcbpes+6/wvfqUd0C2y3qYY4wsj8PwgFwrZ/1jBPVttMSg==}
@@ -816,15 +819,15 @@ snapshots:
 
   '@types/estree@1.0.9': {}
 
-  '@types/node@26.6.3':
+  '@types/node@22.20.7':
     dependencies:
-      undici-types: 8.9.0
+      undici-types: 6.21.0
 
   '@types/whatwg-mimetype@3.0.2': {}
 
   '@types/ws@8.18.1':
     dependencies:
-      '@types/node': 26.6.3
+      '@types/node': 22.20.7
 
   '@vitest/expect@4.1.10':
     dependencies:
@@ -835,13 +838,13 @@ snapshots:
       chai: 6.2.2
       tinyrainbow: 3.1.1
 
-  '@vitest/mocker@4.1.10(vite@8.3.3(@types/node@26.6.3))':
+  '@vitest/mocker@4.1.10(vite@8.3.3(@types/node@22.20.7))':
     dependencies:
       '@vitest/spy': 4.1.10
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      vite: 8.3.3(@types/node@26.6.3)
+      vite: 8.3.3(@types/node@22.20.7)
 
   '@vitest/pretty-format@4.1.10':
     dependencies:
@@ -952,7 +955,7 @@ snapshots:
 
   buffer-image-size@0.6.4:
     dependencies:
-      '@types/node': 26.6.3
+      '@types/node': 22.20.7
 
   chai@6.2.2: {}
 
@@ -1029,7 +1032,7 @@ snapshots:
 
   happy-dom@20.10.6:
     dependencies:
-      '@types/node': 26.6.3
+      '@types/node': 22.20.7
       '@types/whatwg-mimetype': 3.0.2
       '@types/ws': 8.18.1
       buffer-image-size: 0.6.4
@@ -1228,9 +1231,9 @@ snapshots:
 
   typescript@5.9.3: {}
 
-  undici-types@8.9.0: {}
+  undici-types@6.21.0: {}
 
-  vite@8.3.3(@types/node@26.6.3):
+  vite@8.3.3(@types/node@22.20.7):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -1238,13 +1241,13 @@ snapshots:
       rolldown: 1.2.11
       tinyglobby: 0.2.17
     optionalDependencies:
-      '@types/node': 26.6.3
+      '@types/node': 22.20.7
       fsevents: 2.3.3
 
-  vitest@4.1.10(@types/node@26.6.3)(happy-dom@20.10.6)(vite@8.3.3(@types/node@26.6.3)):
+  vitest@4.1.10(@types/node@22.20.7)(happy-dom@20.10.6)(vite@8.3.3(@types/node@22.20.7)):
     dependencies:
       '@vitest/expect': 4.1.10
-      '@vitest/mocker': 4.1.10(vite@8.3.3(@types/node@26.6.3))
+      '@vitest/mocker': 4.1.10(vite@8.3.3(@types/node@22.20.7))
       '@vitest/pretty-format': 4.1.10
       '@vitest/runner': 4.1.10
       '@vitest/snapshot': 4.1.10
@@ -1261,10 +1264,10 @@ snapshots:
       tinyexec: 1.3.1
       tinyglobby: 0.2.17
       tinyrainbow: 3.1.1
-      vite: 8.3.3(@types/node@26.6.3)
+      vite: 8.3.3(@types/node@22.20.7)
       why-is-node-running: 2.3.0
     optionalDependencies:
-      '@types/node': 26.6.3
+      '@types/node': 22.20.7
       happy-dom: 20.10.6
     transitivePeerDependencies:
       - msw

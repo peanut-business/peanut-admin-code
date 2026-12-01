@@ -87,8 +87,8 @@ final class TenantWorkspaceQueryServiceTest extends DatabaseTestCase
         self::assertSame((string) $tenantId, $service->tenant($tenantId)['id']);
         self::assertContains('core.member.read', array_column($service->permissions($tenantId), 'key'));
         self::assertContains('example.target.read', array_column($service->permissions($tenantId), 'key'));
-        self::assertSame('license', $service->modules($tenantId)[0]['source']);
-        self::assertSame('enabled', $service->modules($tenantId)[0]['status']);
+        $this->database->exec("UPDATE pa_module_installation SET status = 'maintenance' WHERE module_key = 'example.target'");
+        self::assertNotContains('example.target.read', array_column($service->permissions($tenantId), 'key'));
         $audit = $service->auditEvents($tenantId, new PageRequest(), new GovernanceAuditFilter(
             'tenant.fixture.created',
             'fixture.create',

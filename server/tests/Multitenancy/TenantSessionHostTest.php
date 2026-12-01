@@ -124,9 +124,18 @@ try {
     $auth->logout($betaAuth->tokens->access->expose(), 'mt04-logout');
     tenantHostRejects(static fn() => $auth->context($betaAuth->tokens->access->expose(), 'mt04-after-logout'));
 
-    $route = peanut_route_registry_source(((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server'));
-    foreach (['login', 'select', 'switch', 'logout'] as $action) {
-        tenantHostExpect(str_contains($route, "tenant/session/{$action}"), "Tenant session {$action} route is missing");
+    $inventory = peanut_route_endpoint_inventory(((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server'));
+    $sessionRoutes = [];
+    foreach ($inventory['endpoints'] as $endpoint) {
+        if ($endpoint['method'] === 'POST' && $endpoint['controller'] === \app\adminapi\controller\auth\TenantSessionController::class) {
+            $sessionRoutes[$endpoint['path']] = $endpoint['action'];
+        }
+    }
+    foreach (['login' => 'login', 'select' => 'select', 'switch-challenge' => 'switchChallenge', 'logout' => 'logout'] as $path => $action) {
+        tenantHostExpect(
+            ($sessionRoutes["/adminapi/v1/auth/tenant-session/{$path}"] ?? null) === $action,
+            "Tenant session {$path} route is missing or miswired",
+        );
     }
 
     echo 'MT04-TENANT-SESSION-HOST-001 passed checks=' . $GLOBALS['tenantHostChecks'] . PHP_EOL;

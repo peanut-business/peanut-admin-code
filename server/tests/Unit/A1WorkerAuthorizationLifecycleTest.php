@@ -8,6 +8,8 @@ use app\common\execution\SystemExecutionContext;
 use app\common\execution\SystemExecutionMetadata;
 use PeanutAdmin\Modules\Task\Infrastructure\Runtime\ModuleAwareTaskHandler;
 use app\common\infrastructure\module\ModuleExecutionBoundary;
+use app\common\services\authorization\AllowActiveTenantConsumerPolicy;
+use app\common\services\authorization\AllowAuthenticatedMemberPolicy;
 use PeanutAdmin\Modules\Task\Contract\JobExecution;
 use PeanutAdmin\Modules\Task\Contract\LeaseLostException;
 use PeanutAdmin\Modules\Task\Contract\RetryableTaskException;
@@ -78,32 +80,26 @@ final class A1MutableModuleRuntimeRepository implements ModuleRuntimeRepository
 {
     /** @var array<string, string> */
     public array $statuses = [
-        'peanut.task' => 'enabled',
-        'peanut.import-export' => 'enabled',
+        'peanut.task' => 'active',
+        'peanut.import-export' => 'active',
     ];
 
     /** @var array<string, int> */
-    public array $tenantReads = [];
+    public array $installationReads = [];
 
     public function installation(string $moduleKey): ?ModuleInstallationRecord
     {
+        $this->installationReads[$moduleKey] = ($this->installationReads[$moduleKey] ?? 0) + 1;
         return isset($this->statuses[$moduleKey])
-            ? new ModuleInstallationRecord($moduleKey, '4.0.0-dev', 'active', 1, str_repeat('a', 64))
+            ? new ModuleInstallationRecord($moduleKey, '4.0.0-dev', $this->statuses[$moduleKey], 1, str_repeat('a', 64))
             : null;
     }
 
     public function tenantModule(int $tenantId, string $moduleKey, ?TenantContext $context = null): ?TenantModuleRecord
     {
-        $this->tenantReads[$moduleKey] = ($this->tenantReads[$moduleKey] ?? 0) + 1;
-        $status = $this->statuses[$moduleKey] ?? null;
-        return $status === null ? null : new TenantModuleRecord(
-            $tenantId,
-            $moduleKey,
-            $status,
-            null,
-            null,
-            $this->tenantReads[$moduleKey],
-        );
+        return ($this->statuses[$moduleKey] ?? null) === 'active'
+            ? new TenantModuleRecord($tenantId, $moduleKey, 'enabled', null, null, 1)
+            : null;
     }
 
     public function enabledDependents(int $tenantId, string $moduleKey): array
@@ -114,10 +110,24 @@ final class A1MutableModuleRuntimeRepository implements ModuleRuntimeRepository
 
 final class A1WorkerAuthorizationLifecycleTest extends TestCase
 {
+    private ?\think\Container $previousContainer = null;
+
     protected function setUp(): void
     {
         if (!class_exists(\PeanutAdmin\Modules\Task\Job\Execution\JobClaim::class)) {
             self::markTestSkipped('Requires official module Task.');
+        }
+        $this->previousContainer = \think\Container::getInstance();
+        new \think\App(sys_get_temp_dir() . '/peanut-authorized-worker-test');
+        $database = new PDO('sqlite::memory:');
+        $database->exec("CREATE TABLE pa_tenant (id INTEGER PRIMARY KEY, status TEXT); INSERT INTO pa_tenant VALUES (101, 'active')");
+        ThinkPhpTestConnection::fromPdo($database);
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->previousContainer !== null) {
+            \think\Container::setInstance($this->previousContainer);
         }
     }
 
@@ -228,7 +238,7 @@ final class A1WorkerAuthorizationLifecycleTest extends TestCase
 
         self::assertSame(1, $handler->batches);
         self::assertTrue($contexts->isEmpty());
-        self::assertGreaterThanOrEqual(3, $modules->tenantReads['peanut.import-export']);
+        self::assertGreaterThanOrEqual(3, $modules->installationReads['peanut.import-export']);
         self::assertSame(4, $authorization->calls);
     }
 
@@ -381,8 +391,10 @@ final class A1WorkerAuthorizationLifecycleTest extends TestCase
         A1MutableModuleRuntimeRepository $modules,
         TaskHandler $handler,
     ): ModuleAwareTaskHandler {
+        $current = new CurrentExecutionContext($contexts);
         return new ModuleAwareTaskHandler(
-            new ModuleExecutionBoundary(new CurrentExecutionContext($contexts), $modules, new \PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery(new CurrentExecutionContext($contexts))),
+            new ModuleExecutionBoundary($current, $modules, new \PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery($current),
+                new AllowActiveTenantConsumerPolicy(), new AllowAuthenticatedMemberPolicy()),
             $contexts,
             'peanut.import-export',
             $handler,

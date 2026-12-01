@@ -139,7 +139,12 @@ final class InstanceSafetyBoundaryTest extends TestCase
     public function testReadsAndExactControlRoutesDoNotDependOnTheMaintenanceStore(): void
     {
         $this->database->exec('DROP TABLE pa_ops_maintenance_window');
-        foreach ([['GET', 'api/example'], ['HEAD', 'api/example'], ['PUT', 'v1/ops/maintenance'], ['POST', 'v1/ops/maintenance/maintenance_' . str_repeat('a', 32) . '/close']] as [$method, $path]) {
+        foreach ([
+            ['GET', 'api/example'],
+            ['HEAD', 'api/example'],
+            ['PUT', 'v1/platform-ops/schedule-maintenance'],
+            ['POST', 'v1/platform-ops/close-maintenance/maintenance_' . str_repeat('a', 32)],
+        ] as [$method, $path]) {
             self::assertSame('continued', $this->invoke($method, $path));
         }
         self::assertSame(0, (int) $this->database->query('SELECT COUNT(*) FROM pa_platform_audit_event')->fetchColumn());
@@ -148,7 +153,7 @@ final class InstanceSafetyBoundaryTest extends TestCase
     public function testNearMatchIsNotAControlRouteAndStoreFailureRejectsTheWrite(): void
     {
         $this->database->exec('DROP TABLE pa_ops_maintenance_window');
-        $this->failure('MAINTENANCE_GATE_UNAVAILABLE', 'POST', 'v1/ops/maintenance/maintenance_' . str_repeat('a', 32) . '/close/extra');
+        $this->failure('MAINTENANCE_GATE_UNAVAILABLE', 'POST', 'v1/platform-ops/close-maintenance/maintenance_' . str_repeat('a', 32) . '/extra');
     }
 
     public function testAuditFailureDoesNotLetAWritingRequestThrough(): void

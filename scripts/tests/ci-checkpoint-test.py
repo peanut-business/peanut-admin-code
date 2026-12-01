@@ -434,7 +434,7 @@ process.stdout.write(String(cases.length + 1));
         self.assertNotIn('node "$npm_cli" --version >/dev/null', step)
         self.assertIn('node "$pnpm_cli" --version >/dev/null', step)
         self.assertLess(step.index('node "$pnpm_cli" --version'), step.index('gh release download'))
-        self.assertNotIn('commands["npm"]', step)
+        self.assertIn('commands["npm"]=[tools["node"],tools["npm"]]', step)
         self.assertIn('commands["pnpm"]=[tools["node"],os.environ["PEANUT_CI_PNPM_CLI"]]', step)
         self.assertNotIn('commands.update({name:[tools["node"],tools[name]]', step)
 

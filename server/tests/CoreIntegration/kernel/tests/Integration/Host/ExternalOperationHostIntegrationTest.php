@@ -432,7 +432,7 @@ final class ExternalOperationHostIntegrationTest extends DatabaseTestCase
             self::assertSame(201, $expected->status);
         }
         $handlerCalls = 0;
-        $worker = $this->startTenantDisableWorker();
+        $worker = $this->startTenantSuspensionWorker();
         $unrelatedCommitObserved = false;
         $targetWaitObserved = false;
 
@@ -456,7 +456,7 @@ final class ExternalOperationHostIntegrationTest extends DatabaseTestCase
                     ExternalOperationRequest $command,
                 ) use ($worker, &$unrelatedCommitObserved, &$targetWaitObserved): void {
                     $context = $this->tenantContext($authorized);
-                    $guard = new ModuleAvailabilityService($this->fixtureModuleRegistry(['fixture.record']), $this->fixtureEntitlements(['fixture.record']));
+                    $guard = new ModuleAvailabilityService($this->fixtureModuleRegistry(['fixture.record']));
                     $guard->assertDeployment($authorized->operation->moduleKey, true);
                     $guard->assertTenant(
                         TenantScope::fromTrustedContext($context->tenantId, 'external-host-lock-test'),
@@ -466,33 +466,33 @@ final class ExternalOperationHostIntegrationTest extends DatabaseTestCase
                     );
 
                     $observer = $this->connect($this->databaseName);
-                    $this->assertTargetLicenseLocked($observer);
-                    $unrelatedRevision = (int) $observer->query('SELECT revision FROM pa_tenant_license WHERE tenant_id = 2')->fetchColumn();
+                    $this->assertTargetTenantLocked($observer);
+                    $unrelatedRevision = (int) $observer->query('SELECT revision FROM pa_tenant WHERE id = 2')->fetchColumn();
                     fwrite($worker['pipes'][0], "go\n");
                     fflush($worker['pipes'][0]);
-                    $unrelated = $this->readTenantDisableWorkerMessage($worker);
+                    $unrelated = $this->readTenantSuspensionWorkerMessage($worker);
                     $unrelatedCommitObserved = ($unrelated['kind'] ?? null) === 'unrelated_committed'
-                        && (int) $observer->query('SELECT revision FROM pa_tenant_license WHERE tenant_id = 2')->fetchColumn() === $unrelatedRevision + 1;
+                        && (int) $observer->query('SELECT revision FROM pa_tenant WHERE id = 2')->fetchColumn() === $unrelatedRevision + 1;
                     $targetWaitObserved = $this->waitForConnectionLock($observer, $worker['connection_id']);
                 },
             );
 
             self::assertSame(201, $response->status, json_encode($response->body, JSON_THROW_ON_ERROR));
-            self::assertTrue($unrelatedCommitObserved, 'The unrelated Tenant Module update did not commit.');
+            self::assertTrue($unrelatedCommitObserved, 'The unrelated tenant update did not commit.');
             self::assertTrue(
                 $targetWaitObserved,
-                'The target Tenant Module disable crossed the guarded command decision.',
+                'The target tenant suspension crossed the guarded command decision.',
             );
             self::assertSame($replay ? 0 : 1, $handlerCalls);
             if ($expected instanceof ExternalOperationResponse) {
                 self::assertSame($expected->body, $response->body);
             }
-            $disabled = $this->readTenantDisableWorkerMessage($worker);
-            self::assertSame('target_disabled', $disabled['kind'] ?? null);
-            self::assertSame('suspended', $this->tenantModuleStatus(1));
-            self::assertSame('active', $this->tenantModuleStatus(2));
+            $suspended = $this->readTenantSuspensionWorkerMessage($worker);
+            self::assertSame('target_suspended', $suspended['kind'] ?? null);
+            self::assertSame('suspended', $this->tenantStatus(1));
+            self::assertSame('active', $this->tenantStatus(2));
         } finally {
-            $this->closeTenantDisableWorker($worker);
+            $this->closeTenantSuspensionWorker($worker);
         }
     }
 
@@ -573,7 +573,7 @@ final class ExternalOperationHostIntegrationTest extends DatabaseTestCase
             new TrustedContextAdapter($configuration),
             new ModuleAvailabilityAdapter(
                 $registry,
-                new ModuleAvailabilityService($this->fixtureModuleRegistry(['fixture.record']), $this->fixtureEntitlements(['fixture.record'])),
+                new ModuleAvailabilityService($registry),
             ),
             new PermissionAdapter($permissions),
             new TypedTargetAdapter($dataPermission),
@@ -799,7 +799,6 @@ SQL);
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
-            $this->licenseTenantModules($tenantId, ['fixture.record'], 'active');
             $scopeId = $this->insert('fixture_scope', [
                 'tenant_id' => $tenantId,
                 'name' => "Scope {$tenantSequence}",
@@ -831,13 +830,13 @@ SQL);
     }
 
     /** @return array{process: resource, pipes: array<int, resource>, connection_id: int} */
-    private function startTenantDisableWorker(): array
+    private function startTenantSuspensionWorker(): array
     {
         $pipes = [];
         $process = proc_open([
             PHP_BINARY,
             '-r',
-            $this->tenantDisableWorkerSource(),
+            $this->tenantSuspensionWorkerSource(),
         ], [
             0 => ['pipe', 'r'],
             1 => ['pipe', 'w'],
@@ -854,7 +853,7 @@ SQL);
         foreach ($pipes as $pipe) {
             stream_set_timeout($pipe, 10);
         }
-        $ready = $this->readTenantDisableWorkerMessage([
+        $ready = $this->readTenantSuspensionWorkerMessage([
             'process' => $process,
             'pipes' => $pipes,
             'connection_id' => 0,
@@ -875,11 +874,11 @@ SQL);
      * @param array{process: resource, pipes: array<int, resource>, connection_id: int} $worker
      * @return array<string, mixed>
      */
-    private function readTenantDisableWorkerMessage(array $worker): array
+    private function readTenantSuspensionWorkerMessage(array $worker): array
     {
         $line = fgets($worker['pipes'][1]);
         if (!is_string($line)) {
-            self::fail('Tenant Module disable worker failed: ' . stream_get_contents($worker['pipes'][2]));
+            self::fail('Tenant suspension worker failed: ' . stream_get_contents($worker['pipes'][2]));
         }
         $message = json_decode($line, true, 32, JSON_THROW_ON_ERROR);
         self::assertIsArray($message);
@@ -888,7 +887,7 @@ SQL);
     }
 
     /** @param array{process: resource, pipes: array<int, resource>, connection_id: int} $worker */
-    private function closeTenantDisableWorker(array $worker): void
+    private function closeTenantSuspensionWorker(array $worker): void
     {
         $status = proc_get_status($worker['process']);
         if ($status['running']) {
@@ -902,14 +901,12 @@ SQL);
         proc_close($worker['process']);
     }
 
-    private function assertTargetLicenseLocked(PDO $observer): void
+    private function assertTargetTenantLocked(PDO $observer): void
     {
-        $targetId = (int) $observer->query('SELECT id FROM pa_tenant_license WHERE tenant_id = 1')->fetchColumn();
-        self::assertGreaterThan(0, $targetId);
         $conflict = false;
         $observer->beginTransaction();
         try {
-            $observer->query('SELECT id FROM pa_tenant_license WHERE id = ' . $targetId . ' FOR UPDATE NOWAIT')->fetchAll();
+            $observer->query('SELECT id FROM pa_tenant WHERE id = 1 FOR UPDATE NOWAIT')->fetchAll();
         } catch (\PDOException $exception) {
             if ((int) ($exception->errorInfo[1] ?? 0) !== 3572) {
                 throw $exception;
@@ -918,7 +915,7 @@ SQL);
         } finally {
             $observer->rollBack();
         }
-        self::assertTrue($conflict, 'The parent guard must retain the target license before releasing the worker.');
+        self::assertTrue($conflict, 'The parent guard must retain the target tenant row before releasing the worker.');
     }
 
     private function waitForConnectionLock(PDO $observer, int $connectionId): bool
@@ -930,8 +927,8 @@ SQL);
                     continue;
                 }
                 $sql = strtolower(str_replace('`', '', (string) $process['Info']));
-                if (preg_match('/^update\s+pa_tenant_license\b/s', $sql) !== 1
-                    || preg_match('/\btenant_id\s*=\s*\'?1\'?(?=\s|$)/', $sql) !== 1) {
+                if (preg_match('/^update\s+pa_tenant\b/s', $sql) !== 1
+                    || preg_match('/\bid\s*=\s*\'?1\'?(?=\s|$)/', $sql) !== 1) {
                     continue;
                 }
                 // Before release, the probe proved only the parent owns this row.
@@ -944,18 +941,18 @@ SQL);
         return false;
     }
 
-    private function tenantModuleStatus(int $tenantId): string
+    private function tenantStatus(int $tenantId): string
     {
         $statement = $this->database->prepare(<<<'SQL'
-SELECT status FROM pa_tenant_license
-WHERE tenant_id = :tenant_id
+SELECT status FROM pa_tenant
+WHERE id = :tenant_id
 SQL);
         $statement->execute(['tenant_id' => $tenantId]);
 
         return (string) $statement->fetchColumn();
     }
 
-    private function tenantDisableWorkerSource(): string
+    private function tenantSuspensionWorkerSource(): string
     {
         return <<<'PHP'
 $pdo = new PDO(
@@ -975,23 +972,23 @@ fwrite(STDOUT, json_encode([
 ], JSON_THROW_ON_ERROR) . "\n");
 fflush(STDOUT);
 if (fgets(STDIN) !== "go\n") {
-    throw new RuntimeException('The Tenant Module disable worker was not released.');
+    throw new RuntimeException('The tenant suspension worker was not released.');
 }
 $unrelated = $pdo->prepare(<<<'SQL'
-UPDATE pa_tenant_license
+UPDATE pa_tenant
 SET revision = revision + 1
-WHERE tenant_id = 2
+WHERE id = 2
 SQL);
 $unrelated->execute();
 fwrite(STDOUT, json_encode(['kind' => 'unrelated_committed'], JSON_THROW_ON_ERROR) . "\n");
 fflush(STDOUT);
 $target = $pdo->prepare(<<<'SQL'
-UPDATE pa_tenant_license
+UPDATE pa_tenant
 SET status = 'suspended', revision = revision + 1
-WHERE tenant_id = 1
+WHERE id = 1
 SQL);
 $target->execute();
-fwrite(STDOUT, json_encode(['kind' => 'target_disabled'], JSON_THROW_ON_ERROR) . "\n");
+fwrite(STDOUT, json_encode(['kind' => 'target_suspended'], JSON_THROW_ON_ERROR) . "\n");
 fflush(STDOUT);
 PHP;
     }

@@ -126,7 +126,7 @@ node web/scripts/check-optional-types.mjs
 node tools/quality/node_modules/vitest/vitest.mjs run --config web/vitest.optional.config.mjs
 ```
 
-这两个入口覆盖file、import-export、notification、task、reference-codes、settings六个运行区域；前者拒绝空输入、生产源码重新被排除、测试文件遗漏或关闭strict，随后按quality锁的TypeScript核真实测试及导入。后者执行这些区域现行测试，显式绑定Core公开源码和同一Vue运行时，passWithNoTests=false；保留Happy DOM挂载、选择/禁用、租户清理、并发、修订冲突、秘密只写及错误状态断言。reference-codes/settings的路由测试针对package.json真正导出的contribution.ts和RuntimePage，不恢复旧/app路径及竞争装配。没有网络、数据库或真实短信/任务操作。
+完整组合类型资格覆盖 File、Import Export、Notification、Task、Settings、Content Tools、Rich Text 七个运行区域。缺少该组合的应用使用默认 Web 类型检查和已安装模块的 Vitest。完整资格拒绝空输入、生产源码被排除、测试文件遗漏或关闭 strict，再用 Web 锁定的 vue-tsc 读取真实 SFC、路由声明及质量工具锁定的 Node 22 类型。后者执行这些区域现行测试，显式绑定Core公开源码和同一Vue运行时，passWithNoTests=false；保留Happy DOM挂载、选择/禁用、租户清理、并发、修订冲突、秘密只写及错误状态断言。设置的路由测试读取 package.json 导出的 contribution.ts 和 RuntimePage。没有网络、数据库或真实短信/任务操作。
 
 组件测试工具 `@vue/test-utils`、`happy-dom`及其Vue运行依赖只进入本目录原生锁，不写入产品客户端依赖锁。源码测试、虚拟DOM、开发类型映射与实际产品安装分别记录，不以这些入口成功声明默认产品Core链接已更新。
 

@@ -6,6 +6,10 @@ require_once ((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . 
 
 require_once __DIR__ . '/../Support/CiBootstrap.php';
 
+use app\platform\controller\PlatformModuleLifecycleController;
+use app\platform\http\middleware\PlatformInstanceToolMiddleware;
+use app\platform\http\middleware\PlatformLoginMiddleware;
+use app\platform\http\middleware\PlatformPermissionMiddleware;
 use PeanutAdmin\Kernel\Auth\ValidatedPlatformSession;
 use PeanutAdmin\Kernel\Authorization\AuthorizationException;
 use PeanutAdmin\Modules\Identity\Authorization\CorePermissionCatalog;
@@ -61,37 +65,38 @@ function platformModuleHttpContext(int $operatorId, int $accountId, string $sess
 
 $serverRoot = ((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server');
 $routeSource = peanut_route_registry_source($serverRoot);
+$routeInventory = array_column(peanut_route_endpoint_inventory($serverRoot)['endpoints'], null, 'path');
 $controllerSource = (string) file_get_contents($serverRoot . '/app/platform/controller/PlatformModuleLifecycleController.php');
 $middlewareSource = (string) file_get_contents($serverRoot . '/app/platform/http/middleware/PlatformInstanceToolMiddleware.php');
 $serviceSource = (string) file_get_contents($serverRoot . '/app/platform/services/module/PlatformModuleRuntimeService.php');
 $commandSource = (string) file_get_contents($serverRoot . '/app/command/ModuleSync.php');
 $moduleBridgeSource = (string) file_get_contents($serverRoot . '/module');
 $moduleConfigSource = (string) file_get_contents($serverRoot . '/config/modules.php');
-$webRouteSource = (string) file_get_contents(dirname($serverRoot) . '/web/src/router/routes/modules/dev-tools.ts');
-$webApiSource = (string) file_get_contents(dirname($serverRoot) . '/web/src/api/dev-tools/modules.ts');
+$platformShell = (string) file_get_contents(dirname($serverRoot) . '/platform/src/core/platform-shell-definitions.ts');
+$platformApi = (string) file_get_contents(dirname($serverRoot) . '/platform/src/api/platform.ts');
 
 $routes = [
-    ['get', 'instance-tools/modules', 'lists', 'platform.module.read'],
-    ['post', 'instance-tools/modules/create', 'create', 'platform.module.create'],
-    ['post', 'instance-tools/modules/install', 'install', 'platform.module.install'],
-    ['post', 'instance-tools/modules/uninstall', 'uninstall', 'platform.module.uninstall'],
-    ['post', 'instance-tools/modules/disable', 'disable', 'platform.module.disable'],
-    ['post', 'instance-tools/modules/sync', 'sync', 'platform.module.sync'],
+    ['GET', 'lists', 'platform.module.read'],
+    ['POST', 'create', 'platform.module.create'],
+    ['POST', 'install', 'platform.module.install'],
+    ['POST', 'uninstall', 'platform.module.uninstall'],
+    ['POST', 'disable', 'platform.module.disable'],
+    ['POST', 'sync', 'platform.module.sync'],
 ];
 $permissionKeys = [];
-foreach ($routes as [$method, $path, $action, $permission]) {
+foreach ($routes as [$method, $action, $permission]) {
     $permissionKeys[] = $permission;
-    $pattern = sprintf(
-        "~Route::%s\\('%s', \\[PlatformModuleLifecycleController::class, '%s'\\]\\)\\s*(?:->completeMatch\\(\\)\\s*)?"
-        . "->middleware\\(PlatformLoginMiddleware::class\\)\\s*"
-        . "->middleware\\(PlatformPermissionMiddleware::class, '%s'\\)\\s*"
-        . "->middleware\\(PlatformInstanceToolMiddleware::class\\);~",
-        $method,
-        preg_quote($path, '~'),
-        preg_quote($action, '~'),
-        preg_quote($permission, '~'),
+    $path = '/platformapi/v1/platform-module-lifecycle/' . $action;
+    $route = $routeInventory[$path] ?? [];
+    platformModuleHttpExpect(
+        ($route['method'] ?? null) === $method && $route['controller'] === PlatformModuleLifecycleController::class
+            && $route['action'] === $action && $route['middleware'] === [
+                ['class' => PlatformLoginMiddleware::class, 'arguments' => []],
+                ['class' => PlatformPermissionMiddleware::class, 'arguments' => [$permission]],
+                ['class' => PlatformInstanceToolMiddleware::class, 'arguments' => []],
+            ],
+        "{$path} lost its exact Platform middleware chain",
     );
-    platformModuleHttpExpect(preg_match($pattern, $routeSource) === 1, "{$path} lost its exact Platform middleware chain");
     platformModuleHttpExpect(str_contains($controllerSource, "public function {$action}()"), "{$action} controller adapter is missing");
 }
 sort($permissionKeys, SORT_STRING);
@@ -111,13 +116,12 @@ platformModuleHttpExpect(
     'instance-tool environment/deployment gate is incomplete',
 );
 platformModuleHttpExpect(
-    str_contains($webRouteSource, "path: 'modules'")
-        && str_contains($webRouteSource, "instanceTool: true")
-        && str_contains($webApiSource, "const PLATFORM_TOKEN_KEY = 'peanut-platform-token'")
-        && str_contains($webApiSource, "client.post('/platformapi/instance-tools/modules/create'")
+    str_contains($platformShell, "view: 'developer/installations'")
+        && str_contains($platformShell, "['GET', '/platformapi/v1/platform-module-lifecycle/lists']")
+        && str_contains($platformApi, 'const platformSession = createPlatformSession(')
         && str_contains($serviceSource, 'new ModuleScaffoldGenerator(dirname($this->serverRoot))')
-        && !str_contains($webApiSource, 'peanut-admin-token'),
-    'Admin Web module page lost its existing /dev-tools plane, shared generator, or independent Platform token',
+        && !str_contains($platformApi, 'peanut-admin-token'),
+    'Platform module governance lost its navigation, shared generator, or independent Platform session',
 );
 platformModuleHttpExpect(
     str_contains($moduleBridgeSource, "'sync' => ['module:sync'")

@@ -88,7 +88,7 @@ final class GeneratorElementPlusViewTest extends TestCase
         self::assertStringContainsString("...(form.api_secret === '' ? {}", $view);
         self::assertStringContainsString('v-model="form.api_secret" type="password"', $view);
         self::assertStringContainsString('type ' . $entity . 'ListRecord', $view);
-        self::assertStringContainsString("'/adminapi/fixture.delivery-record.{$resource}.list'", $files[$prefix . 'api.ts']);
+        self::assertStringContainsString("'/adminapi/v1/fixture/delivery-record/{$resource}/lists'", $files[$prefix . 'api.ts']);
         self::assertStringContainsString("'/generated/{$resource}'", $files[$prefix . 'contribution.ts']);
         if (!$recycle) {
             self::assertStringNotContainsString('recycle.list', $view);

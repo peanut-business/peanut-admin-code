@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import test from 'node:test';
+import { moduleFrontendEntries } from '../../scripts/module-frontend-entries.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const require = createRequire(import.meta.url);
@@ -25,6 +26,29 @@ const deferred = () => {
 };
 const pageData = (name) => ({ id: 1, type: 1, name, data: [], meta: [] });
 const homeData = (name) => ({ article: [], decorate: pageData(name) });
+
+const installedEntries = moduleFrontendEntries(root, 'uniapp', false);
+const pageFixtures = {
+  index: { owner: 'peanut-article', source: 'components/HomeContent.vue' },
+  user: { owner: 'peanut-member', source: 'pages/user/user.vue' },
+};
+const sourcePath = (kind) =>
+  `uniapp/src/modules/${pageFixtures[kind].owner}/${pageFixtures[kind].source}`;
+const installed = (owner) => installedEntries.includes(
+  resolve(root, 'uniapp/src/modules', owner, 'contribution.ts')
+);
+function pageTest(kind, name, body) {
+  const owner = pageFixtures[kind].owner;
+  test(name, { skip: installed(owner) ? false : `${owner} UniApp contribution is not installed` }, body);
+}
+
+test('host home renders its registered home slot and brand fallback', () => {
+  const { descriptor, errors } = sfc.parse(read('uniapp/src/pages/index/index.vue'));
+  assert.deepEqual(errors, []);
+  assert.match(descriptor.template.content, /<ModuleSlot v-if="hasModuleSlot\('home'\)" name="home"/);
+  assert.match(descriptor.template.content, /<view v-else class="home-brand">\s*<text>\{\{ name \}\}/);
+  assert.match(descriptor.scriptSetup.content, /resolveBrandName\(appStore\.config\?\.website\)/);
+});
 
 function harness(kind, overrides = {}) {
   const hooks = { show: [], hide: [], unload: [] };
@@ -68,7 +92,14 @@ function harness(kind, overrides = {}) {
   }
   pinia.setActivePinia(pinia.createPinia());
   const user = execute(read('uniapp/src/store/user.ts'), { vue, pinia });
+  const moduleBindings = {
+    moduleAvailable: (key) => installed(key.replace('.', '-')),
+    pageAvailable: (url) => JSON.parse(read('uniapp/src/pages.json')).pages.some(
+      ({ path }) => '/' + path === url.split('?')[0]
+    ),
+  };
   const decoration = execute(read('uniapp/src/utils/decoration.ts'), {
+    '@/module-contributions': moduleBindings,
     '@/utils/request': {
       http: { get: () => Promise.resolve(pageData('profile')) },
     },
@@ -86,7 +117,7 @@ function harness(kind, overrides = {}) {
   });
   const userStore = user.useUserStore();
   userStore.login({ token: 'session-a', id: 1, nickname: 'account-a' });
-  const path = `uniapp/src/pages/${kind}/${kind}.vue`;
+  const path = sourcePath(kind);
   const { descriptor, errors } = sfc.parse(read(path), { filename: path });
   assert.deepEqual(errors, []);
   assert.equal(descriptor.scriptSetup.lang, 'ts');
@@ -106,8 +137,9 @@ function harness(kind, overrides = {}) {
         onHide: (fn) => hooks.hide.push(fn),
         onUnload: (fn) => hooks.unload.push(fn),
       },
-      '@/api/index': api,
-      '@/api/user': {
+      '../api/index': api,
+      '@/module-contributions': moduleBindings,
+      '@/modules/peanut-member/api/user': {
         getUserCenter:
           overrides.getUserCenter ??
           (async () => ({ id: 1, nickname: 'current' })),
@@ -134,7 +166,7 @@ function harness(kind, overrides = {}) {
 }
 
 for (const event of ['hide', 'unload', 'scope']) {
-  test(`home ignores completion after ${event}`, async () => {
+  pageTest('index', `home ignores completion after ${event}`, async () => {
     const pending = deferred();
     const started = deferred();
     const h = harness('index', {
@@ -158,7 +190,7 @@ for (const event of ['hide', 'unload', 'scope']) {
   });
 }
 
-test('home keeps the newest response and ignores an older failure', async () => {
+pageTest('index', 'home keeps the newest response and ignores an older failure', async () => {
   const old = deferred();
   const fresh = deferred();
   let calls = 0;
@@ -191,7 +223,7 @@ test('home keeps the newest response and ignores an older failure', async () => 
   }
 });
 
-test('home does not start its data request after hiding during config loading', async () => {
+pageTest('index', 'home does not start its data request after hiding during config loading', async () => {
   const config = deferred();
   let calls = 0;
   const h = harness('index', {
@@ -212,7 +244,7 @@ test('home does not start its data request after hiding during config loading', 
   }
 });
 
-test('home exposes failure separately and clears it on a successful retry', async () => {
+pageTest('index', 'home exposes failure separately and clears it on a successful retry', async () => {
   let calls = 0;
   const h = harness('index', {
     getIndexData: async () => {
@@ -234,7 +266,7 @@ test('home exposes failure separately and clears it on a successful retry', asyn
 });
 
 for (const change of ['logout', 'replacement', 'same-token-relogin']) {
-  test(`profile rejects old account data after ${change}`, async () => {
+  pageTest('user', `profile rejects old account data after ${change}`, async () => {
     const center = deferred();
     const h = harness('user', { getUserCenter: () => center.promise });
     try {
@@ -257,7 +289,7 @@ for (const change of ['logout', 'replacement', 'same-token-relogin']) {
 }
 
 for (const event of ['hide', 'unload', 'scope']) {
-  test(`profile rejects pending store and metadata writes after ${event}`, async () => {
+  pageTest('user', `profile rejects pending store and metadata writes after ${event}`, async () => {
     const center = deferred();
     const h = harness('user', { getUserCenter: () => center.promise });
     try {
@@ -274,7 +306,7 @@ for (const event of ['hide', 'unload', 'scope']) {
   });
 }
 
-test('profile can load again on a later native show and keeps registered navigation', async () => {
+pageTest('user', 'profile can load again on a later native show and keeps registered navigation', async () => {
   const h = harness('user');
   try {
     await h.hooks.show[0]();
@@ -289,9 +321,9 @@ test('profile can load again on a later native show and keeps registered navigat
 });
 
 for (const kind of ['index', 'user']) {
-  test(`${kind} template renders load/error/retry rather than only a success branch`, () => {
+  pageTest(kind, `${kind} template renders load/error/retry rather than only a success branch`, () => {
     const { descriptor } = sfc.parse(
-      read(`uniapp/src/pages/${kind}/${kind}.vue`)
+      read(sourcePath(kind))
     );
     const template = descriptor.template.content;
     assert.match(template, /v-if="loading"/);

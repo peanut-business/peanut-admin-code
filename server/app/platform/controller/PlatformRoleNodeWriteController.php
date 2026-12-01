@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace app\platform\controller;
 
 use app\platform\query\PlatformRoleNodeSource;
-use PeanutAdmin\Kernel\Authorization\Application\AdminAccessException;
 use PeanutAdmin\Modules\Identity\Contract\PlatformRoleNodeWriteContract;
 use think\App;
 
@@ -27,9 +26,6 @@ final class PlatformRoleNodeWriteController extends BasePlatformController
     {
         if ($this->platformContext === null) {
             throw \app\common\http\ApiProblem::fromEnvelope('Platform authentication is required.', null, 40100);
-        }
-        if (!method_exists($this->writes, 'read')) {
-            throw AdminAccessException::conflict('PLATFORM_DIRECT_AUTHORIZATION_INACTIVE', 'The direct role source is not available.');
         }
         return $this->data($this->writes->read(
             $this->platformContext->core,

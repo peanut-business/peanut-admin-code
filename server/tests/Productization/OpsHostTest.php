@@ -153,7 +153,15 @@ expectOpsHost(
     'diagnostic bundle does not include Operation Log evidence',
 );
 expectOpsHost(str_contains($logicSource, 'Db::transaction('), 'log clear must use a ThinkPHP transaction');
-expectOpsHost(str_contains($logicSource, "'log/clear'"), 'log clear must retain an audit tombstone');
+expectOpsHost(
+    preg_match(
+        '~OperationLog::where\(\[\]\)->delete\(\);\s*\$this->operationLogs->record\(\s*'
+            . '\$context,\s*\$adminId,\s*\$username,\s*\$ip,\s*'
+            . '\'v1/log/operation-log/clear\',\s*\'POST\',\s*\[\'cleared_count\' => \$count\],~',
+        $logicSource,
+    ) === 1,
+    'log clear must retain an audit tombstone with the cleared count',
+);
 expectOpsHost(!str_contains($serviceSource, 'PeanutAdmin\\Modules\\Ops\\Domain'), 'application log owner must not deep import official.ops internals');
 
 echo "PB04-OPS-HOST-001 passed\n";

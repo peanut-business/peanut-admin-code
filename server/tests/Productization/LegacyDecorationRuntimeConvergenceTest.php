@@ -41,15 +41,30 @@ expectLegacyDecorationConvergence(
     'customer-service QR is not normalized by the Decoration resource boundary',
 );
 
-$routeSource = peanut_route_registry_source($serverRoot);
-foreach (['setting/customer-service/config', 'setting/customer-service/save', 'setting/decorate/config', 'setting/decorate/save'] as $legacyRoute) {
-    expectLegacyDecorationConvergence(
-        !str_contains($routeSource, $legacyRoute),
-        'retired setting API remains routable: ' . $legacyRoute,
-    );
+$retiredRoutes = [
+    'setting/customer-service/config', 'setting/customer-service/save',
+    'setting/decorate/config', 'setting/decorate/save',
+    'decoration/mobile/page/lists', 'decoration/mobile/page/detail', 'decoration/mobile/page/save',
+];
+$routes = [];
+foreach (peanut_route_endpoint_inventory($serverRoot)['endpoints'] as $endpoint) {
+    foreach ($retiredRoutes as $retiredRoute) {
+        expectLegacyDecorationConvergence(
+            !str_ends_with($endpoint['path'], '/' . $retiredRoute),
+            'retired API remains routable: ' . $endpoint['path'],
+        );
+    }
+    $routes[$endpoint['method'] . ' ' . $endpoint['path']] = $endpoint['permission'];
 }
-foreach (['decoration/mobile/page/lists', 'decoration/mobile/page/detail', 'decoration/mobile/page/save'] as $route) {
-    expectLegacyDecorationConvergence(str_contains($routeSource, $route), 'authoritative decoration route is missing: ' . $route);
+foreach ([
+    'GET /adminapi/v1/decoration/decoration-page/mobile-lists' => 'peanut.settings.read',
+    'GET /adminapi/v1/decoration/decoration-page/mobile-detail' => 'peanut.settings.read',
+    'POST /adminapi/v1/decoration/decoration-page/mobile-save' => 'peanut.settings.manage',
+] as $route => $permission) {
+    expectLegacyDecorationConvergence(
+        ($routes[$route] ?? null) === $permission,
+        'authoritative decoration route is missing or has an incorrect permission: ' . $route,
+    );
 }
 
 foreach ([
@@ -78,7 +93,7 @@ expectLegacyDecorationConvergence(
 );
 
 $menuSource = json_decode(file_get_contents($serverRoot . '/app/modules/peanut/settings/resources/menus.json'), true, 512, JSON_THROW_ON_ERROR);
-$menus = array_values(array_filter($menuSource, static fn(array $row): bool => $row['route_path'] === '/decoration/mobile'));
+$menus = array_values(array_filter($menuSource, static fn(array $row): bool => ($row['route_path'] ?? null) === '/decoration/mobile'));
 expectLegacyDecorationConvergence(count($menus) === 1 && $menus[0]['required_permission'] === 'peanut.settings.read'
     && $menus[0]['name'] === '移动端装修', 'the mobile editor must have a single permission-bound menu entry');
 foreach (['/app-setting/decorate', '/app-setting/customer-service'] as $retiredPath) {

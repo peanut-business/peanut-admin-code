@@ -21,6 +21,7 @@ use PeanutAdmin\Kernel\Context\PlatformContext;
 use PeanutAdmin\Kernel\Platform\Authorization\PlatformAuthorizationEvaluator;
 use PeanutAdmin\Kernel\Platform\Authorization\PlatformAuthorizationRepository;
 use PeanutAdmin\Modules\Identity\Auth\PlatformAuthService;
+use PeanutAdmin\Modules\Identity\Authorization\ApiPermissionCatalog;
 use PeanutAdmin\Modules\Identity\Contract\PlatformDirectoryQueries;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
@@ -109,7 +110,13 @@ final class PlatformDirectoryBoundaryTest extends TestCase
         $app->instance(PlatformApiAuthorization::class, $authorization);
         $this->queries = $app->make(PlatformDirectoryQueries::class);
         $this->context = PlatformContext::fromValidatedSession(new ValidatedPlatformSession(1, 'fixture-platform-session', 101, 11, 'platform-web', new \DateTimeImmutable('2031-01-01T00:00:00Z')), 'platform-directory-fixture');
-        $sessions = new PlatformOperatorSessionService((new \ReflectionClass(PlatformAuthService::class))->newInstanceWithoutConstructor(), $authorization, $this->permissions);
+        $sessions = new PlatformOperatorSessionService(
+            (new \ReflectionClass(PlatformAuthService::class))->newInstanceWithoutConstructor(),
+            $authorization,
+            $this->permissions,
+            new ApiPermissionCatalog(),
+            $app->request,
+        );
         $qualification = $this->createStub(ModuleQualificationQuery::class);
         $qualification->method('tenantModuleStates')->willReturn([]);
         $qualification->method('installedModules')->willReturn([]);
@@ -186,7 +193,7 @@ final class PlatformDirectoryBoundaryTest extends TestCase
     }
 
     #[DataProvider('readMethods')]
-    public function testEachReadChecksTheCurrentPermissionBeforeAnyDataQuery(string $method, string $permission): void
+    public function testEachReadChecksTheCurrentPermissionBeforeAnyDirectoryDataQuery(string $method, string $permission): void
     {
         $this->permissions->keys = array_values(array_diff($this->permissions->keys, [$permission]));
         ++$this->permissions->currentRevision;
@@ -195,7 +202,11 @@ final class PlatformDirectoryBoundaryTest extends TestCase
             $this->queries->$method($this->context, $method === 'owner' ? 1 : new PageRequest());
             self::fail('Unauthorized directory access was accepted.');
         } catch (AuthorizationException) {
-            self::assertSame([], $this->connection->observedSql);
+            self::assertSame(
+                ["SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'pa_platform_role_%'"],
+                $this->connection->observedSql,
+                'Only the authorization source schema probe may run before a denied directory read.',
+            );
         }
     }
 

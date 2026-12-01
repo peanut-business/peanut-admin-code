@@ -104,7 +104,7 @@ final class DataPermissionEngineTest extends DatabaseTestCase
         foreach ($cases as $conditionKey => [$targetSetId, $expectedIds]) {
             $operation = 'scope-' . str_replace(['core.', '_'], ['', '-'], $conditionKey);
             $this->operation($operation, 'rule_filtered', 'many_readable', $this->readPermissionId);
-            $policyId = $this->policy($this->roleA, [[[$conditionKey, $targetSetId]]]);
+            $policyId = $this->policy($operation, $this->roleA, [[[$conditionKey, $targetSetId]]]);
 
             self::assertSame($expectedIds, $this->authorizedIds($operation), $conditionKey);
             $this->database->exec("DELETE FROM pa_data_permission WHERE id = {$policyId}");
@@ -117,11 +117,11 @@ final class DataPermissionEngineTest extends DatabaseTestCase
         $projectA = $this->targetSet(['101']);
         $projectB = $this->targetSet(['102']);
         $siblingDepartment = $this->targetSet(['3']);
-        $this->policy($this->roleA, [
+        $this->policy('combined', $this->roleA, [
             [['core.self', null], ['core.specified_objects', $projectA]],
             [['core.specified_departments', $siblingDepartment]],
         ]);
-        $this->policy($this->roleB, [
+        $this->policy('combined', $this->roleB, [
             [['core.specified_objects', $projectB]],
         ]);
 
@@ -133,7 +133,7 @@ final class DataPermissionEngineTest extends DatabaseTestCase
         $this->operation('no-policy', 'rule_filtered', 'many_readable', $this->readPermissionId);
         self::assertSame([], $this->authorizedIds('no-policy'));
 
-        $expiredPolicy = $this->policy($this->roleA, [[['core.tenant_all', null]]]);
+        $expiredPolicy = $this->policy('no-policy', $this->roleA, [[['core.tenant_all', null]]]);
         $this->database->exec(<<<SQL
 UPDATE pa_data_permission
 SET valid_until = '2020-01-01 00:00:00.000', revision = revision + 1
@@ -159,7 +159,7 @@ SQL);
     {
         $this->operation('cache-revision', 'rule_filtered', 'many_readable', $this->readPermissionId);
         $projectA = $this->targetSet(['101']);
-        $policyId = $this->policy($this->roleA, [[['core.specified_objects', $projectA]]]);
+        $policyId = $this->policy('cache-revision', $this->roleA, [[['core.specified_objects', $projectA]]]);
         self::assertSame([1], $this->authorizedIds('cache-revision'));
 
         $projectB = $this->targetSet(['102']);
@@ -178,7 +178,7 @@ SQL);
     {
         $this->operation('update', 'explicit_targets', 'one_required', $this->updatePermissionId);
         $projectA = $this->targetSet(['101']);
-        $this->policy($this->roleA, [[['core.specified_objects', $projectA]]]);
+        $this->policy('update', $this->roleA, [[['core.specified_objects', $projectA]]]);
 
         $allowed = $this->engine->decideTargets(
             $this->context,
@@ -220,7 +220,7 @@ SQL);
         ));
     }
 
-    public function testTenFiveHundredAndFiveThousandTargetsRemainSqlBounded(): void
+    public function testTenFiveHundredAndFiveThousandTargetsUseBoundChunksAndStayTenantScoped(): void
     {
         $this->database->exec('DELETE FROM test_work_item');
         $insert = $this->database->prepare(<<<'SQL'
@@ -242,7 +242,7 @@ SQL);
             $this->operation($operation, 'rule_filtered', 'many_readable', $this->readPermissionId);
             $targetIds = array_map('strval', range(1, $size));
             $targetSetId = $this->targetSet($targetIds);
-            $policyId = $this->policy($this->roleA, [[[
+            $policyId = $this->policy($operation, $this->roleA, [[[
                 'core.specified_objects',
                 $targetSetId,
             ]]]);
@@ -254,14 +254,12 @@ SQL);
             $bindCount = count($compiledQuery->getBind(false));
             $sql = (string) (clone $query)->field('id')->fetchSql()->select();
             self::assertNotFalse($this->query('EXPLAIN ' . $sql)->fetch(PDO::FETCH_ASSOC));
-            if ($size <= 500) {
-                self::assertStringContainsString(' IN (', $compiledSql);
-                self::assertSame($size + 1, $bindCount);
-            } else {
-                self::assertStringContainsString('EXISTS (', $compiledSql);
-                self::assertStringContainsString('pa_data_permission_target', $compiledSql);
-                self::assertStringNotContainsString('JSON_TABLE(', $compiledSql);
-                self::assertLessThan(10, $bindCount);
+            self::assertSame((int) ceil($size / 500), substr_count($compiledSql, ' IN ('));
+            self::assertSame($size + 1, $bindCount);
+            self::assertStringNotContainsString('pa_data_permission_target', $compiledSql);
+            self::assertStringNotContainsString('JSON_TABLE(', $compiledSql);
+            if ($size > 500) {
+                self::assertFalse($this->targetMembership->containsAll($this->betaTenant, $targetSetId, $targetIds));
                 self::assertTrue($this->targetMembership->containsAll(
                     $this->alphaTenant,
                     $targetSetId,
@@ -388,9 +386,7 @@ SQL);
             new ConditionProviderRegistry(),
         );
         $providers = new ResourceProviderRegistry();
-        $providers->registerQuery('example.work-item.standard', $provider);
-        $providers->registerTarget('example.work-item.standard', $provider);
-        $providers->registerCreate('example.work-item.standard', $provider);
+        $providers->register('example.work-item.standard', $provider);
         $resolvers = new TargetResolverRegistry();
         $resolvers->register('example.project.resolver', new ProjectTargetResolver($this->database));
 
@@ -455,12 +451,12 @@ SQL);
     }
 
     /** @param list<list<array{string,int|null}>> $groups */
-    private function policy(int $roleId, array $groups): int
+    private function policy(string $operation, int $roleId, array $groups): int
     {
         return $this->insert('pa_data_permission', [
             'tenant_id' => $this->alphaTenant,
             'role_id' => $roleId,
-            'resource_key' => 'example.work-item',
+            'resource_key' => 'example.work-item:' . $operation,
             'scope_type' => 'rules',
             'condition_groups_json' => $this->conditionGroups($groups),
             'status' => 'active',

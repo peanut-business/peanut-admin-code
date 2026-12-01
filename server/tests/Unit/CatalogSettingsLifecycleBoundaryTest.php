@@ -41,7 +41,7 @@ final class CatalogSettingsLifecycleBoundaryTest extends TestCase
             'permission_api' => 'permission_id INTEGER, api_id TEXT',
             'tenant' => 'authorization_revision INTEGER, revision INTEGER, updated_at TEXT',
             'permission' => '"key" TEXT, module_key TEXT, status TEXT, retired_at TEXT, updated_at TEXT',
-            'system_menu' => '"key" TEXT, module_key TEXT, required_permission_id INTEGER, instance_permission_id INTEGER, status TEXT, updated_at TEXT',
+            'system_menu' => '"key" TEXT, module_key TEXT, scope TEXT NOT NULL, required_permission_id INTEGER, instance_permission_id INTEGER, status TEXT, updated_at TEXT',
             'role_permission' => 'tenant_id INTEGER, role_id INTEGER, permission_id INTEGER',
             'platform_role_permission' => 'platform_role_id INTEGER, permission_id INTEGER',
             'setting_definition' => 'module_key TEXT, setting_key TEXT, status TEXT, revision INTEGER, updated_at TEXT',
@@ -150,6 +150,7 @@ final class CatalogSettingsLifecycleBoundaryTest extends TestCase
             $failure = $exception;
         }
         self::assertNotNull($failure);
+        self::assertStringContainsString('FIXTURE_SETTINGS_FAILURE', $failure->getMessage());
         self::assertSame($before, $this->snapshot());
     }
 
@@ -196,10 +197,10 @@ final class CatalogSettingsLifecycleBoundaryTest extends TestCase
     {
         $this->database->exec(<<<'SQL'
             INSERT INTO pa_system_menu VALUES
-                (200,'fixture.beta.required','fixture.beta',7,NULL,'active','old'),
-                (201,'fixture.beta.instance','fixture.beta',NULL,7,'active','old'),
-                (202,'fixture.alpha.own','fixture.alpha',7,7,'active','old'),
-                (203,'fixture.beta.both','fixture.beta',7,7,'active','old');
+                (200,'fixture.beta.required','fixture.beta','tenant',7,NULL,'active','old'),
+                (201,'fixture.beta.instance','fixture.beta','tenant',NULL,7,'active','old'),
+                (202,'fixture.alpha.own','fixture.alpha','tenant',7,7,'active','old'),
+                (203,'fixture.beta.both','fixture.beta','tenant',7,7,'active','old');
             SQL);
         $before = $this->snapshot();
         foreach ([false, true] as $purge) {
@@ -253,6 +254,7 @@ final class CatalogSettingsLifecycleBoundaryTest extends TestCase
             $failure = $exception;
         }
         self::assertNotNull($failure);
+        self::assertStringContainsString('FIXTURE_IDENTITY_FAILURE', $failure->getMessage());
         self::assertSame($before, $this->snapshot());
     }
 

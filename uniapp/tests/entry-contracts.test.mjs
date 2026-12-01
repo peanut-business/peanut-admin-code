@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { moduleFrontendEntries } from '../../scripts/module-frontend-entries.mjs';
 
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -14,48 +15,50 @@ const require = createRequire(import.meta.url);
 const native = createRequire(path.join(root, 'uniapp/package.json'));
 const ts = require(path.join(root, 'tools/quality/node_modules/typescript'));
 const sfc = native('vue/compiler-sfc');
-const files = new Set(
-  execFileSync('git', ['ls-files', '-z', 'uniapp/src'], {
-    cwd: root,
-    encoding: 'utf8',
-  })
-    .split('\0')
-    .filter(Boolean)
-);
+const files = new Set();
+function collect(directory) {
+  for (const entry of readdirSync(path.join(root, directory), { withFileTypes: true })) {
+    const file = `${directory}/${entry.name}`;
+    assert.ok(!entry.isSymbolicLink(), `Source must not escape the checkout: ${file}`);
+    if (entry.isDirectory()) collect(file);
+    else if (entry.isFile()) files.add(file);
+  }
+}
+collect('uniapp/src');
 const read = (file) => readFileSync(path.join(root, file), 'utf8');
 const pagesJson = JSON.parse(read('uniapp/src/pages.json'));
-const routes = [
-  ...pagesJson.pages.map((page) => page.path),
-  ...pagesJson.subPackages.flatMap((pack) =>
-    pack.pages.map((page) => `${pack.root}/${page.path}`)
-  ),
-];
-const expectedRoutes = [
-  'pages/index/index',
-  'pages/news/news',
-  'pages/user/user',
-  'pages/login/login',
-  'pages/register/register',
-  'pages/news_detail/news_detail',
-  'pages/search/search',
-  'pages/user_data/user_data',
-  'pages/user_set/user_set',
-  'pages/collection/collection',
-  'pages/change_password/change_password',
-  'pages/bind_mobile/bind_mobile',
-  'pages/customer_service/customer_service',
-  'pages/as_us/as_us',
-  'pages/agreement/agreement',
-  'pages/forget_pwd/forget_pwd',
-  'pages/oauth/callback',
-  'pages/oauth/complete',
-  'packages/pages/user_wallet/user_wallet',
-  'packages/pages/recharge/recharge',
-  'packages/pages/recharge_record/recharge_record',
-];
+const routes = pagePaths(pagesJson);
+function pagePaths(manifest) {
+  return [...manifest.pages.map((page) => page.path), ...(manifest.subPackages ?? []).flatMap(
+    (pack) => pack.pages.map((page) => `${pack.root}/${page.path}`)
+  )];
+}
+const expectedRoutes = pagePaths(JSON.parse(read('uniapp/src/pages.base.json')));
+const requiredModuleRoutes = {
+  'peanut.article': ['pages/news/news', 'pages/news_detail/news_detail', 'pages/search/search', 'pages/collection/collection'],
+  'peanut.member': ['pages/login/login', 'pages/register/register', 'pages/user/user', 'pages/user_data/user_data', 'pages/user_set/user_set',
+    'pages/change_password/change_password', 'pages/bind_mobile/bind_mobile', 'pages/forget_pwd/forget_pwd', 'packages/pages/user_wallet/user_wallet'],
+  'peanut.oauth': ['pages/oauth/callback', 'pages/oauth/complete'],
+  'peanut.payment': ['packages/pages/recharge/recharge', 'packages/pages/recharge_record/recharge_record'],
+};
+const installedEntries = moduleFrontendEntries(root, 'uniapp', false);
+const { loadConfigFromFile } = native('vite');
+const tabbarConsumers = [];
+for (const entry of installedEntries) {
+  const { config } = await loadConfigFromFile({ mode: 'production', command: 'build' }, entry, path.join(root, 'uniapp'));
+  const contributed = (config.pages ?? []).map((page) => page.path);
+  for (const route of requiredModuleRoutes[config.moduleKey] ?? []) {
+    assert.ok(contributed.includes(route), `${config.moduleKey} is missing its public page ${route}`);
+  }
+  expectedRoutes.push(...contributed);
+  if (config.moduleKey === 'peanut.article') {
+    tabbarConsumers.push('uniapp/src/modules/peanut-article/components/HomeContent.vue', 'uniapp/src/modules/peanut-article/pages/news/news.vue');
+  }
+  if (config.moduleKey === 'peanut.member') tabbarConsumers.push('uniapp/src/modules/peanut-member/pages/user/user.vue');
+}
 
 function exactFile(file) {
-  assert.ok(files.has(file), `Untracked or case-mismatched source: ${file}`);
+  assert.ok(files.has(file), `Missing or case-mismatched source: ${file}`);
   let directory = root;
   for (const part of file.split('/')) {
     assert.ok(
@@ -95,6 +98,12 @@ function script(file) {
   if (!file.endsWith('.vue')) return read(file);
   const parsed = sfc.parse(read(file), { filename: file });
   assert.deepEqual(parsed.errors, []);
+  if (read(file).startsWith('<!-- Generated Module page: ')) {
+    const adapter = parsed.descriptor.script;
+    assert.equal(adapter?.lang, 'ts');
+    assert.match(adapter.content, /import Page from '@\/modules\/.+';\s*export default Page;/);
+    return adapter.content;
+  }
   assert.equal(
     parsed.descriptor.script,
     null,
@@ -138,7 +147,10 @@ function moduleSpecifiers(source) {
 }
 
 test('native pages and subpackage URLs remain unchanged, unique and case-exact', () => {
-  assert.deepEqual(routes, expectedRoutes);
+  for (const route of ['pages/index/index', 'pages/customer_service/customer_service', 'pages/as_us/as_us', 'pages/agreement/agreement']) {
+    assert.ok(routes.includes(route), `Missing host page: ${route}`);
+  }
+  assert.deepEqual([...routes].sort(), [...expectedRoutes].sort());
   assert.equal(new Set(routes).size, routes.length);
   for (const route of routes) exactFile(`uniapp/src/${route}.vue`);
   const registered = new Set(routes.map((route) => `uniapp/src/${route}.vue`));
@@ -176,29 +188,16 @@ test('framework entries, ordinary files and display components retain distinct n
   assert.equal(pagesJson.easycom?.custom, undefined);
 });
 
-test('all native TypeScript and Vue script imports resolve through exact tracked source paths', (t) => {
-  const sourcesOnDisk = [];
-  function collect(directory) {
-    for (const entry of readdirSync(path.join(root, directory), {
-      withFileTypes: true,
-    })) {
-      const file = `${directory}/${entry.name}`;
-      assert.equal(
-        entry.isSymbolicLink(),
-        false,
-        `Source must not escape the checkout: ${file}`
-      );
-      if (entry.isDirectory()) collect(file);
-      else if (/\.(?:ts|tsx|vue)$/.test(file)) sourcesOnDisk.push(file);
-    }
-  }
-  collect('uniapp/src');
+test('source checkout tracks all native TypeScript and Vue inputs', {
+  skip: existsSync(path.join(root, '.git')) ? false : 'source archive has no Git index',
+}, () => {
+  const tracked = execFileSync('git', ['ls-files', '-z', 'uniapp/src'], { cwd: root, encoding: 'utf8' }).split('\0');
+  const sources = (entries) => [...entries].filter((file) => /\.(?:ts|tsx|vue)$/.test(file)).sort();
+  assert.deepEqual(sources(files), sources(tracked));
+});
+
+test('all native TypeScript and Vue imports resolve through exact source paths', (t) => {
   const sources = [...files].filter((file) => /\.(?:ts|tsx|vue)$/.test(file));
-  assert.deepEqual(
-    sources.sort(),
-    sourcesOnDisk.sort(),
-    'Every source on disk must be tracked and inspected'
-  );
   for (const required of [
     'uniapp/src/App.vue',
     'uniapp/src/main.ts',
@@ -224,8 +223,7 @@ test('all native TypeScript and Vue script imports resolve through exact tracked
 
 test('PascalCase tabbar consumers use the real component rather than easycom assumptions', () => {
   const component = exactFile('uniapp/src/components/DecorationTabbar.vue');
-  for (const page of ['index', 'news', 'user']) {
-    const file = `uniapp/src/pages/${page}/${page}.vue`;
+  for (const file of tabbarConsumers) {
     const parsed = sfc.parse(read(file), { filename: file });
     assert.match(parsed.descriptor.template.content, /<DecorationTabbar\s*\/>/);
     assert.ok(

@@ -21,6 +21,10 @@ use PeanutAdmin\Modules\Identity\Membership\Application\MemberAdminService;
 use PeanutAdmin\Modules\Identity\Authorization\Application\RoleAdminService;
 use PeanutAdmin\Modules\Identity\Audit\AuditService;
 use PHPUnit\Framework\TestCase;
+use PeanutAdmin\Kernel\Module\ModuleAvailability;
+use PeanutAdmin\Modules\Identity\Authorization\ApiPermissionCatalog;
+use PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeAuthorization;
+use PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeGrantStore;
 use think\App;
 
 /** Actual host and Identity commands on memory-only SQLite; no shared database or HTTP. */
@@ -64,8 +68,11 @@ final class MemberHostActionPermissionTest extends TestCase
             CREATE TABLE pa_member_role (id INTEGER PRIMARY KEY AUTOINCREMENT,tenant_id INTEGER,tenant_member_id INTEGER,role_id INTEGER,assigned_by_member_id INTEGER,assigned_at TEXT);
             INSERT INTO pa_member_role(tenant_id,tenant_member_id,role_id) VALUES (101,602,701),(202,603,703);
             CREATE TABLE pa_permission (id INTEGER PRIMARY KEY,"key" TEXT,module_key TEXT,status TEXT);
-            CREATE TABLE pa_plan (id INTEGER PRIMARY KEY,code TEXT,name TEXT,revision INTEGER);
-            CREATE TABLE pa_tenant_license (id INTEGER PRIMARY KEY,tenant_id INTEGER,plan_id INTEGER);
+            CREATE TABLE pa_plan (id INTEGER PRIMARY KEY,code TEXT,name TEXT,revision INTEGER,menu_selection_configured INTEGER);
+            CREATE TABLE pa_plan_permission (plan_id INTEGER,permission_key TEXT);
+            CREATE TABLE pa_tenant_license (id INTEGER PRIMARY KEY,tenant_id INTEGER,plan_id INTEGER,status TEXT,effective_at TEXT,expires_at TEXT,revision INTEGER);
+            INSERT INTO pa_plan VALUES (1,'fixture.legacy','Legacy test plan',1,0);
+            INSERT INTO pa_tenant_license VALUES (1,101,1,'active','2020-01-01',NULL,1);
             CREATE TABLE pa_tenant_audit_event (id INTEGER PRIMARY KEY AUTOINCREMENT,tenant_id INTEGER,actor_type TEXT,tenant_member_id INTEGER,platform_operator_id INTEGER,account_id INTEGER,event_type TEXT,action TEXT,outcome TEXT,reason_code TEXT,target_resource_type TEXT,target_resource_id TEXT,request_id TEXT,operation_id TEXT,ip_address TEXT,user_agent_hash TEXT,before_json TEXT,after_json TEXT,metadata_json TEXT,occurred_at TEXT);
             ALTER TABLE pa_tenant ADD COLUMN security_revision INTEGER DEFAULT 1;
             ALTER TABLE pa_account ADD COLUMN display_name TEXT DEFAULT 'Actor';
@@ -83,10 +90,14 @@ final class MemberHostActionPermissionTest extends TestCase
             $tenant === 101 && $member === 601 ? new TenantMemberSummary(101,601,501,'Actor',1,1,1,1) : null);
         $lookup->method('activeMembershipCount')->willReturn(1);
         $registry = new \PeanutAdmin\Kernel\Module\CompiledModuleRegistry([], [], [], [], 'member-host');
+        $entitlements = new \PeanutAdmin\Modules\Identity\Module\TenantEntitlementService($registry);
+        $this->app->instance(TenantRoleNodeAuthorization::class, new TenantRoleNodeAuthorization(
+            new ApiPermissionCatalog(), $this->createStub(ModuleAvailability::class), $entitlements, new TenantRoleNodeGrantStore(),
+        ));
         $identity = new TenantAuthorizationQuery($lookup, $registry);
         $this->roleAdmin = new RoleAdminService(
             new AuditService($current),
-            new \PeanutAdmin\Modules\Identity\Module\TenantEntitlementService($registry),
+            $entitlements,
         );
         $grants = $this->createStub(TenantAuthorizationRepository::class);
         $grants->method('permissions')->willReturnCallback(fn() => new EffectivePermissionSet($this->permissions));
@@ -94,7 +105,7 @@ final class MemberHostActionPermissionTest extends TestCase
             (new ReflectionClass(\app\platform\infrastructure\module\ThinkPhpModuleGovernanceProvider::class))->newInstanceWithoutConstructor(),
             $grants, $this->createStub(\PeanutAdmin\Kernel\Menu\MenuCatalogRepository::class), $identity,
             new \PeanutAdmin\Modules\Identity\Menu\MenuAdministrationService(),
-            new \PeanutAdmin\Modules\Identity\Module\TenantEntitlementService(new \PeanutAdmin\Kernel\Module\CompiledModuleRegistry([],[],[],[],'fixture-member')),
+            $entitlements,
         );
         $authorization = new AdminAuthorizationService($bridge, new \app\common\policy\permission\RegisteredAdminPermissionPolicy(), $directory,
             new \app\common\services\authorization\EndpointPermissionGrant(new \think\Request()), $current);

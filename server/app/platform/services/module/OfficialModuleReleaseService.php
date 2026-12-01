@@ -78,10 +78,12 @@ final class OfficialModuleReleaseService
             $current[$key] = $row['version'];
         }
         $releases = $this->moduleReleases();
-        $this->prefetchCatalogInputs($releases);
         $currentIndex = $releases === [] ? null : $this->catalog($releases[0]);
         $withdrawn = $currentIndex['withdrawn_by_identity'] ?? [];
         $hasPolicy = ($currentIndex['schema_version'] ?? null) === 3;
+        if (!$hasPolicy) {
+            $this->prefetchCatalogInputs(array_slice($releases, 1));
+        }
         $latest = [];
         $discovery = [];
         $identities = [];

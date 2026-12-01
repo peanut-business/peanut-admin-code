@@ -131,5 +131,9 @@ test('rendered drawer visibly distinguishes retained-read-error from successful 
   assert.match(template, /@click="retryList"/);
   assert.match(template, /systemDict\.data\.loadFailedRetained/);
   assert.match(template, /systemDict\.data\.loadFailed/);
-  assert.match(script, /hasPermission\('peanut\.reference-codes\.manage', route\.path\)/);
+  assert.match(script, /hasMenuAction\(\s*`peanut\.reference-codes\.dictionary\.data-\$\{action\}`,\s*route\.path,\s*'peanut\.reference-codes\.manage'/);
+  for (const action of ['add', 'edit', 'delete', 'status']) {
+    assert.ok(template.includes(`v-if="canManageDict('${action}')"`), action);
+  }
+
 });

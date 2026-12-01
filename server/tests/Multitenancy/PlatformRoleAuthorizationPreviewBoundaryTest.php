@@ -18,7 +18,6 @@ use app\platform\http\middleware\PlatformPermissionMiddleware;
 use app\platform\query\PlatformControlPlaneQueryService;
 use app\platform\services\PlatformApiAuthorization;
 use app\platform\services\PlatformOperatorSessionService;
-use Composer\Autoload\ClassLoader;
 use DateTimeImmutable;
 use PDO;
 use PeanutAdmin\Kernel\Auth\TenantContext;
@@ -48,7 +47,7 @@ use think\App;
 use think\Request;
 use think\Route;
 
-/** In-process controller and middleware with Identity author source and SQLite memory data. */
+/** In-process controller and middleware with installed Identity and SQLite memory data. */
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState(false)]
 final class PlatformRoleAuthorizationPreviewBoundaryTest extends TestCase
@@ -59,67 +58,36 @@ final class PlatformRoleAuthorizationPreviewBoundaryTest extends TestCase
     private CurrentExecutionContext $current;
     private ModuleAvailability $modules;
     private array $catalogEndpoints;
-    private ?array $fileCatalogEndpoints = null;
+    private array $nodeDefinitions;
+    private bool $hasFile;
     private array $endpoint;
     private array $auditEndpoint;
     private int $continuations = 0;
-    private ClassLoader $loader;
     private string $caseRoot;
 
     protected function setUp(): void
     {
-        $root = dirname(__DIR__, 3);
-        $moduleRoot = rtrim((string) getenv('PEANUT_OPTIONAL_MODULE_APPLICATION_ROOT'), '/');
-        self::assertNotSame('', $moduleRoot, 'An explicit Identity author application is required.');
-        $identity = $moduleRoot . '/server/app/modules/peanut/identity';
-        self::assertFileExists($identity . '/composer.json');
-        $composer = json_decode(file_get_contents($identity . '/composer.json'), true, 512, JSON_THROW_ON_ERROR);
-        $this->loader = new ClassLoader();
-        $this->loader->addPsr4('app\\', $root . '/server/app');
-        foreach ($composer['autoload']['psr-4'] as $prefix => $paths) {
-            $this->loader->addPsr4($prefix, array_map(static fn(string $path): string => $identity . '/' . $path, (array) $paths));
-        }
-        $this->loader->register(true);
-        foreach ([PlatformRoleAuthorizationPreview::class, ThinkPhpPlatformAuthorizationRepository::class, ApiPermissionCatalog::class, CoreMenuCatalog::class] as $class) {
-            self::assertStringStartsWith($identity . '/src/', (new ReflectionClass($class))->getFileName());
-        }
-        self::assertSame($root . '/server/app/platform/controller/PlatformControlPlaneQueryController.php',
-            (new ReflectionClass(PlatformControlPlaneQueryController::class))->getFileName());
+        $root = getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3);
         require_once $root . '/server/vendor/topthink/framework/src/helper.php';
-        require_once $root . '/server/tests/Support/ThinkPhpTestConnection.php';
-        require_once $moduleRoot . '/server/tests/Support/PlatformRoleAuthorizationPreviewFixture.php';
+        require_once dirname(__DIR__) . '/Support/ThinkPhpTestConnection.php';
         $this->caseRoot = $root . '/.local/tmp/platform-role-preview-boundary/' . bin2hex(random_bytes(6)) . '/';
         $this->app = new App($this->caseRoot);
         $this->app->config->set(['default' => 'file', 'stores' => ['file' => ['type' => 'File', 'path' => $this->caseRoot . 'cache/']]], 'cache');
         $this->pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         \ThinkPhpTestConnection::fromPdo($this->pdo);
-        \PlatformRoleAuthorizationPreviewFixture::install($this->pdo);
-        // The original test fixture keeps minimal menu columns. The trusted
-        // resolver reads the real registration fields; only extend this SQLite
-        // fixture, not Identity production schema or the shared database.
-        $this->pdo->exec(<<<'SQL'
-            ALTER TABLE pa_system_menu ADD COLUMN source TEXT DEFAULT 'module';
-            ALTER TABLE pa_system_menu ADD COLUMN module_key TEXT DEFAULT 'platform';
-            ALTER TABLE pa_system_menu ADD COLUMN parent_key TEXT;
-            ALTER TABLE pa_system_menu ADD COLUMN route_path TEXT;
-            ALTER TABLE pa_system_menu ADD COLUMN client_keys_json TEXT DEFAULT '["platform-web"]';
-            SQL);
-        $catalogPath = getenv('PEANUT_PLATFORM_PREVIEW_API_CATALOG') ?: $root . '/server/generated/api-catalog.json';
-        $catalog = json_decode(file_get_contents($catalogPath), true, 512, JSON_THROW_ON_ERROR);
-        $this->catalogEndpoints = $catalog['endpoints'];
-        $fileCatalogPath = getenv('PEANUT_PLATFORM_FILE_API_CATALOG');
-        if ($fileCatalogPath !== false && $fileCatalogPath !== '') {
-            self::assertFileExists($fileCatalogPath);
-            $fileCatalog = json_decode(file_get_contents($fileCatalogPath), true, 512, JSON_THROW_ON_ERROR);
-            self::assertNull(GeneratedApiCatalog::freshness($moduleRoot . '/server', $fileCatalog['inputs']));
-            $this->fileCatalogEndpoints = $fileCatalog['endpoints'];
-        }
-        $this->endpoint = $this->installPlatformApi('POST', '/platformapi/roles/permissions/preview', 'platform.role.read');
+        self::install($this->pdo);
+        $this->catalogEndpoints = GeneratedApiCatalog::load($root . '/server')['endpoints'];
+        $this->hasFile = (bool) array_filter($this->catalogEndpoints, static fn(array $endpoint): bool =>
+            $endpoint['audience'] === 'platform' && $endpoint['owner']['key'] === 'peanut.file');
+        $artifact = json_decode(file_get_contents($root . '/server/generated/platform-role-source.json'), true, 64, JSON_THROW_ON_ERROR);
+        $this->nodeDefinitions = array_filter($artifact['nodes'], fn(array $node): bool =>
+            $this->hasFile || ($node['key'] !== 'platform.storage' && !str_starts_with($node['key'], 'platform.storage.')));
+        $this->endpoint = $this->installPlatformApi('POST', '/platformapi/v1/platform-control-plane-query/preview-role-permissions', 'platform.role.read');
         self::assertSame(['platform.permission.api.read', 'platform.operator.read'], $this->endpoint['prerequisite_permission_keys']);
         self::assertSame(PlatformControlPlaneQueryController::class, $this->endpoint['controller']);
         self::assertSame('previewRolePermissions', $this->endpoint['action']);
         $this->pdo->prepare('INSERT INTO pa_permission_api (permission_id,api_id) VALUES (?,?)')->execute([1, $this->endpoint['api_id']]);
-        $this->auditEndpoint = $this->installPlatformApi('POST', '/platformapi/roles/permissions/catalog-audit', 'platform.role.read');
+        $this->auditEndpoint = $this->installPlatformApi('POST', '/platformapi/v1/platform-control-plane-query/audit-role-catalog', 'platform.role.read');
         self::assertSame(['platform.permission.api.read', 'platform.operator.read'], $this->auditEndpoint['prerequisite_permission_keys']);
         self::assertSame(PlatformControlPlaneQueryController::class, $this->auditEndpoint['controller']);
         self::assertSame('auditRoleCatalog', $this->auditEndpoint['action']);
@@ -136,7 +104,6 @@ final class PlatformRoleAuthorizationPreviewBoundaryTest extends TestCase
 
     protected function tearDown(): void
     {
-        $this->loader->unregister();
         if (isset($this->caseRoot) && is_dir($this->caseRoot)) {
             $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->caseRoot, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
             foreach ($files as $file) {
@@ -149,7 +116,7 @@ final class PlatformRoleAuthorizationPreviewBoundaryTest extends TestCase
     public function testNativeControllerConsumesExactPreviewWithoutChangingAnyRow(): void
     {
         $before = $this->snapshot();
-        $response = $this->call(\PlatformRoleAuthorizationPreviewFixture::exactCandidate());
+        $response = $this->call(self::exactCandidate());
         self::assertSame(200, $response->getCode());
         $body = $response->getData();
         self::assertSame(20000, $body['code']);
@@ -259,7 +226,7 @@ final class PlatformRoleAuthorizationPreviewBoundaryTest extends TestCase
         $this->pdo->prepare("UPDATE pa_system_api SET module_key='platform' WHERE id=?")->execute([$id]);
         // Retire a genuine candidate API, not the catalog-audit endpoint itself:
         // endpoint retirement is correctly denied by middleware before source resolution.
-        $roleCreateApi = $this->pdo->query("SELECT id FROM pa_system_api WHERE path='/platformapi/roles/create'")->fetchColumn();
+        $roleCreateApi = $this->pdo->query("SELECT id FROM pa_system_api WHERE path='/platformapi/v1/platform-access/create-role'")->fetchColumn();
         self::assertIsString($roleCreateApi);
         $this->pdo->prepare("UPDATE pa_system_api SET status='retired' WHERE id=?")->execute([$roleCreateApi]);
         $retired = $this->snapshot();
@@ -332,7 +299,7 @@ final class PlatformRoleAuthorizationPreviewBoundaryTest extends TestCase
         $this->pdo->prepare('UPDATE pa_permission_api SET permission_id=13 WHERE api_id=?')->execute([$this->endpoint['api_id']]);
         $before = $this->snapshot();
         try {
-            $this->call(\PlatformRoleAuthorizationPreviewFixture::exactCandidate());
+            $this->call(self::exactCandidate());
             self::fail('The strict Identity query authorization must deny the substituted grant.');
         } catch (AuthorizationException) {
             self::assertSame(1, $this->continuations, 'The native middleware admitted its configured primary binding before Identity refused.');
@@ -372,7 +339,7 @@ final class PlatformRoleAuthorizationPreviewBoundaryTest extends TestCase
 
     public function testInjectedOwnerFieldIsRejectedWithoutWrites(): void
     {
-        $candidate = \PlatformRoleAuthorizationPreviewFixture::exactCandidate();
+        $candidate = self::exactCandidate();
         $candidate['is_owner'] = true;
         $before = $this->snapshot();
         try {
@@ -389,7 +356,21 @@ final class PlatformRoleAuthorizationPreviewBoundaryTest extends TestCase
     {
         $this->assertCanonicalPlatformMenuRegistration();
         $candidate = $this->platformSourceCandidate();
-        self::assertCount($this->fileCatalogEndpoints === null ? 78 : 88, $candidate['nodes']);
+        self::assertCount(count($this->nodeDefinitions), $candidate['nodes']);
+        $nodeApis = array_column($candidate['nodes'], 'api_ids', 'key');
+        $apis = array_column($this->catalogEndpoints, null, 'api_id');
+        foreach ([
+            'platform.role.nodes.prepare' => ['platform.role.read', ['platform.permission.api.read', 'platform.operator.read']],
+            'platform.role.nodes.save' => ['platform.role.permission.assign', ['platform.permission.api.read', 'platform.operator.read', 'platform.role.read']],
+            'platform.tenant.menu.binding.update' => ['platform.permission.api.manage', ['platform.tenant.menu.manage']],
+            'platform.menu.direct-api.update' => ['platform.permission.api.manage', ['platform.permission.menu.manage']],
+            'platform.ops.logs.read' => ['platform.ops.logs.read', ['platform.ops.read']],
+            'platform.ops.upgrade.execute' => ['platform.ops.upgrade.manage', ['platform.ops.read']],
+        ] as $key => [$permission, $prerequisites]) {
+            $api = $apis[$nodeApis[$key][0]];
+            self::assertSame([$permission], $api['default_permission_keys']);
+            self::assertSame($prerequisites, $api['prerequisite_permission_keys']);
+        }
         $fullCandidate = $candidate;
         $before = $this->snapshot();
         $response = $this->call($candidate);
@@ -409,7 +390,7 @@ final class PlatformRoleAuthorizationPreviewBoundaryTest extends TestCase
         self::assertSame($before, $this->snapshot());
         self::assertTrue($this->store->isEmpty());
 
-        // The workbench still links the Roles API when the Roles page is unselected.
+        // Other registered operations still use the roles list after its page is unselected.
         $candidate['role_assignments'][0]['node_keys'] = array_values(array_diff(
             $candidate['role_assignments'][0]['node_keys'],
             ['platform.role.list'],
@@ -439,7 +420,7 @@ final class PlatformRoleAuthorizationPreviewBoundaryTest extends TestCase
 
         $this->assertIndependentOpsReads($fullCandidate, $before);
         $this->assertPreviewApiIsAnIndependentOperation($fullCandidate, $before);
-        if ($this->fileCatalogEndpoints !== null) {
+        if ($this->hasFile) {
             $this->assertIndependentFileReads($fullCandidate, $before);
         }
     }
@@ -494,8 +475,12 @@ final class PlatformRoleAuthorizationPreviewBoundaryTest extends TestCase
         $routeLegacy = 'platform.storage.route.update.legacy';
         [$spaceWrite] = array_values(array_intersect($apiIdsByNode[$spaceFine], $apiIdsByNode[$spaceLegacy]));
         [$routeWrite] = array_values(array_intersect($apiIdsByNode[$routeFine], $apiIdsByNode[$routeLegacy]));
+        $candidate['role_assignments'][0]['node_keys'] = [...$hostSelections, 'platform.storage'];
+        $group = $this->call($candidate)->getData()['data'];
+        self::assertSame([['code' => 'role_node_not_assignable', 'node_key' => 'platform.storage', 'role_id' => '501']], $group['unresolved']);
+        self::assertSame($before, $this->snapshot());
         foreach ([
-            [['platform.storage', 'platform.storage.account.list'], [$accountRead]],
+            [['platform.storage.account.list'], [$accountRead]],
             [[$spaceFine], [$spaceWrite, $accountRead]],
             [[$spaceLegacy], [$spaceWrite, $legacyRead]],
             [[$routeFine], [$routeWrite, $spaceRead]],
@@ -568,7 +553,8 @@ final class PlatformRoleAuthorizationPreviewBoundaryTest extends TestCase
         $candidate = $this->platformSourceCandidate();
         $removed = array_values(array_unique(array_merge(...array_column($candidate['nodes'], 'api_ids'))));
         sort($removed, SORT_STRING);
-        self::assertCount($this->fileCatalogEndpoints === null ? 69 : 76, $removed);
+        self::assertContains($this->endpoint['api_id'], $removed);
+        self::assertContains($this->auditEndpoint['api_id'], $removed);
         $before = $this->snapshot();
 
         $candidate['role_assignments'][0]['node_keys'] = [];
@@ -602,281 +588,64 @@ final class PlatformRoleAuthorizationPreviewBoundaryTest extends TestCase
         $this->pdo->exec("INSERT INTO pa_platform_role (id,\"key\",status) VALUES (501,'platform.fixture.production-reader','active')");
         $this->pdo->exec('INSERT INTO pa_platform_operator_role VALUES (55,501)');
         $this->pdo->exec("INSERT INTO pa_permission VALUES (15,'platform.custom.fixture-platform-apis','active',1)");
-        // Keep the real preview grants on the target role without the unrelated fixture endpoint.
-        $this->pdo->exec("DELETE FROM pa_permission_api WHERE api_id IN (SELECT id FROM pa_system_api WHERE path='/platformapi/fixture/owner')");
-        $this->pdo->exec("DELETE FROM pa_system_api WHERE path='/platformapi/fixture/owner'");
-        // The new menu API writer requires BOTH menu read and menu manage in
-        // addition to the API read primary rights. Synthetic role equivalence
-        // must account for these independent prerequisite grants explicitly.
-        $this->pdo->exec("INSERT INTO pa_permission VALUES (17,'platform.permission.menu.read','active',0),
-            (18,'platform.permission.menu.manage','active',0)");
-        $this->pdo->exec('INSERT INTO pa_platform_role_permission VALUES (501,15),(501,1),(501,2),(501,3),(501,17),(501,18)');
-        // The old role keeps the prerequisite shared by logs and diagnostic downloads.
-        $this->pdo->exec("INSERT INTO pa_permission VALUES (16,'platform.ops.read','active',1)");
-        $this->pdo->exec('INSERT INTO pa_platform_role_permission VALUES (501,16)');
+        $this->pdo->exec("DELETE FROM pa_permission_api WHERE api_id IN (SELECT id FROM pa_system_api WHERE path='/platformapi/v1/fixture/owner')");
+        $this->pdo->exec("DELETE FROM pa_system_api WHERE path='/platformapi/v1/fixture/owner'");
+        $this->pdo->exec('INSERT INTO pa_platform_role_permission VALUES (501,15)');
 
-        $insertBinding = $this->pdo->prepare('INSERT INTO pa_permission_api (permission_id,api_id) VALUES (?,?)');
-        $apiIds = ['roles.preview' => $this->endpoint['api_id'], 'roles.catalog-audit' => $this->auditEndpoint['api_id']];
-        $insertBinding->execute([15, $apiIds['roles.preview']]);
-        $insertBinding->execute([15, $apiIds['roles.catalog-audit']]);
-        foreach ([
-            'tenants.list' => ['GET', 'tenants', 'platform.tenant.read'],
-            'tenants.create' => ['POST', 'tenants/provision', 'platform.tenant.create'],
-            'tenants.detail' => ['GET', 'tenants/detail', 'platform.tenant.read'],
-            'tenants.activate' => ['POST', 'tenants/activate', 'platform.tenant.lifecycle'],
-            'tenants.suspend' => ['POST', 'tenants/suspend', 'platform.tenant.lifecycle'],
-            'tenants.close' => ['POST', 'tenants/close', 'platform.tenant.lifecycle'],
-            'owner.invitations' => ['GET', 'tenants/invitations', 'platform.tenant.provision-owner'],
-            'owner.read' => ['GET', 'tenants/owner', 'platform.tenant.read'],
-            'owner.invite' => ['POST', 'tenants/invitations', 'platform.tenant.provision-owner'],
-            'owner.resend' => ['POST', 'tenants/invitations/resend', 'platform.tenant.provision-owner'],
-            'owner.revoke' => ['POST', 'tenants/invitations/revoke', 'platform.tenant.provision-owner'],
-            'bindings.list' => ['GET', 'tenant-entry-bindings', 'platform.tenant.read'],
-            'bindings.enable' => ['POST', 'tenant-entry-bindings/enable', 'platform.tenant.update'],
-            'bindings.disable' => ['POST', 'tenant-entry-bindings/disable', 'platform.tenant.update'],
-            'tenants.license' => ['GET', 'tenants/license', 'platform.tenant.read'],
-            'tenants.modules' => ['GET', 'tenants/modules', 'platform.tenant.read'],
-            'tenants.license.update' => ['PUT', 'tenants/license', 'platform.tenant.license.manage'],
-            'plans.list' => ['GET', 'plans', 'platform.plan.read'],
-            'plans.create' => ['POST', 'plans', 'platform.plan.manage'],
-            'plans.update' => ['PUT', 'plans', 'platform.plan.manage'],
-            'operators.list' => ['GET', 'operators', 'platform.operator.read'],
-            'operators.create' => ['POST', 'operators/create', 'platform.operator.create'],
-            'operators.update' => ['POST', 'operators/update', 'platform.operator.update'],
-            'operators.roles' => ['POST', 'operators/roles/replace', 'platform.operator.role.assign'],
-            'operators.activate' => ['POST', 'operators/activate', 'platform.operator.lifecycle'],
-            'operators.suspend' => ['POST', 'operators/suspend', 'platform.operator.lifecycle'],
-            'operators.close' => ['POST', 'operators/close', 'platform.operator.lifecycle'],
-            'roles.list' => ['GET', 'roles', 'platform.role.read'],
-            'roles.create' => ['POST', 'roles/create', 'platform.role.create'],
-            'roles.update' => ['POST', 'roles/update', 'platform.role.update'],
-            'roles.archive' => ['POST', 'roles/archive', 'platform.role.archive'],
-            'roles.permissions.replace' => ['POST', 'roles/permissions/replace', 'platform.role.permission.assign'],
-            'roles.nodes.prepare' => ['POST', 'roles/nodes/prepare', 'platform.role.read'],
-            'roles.nodes.save' => ['POST', 'roles/nodes/save', 'platform.role.permission.assign'],
-            'permissions.list' => ['GET', 'permissions', 'platform.permission.read'],
-            'bundles.list' => ['GET', 'permission/bundles', 'platform.permission.read'],
-            'bundles.create' => ['POST', 'permission/bundles', 'platform.permission.bundle.manage'],
-            'bundles.update' => ['PUT', 'permission/bundles', 'platform.permission.bundle.manage'],
-            'apis.list' => ['GET', 'permission/apis', 'platform.permission.api.read'],
-            'apis.bindings.read' => ['GET', 'permission/apis/bindings', 'platform.permission.api.read'],
-            'apis.bindings.update' => ['PUT', 'permission/apis/bindings', 'platform.permission.api.manage'],
-            'menus.list' => ['GET', 'permission/menus', 'platform.permission.menu.read'],
-            'menus.bindings.update' => ['PUT', 'permission/menus/binding', 'platform.permission.menu.manage'],
-            'menus.apis.update' => ['PUT', 'permission/menus/apis', 'platform.permission.api.manage'],
-            'audit.list' => ['GET', 'audit', 'platform.audit.read'],
-            'ops.status' => ['GET', 'v1/ops/status', 'platform.ops.read'],
-            'ops.maintenance' => ['GET', 'v1/ops/maintenance', 'platform.ops.read'],
-            'ops.backups' => ['GET', 'v1/ops/backups', 'platform.ops.read'],
-            'ops.providers' => ['GET', 'v1/ops/providers', 'platform.ops.read'],
-            'ops.upgrade-readiness' => ['GET', 'v1/ops/upgrade-readiness', 'platform.ops.read'],
-            'ops.upgrades' => ['GET', 'v1/ops/upgrades', 'platform.ops.read'],
-            'ops.logs' => ['GET', 'v1/ops/logs', 'platform.ops.logs.read'],
-            'ops.diagnostics' => ['GET', 'v1/ops/diagnostics', 'platform.ops.logs.read'],
-            'ops.backup' => ['POST', 'v1/ops/tasks/backup', 'platform.ops.backup.manage'],
-            'ops.restore' => ['POST', 'v1/ops/tasks/restore', 'platform.ops.restore.manage'],
-            'ops.task' => ['GET', 'v1/ops/tasks/{task_key}', 'platform.ops.read'],
-            'ops.maintenance.schedule' => ['PUT', 'v1/ops/maintenance', 'platform.ops.maintenance.manage'],
-            'ops.maintenance.close' => ['POST', 'v1/ops/maintenance/{maintenance_key}/close', 'platform.ops.maintenance.manage'],
-            'ops.upgrade.execute' => ['POST', 'v1/ops/tasks/upgrade', 'platform.ops.upgrade.manage'],
-            'developer.catalog' => ['GET', 'developer-center/catalog', 'platform.module.read'],
-            'developer.runtime' => ['GET', 'instance-tools/modules', 'platform.module.read'],
-            'developer.updates' => ['GET', 'instance-tools/modules/updates', 'platform.module.read'],
-            'developer.upload-install' => ['POST', 'instance-tools/modules/install', 'platform.module.install'],
-            'developer.upload-update' => ['POST', 'instance-tools/modules/update', 'platform.module.update'],
-            'developer.official-install' => ['POST', 'instance-tools/modules/official-install', 'platform.module.install'],
-            'developer.official-update' => ['POST', 'instance-tools/modules/official-update', 'platform.module.update'],
-            'module.task' => ['GET', 'instance-tools/modules/tasks/{task_key}', 'platform.module.read'],
-        ] as $name => [$method, $path, $permission]) {
-            $endpoint = $this->installPlatformApi($method, '/platformapi/' . $path, $permission);
-            $prerequisites = match ($name) {
-                'roles.nodes.prepare' => ['platform.permission.api.read', 'platform.operator.read'],
-                'roles.nodes.save' => ['platform.permission.api.read', 'platform.operator.read', 'platform.role.read'],
-                'menus.apis.update' => ['platform.permission.menu.read', 'platform.permission.api.read', 'platform.permission.menu.manage'],
-                default => in_array($permission, ['platform.ops.logs.read', 'platform.ops.upgrade.manage'], true)
-                    ? ['platform.ops.read'] : [],
-            };
-            self::assertSame($prerequisites, $endpoint['prerequisite_permission_keys']);
-            $apiIds[$name] = $endpoint['api_id'];
-            $insertBinding->execute([15, $apiIds[$name]]);
-            // These source-default associations are materialized alongside the custom bundle.
-            $sourceBundle = [
-                'platform.role.read' => 1,
-                'platform.permission.api.read' => 2,
-                'platform.operator.read' => 3,
-                'platform.permission.menu.read' => 17,
-                'platform.permission.menu.manage' => 18,
-            ][$permission] ?? null;
-            if ($sourceBundle !== null) {
-                $insertBinding->execute([$sourceBundle, $apiIds[$name]]);
-            }
+        $insertMenu = $this->pdo->prepare("INSERT INTO pa_system_menu (\"key\",scope,type,status,parent_key,route_path) VALUES (?,'platform',?,'active',?,?)");
+        $grant = $this->pdo->prepare('INSERT OR IGNORE INTO pa_platform_role_permission VALUES (501,?)');
+        $bind = $this->pdo->prepare('INSERT OR IGNORE INTO pa_permission_api (permission_id,api_id) VALUES (?,?)');
+        $addPermission = $this->pdo->prepare("INSERT INTO pa_permission (\"key\",status,api_configured) VALUES (?,'active',1)");
+        $permissions = $this->pdo->query('SELECT "key",id FROM pa_permission')->fetchAll(PDO::FETCH_KEY_PAIR);
+        $routes = [];
+        foreach ($this->catalogEndpoints as $endpoint) {
+            $routes[$endpoint['method'] . ' ' . $endpoint['path']] = $endpoint;
         }
-
-        $storageNodes = [];
-        if ($this->fileCatalogEndpoints !== null) {
-            $storageNodes[] = ['platform.storage', null, 'group', null, []];
-            foreach (['accounts' => 'account', 'spaces' => 'space', 'routes' => 'route'] as $section => $kind) {
-                $endpoint = $this->installPlatformApi(
-                    'GET', '/platformapi/infrastructure/storage/' . $section, 'platform.storage.' . $kind . '.read',
-                    $this->fileCatalogEndpoints, ['type' => 'module', 'key' => 'peanut.file'],
-                );
-                self::assertSame([], $endpoint['prerequisite_permission_keys']);
-                $name = 'storage.' . $section;
-                $apiIds[$name] = $endpoint['api_id'];
-                $insertBinding->execute([15, $apiIds[$name]]);
-                $storageNodes[] = ['platform.storage.' . $kind . '.list', 'platform.storage', 'page', '/platform/#/storage-' . $section, [$name]];
-            }
-            foreach ([
-                'storage.legacy' => ['GET', '', 'platform.storage.legacy.read'],
-                'storage.account.create' => ['POST', '/account', 'platform.ops.maintenance.manage'],
-                'storage.space.create' => ['POST', '/space', 'platform.ops.maintenance.manage'],
-                'storage.route.update' => ['POST', '/route', 'platform.ops.maintenance.manage'],
-            ] as $name => [$method, $suffix, $permission]) {
-                $endpoint = $this->installPlatformApi(
-                    $method, '/platformapi/infrastructure/storage' . $suffix, $permission,
-                    $this->fileCatalogEndpoints, ['type' => 'module', 'key' => 'peanut.file'],
-                );
-                self::assertSame([], $endpoint['prerequisite_permission_keys']);
-                $apiIds[$name] = $endpoint['api_id'];
-                $insertBinding->execute([15, $apiIds[$name]]);
-            }
-            $storageNodes = [
-                ...$storageNodes,
-                ['platform.storage.legacy.read', 'platform.storage', 'operation', null, ['storage.legacy']],
-                ['platform.storage.account.create', 'platform.storage.account.list', 'action', null, ['storage.account.create']],
-                ['platform.storage.space.create.fine', 'platform.storage.space.list', 'action', null, ['storage.space.create', 'storage.accounts']],
-                ['platform.storage.space.create.legacy', 'platform.storage.space.list', 'action', null, ['storage.space.create', 'storage.legacy']],
-                ['platform.storage.route.update.fine', 'platform.storage.route.list', 'action', null, ['storage.route.update', 'storage.spaces']],
-                ['platform.storage.route.update.legacy', 'platform.storage.route.list', 'action', null, ['storage.route.update', 'storage.legacy']],
-            ];
-        }
-
-        $groupKey = 'platform.governance';
-        $tenancyKey = 'platform.tenancy';
-        $tenantPageKey = 'platform.tenant.list';
-        $ownerPageKey = 'platform.tenant.owner-invitation.list';
-        $bindingsPageKey = 'platform.tenant.entry-binding.list';
-        $entitlementsPageKey = 'platform.tenant.entitlements';
-        $planPageKey = 'platform.plan.list';
-        $operationsKey = 'platform.operations';
-        $developerPageKey = 'platform.developer.catalog';
-        $developerRoot = 'platform.developer.tools';
-        $developerInstall = 'platform.developer.installations';
-        $developerOfficial = 'platform.developer.official';
-        $developerOps = 'platform.developer.operations';
-        $developerDiagnostics = 'platform.developer.diagnostics';
-        $upgradesKey = 'platform.upgrade.status';
-        $diagnosticsKey = 'platform.ops.diagnostics';
-        $operatorPageKey = 'platform.operator.list';
-        $rolePageKey = 'platform.role.list';
-        $bundlePageKey = 'platform.permission.bundle.list';
+        $installed = [$this->endpoint['api_id'] => true, $this->auditEndpoint['api_id'] => true];
         $menus = array_column(CoreMenuCatalog::definitions(), null, 'key');
-        $insertMenu = $this->pdo->prepare('INSERT INTO pa_system_menu ("key",scope,type,status,parent_key,route_path) VALUES (?,?,?,?,?,?)');
         $nodes = [];
         $selected = [];
-        foreach ([
-            [$tenancyKey, null, 'group', null, []],
-            [$tenantPageKey, $tenancyKey, 'page', '/platform/#/tenants', ['tenants.list']],
-            ['platform.tenant.create', $tenantPageKey, 'action', null, ['tenants.create']],
-            ['platform.tenant.detail', $tenantPageKey, 'action', null, ['tenants.detail']],
-            ['platform.tenant.activate', $tenantPageKey, 'action', null, ['tenants.activate']],
-            ['platform.tenant.suspend', $tenantPageKey, 'action', null, ['tenants.suspend']],
-            ['platform.tenant.close', $tenantPageKey, 'action', null, ['tenants.close']],
-            [$ownerPageKey, $tenancyKey, 'page', '/platform/#/owners', ['tenants.list', 'owner.invitations']],
-            ['platform.tenant.owner.read', $ownerPageKey, 'operation', null, ['owner.read']],
-            ['platform.tenant.owner-invitation.create', $ownerPageKey, 'action', null, ['owner.invite']],
-            ['platform.tenant.owner-invitation.resend', $ownerPageKey, 'action', null, ['owner.resend']],
-            ['platform.tenant.owner-invitation.revoke', $ownerPageKey, 'action', null, ['owner.revoke']],
-            [$bindingsPageKey, $tenancyKey, 'page', '/platform/#/endpoints', ['tenants.list', 'bindings.list']],
-            ['platform.tenant.entry-binding.enable', $bindingsPageKey, 'action', null, ['bindings.enable']],
-            ['platform.tenant.entry-binding.disable', $bindingsPageKey, 'action', null, ['bindings.disable']],
-            [$entitlementsPageKey, $tenancyKey, 'page', '/platform/#/modules', ['tenants.list', 'tenants.license', 'tenants.modules']],
-            ['platform.tenant.license.update', $entitlementsPageKey, 'action', null, ['plans.list', 'tenants.license.update']],
-            [$planPageKey, $tenancyKey, 'page', '/platform/#/plans', ['plans.list']],
-            ['platform.plan.create', $planPageKey, 'action', null, ['developer.runtime', 'bundles.list', 'plans.create']],
-            ['platform.plan.update', $planPageKey, 'action', null, ['developer.runtime', 'bundles.list', 'plans.update']],
-            [$groupKey, null, 'group', null, []],
-            [$operatorPageKey, $groupKey, 'page', '/platform/#/operators', ['operators.list']],
-            ['platform.operator.create', $operatorPageKey, 'action', null, ['operators.create']],
-            ['platform.operator.update', $operatorPageKey, 'action', null, ['operators.update']],
-            ['platform.operator.role.assign', $operatorPageKey, 'action', null, ['roles.list', 'operators.roles']],
-            ['platform.operator.activate', $operatorPageKey, 'action', null, ['operators.activate']],
-            ['platform.operator.suspend', $operatorPageKey, 'action', null, ['operators.suspend']],
-            ['platform.operator.close', $operatorPageKey, 'action', null, ['operators.close']],
-            [$rolePageKey, $groupKey, 'page', '/platform/#/roles', ['roles.list']],
-            ['platform.role.create', $rolePageKey, 'action', null, ['roles.create']],
-            ['platform.role.update', $rolePageKey, 'action', null, ['roles.update']],
-            ['platform.role.archive', $rolePageKey, 'action', null, ['roles.archive']],
-            ['platform.governance.workbench', $groupKey, 'page', '/platform/#/role-permissions', ['roles.list', 'permissions.list']],
-            ['platform.role.nodes.prepare', 'platform.governance.workbench', 'operation', null, ['roles.nodes.prepare']],
-            ['platform.role.nodes.save', 'platform.governance.workbench', 'action', null, ['roles.nodes.save']],
-            ['platform.role.permission.assign', 'platform.governance.workbench', 'action', null, ['roles.permissions.replace', 'permissions.list']],
-            [$bundlePageKey, $groupKey, 'page', '/platform/#/permission-bundles', ['bundles.list']],
-            ['platform.permission.bundle.create', $bundlePageKey, 'action', null, ['bundles.create']],
-            ['platform.permission.bundle.update', $bundlePageKey, 'action', null, ['bundles.update']],
-            ['platform.permission.api.list', $groupKey, 'page', '/platform/#/permission-apis', ['apis.list']],
-            ['platform.permission.api.binding.read', 'platform.permission.api.list', 'operation', null, ['apis.bindings.read', 'bundles.list']],
-            ['platform.permission.api.binding.update', 'platform.permission.api.list', 'action', null, ['apis.bindings.read', 'bundles.list', 'apis.bindings.update']],
-            ['platform.permission.menu.list', $groupKey, 'page', '/platform/#/permission-menus', ['menus.list']],
-            ['platform.permission.menu.binding.update', 'platform.permission.menu.list', 'action', null, ['menus.bindings.update', 'bundles.list']],
-            ['platform.permission.menu.apis.update', 'platform.permission.menu.list', 'action', null,
-                ['menus.apis.update', 'menus.list', 'apis.list', 'apis.bindings.read', 'bundles.list']],
-            ...$storageNodes,
-            [$operationsKey, null, 'group', null, []],
-            ['platform.audit.list', $operationsKey, 'page', '/platform/#/audit', ['audit.list']],
-            ['platform.ops.console', $operationsKey, 'page', '/platform/#/ops', ['ops.status']],
-            ['platform.ops.maintenance', $operationsKey, 'page', '/platform/#/maintenance', ['ops.maintenance']],
-            ['platform.ops.maintenance.schedule', 'platform.ops.maintenance', 'action', null, ['ops.maintenance.schedule', 'ops.maintenance']],
-            ['platform.ops.maintenance.close', 'platform.ops.maintenance', 'action', null, ['ops.maintenance.close', 'ops.maintenance']],
-            ['platform.ops.backups', $operationsKey, 'page', '/platform/#/backups', ['ops.backups']],
-            ['platform.ops.backup.create', 'platform.ops.backups', 'action', null, ['ops.backup']],
-            ['platform.ops.restore.verify', 'platform.ops.backups', 'action', null, ['ops.restore']],
-            ['platform.ops.task.read', 'platform.ops.backups', 'operation', null, ['ops.task']],
-            ['platform.ops.providers', $operationsKey, 'page', '/platform/#/providers', ['ops.providers']],
-            [$upgradesKey, $operationsKey, 'page', '/platform/#/upgrades', []],
-            ['platform.upgrade.readiness.read', $upgradesKey, 'operation', null, ['ops.upgrade-readiness']],
-            ['platform.upgrade.history.read', $upgradesKey, 'operation', null, ['ops.upgrades']],
-            ['platform.ops.upgrade.execute', $upgradesKey, 'action', null, ['ops.upgrade.execute', 'ops.upgrade-readiness', 'ops.upgrades']],
-            [$diagnosticsKey, $operationsKey, 'page', '/platform/#/diagnostics', []],
-            ['platform.ops.logs.read', $diagnosticsKey, 'operation', null, ['ops.logs']],
-            ['platform.ops.diagnostics.download', $diagnosticsKey, 'operation', null, ['ops.diagnostics']],
-            [$developerRoot, null, 'group', null, []],
-            [$developerPageKey, $developerRoot, 'page', '/platform/#/developer/modules', ['developer.catalog']],
-            [$developerInstall, $developerRoot, 'page', '/platform/#/developer/installations', ['developer.runtime']],
-            [$developerOfficial, $developerRoot, 'page', '/platform/#/developer/official', ['developer.updates']],
-            [$developerOps, $developerRoot, 'page', '/platform/#/developer/operations', ['module.task']],
-            [$developerDiagnostics, $developerRoot, 'page', '/platform/#/developer/diagnostics', ['developer.catalog']],
-            ['platform.developer.runtime.read', $developerInstall, 'operation', null, ['developer.runtime']],
-            ['platform.developer.official-updates.read', $developerOfficial, 'operation', null, ['developer.updates']],
-            ['platform.developer.module.upload-install', $developerOps, 'action', null, ['developer.upload-install']],
-            ['platform.developer.module.upload-update', $developerOps, 'action', null, ['developer.upload-update']],
-            ['platform.developer.module.official-install', $developerOps, 'action', null, ['developer.official-install']],
-            ['platform.developer.module.official-update', $developerOps, 'action', null, ['developer.official-update']],
-            ['platform.module.operation-task.read', $developerOps, 'operation', null, ['module.task']],
-            ['platform.role.authorization.preview', null, 'operation', null, ['roles.preview', 'operators.list', 'roles.list', 'apis.list']],
-            ['platform.role.authorization.catalog-audit', null, 'operation', null, ['roles.catalog-audit', 'operators.list', 'roles.list', 'apis.list']],
-        ] as [$key, $parent, $type, $routePath, $endpoints]) {
-            if ($type === 'group' || $type === 'page') {
+        foreach ($this->nodeDefinitions as $node) {
+            $key = $node['key'];
+            if (in_array($node['type'], ['page', 'group'], true)) {
                 self::assertArrayHasKey($key, $menus);
                 $menu = $menus[$key];
-                self::assertSame([$parent, $type, $routePath, 'platform', ['platform-web']],
+                self::assertSame([$node['parent_key'], $node['type'], $node['route_path'], 'platform', ['platform-web']],
                     [$menu->parentKey, $menu->type, $menu->routePath, $menu->scope, $menu->clientKeys]);
-                $insertMenu->execute([$menu->key, $menu->scope, $menu->type, 'active', $menu->parentKey, $menu->routePath]);
-            } elseif ($type === 'operation') {
-                self::assertArrayNotHasKey($key, $menus);
+                $insertMenu->execute([$key, $menu->type, $menu->parentKey, $menu->routePath]);
             }
-            $nodes[] = [
-                'key' => $key, 'parent_key' => $parent, 'type' => $type,
-                'api_ids' => array_map(static fn(string $endpoint): string => $apiIds[$endpoint], $endpoints),
-            ];
-            if ($endpoints !== []) {
+            $ids = [];
+            foreach ($node['api_endpoints'] as [$method, $path]) {
+                $endpoint = $routes[$method . ' ' . $path];
+                $id = $endpoint['api_id'];
+                if (!isset($installed[$id])) {
+                    $owner = $node['api_owner'];
+                    $this->installPlatformApi($method, $path, $endpoint['default_permission_keys'][0],
+                        ['type' => $owner === 'platform' ? 'application' : 'module', 'key' => $owner]);
+                    $installed[$id] = true;
+                }
+                $ids[] = $id;
+                $bind->execute([15, $id]);
+                foreach ($endpoint['prerequisite_permission_keys'] as $permission) {
+                    if (!isset($permissions[$permission])) {
+                        $addPermission->execute([$permission]);
+                        $permissions[$permission] = (int) $this->pdo->lastInsertId();
+                    }
+                    $grant->execute([$permissions[$permission]]);
+                }
+                foreach ($endpoint['default_permission_keys'] as $permission) {
+                    if (isset($permissions[$permission])) {
+                        $bind->execute([$permissions[$permission], $id]);
+                    }
+                }
+            }
+            $nodes[] = ['key' => $key, 'parent_key' => $node['parent_key'], 'type' => $node['type'], 'api_ids' => $ids];
+            if ($ids !== []) {
                 $selected[] = $key;
             }
         }
-
         return [
-            'operator_id' => '55',
-            'nodes' => $nodes,
+            'operator_id' => '55', 'nodes' => $nodes,
             'role_assignments' => [['role_id' => '501', 'node_keys' => $selected]],
         ];
     }
@@ -885,10 +654,9 @@ final class PlatformRoleAuthorizationPreviewBoundaryTest extends TestCase
         string $method,
         string $path,
         string $permission,
-        ?array $catalog = null,
         array $owner = ['type' => 'application', 'key' => 'platform'],
     ): array {
-        $matches = array_values(array_filter($catalog ?? $this->catalogEndpoints, static fn(array $endpoint): bool =>
+        $matches = array_values(array_filter($this->catalogEndpoints, static fn(array $endpoint): bool =>
             $endpoint['method'] === $method && $endpoint['path'] === $path));
         self::assertCount(1, $matches, $method . ' ' . $path);
         $endpoint = $matches[0];
@@ -909,7 +677,7 @@ final class PlatformRoleAuthorizationPreviewBoundaryTest extends TestCase
     {
         $before = $this->snapshot();
         try {
-            $this->call($candidate ?? \PlatformRoleAuthorizationPreviewFixture::exactCandidate(), 'platform', $demo, $catalog);
+            $this->call($candidate ?? self::exactCandidate(), 'platform', $demo, $catalog);
             self::fail('The native request must be denied.');
         } catch (ApiProblem $problem) {
             self::assertSame($status, $problem->httpStatus);
@@ -921,8 +689,8 @@ final class PlatformRoleAuthorizationPreviewBoundaryTest extends TestCase
 
     private function call(array $candidate, string $identity = 'platform', ?DemoAccountPolicy $demo = null, bool $catalogAudit = false): \think\response\Json
     {
-        $path = $catalogAudit ? 'roles/permissions/catalog-audit' : 'roles/permissions/preview';
         $endpoint = $catalogAudit ? $this->auditEndpoint : $this->endpoint;
+        $path = substr($endpoint['path'], strlen('/platformapi/'));
         $request = (new Request())->withServer(['REQUEST_METHOD' => 'POST'])->withPost($candidate);
         $request->setPathinfo($path);
         $request->setRule((new Route($this->app))->rule($path, static fn() => null, 'POST'));
@@ -937,6 +705,8 @@ final class PlatformRoleAuthorizationPreviewBoundaryTest extends TestCase
             (new ReflectionClass(PlatformAuthService::class))->newInstanceWithoutConstructor(),
             $authorization,
             $repository,
+            $catalog,
+            $request,
         );
         $queries = new PlatformControlPlaneQueryService(
             $sessions,
@@ -988,5 +758,87 @@ final class PlatformRoleAuthorizationPreviewBoundaryTest extends TestCase
             $result[$table] = $this->pdo->query('SELECT * FROM "' . $table . '" ORDER BY rowid')->fetchAll(PDO::FETCH_ASSOC);
         }
         return $result;
+    }
+
+    private static function install(PDO $pdo): void
+    {
+        $pdo->exec(<<<'SQL'
+            CREATE TABLE pa_platform_operator (id INTEGER PRIMARY KEY, account_id INTEGER NOT NULL, status TEXT, security_revision INTEGER DEFAULT 1);
+            CREATE TABLE pa_platform_role (id INTEGER PRIMARY KEY, "key" TEXT UNIQUE, status TEXT, is_builtin INTEGER DEFAULT 0, revision INTEGER DEFAULT 1);
+            CREATE TABLE pa_platform_operator_role (platform_operator_id INTEGER, platform_role_id INTEGER, UNIQUE(platform_operator_id,platform_role_id));
+            CREATE TABLE pa_platform_role_permission (platform_role_id INTEGER, permission_id INTEGER, UNIQUE(platform_role_id,permission_id));
+            CREATE TABLE pa_platform_role_authorization_source (id INTEGER PRIMARY KEY, mode TEXT NOT NULL, changed_at TEXT);
+            CREATE TABLE pa_platform_role_direct_state (
+                platform_role_id INTEGER PRIMARY KEY, role_revision INTEGER NOT NULL, explicit_empty INTEGER NOT NULL,
+                catalog_sha256 TEXT NOT NULL, approved_permission_keys_json TEXT NOT NULL,
+                auxiliary_permission_keys_json TEXT NOT NULL, updated_at TEXT
+            );
+            CREATE TABLE pa_platform_role_node (platform_role_id INTEGER NOT NULL, node_key TEXT NOT NULL,
+                PRIMARY KEY(platform_role_id,node_key));
+            CREATE TABLE pa_platform_role_node_api (platform_role_id INTEGER NOT NULL, node_key TEXT NOT NULL,
+                api_id TEXT NOT NULL, PRIMARY KEY(platform_role_id,node_key,api_id));
+            CREATE TABLE pa_permission (id INTEGER PRIMARY KEY, "key" TEXT UNIQUE, status TEXT, api_configured INTEGER DEFAULT 0);
+            CREATE TABLE pa_permission_api (id INTEGER PRIMARY KEY, permission_id INTEGER, api_id TEXT, UNIQUE(permission_id,api_id));
+            CREATE TABLE pa_system_api (id TEXT PRIMARY KEY, method TEXT, path TEXT, audience TEXT, access_mode TEXT, status TEXT, module_key TEXT, default_permission_keys TEXT, prerequisite_permission_keys TEXT, UNIQUE(method,path,audience));
+            CREATE TABLE pa_system_menu (id INTEGER PRIMARY KEY, "key" TEXT UNIQUE, scope TEXT, type TEXT, status TEXT, is_disable INTEGER DEFAULT 0,
+                source TEXT DEFAULT 'module', module_key TEXT DEFAULT 'platform', parent_key TEXT, route_path TEXT,
+                client_keys_json TEXT DEFAULT '["platform-web"]');
+            CREATE TABLE pa_credential (id INTEGER PRIMARY KEY, account_id INTEGER, kind TEXT, identifier_type TEXT, identifier_normalized TEXT, status TEXT);
+            INSERT INTO pa_platform_operator (id,account_id,status) VALUES (11,111,'active'),(22,222,'active'),(33,333,'active'),(44,444,'active');
+            INSERT INTO pa_platform_role (id,"key",status,is_builtin) VALUES (101,'platform.fixture.reader','active',0),(201,'platform.fixture.role-a','active',0),(202,'platform.fixture.role-b','active',0),(301,'platform.bootstrap-owner','active',1),(401,'platform.fixture.fake-owner','active',0);
+            INSERT INTO pa_platform_operator_role VALUES (11,101),(22,201),(22,202),(33,301),(44,401);
+            INSERT INTO pa_permission VALUES
+                (1,'platform.role.read','active',0),(2,'platform.permission.api.read','active',0),(3,'platform.operator.read','active',0),
+                (11,'platform.fixture.read','active',0),(12,'platform.fixture.prerequisite','active',0),(13,'platform.fixture.shared','active',0),
+                (14,'platform.fixture.empty','active',1),(21,'tenant.fixture.foreign','active',0);
+            INSERT INTO pa_platform_role_permission VALUES (101,1),(101,2),(101,3),(201,11),(202,12),(202,13),(202,14);
+            INSERT INTO pa_platform_role_authorization_source (id,mode) VALUES (1,'legacy');
+            INSERT INTO pa_system_menu (id,"key",scope,type,status,is_disable) VALUES (1,'platform.fixture.retired','platform','page','retired',0),(2,'platform.fixture.foreign','tenant','page','active',0);
+            INSERT INTO pa_credential VALUES (1,222,'email_password','email','demo-target@example.test','active');
+            SQL);
+
+        $api = $pdo->prepare(<<<'SQL'
+            INSERT INTO pa_system_api (id,method,path,audience,access_mode,status,module_key,default_permission_keys,prerequisite_permission_keys)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            SQL);
+        $rows = [
+            ['a', 'GET', '/platformapi/v1/fixture/read', 'platform', 'platform_permission', 'active', 'platform', ['platform.fixture.read', 'platform.fixture.shared'], []],
+            ['b', 'POST', '/platformapi/v1/fixture/write', 'platform', 'platform_permission', 'active', 'platform', ['platform.fixture.read'], ['platform.fixture.prerequisite']],
+            ['c', 'GET', '/platformapi/v1/fixture/optional', 'platform', 'platform_permission', 'active', 'fixture.optional', ['platform.fixture.read'], []],
+            ['d', 'GET', '/platformapi/v1/fixture/explicit-empty', 'platform', 'platform_permission', 'active', 'platform', ['platform.fixture.empty'], []],
+            ['e', 'GET', '/adminapi/v1/fixture/foreign', 'tenant', 'tenant_permission', 'active', 'peanut.admin', ['tenant.fixture.foreign'], []],
+            ['f', 'GET', '/platformapi/v1/fixture/retired', 'platform', 'platform_permission', 'retired', 'platform', [], []],
+            ['1', 'GET', '/platformapi/v1/fixture/owner', 'platform', 'platform_permission', 'active', 'platform', ['platform.role.read'], []],
+        ];
+        foreach ($rows as [$id, $method, $path, $audience, $mode, $status, $owner, $defaults, $prerequisites]) {
+            $api->execute([str_repeat($id, 64), $method, $path, $audience, $mode, $status, $owner,
+                json_encode($defaults, JSON_THROW_ON_ERROR), json_encode($prerequisites, JSON_THROW_ON_ERROR)]);
+        }
+        $binding = $pdo->prepare('INSERT INTO pa_permission_api (permission_id,api_id) VALUES (?,?)');
+        foreach ([[1, '1'], [11, 'a'], [11, 'b'], [11, 'c'], [13, 'a'], [21, 'e']] as [$permission, $id]) {
+            $binding->execute([$permission, str_repeat($id, 64)]);
+        }
+    }
+
+    /** @return array<string,mixed> */
+    private static function exactCandidate(): array
+    {
+        $root = 'platform.fixture.group';
+        $page = 'platform.fixture.page';
+        $button = 'platform.fixture.write';
+        $optional = 'platform.fixture.operation';
+        return [
+            'operator_id' => '22',
+            'nodes' => [
+                ['key' => $root, 'parent_key' => null, 'type' => 'group', 'api_ids' => []],
+                ['key' => $page, 'parent_key' => $root, 'type' => 'page', 'api_ids' => [str_repeat('a', 64)]],
+                ['key' => $button, 'parent_key' => $page, 'type' => 'action', 'api_ids' => [str_repeat('b', 64)]],
+                ['key' => $optional, 'parent_key' => null, 'type' => 'operation', 'api_ids' => [str_repeat('c', 64)]],
+            ],
+            'role_assignments' => [
+                ['role_id' => '201', 'node_keys' => [$page, $button, $optional]],
+                ['role_id' => '202', 'node_keys' => [$page]],
+            ],
+        ];
     }
 }

@@ -26,10 +26,11 @@ final readonly class ModuleCatalogMutationRepository
     /** @return list<string> */
     public function activeModuleKeys(): array
     {
+        // Application-owned custom menus have no installable Module to retire.
         $keys = array_values(array_diff(array_unique([
             ...$this->identity->activeModuleKeys(),
             ...$this->settings->activeModuleKeys(),
-        ]), CatalogLifecycleService::NON_MODULE_OWNERS));
+        ]), CatalogLifecycleService::NON_MODULE_OWNERS, ['application']));
         sort($keys, SORT_STRING);
         return $keys;
     }

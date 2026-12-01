@@ -95,7 +95,9 @@ final class FileTaskInputBoundaryTest extends TestCase
         $current = new \app\common\execution\CurrentExecutionContext(new \app\common\execution\ExecutionContextStore());
         $modules = new \app\common\infrastructure\module\ModuleExecutionBoundary($current,
             $this->createStub(\PeanutAdmin\Kernel\Module\ModuleRuntimeRepository::class),
-            new \PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery($current));
+            new \PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery($current),
+            new \app\common\services\authorization\AllowActiveTenantConsumerPolicy(),
+            new \app\common\services\authorization\AllowAuthenticatedMemberPolicy());
         $schedules = new CrontabApplicationService($commands, $modules);
         foreach (['module:compile', 'crontab', 'unknown'] as $command) {
             $input['command'] = $command;

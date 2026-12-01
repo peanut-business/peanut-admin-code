@@ -12,11 +12,12 @@ use app\common\execution\CurrentExecutionContext;
 use app\common\execution\ExecutionContextStore;
 use app\common\http\PageResult;
 use app\common\infrastructure\module\ModuleExecutionBoundary;
+use app\common\services\authorization\AllowActiveTenantConsumerPolicy;
+use app\common\services\authorization\AllowAuthenticatedMemberPolicy;
 use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Kernel\Auth\ValidatedTenantSession;
 use PeanutAdmin\Kernel\Module\ModuleInstallationRecord;
 use PeanutAdmin\Kernel\Module\ModuleRuntimeRepository;
-use PeanutAdmin\Kernel\Module\TenantModuleRecord;
 use PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -65,10 +66,9 @@ final class OperationLogExportPermissionTest extends TestCase
         $modules->expects($exportAllowed === null ? self::never() : self::once())
             ->method('installation')->with('peanut.import-export')
             ->willReturn(new ModuleInstallationRecord('peanut.import-export', '1.0.0', 'active', 1, str_repeat('a', 64)));
-        $modules->expects($exportAllowed === null ? self::never() : self::once())->method('tenantModule')
-            ->with($tenant->tenantId, 'peanut.import-export', $tenant)
-            ->willReturn(new TenantModuleRecord($tenant->tenantId, 'peanut.import-export', 'enabled', null, null, 1));
-        $boundary = new ModuleExecutionBoundary($current, $modules, new AdminDirectoryQuery($current));
+        $modules->expects(self::never())->method('tenantModule');
+        $boundary = new ModuleExecutionBoundary($current, $modules, new AdminDirectoryQuery($current),
+            new AllowActiveTenantConsumerPolicy(), new AllowAuthenticatedMemberPolicy());
 
         $execution = new AdminExecutionContext($tenant, 'http.admin.get.log/lists', [
             'id' => $tenant->memberId,
@@ -104,6 +104,9 @@ final class OperationLogExportPermissionTest extends TestCase
         $previousContainer = Container::getInstance();
         try {
             $app = new App(sys_get_temp_dir() . '/peanut-operation-log-export-test');
+            $database = new PDO('sqlite::memory:');
+            $database->exec("CREATE TABLE pa_tenant (id INTEGER PRIMARY KEY, status TEXT); INSERT INTO pa_tenant VALUES (101, 'active')");
+            ThinkPhpTestConnection::fromPdo($database);
             $app->instance(Request::class, (new Request())->withGet($query));
             $app->instance(CurrentExecutionContext::class, $current);
             $run = fn () => $contexts->run($execution, fn () =>

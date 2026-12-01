@@ -43,12 +43,16 @@ namespace {
         expectFileMedia(is_file($absolutePath), 'missing application owner: ' . $relativePath);
         $sources[$relativePath] = (string) file_get_contents($absolutePath);
     }
+    $administrationSource = $sources['app/modules/peanut/file/src/Service/FileAdministrationService.php'];
     expectFileMedia(
         !str_contains($sources['app/modules/peanut/file/src/Model/File.php'], 'getUrlAttr')
-            && str_contains(
-                $sources['app/modules/peanut/file/src/Service/FileAdministrationService.php'],
-                "\$this->storage->resolveAuthorized(\$this->executionContext->tenantAdmin(), (string) \$item['file_key'], 'preview'",
-            ),
+            && str_contains($administrationSource, "array_column(\$lists, 'file_key')")
+            && str_contains($administrationSource, '$previewKeys = array_filter($fileKeys,')
+            && preg_match(
+                '/\$this->storage->resolvePreviewPage\(\s*\$this->executionContext->tenantAdmin\(\),\s*\$previewKeys,/',
+                $administrationSource,
+            ) === 1
+            && str_contains($administrationSource, "\$item['url'] = \$preview['url'] ?? '';"),
         'File presentation URL must be resolved by the application boundary from the canonical object key',
     );
     expectFileMedia(

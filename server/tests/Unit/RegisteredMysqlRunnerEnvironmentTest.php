@@ -72,6 +72,49 @@ BASH,
         $this->assertSecretIsNotPrinted($result['output']);
     }
 
+    public function testCiContinuesOnlyWhenPostSuitePreflightSucceeds(): void
+    {
+        $root = dirname(__DIR__, 3);
+        foreach ([['--ci-service', 'clean', true], ['--ci-service', 'dirty', false], ['--registered', 'clean', false]] as [$mode, $cleanup, $continued]) {
+            $process = proc_open([
+                $this->bashBinary(), '-c', <<<'BASH'
+source "$1"
+RUNNER_TEMP=$(mktemp -d)
+logs=()
+trap 'rm -f -- "${logs[@]}"; rmdir "$RUNNER_TEMP"' EXIT
+php_binary="$4"
+environment_file="$RUNNER_TEMP/synthetic.env"
+application_root="$ROOT"
+cleanup="$3"
+first=server/tests/Multitenancy/AdminRbacTenantIsolationTest.php
+second=server/tests/Productization/MenuGroupingTest.php
+preflight_count=0
+preflight() {
+  preflight_count=$((preflight_count + 1))
+  if [[ "$cleanup" == dirty && "$preflight_count" == 2 ]]; then return 9; fi
+}
+registered_mysql_tests() { printf '%s\n' "$first" "$second"; }
+run_php_with_backend_environment() {
+  if [[ "$6" == "$first" ]]; then return 17; fi
+  echo NEXT_SUITE_EXECUTED
+  echo '{"status":"passed","assertions":1,"scenarios":[{}]}'
+}
+run_registered_suites "$2"
+BASH,
+                'mysql-runner-collection-fixture', $root . '/scripts/tests/run-registered-mysql-tests', $mode, $cleanup, PHP_BINARY,
+            ], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $root);
+            self::assertIsResource($process);
+            fclose($pipes[0]);
+            $output = (string) stream_get_contents($pipes[1]) . (string) stream_get_contents($pipes[2]);
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+            self::assertSame(17, proc_close($process), $output);
+            self::assertSame($continued, str_contains($output, 'NEXT_SUITE_EXECUTED'), $output);
+            self::assertSame($continued, str_contains($output, 'FAIL (1 of 2 suites)'), $output);
+            self::assertStringContainsString('post_preflight_exit=' . ($cleanup === 'dirty' ? '9' : '0'), $output);
+        }
+    }
+
     public function testWrongConnectionMetadataIsRejectedWithoutPrintingValues(): void
     {
         $ambient = $this->ambient();

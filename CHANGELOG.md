@@ -2,6 +2,12 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.18] - 2026-12-02
+
+- Release the v1 installation and tenant authorization host for Standalone and Multi-tenant applications. New applications start from the same host baseline and select official Modules independently.
+- Pin PHP Core 5.1.4 for module-owned tenant authorization capabilities and keep the six Web Core packages fixed at 5.1.3.
+- Include declared Module routes in WeChat Mini Program builds, including when the installed Vite package exposes its CommonJS entry.
+
 ## [5.1.18-rc.63] - 2026-12-01
 
 - Allow a cloned module or business application to generate its upgrade plan when the repository contains a planning export from another checkout. Preserve existing verification of the recorded application files, source identity, modes and plan evidence.
