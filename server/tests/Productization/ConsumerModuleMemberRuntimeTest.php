@@ -11,10 +11,10 @@ use app\common\policy\permission\RegisteredAdminPermissionPolicy;
 use app\common\services\authorization\AdminAuthorizationService;
 use app\common\services\authorization\EndpointPermissionGrant;
 use app\platform\infrastructure\module\ThinkPhpModuleGovernanceProvider;
-use app\platform\infrastructure\module\ModuleCatalogApplier;
 use PeanutAdmin\Kernel\Auth\Clock;
 use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Kernel\Auth\TokenIssuer;
+use PeanutAdmin\Kernel\Module\ModuleAvailability;
 use PeanutAdmin\Modules\Identity\Audit\AuditService;
 use PeanutAdmin\Modules\Identity\Auth\Persistence\ThinkPhpTenantAuthRepository;
 use PeanutAdmin\Modules\Identity\Auth\TenantAuthentication;
@@ -29,11 +29,11 @@ use PeanutAdmin\Modules\Identity\Authorization\ThinkPhpTenantAuthorizationReposi
 use PeanutAdmin\Kernel\Identity\PasswordHasher;
 use PeanutAdmin\Kernel\Identity\PasswordPolicy;
 use PeanutAdmin\Modules\Identity\Menu\MenuAdministrationService;
+use PeanutAdmin\Modules\Identity\Module\ModuleAvailabilityService;
 use PeanutAdmin\Modules\Identity\Module\TenantEntitlementService;
 use think\Container;
 use think\db\builder\Sqlite as SqliteBuilder;
 use think\db\connector\Sqlite;
-use think\db\Raw;
 use think\DbManager;
 use think\facade\Db;
 
@@ -70,6 +70,7 @@ final class ConsumerModuleMemberRuntimeSqliteConnection extends Sqlite
 
     public function getPDOStatement(string $sql, array $bind = [], bool $master = false, bool $procedure = false): PDOStatement
     {
+        $sql = preg_replace('/\bBINARY ((?:role|permission)\.\x60key\x60)/', '$1 COLLATE BINARY', $sql);
         return parent::getPDOStatement(str_replace('CURRENT_TIMESTAMP(3)', 'CURRENT_TIMESTAMP', $sql), $bind, $master, $procedure);
     }
 
@@ -124,8 +125,7 @@ function memberRuntimeCreateSchema(PDO $pdo): void
         'CREATE TABLE pa_permission (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL UNIQUE, module_key TEXT NOT NULL, type TEXT NOT NULL, name TEXT NOT NULL, description TEXT NULL, risk_level TEXT NOT NULL DEFAULT "normal", status TEXT NOT NULL DEFAULT "active", manifest_version TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, retired_at TEXT NULL)',
         'CREATE TABLE pa_role_permission (id INTEGER PRIMARY KEY AUTOINCREMENT, tenant_id INTEGER NOT NULL, role_id INTEGER NOT NULL, permission_id INTEGER NOT NULL, granted_by_member_id INTEGER NULL, granted_at TEXT NULL, UNIQUE (tenant_id, role_id, permission_id))',
         'CREATE TABLE pa_module_installation (module_key TEXT PRIMARY KEY, installed_version TEXT NOT NULL, manifest_schema_version INTEGER NOT NULL, manifest_digest TEXT NOT NULL, status TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1, activated_at TEXT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
-        'CREATE TABLE pa_plan (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL, status TEXT NOT NULL DEFAULT "active", revision INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
-        'CREATE TABLE pa_plan_module (plan_id INTEGER NOT NULL, module_key TEXT NOT NULL, PRIMARY KEY (plan_id, module_key))',
+        'CREATE TABLE pa_plan (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, name TEXT NOT NULL, status TEXT NOT NULL DEFAULT "active", revision INTEGER NOT NULL DEFAULT 1, menu_selection_configured INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
         'CREATE TABLE pa_plan_permission (plan_id INTEGER NOT NULL, permission_key TEXT NOT NULL, PRIMARY KEY (plan_id, permission_key))',
         'CREATE TABLE pa_tenant_license (id INTEGER PRIMARY KEY AUTOINCREMENT, tenant_id INTEGER NOT NULL UNIQUE, plan_id INTEGER NOT NULL, status TEXT NOT NULL DEFAULT "active", effective_at TEXT NOT NULL, expires_at TEXT NULL, revision INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
         'CREATE TABLE pa_system_menu (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL, module_key TEXT NOT NULL, scope TEXT NOT NULL, parent_key TEXT NULL, type TEXT NOT NULL, name TEXT NOT NULL, route_name TEXT NULL, route_path TEXT NULL, component_key TEXT NULL, icon TEXT NULL, sort_order INTEGER NOT NULL DEFAULT 0, required_permission_id INTEGER NULL, client_keys_json TEXT NOT NULL DEFAULT "[]", status TEXT NOT NULL DEFAULT "active", manifest_digest TEXT NOT NULL DEFAULT "", created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
@@ -225,30 +225,9 @@ register_shutdown_function(static function () use ($temporaryRoot): void {
     }
     rmdir($temporaryRoot);
 });
-// Reuse the exact sample generator. No competing business implementation lives here.
-$generator = <<<'PY'
-import importlib.machinery, importlib.util, pathlib, shutil, sys
-root=pathlib.Path(sys.argv[1]); target=pathlib.Path(sys.argv[2])
-loader=importlib.machinery.SourceFileLoader('sample_runtime_source', str(root/'scripts/tests/consumer-module-sample-test.py'))
-spec=importlib.util.spec_from_loader(loader.name,loader); module=importlib.util.module_from_spec(spec); loader.exec_module(module)
-case=module.ConsumerModuleSampleTest('test_generated_php_service_enforces_public_contracts'); case.setUp()
-try:
-    for name in ['Contract/ReferenceChainCommands.php','Service/ReferenceChainService.php']:
-        out=target/name; out.parent.mkdir(parents=True,exist_ok=True); shutil.copy2(case.backend/'src'/name,out)
-finally:
-    case.doCleanups()
-PY;
-// The generator is a Code-owned test fixture, not part of the thin consumer.
-$fixtureSourceRoot = dirname(__DIR__, 3);
-$process = proc_open(['python3', '-c', $generator, $fixtureSourceRoot, $temporaryRoot], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $fixtureSourceRoot);
-memberRuntimeExpect(is_resource($process), 'native sample generation process unavailable');
-$generatedOutput = stream_get_contents($pipes[1]);
-$generatedError = stream_get_contents($pipes[2]);
-fclose($pipes[1]);
-fclose($pipes[2]);
-memberRuntimeExpect(proc_close($process) === 0 && $generatedError === '', 'native sample generator failed: ' . $generatedError);
-require $temporaryRoot . '/Contract/ReferenceChainCommands.php';
-require $temporaryRoot . '/Service/ReferenceChainService.php';
+// Retain the generated consumer sample as a PHP fixture now that its authoring command is retired.
+require dirname(__DIR__) . '/Support/ReferenceChain/ReferenceChainCommands.php';
+require dirname(__DIR__) . '/Support/ReferenceChain/ReferenceChainService.php';
 if ($mode === '--mysql') {
     require_once dirname(__DIR__) . '/Support/RegisteredMysqlTestResource.php';
     $databaseName = RegisteredMysqlTestResource::configuredDatabaseName();
@@ -320,7 +299,6 @@ try {
         'created_at' => $now,
         'updated_at' => $now,
     ]);
-    memberRuntimeInsert($pdo, 'pa_plan_module', ['plan_id' => $planId, 'module_key' => 'acme.reference-chain']);
     foreach ([$tenantA, $tenantB] as $tenantId) {
         memberRuntimeInsert($pdo, 'pa_tenant_license', [
             'tenant_id' => $tenantId,
@@ -349,6 +327,7 @@ try {
     $entitlements = new TenantEntitlementService($registry);
     $app->instance(\PeanutAdmin\Kernel\Module\CompiledModuleRegistry::class, $registry);
     $app->instance(TenantEntitlementService::class, $entitlements);
+    $app->instance(ModuleAvailability::class, new ModuleAvailabilityService($registry));
     $contexts = new ExecutionContextStore();
     $current = new CurrentExecutionContext($contexts);
     $tenantAuthorization = new TenantAuthorizationQuery($members, $registry);
@@ -455,7 +434,7 @@ try {
         'driver' => $pdo->getAttribute(PDO::ATTR_DRIVER_NAME),
         'server_version' => $pdo->getAttribute(PDO::ATTR_SERVER_VERSION),
         'schema_scope' => 'seeded integration, not installed A/B or migration qualification',
-        'service_source' => 'actual author_module_v1 generated ReferenceChainService',
+        'service_source' => 'retained ReferenceChainService consumer fixture',
         'checks' => [
             'native_tenant_auth_login',
             'non_root_principal',
