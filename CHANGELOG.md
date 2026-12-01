@@ -2,8 +2,9 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
-## [5.1.18-rc.61] - 2026-12-01
+## [5.1.18-rc.62] - 2026-12-01
 
+- Verify installed release dependencies against the application lock after switching from a linked Core checkout.
 - Align the installation wizard and Apache entry with the registered v1 routes. Include the PHP extensions required by the installation composition in both container images.
 - Support authenticated, module-owned tenant routes with ownership checks in the API catalog and at request time. Declare composition host 1.1 for packages that use this capability.
 - Return an explicit capability conflict for unavailable direct role methods and document the authorization errors for tenant role grants.
