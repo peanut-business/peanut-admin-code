@@ -101,9 +101,7 @@ Core 依赖必须来自本次实际选定组合。测试依赖安装在本仓 `t
 
 ## 外部响应类型收窄的源码回归
 
-从Code根执行 `node --test scripts/tests/installation-response-test.mjs`。依赖本目录锁定的TypeScript与当前web工程实际安装的Axios声明；缺依赖明确失败，不伪造声明。脚本执行真实 `web/src/api/installation.ts`，只替换Axios传输响应，检查合法状态、可选字段、数组/对象伪装、模块选项、错误传播以及一次性令牌与显式提交字段。不会执行后端安装、联网或访问数据库。
-
-这是响应边界的严格类型和合成行为验证，不证明浏览器/后端安装或全站构建。命令文档不表示已执行通过；维护者执行状态由对应回执单独记录，不能用格式检查代替行为结果。
+在 Code 根目录运行 `node --test scripts/tests/installation-response-test.mjs`。测试加载实际安装页面脚本，对照服务端路由核验请求方法与地址，并验证配置响应、错误传递及安装令牌请求头。
 
 ## uni-app 请求边界与消费者
 

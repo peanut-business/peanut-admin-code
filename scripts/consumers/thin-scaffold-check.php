@@ -73,7 +73,7 @@ try {
     $startup = fgets($pipes[2]);
     $expect(is_string($startup) && preg_match('~http://127\.0\.0\.1:([1-9][0-9]*)\) started~', $startup, $match) === 1,
         'The local HTTP consumer did not bind');
-    foreach (['/installapi/status' => 'GET', '/adminapi/user/info' => 'POST'] as $route => $method) {
+    foreach (['/installapi/v1/installation/status' => 'GET', '/adminapi/v1/auth/tenant-session/info' => 'POST'] as $route => $method) {
         $http = stream_context_create(['http' => [
             'method' => $method, 'ignore_errors' => true, 'follow_location' => 0, 'timeout' => 5,
         ]]);

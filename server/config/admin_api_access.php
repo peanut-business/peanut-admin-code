@@ -21,8 +21,6 @@ return [
     ],
     'authenticated' => [
         'GET /adminapi/v1/auth/tenant-license/detail',
-        // File resolves its operation and current Document/File policy inside the use case.
-        'POST adminapi/v1/file/file/resolve',
         'POST adminapi/v1/auth/tenant-session/info',
         'POST adminapi/v1/auth/tenant-session/menu',
         'GET adminapi/v1/auth/login/info',
