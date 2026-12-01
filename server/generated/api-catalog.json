@@ -8,11 +8,11 @@
         },
         {
             "path": "release-versions.json",
-            "sha256": "735f2efc3b970ee77281113ea85cee5f0ea64d257574a617683d530fcde7a9b2"
+            "sha256": "1943d732cc5bb12ad5faaef4a09f044ab68184e179b00b2c80a464f86916a71c"
         },
         {
             "path": "server/app/api/metadata/application/adminapi.php",
-            "sha256": "36b5be39d42d2594cc233ea824807e42659715c0ed75d9145f9039b1ff79f27b"
+            "sha256": "80c6ccc9508ab09596e1f5f34cf2ebbe3ede5ac38855a138c01eb7860efb6806"
         },
         {
             "path": "server/app/api/metadata/application/common.php",
@@ -44,7 +44,7 @@
         },
         {
             "path": "server/config/admin_api_access.php",
-            "sha256": "e41d8fa6a6cd20c3f815b2e89ac500089412a4401aa63c2ed1cc040491f98dbf"
+            "sha256": "a368263e1c09d9f79ef621d8936b18f0f4b604824bdfbe58b6f111c65dc10b3c"
         },
         {
             "path": "server/generated/platform-role-source.json",
@@ -68,7 +68,7 @@
         },
         {
             "path": "server/route/registry_source.php",
-            "sha256": "a5dc51a4436b16e4760996819f32cd2554caf028544f85401f465256507a6c89"
+            "sha256": "7acd90ea3197b17b4d32251d923fb0ccbd5bfb3f82e3ce88597ace1f80008427"
         },
         {
             "path": "server/route/tenant.php",
@@ -87,8 +87,8 @@
         "route_count": 226,
         "generated_api_operations": 212,
         "route_only_operations": 14,
-        "complete_operations": 210,
-        "partial_operations": 2,
+        "complete_operations": 212,
+        "partial_operations": 0,
         "runtime_routes": 226,
         "documented_operations": 212,
         "undocumented_routes": 14,
@@ -1288,7 +1288,7 @@
             },
             "documented": true,
             "openapi_operation_id": "getAdminRolePermissions",
-            "contract_quality": "partial",
+            "contract_quality": "complete",
             "sdk_consumers": [
                 "web/src/generated/openapi.d.ts"
             ],
@@ -1303,9 +1303,7 @@
                     "permissions",
                     "source"
                 ],
-                "requires_owner_contract": [
-                    "permission_error_response"
-                ]
+                "requires_owner_contract": []
             }
         },
         {
@@ -15394,7 +15392,7 @@
             },
             "documented": true,
             "openapi_operation_id": "replaceAdminRolePermissions",
-            "contract_quality": "partial",
+            "contract_quality": "complete",
             "sdk_consumers": [
                 "web/src/generated/openapi.d.ts"
             ],
@@ -15409,9 +15407,7 @@
                     "permissions",
                     "source"
                 ],
-                "requires_owner_contract": [
-                    "permission_error_response"
-                ]
+                "requires_owner_contract": []
             }
         },
         {

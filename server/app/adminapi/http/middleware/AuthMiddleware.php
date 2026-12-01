@@ -43,7 +43,9 @@ class AuthMiddleware
 
         $path = 'adminapi/' . strtolower(trim($request->pathinfo(), '/'));
         $tenantContext = $current->tenant;
-        $authenticatedOnly = $this->accessRegistry->isAuthenticatedOnly((string) $request->method(), $path);
+        $hostAuthenticated = $this->accessRegistry->isAuthenticatedOnly((string) $request->method(), $path);
+        $moduleAuthenticated = $request->rule()?->getOption('peanut_authenticated_module');
+        $authenticatedOnly = $hostAuthenticated || $moduleAuthenticated !== null;
         $direct = $authenticatedOnly ? null : $this->authorization->directRoleAuthorization($tenantContext);
         $snapshot = !$authenticatedOnly && $direct === null
             ? $this->apis->tenantEndpointWithPermissions($request, $tenantContext)
@@ -55,8 +57,10 @@ class AuthMiddleware
         if (!$this->apis->moduleAvailable($endpoint, $this->modules)) {
             throw \app\common\http\ApiProblem::fromEnvelope('API 所属模块不可用', null, 40300);
         }
-        if ($endpoint['access_mode'] === 'authenticated'
-            && $authenticatedOnly) {
+        if ($moduleAuthenticated !== null && ($moduleAuthenticated !== $endpoint['module_key'] || $endpoint['access_mode'] !== 'authenticated')) {
+            throw \app\common\http\ApiProblem::fromEnvelope('API 模块授权声明与目录不一致', null, 40300);
+        }
+        if ($endpoint['access_mode'] === 'authenticated' && $authenticatedOnly) {
             return $next($request);
         }
         if ($endpoint['access_mode'] !== 'tenant_permission') {

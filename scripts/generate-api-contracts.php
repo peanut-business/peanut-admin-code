@@ -890,6 +890,18 @@ function accessMetadata(array $endpoint, ?string $exception): array
         }
     }
 
+    if (isset($endpoint['authenticated_module'])) {
+        if (($endpoint['application'] ?? null) !== 'adminapi' || ($endpoint['owner']['type'] ?? null) !== 'module'
+            || $endpoint['authenticated_module'] !== ($endpoint['owner']['key'] ?? null)
+            || !hasMiddlewareSuffix($classes, '\\AuthMiddleware') || !hasMiddlewareSuffix($classes, '\\LoginMiddleware')
+            || !hasMiddlewareSuffix($classes, '\\OperationLogMiddleware')
+            || !in_array(['kind' => 'module_capability', 'key' => $endpoint['authenticated_module']], $permissions, true)
+            || ($endpoint['permission'] ?? null) !== null) {
+            throw new RuntimeException('Invalid authenticated module route: ' . $endpoint['path']);
+        }
+        $exception = 'authenticated';
+    }
+
     $mode = match ($exception) {
         'public', 'platform_public' => 'public',
         'authenticated', 'platform_authenticated' => 'authenticated',

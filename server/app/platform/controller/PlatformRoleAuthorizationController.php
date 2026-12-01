@@ -128,7 +128,7 @@ final class PlatformRoleAuthorizationController extends BasePlatformController
 
     private function roles(): RoleAdminService
     {
-        if (!class_exists(RoleAdminService::class)) {
+        if (!method_exists(RoleAdminService::class, 'platformNodes')) {
             throw AdminAccessException::conflict('TENANT_DIRECT_AUTHORIZATION_INACTIVE', 'The direct role source is not available.');
         }
         return app(RoleAdminService::class);

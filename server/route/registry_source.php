@@ -124,6 +124,12 @@ final class PeanutRouteInventoryRoute
     /** @param list<int> $indices @param array<string,mixed> $options */
     public static function addOptions(array $indices, array $options): void
     {
+        if (array_key_exists('peanut_authenticated_module', $options)) {
+            if (!is_string($options['peanut_authenticated_module']) || count($indices) !== 1) {
+                throw new RuntimeException('Module access must be declared on one authenticated route');
+            }
+            self::$endpoints[$indices[0]]['authenticated_module'] = $options['peanut_authenticated_module'];
+        }
         if (!array_key_exists('peanut_permission', $options)) {
             return;
         }

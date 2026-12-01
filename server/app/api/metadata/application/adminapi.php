@@ -786,10 +786,10 @@ $add($paths, 'POST', '/adminapi/v1/auth/role/add', $operation('createAdminRole',
 $add($paths, 'POST', '/adminapi/v1/auth/role/edit', $operation('updateAdminRole', 'AdminRoles', $mutation + ['404' => $error, '409' => $error], requestBody: $jsonBody($ref('AdminRoleWriteRequest'))));
 $add($paths, 'POST', '/adminapi/v1/auth/role/delete', $operation('archiveAdminRole', 'AdminRoles', $mutation + ['404' => $error, '409' => $error], requestBody: $idBody));
 $roleGrantsResponse = $success(['oneOf' => [$ref('AdminRolePermissions'), $ref('AdminRoleNodeGrants')]]);
-$add($paths, 'GET', '/adminapi/v1/auth/role-permission/detail', $operation('getAdminRolePermissions', 'AdminRoles', ['200' => $roleGrantsResponse, '404' => $error, '409' => $error, '422' => $error], [
+$add($paths, 'GET', '/adminapi/v1/auth/role-permission/detail', $operation('getAdminRolePermissions', 'AdminRoles', ['200' => $roleGrantsResponse, '401' => $error, '403' => $error, '404' => $error, '409' => $error, '422' => $error], [
     ['name' => 'role_id', 'in' => 'query', 'required' => true, 'schema' => $policyId],
 ]));
-$add($paths, 'PUT', '/adminapi/v1/auth/role-permission/replace', $operation('replaceAdminRolePermissions', 'AdminRoles', ['200' => $roleGrantsResponse, '404' => $error, '409' => $error, '412' => $error, '422' => $error, '428' => $error], requestBody: $jsonBody([
+$add($paths, 'PUT', '/adminapi/v1/auth/role-permission/replace', $operation('replaceAdminRolePermissions', 'AdminRoles', ['200' => $roleGrantsResponse, '401' => $error, '403' => $error, '404' => $error, '409' => $error, '412' => $error, '422' => $error, '428' => $error], requestBody: $jsonBody([
     'oneOf' => [$ref('AdminRolePermissionsReplaceRequest'), $ref('AdminRoleNodeGrantsReplaceRequest')],
 ])));
 $add($paths, 'GET', '/adminapi/v1/auth/role-permission/catalog', $operation('getAdminRolePermissionCatalog', 'AdminRoles', $ok('AdminRolePermissionCatalogPage') + ['422' => $error], [

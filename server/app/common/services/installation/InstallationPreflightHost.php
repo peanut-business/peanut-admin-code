@@ -262,6 +262,7 @@ final class InstallationPreflightHost
             $localCoreLockPath = dirname($this->serverRoot) . '/.local/composer-core/composer.lock';
             $isLocalCoreDev = function_exists('env')
                 && env('APP_ENV', false) === 'development'
+                && is_link($this->serverRoot . '/vendor/peanut-admin/core')
                 && is_file($localCoreLockPath)
                 && !is_link($localCoreLockPath);
             $lock = $read($isLocalCoreDev ? $localCoreLockPath : $this->serverRoot . '/composer.lock');

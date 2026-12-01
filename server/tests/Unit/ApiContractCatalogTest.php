@@ -27,9 +27,9 @@ final class ApiContractCatalogTest extends TestCase
             foreach ($endpoints as $endpoint) {
                 $routes[$endpoint['method'] . ' ' . $endpoint['path']] = $endpoint;
             }
-            $authenticated = ['GET /adminapi/login/info', 'GET /adminapi/menu/route', 'POST /adminapi/admin/editSelf'];
+            $authenticated = ['GET /adminapi/v1/auth/login/info', 'GET /adminapi/v1/auth/menu/route', 'POST /adminapi/v1/auth/admin/edit-self'];
             if (isset(self::runtimeInventory($root)['modules']['peanut.file'])) {
-                $authenticated[] = 'POST /adminapi/api/v1/files/resolve';
+                $authenticated[] = 'POST /adminapi/v1/file/file/resolve';
             }
             foreach ($authenticated as $path) {
                 self::assertSame('authenticated', $routes[$path]['auth']['mode']);
@@ -39,16 +39,16 @@ final class ApiContractCatalogTest extends TestCase
                     static fn(array $permission): bool => in_array($permission['kind'], ['tenant_action', 'platform_action'], true),
                 )));
             }
-            self::assertSame('tenant_host', $routes['POST /adminapi/tenant/session/login']['auth']['mode']);
-            self::assertSame('tenant_bearer', $routes['POST /adminapi/tenant/session/logout']['auth']['mode']);
-            self::assertSame('platform_host', $routes['POST /platformapi/session/login']['auth']['mode']);
-            self::assertSame('platform_refresh', $routes['POST /platformapi/session/refresh']['auth']['mode']);
-            self::assertSame('tenant_permission', $routes['POST /adminapi/admin/add']['auth']['mode']);
-            self::assertContains(['kind' => 'tenant_action', 'key' => 'core.member.create'], $routes['POST /adminapi/admin/add']['permissions']);
-            self::assertContains(['kind' => 'tenant_action', 'key' => 'core.member.update'], $routes['POST /adminapi/admin/edit']['permissions']);
-            self::assertContains(['kind' => 'tenant_action', 'key' => 'core.member.leave'], $routes['POST /adminapi/admin/delete']['permissions']);
-            self::assertSame('complete', $routes['POST /platformapi/instance-tools/modules/update']['contract_quality']);
-            self::assertSame('complete', $routes['GET /platformapi/instance-tools/modules/tasks/{task_key}']['contract_quality']);
+            self::assertSame('tenant_host', $routes['POST /adminapi/v1/auth/tenant-session/login']['auth']['mode']);
+            self::assertSame('tenant_bearer', $routes['POST /adminapi/v1/auth/tenant-session/logout']['auth']['mode']);
+            self::assertSame('platform_host', $routes['POST /platformapi/v1/session/login']['auth']['mode']);
+            self::assertSame('platform_refresh', $routes['POST /platformapi/v1/session/refresh']['auth']['mode']);
+            self::assertSame('tenant_permission', $routes['POST /adminapi/v1/auth/admin/add']['auth']['mode']);
+            self::assertContains(['kind' => 'tenant_action', 'key' => 'core.member.create'], $routes['POST /adminapi/v1/auth/admin/add']['permissions']);
+            self::assertContains(['kind' => 'tenant_action', 'key' => 'core.member.update'], $routes['POST /adminapi/v1/auth/admin/edit']['permissions']);
+            self::assertContains(['kind' => 'tenant_action', 'key' => 'core.member.leave'], $routes['POST /adminapi/v1/auth/admin/delete']['permissions']);
+            self::assertSame('complete', $routes['POST /platformapi/v1/platform-module-lifecycle/update']['contract_quality']);
+            self::assertSame('complete', $routes['GET /platformapi/v1/platform-module-lifecycle/task/{task_key}']['contract_quality']);
         } finally {
             if (is_file($catalog)) {
                 unlink($catalog);
@@ -93,12 +93,9 @@ final class ApiContractCatalogTest extends TestCase
             $inventory = self::runtimeInventory($root);
             self::assertSame(self::routeIdentities($inventory['endpoints']), self::routeIdentities($endpoints));
             $applicationRouteOnly = isset($inventory['modules']['peanut.reference-codes']) ? 0 : 14;
-            $moduleRouteOnly = array_intersect_key(
-                ['peanut.workflow' => 25, 'peanut.article' => 1],
-                $inventory['modules'],
-            );
-            $routeOnly = $applicationRouteOnly + array_sum($moduleRouteOnly);
-            $partial = isset($inventory['modules']['custom.ai-access']) ? 5 : 0;
+            $routeOnly = $applicationRouteOnly;
+            $partialOwners = ['peanut.ai' => 10, 'peanut.member' => 1];
+            $partial = array_sum(array_intersect_key($partialOwners, $inventory['modules']));
             self::assertSame($summary['route_count'] - $routeOnly, $summary['generated_api_operations']);
             self::assertSame($summary['generated_api_operations'] - $partial, $summary['complete_operations']);
             self::assertSame($partial, $summary['partial_operations']);
@@ -107,11 +104,8 @@ final class ApiContractCatalogTest extends TestCase
             $operationIds = [];
             foreach ($endpoints as $endpoint) {
                 if ($endpoint['documented'] !== true) {
-                    if ($endpoint['owner']['type'] === 'application') {
-                        self::assertStringStartsWith('/adminapi/dict/', $endpoint['path']);
-                    } else {
-                        self::assertArrayHasKey($endpoint['owner']['key'], $moduleRouteOnly);
-                    }
+                    self::assertSame('application', $endpoint['owner']['type']);
+                    self::assertStringStartsWith('/adminapi/v1/reference-codes/dict-', $endpoint['path']);
                     self::assertSame('route_only', $endpoint['contract_quality']);
                     self::assertSame(
                         ['operationId', 'parameters_or_request_body', 'response_schemas', 'business_errors'],
@@ -127,7 +121,7 @@ final class ApiContractCatalogTest extends TestCase
                 if ($endpoint['contract_quality'] === 'complete') {
                     self::assertSame([], $endpoint['documentation']['requires_owner_contract']);
                 } else {
-                    self::assertSame('custom.ai-access', $endpoint['owner']['key']);
+                    self::assertArrayHasKey($endpoint['owner']['key'], $partialOwners);
                     self::assertSame('partial', $endpoint['contract_quality']);
                     self::assertNotSame([], $endpoint['documentation']['requires_owner_contract']);
                 }
@@ -136,7 +130,7 @@ final class ApiContractCatalogTest extends TestCase
             foreach ($inventory['summary']['owners'] as $owner => $count) {
                 [$type, $key] = explode(':', $owner, 2);
                 if ($type === 'module') {
-                    self::assertOwnerCoverage($endpoints, $key, $count, $count - ($moduleRouteOnly[$key] ?? 0));
+                    self::assertOwnerCoverage($endpoints, $key, $count, $count);
                 } else {
                     self::assertApplicationCoverage($endpoints, $key, $count, $key === 'adminapi' ? $applicationRouteOnly : 0);
                 }
@@ -146,13 +140,13 @@ final class ApiContractCatalogTest extends TestCase
             foreach ($endpoints as $endpoint) {
                 $byRoute[$endpoint['method'] . ' ' . $endpoint['path']] = $endpoint;
             }
-            self::assertSame('platform_host', $byRoute['POST /platformapi/session/login']['auth']['mode']);
-            self::assertSame('platform_refresh', $byRoute['POST /platformapi/session/refresh']['auth']['mode']);
-            self::assertSame('installation_setup', $byRoute['POST /installapi/execute']['auth']['mode']);
-            self::assertSame('public', $byRoute['GET /installapi/status']['auth']['mode']);
-            self::assertSame('tenant_refresh', $byRoute['POST /adminapi/tenant/session/refresh']['auth']['mode']);
-            self::assertSame('complete', $byRoute['POST /adminapi/tenant/session/logout']['contract_quality']);
-            $exportContent = 'GET /adminapi/api/v1/files/{fileKey}/content';
+            self::assertSame('platform_host', $byRoute['POST /platformapi/v1/session/login']['auth']['mode']);
+            self::assertSame('platform_refresh', $byRoute['POST /platformapi/v1/session/refresh']['auth']['mode']);
+            self::assertSame('installation_setup', $byRoute['POST /installapi/v1/installation/execute']['auth']['mode']);
+            self::assertSame('public', $byRoute['GET /installapi/v1/installation/status']['auth']['mode']);
+            self::assertSame('tenant_refresh', $byRoute['POST /adminapi/v1/auth/tenant-session/refresh']['auth']['mode']);
+            self::assertSame('complete', $byRoute['POST /adminapi/v1/auth/tenant-session/logout']['contract_quality']);
+            $exportContent = 'GET /adminapi/v1/import-export/import-export-operation/download/{fileKey}';
             if (isset($inventory['modules']['peanut.import-export'])) {
                 self::assertSame('peanut.import-export', $byRoute[$exportContent]['owner']['key']);
                 self::assertSame('tenant_permission', $byRoute[$exportContent]['auth']['mode']);
@@ -160,9 +154,9 @@ final class ApiContractCatalogTest extends TestCase
                 self::assertArrayNotHasKey($exportContent, $byRoute);
             }
             if (isset($inventory['modules']['peanut.file'])) {
-                self::assertSame('complete', $byRoute['GET /api/storage/delivery']['contract_quality']);
+                self::assertSame('complete', $byRoute['GET /api/v1/file/storage/delivery']['contract_quality']);
             } else {
-                self::assertArrayNotHasKey('GET /api/storage/delivery', $byRoute);
+                self::assertArrayNotHasKey('GET /api/v1/file/storage/delivery', $byRoute);
             }
         } finally {
             if (is_file($catalog)) {
@@ -215,17 +209,17 @@ final class ApiContractCatalogTest extends TestCase
             $dynamic['oneOf'][5]['additionalProperties']['$ref'],
         );
 
-        $installRequest = $platform['paths']['/platformapi/instance-tools/modules/install']['post']['requestBody'];
+        $installRequest = $platform['paths']['/platformapi/v1/platform-module-lifecycle/install']['post']['requestBody'];
         self::assertArrayHasKey('multipart/form-data', $installRequest['content']);
         self::assertSame('binary', $installRequest['content']['multipart/form-data']['schema']['properties']['package']['format']);
 
-        $logout = $admin['paths']['/adminapi/tenant/session/logout']['post']['responses']['204'];
+        $logout = $admin['paths']['/adminapi/v1/auth/tenant-session/logout']['post']['responses']['204'];
         self::assertArrayNotHasKey('content', $logout);
-        $task = $platform['overrides']['/platformapi/v1/ops/tasks/{task_key}']['get'];
+        $task = $platform['overrides']['/platformapi/v1/platform-ops/task/{task_key}']['get'];
         self::assertSame('task_key', $task['parameters'][0]['name']);
         self::assertTrue($task['parameters'][0]['required']);
 
-        $diagnostics = $platform['paths']['/platformapi/v1/ops/diagnostics']['get']['responses']['200'];
+        $diagnostics = $platform['paths']['/platformapi/v1/platform-ops/diagnostics']['get']['responses']['200'];
         self::assertTrue($diagnostics['headers']['X-Diagnostic-SHA256']['required']);
         self::assertSame('object', $diagnostics['content']['application/json']['schema']['type']);
         self::assertSame(
@@ -233,7 +227,7 @@ final class ApiContractCatalogTest extends TestCase
             $diagnostics['content']['application/json']['schema']['additionalProperties']['$ref'],
         );
 
-        $tenantList = $platform['paths']['/platformapi/tenants']['get']['responses']['200'];
+        $tenantList = $platform['paths']['/platformapi/v1/platform-tenant/lists']['get']['responses']['200'];
         self::assertSame(
             '#/components/schemas/PlatformTenant',
             $tenantList['content']['application/json']['schema']['properties']['data']['properties']['lists']['items']['$ref'],
@@ -249,7 +243,7 @@ final class ApiContractCatalogTest extends TestCase
         $platform = require dirname(__DIR__, 3) . '/server/app/api/metadata/application/platform.php';
         $paths = $platform['paths'];
         $schemas = $platform['components']['schemas'];
-        $base = '/platformapi/instance-tools/modules/';
+        $base = '/platformapi/v1/platform-module-lifecycle/';
         $updates = $paths[$base . 'updates']['get'];
 
         self::assertSame('#/components/schemas/PlatformOfficialUpdateSnapshot',

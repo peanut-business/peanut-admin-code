@@ -1705,7 +1705,7 @@
         );
         $('environmentResult').replaceChildren();
         try {
-          const report = await jsonRequest('/installapi/environment');
+          const report = await jsonRequest('/installapi/v1/installation/environment');
           diagnostics(report);
           const ready = report.status === 'ready';
           summary(
@@ -1743,7 +1743,7 @@
         $('database').disabled = true;
         configuration = null;
         const value = configurationResponse(
-          await jsonRequest('/installapi/configuration')
+          await jsonRequest('/installapi/v1/installation/configuration')
         );
         configuration = value;
         identity(value);
@@ -1800,7 +1800,7 @@
         }
       }
       async function confirmCompletion() {
-        installation = await jsonRequest('/installapi/status');
+        installation = await jsonRequest('/installapi/v1/installation/status');
         diagnostics(installation);
         if (installation.state === 'installed') {
           clearCredentials();
@@ -1875,7 +1875,7 @@
         $('policyRetry').hidden = true;
         $('passwordHint').textContent = '正在读取密码要求…';
         try {
-          const value = await jsonRequest('/installapi/password-policy');
+          const value = await jsonRequest('/installapi/v1/installation/password-policy');
           if (
             !Number.isSafeInteger(value?.minimum_length) ||
             !Number.isSafeInteger(value?.maximum_length) ||
@@ -1923,7 +1923,7 @@
         );
         $('databaseResult').replaceChildren();
         try {
-          installation = await jsonRequest('/installapi/database-check');
+          installation = await jsonRequest('/installapi/v1/installation/database-check');
           diagnostics(installation);
           if (installation.state === 'installed') {
             show('completePanel');
@@ -2002,7 +2002,7 @@
         $('executionRefresh').disabled = true;
         $('executionDatabaseRecheck').disabled = true;
         try {
-          installation = await jsonRequest('/installapi/status');
+          installation = await jsonRequest('/installapi/v1/installation/status');
           diagnostics(installation);
           if (installation.state === 'installed') {
             clearCredentials();
@@ -2115,7 +2115,7 @@
               database_password: $('databasePassword').value,
             });
           diagnostics(
-            await jsonRequest('/installapi/configure', {
+            await jsonRequest('/installapi/v1/installation/configure', {
               method: 'POST',
               headers: headers(),
               body: JSON.stringify(body),
@@ -2185,7 +2185,7 @@
               platform_email: $('platformEmail').value.trim(),
               platform_password: $('platformPassword').value,
             });
-          const result = await jsonRequest('/installapi/execute', {
+          const result = await jsonRequest('/installapi/v1/installation/execute', {
             method: 'POST',
             headers: headers(),
             body: JSON.stringify(body),
@@ -2218,7 +2218,7 @@
         }
       });
       // Discover identity without opening a database connection or persisting form values.
-      jsonRequest('/installapi/configuration')
+      jsonRequest('/installapi/v1/installation/configuration')
         .then(async (value) => {
           configuration = configurationResponse(value);
           identity(configuration);
