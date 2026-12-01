@@ -15,6 +15,7 @@ final class MenuCatalogSynchronizerTest extends TestCase
 {
     public function testCoreAndModuleMenusAreSynchronizedAsOneCompleteCatalog(): void
     {
+        \ThinkPhpTestConnection::fromPdo(new \PDO('sqlite::memory:'));
         $repository = new class implements MenuCatalogRepository {
             /** @var array<string, MenuDefinition> */
             public array $definitions = [];
@@ -69,10 +70,15 @@ final class MenuCatalogSynchronizerTest extends TestCase
             ],
         ], 'registry-digest');
 
-        (new MenuCatalogSynchronizer($repository))->synchronize($registry);
+        (new MenuCatalogSynchronizer($repository))->synchronize($registry, MenuCatalogSynchronizer::MENU_STEP_CATALOG);
 
-        $expectedKeys = array_map(static fn(MenuDefinition $menu): string => $menu->key, CoreMenuCatalog::definitions());
-        self::assertSame([...$expectedKeys, 'example.list'], array_keys($repository->definitions));
+        $expectedKeys = [
+            ...array_column(CoreMenuCatalog::definitions(), 'key'),
+            ...array_column(CoreMenuCatalog::platformPrerequisiteOperations(), 'key'),
+            'example.list',
+            ...array_column(array_column(CoreMenuCatalog::tenantOperationDefaults(), 'definition'), 'key'),
+        ];
+        self::assertSame($expectedKeys, array_keys($repository->definitions));
         self::assertSame(['registry-digest'], array_values(array_unique($repository->digests)));
         self::assertSame(array_keys($repository->definitions), $repository->activeKeys);
         self::assertSame('icon-user-group', $repository->definitions['core.organization']->icon);

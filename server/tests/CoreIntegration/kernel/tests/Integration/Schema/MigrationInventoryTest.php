@@ -15,8 +15,13 @@ final class MigrationInventoryTest extends TestCase
         $files = glob($root . '/*.php');
 
         self::assertIsArray($files);
-        self::assertContains($root . '/20261101010001_initial_identity_schema.php', $files);
-        self::assertContains($root . '/20261106000000_tenant_plan_licenses.php', $files);
+        $initial = $root . '/20261101010001_initial_identity_schema.php';
+        self::assertContains($initial, $files);
+        $source = file_get_contents($initial);
+        self::assertIsString($source);
+        foreach (['pa_plan', 'pa_plan_menu', 'pa_tenant_license', 'pa_tenant_license_renewal'] as $table) {
+            self::assertStringContainsString("CREATE TABLE `{$table}`", $source);
+        }
         $versions = [];
         foreach ($files as $file) {
             self::assertSame(1, preg_match('/^(\d{14})_([a-z_]+)\.php$/D', basename($file), $matches));
