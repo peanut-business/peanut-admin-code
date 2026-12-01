@@ -126,7 +126,7 @@ try {
     $doctor->invoke($dependencies, ['web','platform'], true);
     $records = paEnvCalls($trace);
     paEnvNeed(count($records) === 2 && in_array('doctor', $records[1], true)
-        && in_array('php,composer,node,pnpm,npm', $records[1], true),
+        && in_array('php,composer,node,pnpm', $records[1], true),
         'one read-only scoped preflight for selected graph');
     file_put_contents($v2 . '/scripts/reject-doctor', '');
     try {
@@ -169,11 +169,16 @@ try {
         && in_array('prepare', $calls[0], true) && in_array('exec', $calls[1], true),
         'legacy explicit host still retains its prepare/exec compatibility');
     $invoke->invoke($dependencies, ['pnpm', '--version'], $server);
-    $invoke->invoke($dependencies, ['npm', '--version'], $server);
     $nativeCalls = paEnvCalls($trace);
-    paEnvNeed(in_array('node,pnpm', $nativeCalls[count($nativeCalls) - 2], true)
-        && in_array('node,npm', $nativeCalls[count($nativeCalls) - 1], true),
+    paEnvNeed(in_array('node,pnpm', $nativeCalls[count($nativeCalls) - 1], true),
         'v2 must request only the selected Node and native package manager scope');
+    try {
+        $invoke->invoke($dependencies, ['npm', '--version'], $server);
+        throw new RuntimeException('unsupported Module dependency tool was accepted');
+    } catch (\app\platform\exception\module\ModulePackageException $expected) {
+        paEnvNeed($expected->errorCode === 'MODULE_DEPENDENCY_TOOLCHAIN_REQUIRED'
+            && paEnvCalls($trace) === $nativeCalls, 'unsupported Module dependency tool must not be launched');
+    }
 
     // AUDIT-001: actual local Core selection and the absolute helper argument
     // produced by adoptFrontend() must reach the same native v2 runner.

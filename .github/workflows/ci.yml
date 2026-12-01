@@ -373,6 +373,13 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         run: scripts/ci-producer prepare "$RUNNER_TEMP/ci-producer"
 
+      - name: Prepare the first-install consumer artifacts
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: ${{ env.PEANUT_CI_APPLICATION_ROOT }}
+        env:
+          PHP_ENV_NAME: ci
+        run: scripts/deploy-update.sh --prepare-first-install
+
       - name: Run broad server gates
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -380,6 +387,7 @@ jobs:
           TMPDIR: ${{ github.workspace }}/.local/tmp/server-gate-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           mkdir -p -m 0700 "$TMPDIR"
+          export PEANUT_TEST_PYTHON3_PATH="$(command -v python3)"
           ./scripts/ci-server-check.sh --broad "--application-root=$PEANUT_CI_APPLICATION_ROOT" --env-file "$PEANUT_CI_BACKEND_ENV"
 
       - name: Remove isolated backend environment

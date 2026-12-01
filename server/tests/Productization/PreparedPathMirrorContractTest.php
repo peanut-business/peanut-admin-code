@@ -47,7 +47,7 @@ try {
     ]]];
     $method = new ReflectionMethod(Dependencies::class, 'assertPreparedPathMirrors');
     $check = static fn(?array $composer = null): mixed => $method->invoke(
-        new Dependencies($server), ['acme.demo' => $source], $composer ?? $repositories,
+        new Dependencies($server), ['acme.demo' => $source], $composer ?? $repositories, [],
     );
     $assertions = 0;
     $passes = static function (bool $condition, string $name) use (&$assertions): void {
