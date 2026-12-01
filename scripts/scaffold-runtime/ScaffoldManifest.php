@@ -67,9 +67,12 @@ final class ScaffoldManifest
                 throw new RuntimeException('SCAFFOLD_RECORDED_BASELINE_INVALID');
             }
             $applicationRoot = ScaffoldPathGuard::projectRoot($record['application_root']);
-            $expected = $applicationRoot . '/.peanut/scaffold-baseline/' . $release['version']
-                . '/recorded-' . $record['application_manifest_sha256'] . '.json';
-            if ($resolved !== $expected || is_link($path)) { throw new RuntimeException('SCAFFOLD_RECORDED_BASELINE_PATH_INVALID'); }
+            $prefix = $applicationRoot . '/.peanut/scaffold-baseline/' . $release['version'] . '/recorded-';
+            $expected = $prefix . hash('sha256', $raw) . '.json';
+            $legacy = $prefix . $record['application_manifest_sha256'] . '.json';
+            if (!in_array($resolved, [$expected, $legacy], true) || is_link($path)) {
+                throw new RuntimeException('SCAFFOLD_RECORDED_BASELINE_PATH_INVALID');
+            }
             foreach ($data['files'] ?? [] as $file) {
                 if (($file['source'] ?? null) !== 'files/' . ($file['path'] ?? '')) { throw new RuntimeException('SCAFFOLD_RECORDED_BASELINE_PATH_INVALID'); }
             }
@@ -289,7 +292,7 @@ final class ScaffoldManifest
                 'managed_tree_sha256' => hash('sha256', implode("\n", array_map(static fn(array $file): string => $file['path'] . "\0" . $file['template_sha256'], $files))), 'tokens' => []],
             'files' => $files, 'renames' => []];
         $json = json_encode($document, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
-        $path = ScaffoldPathGuard::projectPath($root, $baselineRoot . '/recorded-' . hash('sha256', $raw) . '.json');
+        $path = ScaffoldPathGuard::projectPath($root, $baselineRoot . '/recorded-' . hash('sha256', $json) . '.json');
         if (file_exists($path) || is_link($path)) {
             $existing = ScaffoldPathGuard::existingFileWithin($root, $path, 'SCAFFOLD_RECORDED_BASELINE_INVALID');
             if (file_get_contents($existing) !== $json) { throw new RuntimeException('SCAFFOLD_RECORDED_BASELINE_MANIFEST_DRIFT'); }

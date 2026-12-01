@@ -50,7 +50,13 @@ try {
     recordedReject(fn() => ScaffoldManifest::writeRecordedBaseline($root), 'SCAFFOLD_BASELINE_MODE_EVIDENCE_REQUIRED');
     $app['files'][0]['baseline_mode'] = 0755;
     $appHash = $writeApp($app);
+    // A clone can contain the planning export made in the original checkout.
+    $priorExport = dirname($baseline, 3) . '/recorded-' . $appHash . '.json';
+    file_put_contents($priorExport, '{"recorded_from":{"application_root":"/previous/checkout"}}');
     $file = ScaffoldManifest::writeRecordedBaseline($root);
+    if ($file === $priorExport || file_get_contents($priorExport) !== '{"recorded_from":{"application_root":"/previous/checkout"}}') {
+        throw new RuntimeException('Relocated planning export replaced the previous checkout evidence');
+    }
     $manifest = ScaffoldManifest::load($file, true);
     $manifest->assertRecordedApplication($root, $app, 'sha256:' . $appHash);
     if (!$manifest->isRecordedBaseline() || $manifest->files()['scripts/run']['mode'] !== 0755

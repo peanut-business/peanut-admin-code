@@ -2,6 +2,10 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.18-rc.63] - 2026-12-01
+
+- Allow a cloned module or business application to generate its upgrade plan when the repository contains a planning export from another checkout. Preserve existing verification of the recorded application files, source identity, modes and plan evidence.
+
 ## [5.1.18-rc.62] - 2026-12-01
 
 - Verify installed release dependencies against the application lock after switching from a linked Core checkout.

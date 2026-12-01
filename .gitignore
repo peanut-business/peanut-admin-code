@@ -17,6 +17,7 @@ deploy/production.env
 /release/
 /.peanut/application-release.json
 /.peanut/upgrades/
+/.peanut/scaffold-baseline/*/recorded-*.json
 /.peanut/deploy-update.pending
 /release-manifest.txt
 # Backend deployment metadata is rebuilt from the same committed full APP.
