@@ -13,21 +13,23 @@ use PeanutAdmin\DataPermission\Constraint\ColumnIn;
 use PeanutAdmin\DataPermission\Constraint\ColumnReference;
 use PeanutAdmin\DataPermission\Constraint\ExistsByContract;
 use PeanutAdmin\DataPermission\Constraint\QueryConstraint;
-use PeanutAdmin\DataPermission\Constraint\TargetSetConstraintApplier;
 use PeanutAdmin\DataPermission\Constraint\TenantEquals;
 use PeanutAdmin\DataPermission\Constraint\ThinkPhpQueryConstraintApplier;
 use PeanutAdmin\DataPermission\Exception\DataAuthorizationException;
+use PeanutAdmin\Modules\Identity\access\Infrastructure\ThinkPhpTargetSetConstraintApplier;
+use PeanutAdmin\Modules\Identity\DataPermission\Provider\ThinkPhpTargetSetMembershipProvider;
 use PHPUnit\Framework\TestCase;
-use think\db\BaseQuery;
 use think\db\Query;
-use think\db\Raw;
 use think\facade\Db;
 
 final class QueryConstraintTest extends TestCase
 {
+    private ThinkPhpTargetSetMembershipProvider $targets;
+
     protected function setUp(): void
     {
         parent::setUp();
+        $this->targets = new ThinkPhpTargetSetMembershipProvider();
         ThinkPhpTestConnection::fromPdo(new PDO('sqlite::memory:'));
     }
 
@@ -46,23 +48,22 @@ final class QueryConstraintTest extends TestCase
         self::assertCount(4, $binds);
     }
 
-    public function testLargeTargetSetsUseTheFixedExistsContract(): void
+    public function testTargetSetContractBindsOnlyTargetsRecordedForTheTenantAndSet(): void
     {
-        $query = $this->applied(new ExistsByContract(
-            'data_permission.target-set',
-            new ColumnReference('item.project_id'),
-            42,
-            99,
-        ));
+        $projects = array_map(static fn(int $id): string => 'project-' . $id, range(1, 501));
+        $this->targets->recordTargets(42, 99, $projects);
+        $this->targets->recordTargets(43, 99, ['other-tenant']);
+        $this->targets->recordTargets(42, 100, ['other-set']);
+        $column = new ColumnReference('item.project_id');
+        [$sql, $binds] = $this->compile($this->applied(new ExistsByContract('data_permission.target-set', $column, 42, 99)));
+        self::assertStringContainsString('`item`.`project_id` IN', $sql);
+        self::assertStringContainsString(' OR ', $sql);
+        self::assertStringNotContainsString('project-1', $sql);
+        self::assertSame($projects, array_column(array_values($binds), 0));
 
-        [$sql, $binds] = $this->compile($query);
-        self::assertStringContainsString('EXISTS (', $sql);
-        self::assertStringContainsString('pa_data_permission_target', $sql);
-        self::assertCount(3, $binds);
-        $values = array_map(static fn(array $bind): mixed => $bind[0], array_values($binds));
-        self::assertContains(42, $values);
-        self::assertContains(99, $values);
-        self::assertContains('active', $values);
+        [$sql, $binds] = $this->compile($this->applied(new ExistsByContract('data_permission.target-set', $column, 43, 100)));
+        self::assertStringContainsString('1 = 0', $sql);
+        self::assertSame([], $binds);
     }
 
     public function testLargeRequestedTargetSetChunksColumnInAtFiveHundredItems(): void
@@ -95,7 +96,7 @@ final class QueryConstraintTest extends TestCase
     public function testUnknownConstraintTypesFailClosed(): void
     {
         $this->expectException(DataAuthorizationException::class);
-        (new ThinkPhpQueryConstraintApplier($this->targetSetApplier()))->apply(
+        (new ThinkPhpQueryConstraintApplier(new ThinkPhpTargetSetConstraintApplier($this->targets)))->apply(
             Db::table('item')->alias('item'),
             new class implements QueryConstraint {},
         );
@@ -106,32 +107,9 @@ final class QueryConstraintTest extends TestCase
         $query = new Query(Db::connect());
         $query->table('item');
         $query->alias('item');
-        (new ThinkPhpQueryConstraintApplier($this->targetSetApplier()))->apply($query, $constraint);
+        (new ThinkPhpQueryConstraintApplier(new ThinkPhpTargetSetConstraintApplier($this->targets)))->apply($query, $constraint);
 
         return $query;
-    }
-
-    private function targetSetApplier(): TargetSetConstraintApplier
-    {
-        if (class_exists(\PeanutAdmin\Modules\Identity\access\Infrastructure\ThinkPhpTargetSetConstraintApplier::class)) {
-            return new \PeanutAdmin\Modules\Identity\access\Infrastructure\ThinkPhpTargetSetConstraintApplier();
-        }
-        return new class implements TargetSetConstraintApplier {
-            public function apply(BaseQuery $query, ExistsByContract $constraint): void
-            {
-                $builder = $query->getConnection()->getBuilder();
-                $outerColumn = $builder->parseKey($query, $constraint->outerColumn->value, true);
-                $subquery = (new Query($query->getConnection()))
-                    ->table('pa_data_permission_target')
-                    ->field('1')
-                    ->where('tenant_id', $constraint->tenantId)
-                    ->where('target_set_id', $constraint->targetSetId)
-                    ->where('status', 'active')
-                    ->whereRaw("target_id = CAST({$outerColumn} AS CHAR)");
-                $subquery->parseOptions();
-                $query->whereExists(new Raw($builder->select($subquery), $subquery->getBind(false)));
-            }
-        };
     }
 
     /** @return array{string, array<string, array{mixed, int}>} */
