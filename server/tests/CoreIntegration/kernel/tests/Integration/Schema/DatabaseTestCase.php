@@ -96,7 +96,7 @@ abstract class DatabaseTestCase extends TestCase
         self::fail('Expected MySQL to reject the invalid row.');
     }
 
-    /** Creates only the current license ceiling; role grants and deployment state stay independent.
+    /** Seeds the legacy plan permission ceiling; installed modules and role grants are separate.
      * @param list<string> $moduleKeys
      */
     protected function licenseTenantModules(int $tenantId, array $moduleKeys, string $status = 'active'): void
@@ -116,7 +116,6 @@ abstract class DatabaseTestCase extends TestCase
             ]);
         }
         foreach ($moduleKeys as $moduleKey) {
-            $this->insert('pa_plan_module', ['plan_id' => $planId, 'module_key' => $moduleKey]);
             $ceiling = $this->database->prepare(
                 'INSERT INTO pa_plan_permission (plan_id, permission_key) SELECT ?, `key` FROM pa_permission WHERE module_key = ?',
             );
@@ -145,6 +144,7 @@ abstract class DatabaseTestCase extends TestCase
     {
         $registry = $this->fixtureModuleRegistry($moduleKeys);
         $entitlements = new \PeanutAdmin\Modules\Identity\Module\TenantEntitlementService($registry);
+        Container::getInstance()->instance(\PeanutAdmin\Modules\Identity\Module\TenantEntitlementService::class, $entitlements);
         $queries = new \PeanutAdmin\Modules\Identity\Contract\TenantAuthorizationQuery(
             new \PeanutAdmin\Modules\Identity\Membership\Query\ThinkPhpTenantMemberDirectory(), $registry,
         );

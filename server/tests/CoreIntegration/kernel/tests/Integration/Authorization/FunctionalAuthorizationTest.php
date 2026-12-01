@@ -128,7 +128,7 @@ final class FunctionalAuthorizationTest extends DatabaseTestCase
 
         $evaluator = $this->tenantEvaluator();
         $context = $this->tenantContext($tenantId, $memberId);
-        self::assertTrue($evaluator->allows($context, 'core.member.read'));
+        self::assertFalse($evaluator->allows($context, 'core.member.read'));
         self::assertFalse($evaluator->allows($context, 'example.record.read'));
         self::assertFalse($evaluator->allows($context, 'platform.tenant.read'));
 
@@ -139,6 +139,7 @@ final class FunctionalAuthorizationTest extends DatabaseTestCase
         SQL);
         (new \PeanutAdmin\Modules\Identity\Authorization\Persistence\ThinkPhpAuthorizationRevisionRepository())->bumpTenant($tenantId);
         $context = $this->tenantContext($tenantId, $memberId);
+        self::assertTrue($evaluator->allows($context, 'core.member.read'));
         self::assertTrue($evaluator->allows($context, 'example.record.read'));
 
         $this->database->exec(<<<'SQL'
@@ -214,6 +215,7 @@ final class FunctionalAuthorizationTest extends DatabaseTestCase
     public function testRoleRevisionMakesAnOldPermissionCacheEntryUnreachable(): void
     {
         [$tenantId, $memberId] = $this->tenantMember('tenant-revision');
+        $this->licenseTenantModules($tenantId, []);
         $roleId = $this->tenantRole($tenantId, $memberId, 'editor');
         $evaluator = $this->tenantEvaluator();
         $context = $this->tenantContext($tenantId, $memberId);

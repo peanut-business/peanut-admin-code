@@ -272,7 +272,6 @@ SQL,
                 'created_at' => self::NOW,
                 'updated_at' => self::NOW,
             ]);
-            Db::name('plan_module')->insert(['plan_id' => $planId, 'module_key' => 'fixture']);
             foreach (array_keys($this->permissions) as $permissionKey) {
                 Db::name('plan_permission')->insert(['plan_id' => $planId, 'permission_key' => $permissionKey]);
             }
@@ -406,6 +405,7 @@ SQL,
 
         $registry = $this->registry();
         $entitlements = new \PeanutAdmin\Modules\Identity\Module\TenantEntitlementService($registry);
+        \think\Container::getInstance()->instance(\PeanutAdmin\Modules\Identity\Module\TenantEntitlementService::class, $entitlements);
         $queries = new \PeanutAdmin\Modules\Identity\Contract\TenantAuthorizationQuery(
             new \PeanutAdmin\Modules\Identity\Membership\Query\ThinkPhpTenantMemberDirectory(), $registry,
         );

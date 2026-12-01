@@ -220,7 +220,7 @@ SQL);
         ));
     }
 
-    public function testTenFiveHundredAndFiveThousandTargetsRemainSqlBounded(): void
+    public function testTenFiveHundredAndFiveThousandTargetsUseBoundChunksAndStayTenantScoped(): void
     {
         $this->database->exec('DELETE FROM test_work_item');
         $insert = $this->database->prepare(<<<'SQL'
@@ -254,14 +254,12 @@ SQL);
             $bindCount = count($compiledQuery->getBind(false));
             $sql = (string) (clone $query)->field('id')->fetchSql()->select();
             self::assertNotFalse($this->query('EXPLAIN ' . $sql)->fetch(PDO::FETCH_ASSOC));
-            if ($size <= 500) {
-                self::assertStringContainsString(' IN (', $compiledSql);
-                self::assertSame($size + 1, $bindCount);
-            } else {
-                self::assertStringContainsString('EXISTS (', $compiledSql);
-                self::assertStringContainsString('pa_data_permission_target', $compiledSql);
-                self::assertStringNotContainsString('JSON_TABLE(', $compiledSql);
-                self::assertLessThan(10, $bindCount);
+            self::assertSame((int) ceil($size / 500), substr_count($compiledSql, ' IN ('));
+            self::assertSame($size + 1, $bindCount);
+            self::assertStringNotContainsString('pa_data_permission_target', $compiledSql);
+            self::assertStringNotContainsString('JSON_TABLE(', $compiledSql);
+            if ($size > 500) {
+                self::assertFalse($this->targetMembership->containsAll($this->betaTenant, $targetSetId, $targetIds));
                 self::assertTrue($this->targetMembership->containsAll(
                     $this->alphaTenant,
                     $targetSetId,

@@ -456,13 +456,13 @@ SQL)->fetchColumn();
             ['preview.i-global-targeted', 'global_reference', 'global_reference_read', 'one_required', 'all', ['core.member.read']],
             ['preview.j-unbound', 'tenant_owned', 'rule_filtered', 'none', 'all', []],
         ];
-        foreach (['preview.active', 'preview.unavailable'] as $moduleKey) {
+        foreach (['preview.active' => 'active', 'preview.unavailable' => 'maintenance'] as $moduleKey => $status) {
             $this->insert('pa_module_installation', [
                 'module_key' => $moduleKey,
                 'installed_version' => '1.0.0',
                 'manifest_schema_version' => 1,
                 'manifest_digest' => hash('sha256', $moduleKey),
-                'status' => 'active',
+                'status' => $status,
                 'installed_at' => self::NOW,
                 'activated_at' => self::NOW,
                 'created_at' => self::NOW,
