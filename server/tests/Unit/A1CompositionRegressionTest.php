@@ -7,6 +7,8 @@ namespace tests\Unit\A1Composition;
 use app\common\execution\CurrentExecutionContext;
 use app\common\execution\ExecutionContextStore;
 use app\common\infrastructure\module\ModuleExecutionBoundary;
+use app\common\services\authorization\AllowActiveTenantConsumerPolicy;
+use app\common\services\authorization\AllowAuthenticatedMemberPolicy;
 use app\common\services\CrontabCommandService;
 use PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery;
 use PeanutAdmin\Modules\Integration\Contract\IntegrationSecurityRepository;
@@ -43,7 +45,8 @@ final class A1CompositionRegressionTest extends TestCase
             $contexts,
             $current,
             new AdminDirectoryQuery($current),
-            new ModuleExecutionBoundary($current, $modules, new AdminDirectoryQuery($current)),
+            new ModuleExecutionBoundary($current, $modules, new AdminDirectoryQuery($current),
+                new AllowActiveTenantConsumerPolicy(), new AllowAuthenticatedMemberPolicy()),
             new \PeanutAdmin\Kernel\Module\ModuleGuard($modules),
             new CrontabCommandService([], []),
             static fn(): int => 0,
