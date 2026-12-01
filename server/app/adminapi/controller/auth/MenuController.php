@@ -26,7 +26,7 @@ class MenuController extends BaseAdminController
     public function lists()
     {
         $this->assertInstanceToolAccess();
-        return $this->data($this->menus->getAll());
+        return $this->data($this->menus->getAll($this->tenantAdminContext()));
     }
     public function all()
     {
@@ -37,7 +37,7 @@ class MenuController extends BaseAdminController
         $this->assertInstanceToolAccess();
         $params = ['menu_key' => $this->request->get('menu_key')];
         $this->validate($params, MenuValidate::class . '.detail');
-        return $this->data($this->menus->detail($params['menu_key']));
+        return $this->data($this->menus->detail($params['menu_key'], $this->tenantAdminContext()));
     }
 
     public function add()
@@ -46,9 +46,9 @@ class MenuController extends BaseAdminController
         $params = $this->validateInput(
             $this->request->post(),
             MenuValidate::class . '.add',
-            ['name', 'type', 'parent_key', 'icon', 'sort', 'perms', 'paths', 'component', 'is_cache', 'is_show', 'is_disable'],
+            ['name', 'type', 'parent_key', 'icon', 'sort', 'perms', 'paths', 'navigation_mode', 'component', 'is_cache', 'is_show', 'is_disable'],
         )->writable();
-        $this->menus->add($params);
+        $this->menus->add($this->tenantAdminContext(), $params);
         return $this->success('操作成功');
     }
 
@@ -58,9 +58,9 @@ class MenuController extends BaseAdminController
         $params = $this->validateInput(
             $this->request->post(),
             MenuValidate::class . '.edit',
-            ['menu_key', 'name', 'type', 'parent_key', 'icon', 'sort', 'perms', 'paths', 'component', 'is_cache', 'is_show', 'is_disable'],
+            ['menu_key', 'name', 'type', 'parent_key', 'icon', 'sort', 'perms', 'paths', 'navigation_mode', 'component', 'is_cache', 'is_show', 'is_disable'],
         )->writable();
-        $this->menus->edit($params);
+        $this->menus->edit($this->tenantAdminContext(), $params);
         return $this->success('操作成功');
     }
 
@@ -69,7 +69,7 @@ class MenuController extends BaseAdminController
         $this->assertInstanceToolAccess();
         $params = ['menu_key' => $this->request->post('menu_key')];
         $this->validate($params, MenuValidate::class . '.delete');
-        $this->menus->delete($params['menu_key']);
+        $this->menus->delete($params['menu_key'], $this->tenantAdminContext());
         return $this->success('操作成功');
     }
 

@@ -1,16 +1,32 @@
 <template>
-  <PageContent class="container">
-    <PageHeader class="workplace-actions">
+  <PageContent class="pa-page-stack">
+    <PageHeader>
       <h1>{{ $t('menu.dashboard.workplace') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('workplace.page.description') }}
+      </p>
       <template #actions>
-        <el-button :loading="loading" :disabled="loading" @click="fetchWorkbench">
+        <el-button
+          :loading="loading"
+          :disabled="loading"
+          @click="fetchWorkbench"
+        >
           {{ $t('workplace.refresh') }}
         </el-button>
       </template>
     </PageHeader>
-    <component v-if="workbenchExtra" :is="workbenchExtra" />
-    <TenantLicense class="workplace-license" />
+    <component
+      :is="workbenchExtra"
+      v-if="workbenchExtra && workbench.commercial_components_available"
+    />
     <div v-loading="loading" class="workplace-loading">
+      <el-alert
+        v-if="loadFailed"
+        :title="$t('workplace.loadFailed')"
+        type="error"
+        :closable="false"
+        show-icon
+      />
       <el-alert
         v-if="workbench.statistics_state === 'demo'"
         class="demo-data-alert"
@@ -20,12 +36,15 @@
         show-icon
       />
       <el-row :gutter="16" class="workplace-grid">
-        <el-col :xs="24" :lg="7">
+        <el-col :span="24" :lg="12">
           <el-card class="general-card full-height">
             <template #header>{{ $t('workplace.version.title') }}</template>
             <el-descriptions :column="1" border size="large">
               <el-descriptions-item :label="$t('workplace.version.platform')">
-                {{ workbench.version.name || zhCN['workplace.version.defaultName'] }}
+                {{
+                  workbench.version.name ||
+                  zhCN['workplace.version.defaultName']
+                }}
               </el-descriptions-item>
               <el-descriptions-item :label="$t('workplace.version.current')">
                 {{ workbench.version.version }}
@@ -64,7 +83,14 @@
           </el-card>
         </el-col>
 
-        <el-col :xs="24" :lg="17">
+        <el-col v-if="canReadLicense" :span="24" :lg="12">
+          <el-card class="general-card full-height">
+            <template #header>{{ $t('workplace.license.title') }}</template>
+            <TenantLicense details />
+          </el-card>
+        </el-col>
+
+        <el-col v-if="workbench.commercial_components_available" :span="24">
           <el-card class="general-card full-height">
             <template #header>
               <el-space>
@@ -107,7 +133,12 @@
           </el-card>
         </el-col>
 
-        <el-col :span="24">
+        <el-col
+          v-if="
+            workbench.menu.length || workbench.commercial_components_available
+          "
+          :span="24"
+        >
           <el-card class="general-card">
             <template #header>{{ $t('workplace.shortcuts.title') }}</template>
             <el-row
@@ -139,7 +170,11 @@
           </el-card>
         </el-col>
 
-        <el-col :xs="24" :lg="16">
+        <el-col
+          v-if="workbench.commercial_components_available"
+          :xs="24"
+          :lg="16"
+        >
           <el-card class="general-card">
             <template #header>{{ $t('workplace.visitor.title') }}</template>
             <el-table v-if="hasVisitorData" :data="visitorRows" height="320">
@@ -151,6 +186,7 @@
                 prop="value"
                 :label="$t('workplace.demoData.visitor')"
               />
+              <template #empty><el-empty :image-size="64" /></template>
             </el-table>
             <el-empty
               v-else
@@ -159,7 +195,11 @@
             />
           </el-card>
         </el-col>
-        <el-col :xs="24" :lg="8">
+        <el-col
+          v-if="workbench.commercial_components_available"
+          :xs="24"
+          :lg="8"
+        >
           <el-card class="general-card">
             <template #header>{{ $t('workplace.sale.title') }}</template>
             <el-table v-if="hasSaleData" :data="saleRows" height="320">
@@ -171,6 +211,7 @@
                 prop="value"
                 :label="$t('workplace.demoData.sale')"
               />
+              <template #empty><el-empty :image-size="64" /></template>
             </el-table>
             <el-empty
               v-else
@@ -180,7 +221,12 @@
           </el-card>
         </el-col>
 
-        <el-col :span="24">
+        <el-col
+          v-if="
+            supportItems.length || workbench.commercial_components_available
+          "
+          :span="24"
+        >
           <el-card class="general-card">
             <template #header>{{ $t('workplace.support.title') }}</template>
             <el-row
@@ -230,16 +276,19 @@
   import { workbenchExtra } from '@/core/runtime';
   import { computed, onMounted, reactive, ref } from 'vue';
   import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
-  import { ElMessage } from 'element-plus';
   import { Grid, QuestionFilled } from '@element-plus/icons-vue';
   import { useI18n } from 'vue-i18n';
   import { getWorkbench, type WorkbenchData } from '@/api/workbench';
   import TenantLicense from '@/components/tenant-license/index.vue';
+  import { useUserStore } from '@/store';
   import zhCN from './locale/zh-CN';
 
   const { t } = useI18n();
+  const userStore = useUserStore();
+  const canReadLicense = computed(() => userStore.root === 1);
   const loading = ref(true);
   const workbench = reactive<WorkbenchData>({
+    commercial_components_available: false,
     statistics_state: 'unavailable',
     version: {
       version: '',
@@ -366,13 +415,16 @@
     }))
   );
 
+  const loadFailed = ref(false);
   const fetchWorkbench = async () => {
+    workbench.commercial_components_available = false;
     loading.value = true;
+    loadFailed.value = false;
     try {
       const { data } = await getWorkbench();
       Object.assign(workbench, data);
-    } catch (error) {
-      ElMessage.error(t('workplace.loadFailed'));
+    } catch {
+      loadFailed.value = true;
     } finally {
       loading.value = false;
     }
@@ -388,22 +440,6 @@
 </script>
 
 <style scoped lang="less">
-  .container {
-    display: flex;
-    width: 100%;
-    min-width: 0;
-    flex-direction: column;
-    gap: 24px;
-  }
-
-  .workplace-actions {
-    margin-bottom: 0;
-  }
-
-  .workplace-license {
-    width: 100%;
-  }
-
   .scaffold-upgrade-demo-card {
     margin-bottom: 16px;
   }

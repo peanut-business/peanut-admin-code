@@ -55,9 +55,7 @@ export interface FileListResult {
 
 export interface FileProvider {
   fileUploadAccept?: Record<FileType, string>;
-  getFileCateList: (
-    type: FileType
-  ) => Promise<{ data: FileCateRecord[] }>;
+  getFileCateList: (type: FileType) => Promise<{ data: FileCateRecord[] }>;
   getFileList: (
     params: FileListParams,
     signal?: AbortSignal

@@ -14,7 +14,7 @@ final class GeneratorRenderService
 {
     /**
      * @param array<string,mixed> $table 已由调用方校验归属的生成器表快照
-     * @return list<array{path:string,language:string,content:string,operation:string,base_sha256?:string}>
+     * @return list<array{path:string,language:string,content:string,operation:string,base_sha256?:string,proposed_sha256?:string}>
      */
     public static function render(array $table, ?string $sourceRoot = null, bool $reviewExisting = false): array
     {
@@ -64,7 +64,7 @@ final class GeneratorRenderService
         self::module($module, self::repositoryRoot($sourceRoot));
     }
 
-    /** @return array{path:string,language:string,content:string,operation:string} */
+    /** @return array{path:string,language:string,content:string,operation:string,base_sha256?:string,proposed_sha256?:string} */
     private static function createFile(string $path, string $language, string $content, string $root, bool $reviewExisting = false): array
     {
         $absolute = $root . '/' . $path;
@@ -183,6 +183,7 @@ final class GeneratorRenderService
             'softDelete' => $softDelete['enabled'],
             'softDeleteField' => $softDelete['field'],
             'permissionPrefix' => $permissionPrefix,
+            'routePrefix' => str_replace('.', '/', preg_replace('/^peanut\./', '', $module['key'])) . '/' . self::controllerSegment($entity),
             'errorPrefix' => strtoupper(str_replace('-', '_', $resource)),
             'listFields' => $projection['list'],
             'detailFields' => $projection['detail'],
@@ -1189,28 +1190,29 @@ TS, $c) : '';
         $softFunctions = $c['softDelete'] ? self::replace(<<<'TS'
 
 export function get{{entity}}RecycleList(params: {{entity}}ListParams = {}, signal?: AbortSignal) {
-  return axios.get<{{entity}}ListResult>('/adminapi/{{permissionPrefix}}.recycle.list', { params, signal });
+  return axios.get<{{entity}}ListResult>('/adminapi/v1/{{routePrefix}}/recycle-lists', { params, signal });
 }
 
 export function get{{entity}}RecycleDetail({{primary}}: {{primaryTsType}}) {
-  return axios.get<{{entity}}Detail>('/adminapi/{{permissionPrefix}}.recycle.detail', { params: { {{primary}} } });
+  return axios.get<{{entity}}Detail>('/adminapi/v1/{{routePrefix}}/recycle-detail', { params: { {{primary}} } });
 }
 
 export function restore{{entity}}(ids: {{primaryTsType}}[], signal?: AbortSignal) {
-  return axios.post<{{entity}}BatchResult>('/adminapi/{{permissionPrefix}}.restore', { ids }, { signal });
+  return axios.post<{{entity}}BatchResult>('/adminapi/v1/{{routePrefix}}/restore', { ids }, { signal });
 }
 
 export function purge{{entity}}(ids: {{primaryTsType}}[], signal?: AbortSignal) {
-  return axios.post<{{entity}}BatchResult>('/adminapi/{{permissionPrefix}}.purge', { ids }, { signal });
+  return axios.post<{{entity}}BatchResult>('/adminapi/v1/{{routePrefix}}/purge', { ids }, { signal });
 }
 TS, $c) : '';
         $batchFunctions = '';
         foreach (['batchDelete', 'batchUpdateStatus'] as $action) {
             if (!$c['capabilities'][$action]) continue;
+            $urlAction = self::kebab($action);
             $statusArg = $action === 'batchUpdateStatus' ? ', status: number' : '';
             $statusBody = $action === 'batchUpdateStatus' ? ', status' : '';
             $batchFunctions .= "\nexport function {$action}{$c['entity']}(ids: {$c['primaryTsType']}[]{$statusArg}, signal?: AbortSignal) {\n"
-                . "  return axios.post('/adminapi/{$c['permissionPrefix']}.{$action}', { ids{$statusBody} }, { signal });\n}\n";
+                . "  return axios.post('/adminapi/v1/{$c['routePrefix']}/{$urlAction}', { ids{$statusBody} }, { signal });\n}\n";
         }
         $listResultType = $c['tree'] === [] ? "export interface {$c['entity']}ListResult {\n  lists: {$c['entity']}ListRecord[];\n  count: number;\n  pageNo: number;\n  pageSize: number;\n}" : "export type {$c['entity']}ListResult = {$c['entity']}ListRecord[];";
         return self::replace(<<<'TS'
@@ -1235,23 +1237,23 @@ export interface {{entity}}ListParams {
 {{softTypes}}
 
 export function get{{entity}}List(params: {{entity}}ListParams = {}, signal?: AbortSignal) {
-  return axios.get<{{entity}}ListResult>('/adminapi/{{permissionPrefix}}.list', { params, signal });
+  return axios.get<{{entity}}ListResult>('/adminapi/v1/{{routePrefix}}/lists', { params, signal });
 }
 
 export function get{{entity}}Detail({{primary}}: {{primaryTsType}}, signal?: AbortSignal) {
-  return axios.get<{{entity}}Detail>('/adminapi/{{permissionPrefix}}.detail', { params: { {{primary}} }, signal });
+  return axios.get<{{entity}}Detail>('/adminapi/v1/{{routePrefix}}/detail', { params: { {{primary}} }, signal });
 }
 
 export function add{{entity}}(data: {{entity}}CreateInput, signal?: AbortSignal) {
-  return axios.post('/adminapi/{{permissionPrefix}}.add', data, { signal });
+  return axios.post('/adminapi/v1/{{routePrefix}}/add', data, { signal });
 }
 
 export function edit{{entity}}(data: {{entity}}UpdateInput, signal?: AbortSignal) {
-  return axios.post('/adminapi/{{permissionPrefix}}.edit', data, { signal });
+  return axios.post('/adminapi/v1/{{routePrefix}}/edit', data, { signal });
 }
 
 export function delete{{entity}}({{primary}}: {{primaryTsType}}, signal?: AbortSignal) {
-  return axios.post('/adminapi/{{permissionPrefix}}.delete', { {{primary}} }, { signal });
+  return axios.post('/adminapi/v1/{{routePrefix}}/delete', { {{primary}} }, { signal });
 }
 {{softFunctions}}{{batchFunctions}}
 TS, $c + [
@@ -1764,14 +1766,15 @@ TS, $c);
     private static function renderRouteFragment(array $c): string
     {
         $softRoutes = $c['softDelete'] ? self::replace(<<<'PHP'
-    Route::get('{{permissionPrefix}}.recycle.list', [{{entity}}Controller::class, 'recycleLists'])->option(['peanut_permission' => '{{permissionPrefix}}.recycle.list']);
-    Route::get('{{permissionPrefix}}.recycle.detail', [{{entity}}Controller::class, 'recycleDetail'])->option(['peanut_permission' => '{{permissionPrefix}}.recycle.detail']);
-    Route::post('{{permissionPrefix}}.restore', [{{entity}}Controller::class, 'restore'])->option(['peanut_permission' => '{{permissionPrefix}}.restore']);
-    Route::post('{{permissionPrefix}}.purge', [{{entity}}Controller::class, 'purge'])->option(['peanut_permission' => '{{permissionPrefix}}.purge']);
+    Route::get('{{routePrefix}}/recycle-lists', [{{entity}}Controller::class, 'recycleLists'])->option(['peanut_permission' => '{{permissionPrefix}}.recycle.list']);
+    Route::get('{{routePrefix}}/recycle-detail', [{{entity}}Controller::class, 'recycleDetail'])->option(['peanut_permission' => '{{permissionPrefix}}.recycle.detail']);
+    Route::post('{{routePrefix}}/restore', [{{entity}}Controller::class, 'restore'])->option(['peanut_permission' => '{{permissionPrefix}}.restore']);
+    Route::post('{{routePrefix}}/purge', [{{entity}}Controller::class, 'purge'])->option(['peanut_permission' => '{{permissionPrefix}}.purge']);
 PHP, $c) : '';
         $batchRoutes = '';
         foreach (['batchDelete', 'batchUpdateStatus'] as $action) {
-            if ($c['capabilities'][$action]) $batchRoutes .= "    Route::post('{$c['permissionPrefix']}.{$action}', [{$c['entity']}Controller::class, '{$action}'])->option(['peanut_permission' => '{$c['permissionPrefix']}.{$action}']);\n";
+            $urlAction = self::kebab($action);
+            if ($c['capabilities'][$action]) $batchRoutes .= "    Route::post('{$c['routePrefix']}/{$urlAction}', [{$c['entity']}Controller::class, '{$action}'])->option(['peanut_permission' => '{$c['permissionPrefix']}.{$action}']);\n";
         }
         return self::replace(<<<'PHP'
 <?php
@@ -1786,12 +1789,12 @@ use think\facade\Route;
 
 if (($peanutRouteApplication ?? null) !== 'adminapi') return;
 
-Route::group(function (): void {
-    Route::get('{{permissionPrefix}}.list', [{{entity}}Controller::class, 'lists'])->option(['peanut_permission' => '{{permissionPrefix}}.list']);
-    Route::get('{{permissionPrefix}}.detail', [{{entity}}Controller::class, 'detail'])->option(['peanut_permission' => '{{permissionPrefix}}.detail']);
-    Route::post('{{permissionPrefix}}.add', [{{entity}}Controller::class, 'add'])->option(['peanut_permission' => '{{permissionPrefix}}.add']);
-    Route::post('{{permissionPrefix}}.edit', [{{entity}}Controller::class, 'edit'])->option(['peanut_permission' => '{{permissionPrefix}}.edit']);
-    Route::post('{{permissionPrefix}}.delete', [{{entity}}Controller::class, 'delete'])->option(['peanut_permission' => '{{permissionPrefix}}.delete']);
+Route::group('v1', function (): void {
+    Route::get('{{routePrefix}}/lists', [{{entity}}Controller::class, 'lists'])->option(['peanut_permission' => '{{permissionPrefix}}.list']);
+    Route::get('{{routePrefix}}/detail', [{{entity}}Controller::class, 'detail'])->option(['peanut_permission' => '{{permissionPrefix}}.detail']);
+    Route::post('{{routePrefix}}/add', [{{entity}}Controller::class, 'add'])->option(['peanut_permission' => '{{permissionPrefix}}.add']);
+    Route::post('{{routePrefix}}/edit', [{{entity}}Controller::class, 'edit'])->option(['peanut_permission' => '{{permissionPrefix}}.edit']);
+    Route::post('{{routePrefix}}/delete', [{{entity}}Controller::class, 'delete'])->option(['peanut_permission' => '{{permissionPrefix}}.delete']);
 {{softRoutes}}{{batchRoutes}}})->middleware([
     LoginMiddleware::class,
     [OfficialModuleMiddleware::class, ['{{moduleKey}}', 'http.admin']],
@@ -1971,10 +1974,10 @@ PHP, $c + compact('softRoutes', 'batchRoutes'));
             return [$method => $value];
         };
 
-        $prefix = '/adminapi/' . $c['permissionPrefix'] . '.';
+        $prefix = '/adminapi/v1/' . $c['routePrefix'] . '/';
         $pkParameter = [$queryParameter($c['primary'], $schemaRef($c['entity'] . 'PrimaryKey'), true)];
         $paths = [
-            $prefix . 'list' => $operation('list', 'get', $c['entity'] . 'ListSuccess', $listParameters),
+            $prefix . 'lists' => $operation('list', 'get', $c['entity'] . 'ListSuccess', $listParameters),
             $prefix . 'detail' => $operation('detail', 'get', $c['entity'] . 'DetailSuccess', $pkParameter, errors: [$c['errorPrefix'] . '_NOT_FOUND']),
             $prefix . 'add' => $operation('add', 'post', $c['entity'] . 'MutationSuccess', body: $c['entity'] . 'CreateRequest', errors: [$c['errorPrefix'] . '_SAVE_FAILED']),
             $prefix . 'edit' => $operation('edit', 'post', $c['entity'] . 'MutationSuccess', body: $c['entity'] . 'UpdateRequest', errors: [$c['errorPrefix'] . '_NOT_FOUND', $c['errorPrefix'] . '_SAVE_FAILED']),
@@ -1991,7 +1994,7 @@ PHP, $c + compact('softRoutes', 'batchRoutes'));
                 $required[] = 'status';
             }
             $schemas[$schema] = ['type' => 'object', 'additionalProperties' => false, 'required' => $required, 'properties' => $properties];
-            $paths[$prefix . $action] = $operation($action, 'post', $c['entity'] . 'MutationSuccess', body: $schema);
+            $paths[$prefix . self::kebab($action)] = $operation($action, 'post', $c['entity'] . 'MutationSuccess', body: $schema);
         }
 
         if ($c['softDelete']) {
@@ -2025,8 +2028,8 @@ PHP, $c + compact('softRoutes', 'batchRoutes'));
             $schemas[$c['entity'] . 'BatchResponse'] = $envelope($schemaRef($c['entity'] . 'BatchResult'));
             $responses[$c['entity'] . 'BatchSuccess'] = ['description' => '批量操作结果', 'content' => ['application/json' => ['schema' => $schemaRef($c['entity'] . 'BatchResponse')]]];
             $paths += [
-                $prefix . 'recycle.list' => $operation('recycle.list', 'get', $c['entity'] . 'ListSuccess', $listParameters),
-                $prefix . 'recycle.detail' => $operation('recycle.detail', 'get', $c['entity'] . 'DetailSuccess', $pkParameter, errors: [$c['errorPrefix'] . '_NOT_FOUND']),
+                $prefix . 'recycle-lists' => $operation('recycle.list', 'get', $c['entity'] . 'ListSuccess', $listParameters),
+                $prefix . 'recycle-detail' => $operation('recycle.detail', 'get', $c['entity'] . 'DetailSuccess', $pkParameter, errors: [$c['errorPrefix'] . '_NOT_FOUND']),
                 $prefix . 'restore' => $operation('restore', 'post', $c['entity'] . 'BatchSuccess', body: $c['entity'] . 'BatchRequest', errors: [
                     $c['errorPrefix'] . '_NOT_FOUND', $c['errorPrefix'] . '_RESTORE_UNIQUE_CONFLICT', $c['errorPrefix'] . '_RESTORE_RELATION_CONFLICT',
                 ]),
@@ -2301,6 +2304,12 @@ PHP, $c + compact('softRoutes', 'batchRoutes'));
     private static function json(array $value): string
     {
         return json_encode($value, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
+    }
+
+    private static function controllerSegment(string $value): string
+    {
+        $words = preg_replace('/([A-Z]+)([A-Z][a-z])/', '$1-$2', $value);
+        return strtolower(preg_replace('/([a-z0-9])([A-Z])/', '$1-$2', $words));
     }
 
     private static function kebab(string $value): string

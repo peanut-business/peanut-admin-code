@@ -9,7 +9,7 @@ listens directly. It does not prepare or activate PHP, invoke a PHP container,
 or obtain a global process activation before starting.
 
 Node uses the application's configured HTTP/HTTPS operation family at
-`/adminapi/internal/collaboration/v1/`. Authorization sends
+`/adminapi/v1/internal/collaboration/v1/`. Authorization sends
 `{token, document_name}` with the user's original native token. PHP validates
 the token, tenant, document and current permissions. Internal requests use the
 configured HMAC service secret; HTTPS also verifies TLS. Per-room business barriers,
@@ -40,7 +40,7 @@ network. First copy that service's root `.env.example` to `.env` (0600).
 Its `PORT` and `BIND_ADDRESS` select the host listener (defaults 1234 and
 127.0.0.1); publication preserves those choices and other advanced settings.
 Node's internal port remains 80. The publisher supplies `BASE_URL` with the
-`/adminapi/internal/collaboration` base path, `SERVICE_SECRET`, `INSTANCE_ID`,
+`/adminapi/v1/internal/collaboration` base path, `SERVICE_SECRET`, `INSTANCE_ID`,
 `SERVICE_INSTANCE_ID` and `KEY_ID`. The service's default API map supplies the
 relative `v1/` operation paths. Its precise readonly mounts contain dist,
 dependencies, package metadata and API configuration, with the public CA added

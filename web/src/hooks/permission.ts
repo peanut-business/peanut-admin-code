@@ -1,6 +1,7 @@
 import { RouteLocationNormalized, RouteRecordRaw } from 'vue-router';
 import { useAppStore, useUserStore } from '@/store';
 import { REDIRECT_ROUTE_NAME } from '@/router/constants';
+import { MENU_FRAME_ROUTE, menuWebUrl, serverMenuLinkName } from '@/router/menu-link';
 import { validRouteMeta } from '@/router/route-meta';
 import { permissionEvaluator } from '@/core/runtime';
 import { evaluateRequiredPermissions } from '@peanut-admin/vue';
@@ -23,7 +24,8 @@ export function hasPermission(
   if (!stringList(permissions)) return false;
   if (grantedPermissions === undefined) {
     if (!nonemptyString(pagePath)) return false;
-    const bindings = useUserStore().action_bindings.filter(
+    const userStore = useUserStore();
+    const bindings = userStore.action_bindings.filter(
       (item) => item.page_path === pagePath
     );
     const required = Array.isArray(requiredPermissions)
@@ -31,6 +33,13 @@ export function hasPermission(
       : [requiredPermissions];
     return required.some((key) => {
       const matches = bindings.filter((item) => item.action_key === key);
+      const nodes = matches.length > 0
+        ? matches
+        : bindings.filter((item) => item.permission_key === key);
+      if (nodes.some((item) => typeof item.granted === 'boolean')
+          || (nodes.length > 0 && userStore.authorization_source === 'direct')) {
+        return nodes.length === 1 && nodes[0].granted === true;
+      }
       const binding = matches[0];
       if (
         matches.some((item) => item.permission_key !== binding.permission_key)
@@ -49,6 +58,57 @@ export function hasPermission(
     permissionEvaluator
   );
 }
+export function hasMenuAction(
+  actionKey: string,
+  pagePath: string,
+  legacyPermission: string
+): boolean {
+  const user = useUserStore();
+  const matches = user.action_bindings.filter(
+    (item) => item.page_path === pagePath && item.action_key === actionKey
+  );
+  if (
+    user.authorization_source === 'direct' ||
+    matches.some((item) => typeof item.granted === 'boolean')
+  )
+    return matches.length === 1 && matches[0].granted === true;
+  if (pagePath === '') {
+    const permission = matches[0]?.permission_key ?? legacyPermission;
+    if (matches.some((item) => item.permission_key !== permission)) return false;
+    return hasPermission(permission, undefined, user.permissions);
+  }
+  return hasPermission(matches.length ? actionKey : legacyPermission, pagePath);
+}
+
+export function hasApiAccess(
+  method: string,
+  path: string,
+  legacyPermission: string,
+  pagePath?: string
+): boolean {
+  const user = useUserStore();
+  if (user.authorization_source === 'direct') {
+    const normalizedMethod = method.toUpperCase();
+    return (
+      Array.isArray(user.api_access) &&
+      user.api_access.some(
+        (entry) =>
+          entry.method.toUpperCase() === normalizedMethod && entry.path === path
+      )
+    );
+  }
+  return pagePath !== undefined
+    ? hasPermission(legacyPermission, pagePath)
+    : hasPermission(legacyPermission, undefined, user.permissions);
+}
+
+export function canClearSystemCache(): boolean {
+  const key = 'core.system.cache.clear';
+  return useUserStore().authorization_source === 'direct'
+    ? hasApiAccess('POST', '/adminapi/v1/system/system/clear-cache', key)
+    : hasMenuAction(key, '', key);
+}
+
 function matchingRoutes(
   routes: RouteRecordRaw[],
   routeName: string,
@@ -72,19 +132,48 @@ function matchingRoutes(
 export default function usePermission() {
   const userStore = useUserStore();
   const appStore = useAppStore();
+  const authorizedMenuFrame = (key: unknown): RouteRecordRaw | undefined => {
+    if (!appStore.menuFromServer || !nonemptyString(key)) return undefined;
+    return matchingRoutes(appStore.appAsyncMenus, serverMenuLinkName(key)).find(
+      (menu) => {
+        const required = menu.meta?.requiredPermissions;
+        return menu.meta?.menuTarget?.kind === 'iframe' && (
+          required === undefined || hasPermission(required, menu.path, userStore.permissions)
+        );
+      }
+    );
+  };
   const accessRouter = (
     route: RouteLocationNormalized | RouteRecordRaw
   ): boolean => {
     // A malformed runtime route must never default to an unprotected page.
     if (!validRouteMeta(route as RouteRecordRaw)) return false;
+    if (route.name === MENU_FRAME_ROUTE && 'params' in route) {
+      return Boolean(authorizedMenuFrame(route.params.menuKey));
+    }
     const required = route.meta?.requiredPermissions;
     const tenant = route.meta?.tenantModuleKey;
     if (
       tenant !== undefined &&
-      (!moduleKey(tenant) || !permissionRequirement(required) || route.meta?.requiresAuth !== true)
+      (!moduleKey(tenant) || route.meta?.requiresAuth !== true)
     )
       return false;
     if (!route.meta?.requiresAuth) return true;
+    const routeName = String(route.name || '');
+    if (appStore.menuFromServer && userStore.authorization_source === 'direct') {
+      const selected = matchingRoutes(appStore.appAsyncMenus, routeName, tenant);
+      if (selected.length > 0) return true;
+      if (routeName === 'DevToolsCode') {
+        return hasApiAccess(
+          'GET',
+          '/adminapi/v1/generator/generator/lists',
+          'core.generator.read',
+          route.path
+        );
+      }
+      if (routeName === 'TenantMenuCatalog') return false;
+    }
+    if (tenant !== undefined && !permissionRequirement(required)) return false;
     // Menu admission and the route's own permission are cumulative, never substitutes.
     if (
       required !== undefined &&
@@ -92,7 +181,6 @@ export default function usePermission() {
     )
       return false;
     if (appStore.menuFromServer) {
-      const routeName = String(route.name || '');
       if (
         routeName === REDIRECT_ROUTE_NAME ||
         routeName === 'redirectWrapper' ||
@@ -124,6 +212,7 @@ export default function usePermission() {
   };
   return {
     accessRouter,
+    authorizedMenuFrame,
     findFirstPermissionRoute(routers: RouteRecordRaw[], role = 'admin') {
       const pending = [...routers];
       while (pending.length) {
@@ -136,8 +225,10 @@ export default function usePermission() {
               roles === undefined ||
               (stringList(roles) &&
                 (roles.includes('*') || roles.includes(role)));
-            if (roleAllowed && accessRouter(route) && route.name)
-              return { name: route.name };
+            if (
+              roleAllowed && !route.meta?.menuTarget && !menuWebUrl(route.path) &&
+              accessRouter(route) && route.name
+            ) return { name: route.name };
           }
         }
       }

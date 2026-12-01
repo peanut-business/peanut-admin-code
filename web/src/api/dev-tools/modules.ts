@@ -38,7 +38,7 @@ export interface ModuleRuntimeRow {
   optional_dependencies: ModuleDependencyState[];
   pending_actions: string[];
   dependents: string[];
-  tenant_enabled_count: number;
+  plan_reference_count: number;
   blockers: string[];
   lifecycle_protected: boolean;
 }
@@ -74,7 +74,7 @@ export interface UninstallPreview {
     kind?:
       | 'product_policy'
       | 'business_dependency'
-      | 'tenant_enablement'
+      | 'plan_reference'
       | 'lifecycle'
       | 'data_integrity';
     identifiers: string[];
@@ -117,7 +117,7 @@ const MODULE_ERROR_MESSAGES: Record<string, string> = {
     '请先停用目标模块，排空在途请求、任务和回调，完成必要的人工数据处理后再预览卸载',
   WORKFLOW_LIFECYCLE_ACTIVE: '工作流实例或业务副作用尚未结束，暂不能卸载',
   MODULE_DEPENDENT_INSTALLED: '仍有已安装模块依赖该模块',
-  PLUGIN_TENANT_MODULE_ACTIVE: '请先关闭所有租户中的模块开通状态',
+  PLUGIN_TENANT_MODULE_ACTIVE: '请先移除套餐对该模块的引用',
   MODULE_OWNED_TABLE_EXTERNAL_REFERENCE:
     '模块业务表仍被 Bundle 外部数据引用，不能执行 Purge',
   MODULE_OWNED_TABLE_FK_CYCLE: '模块业务表存在无法安全拆除的外键环',
@@ -163,7 +163,7 @@ async function unwrap<T>(
     if (
       snapshot?.token &&
       response.data.code === 40100 &&
-      response.config.url !== '/platformapi/session/login'
+      response.config.url !== '/platformapi/v1/session/login'
     ) {
       await sessionState.withCookieLock(async () => {
         if (sessionState.matches(snapshot)) sessionState.setToken(null);
@@ -198,7 +198,7 @@ export async function loginPlatform(
   const snapshot = sessionState.current();
   await sessionState.withCookieLock(async () => {
     const session = await unwrap<{ access_token: string }>(
-      client.post('/platformapi/session/login', { email, password })
+      client.post('/platformapi/v1/session/login', { email, password })
     );
     if (!sessionState.sameIdentity(snapshot))
       throw new Error('The platform session has changed.');
@@ -216,7 +216,7 @@ export function listModules(params: {
     count: number;
     pageNo: number;
     pageSize: number;
-  }>(client.get('/platformapi/instance-tools/modules', { params }));
+  }>(client.get('/platformapi/v1/platform-module-lifecycle/lists', { params }));
 }
 
 export function installPackage(
@@ -225,7 +225,7 @@ export function installPackage(
   operation: 'install' | 'update' = 'install'
 ) {
   return unwrap<ModuleOperationTask>(
-    client.post(`/platformapi/instance-tools/modules/${operation}`, form, {
+    client.post(`/platformapi/v1/platform-module-lifecycle/${operation}`, form, {
       headers: { 'Idempotency-Key': idempotencyKey },
     })
   );
@@ -234,7 +234,7 @@ export function installPackage(
 export function moduleOperationTask(taskKey: string) {
   return unwrap<ModuleOperationTask>(
     client.get(
-      `/platformapi/instance-tools/modules/tasks/${encodeURIComponent(taskKey)}`
+      `/platformapi/v1/platform-module-lifecycle/task/${encodeURIComponent(taskKey)}`
     )
   );
 }
@@ -249,7 +249,7 @@ export function createModule(
     backend_path: string;
     frontend_path: string | null;
   }>(
-    client.post('/platformapi/instance-tools/modules/create', {
+    client.post('/platformapi/v1/platform-module-lifecycle/create', {
       module_key: moduleKey,
       client: targetClient,
     })
@@ -258,7 +258,7 @@ export function createModule(
 
 export function previewUninstall(moduleKey: string, purge: boolean) {
   return unwrap<UninstallPreview>(
-    client.post('/platformapi/instance-tools/modules/uninstall', {
+    client.post('/platformapi/v1/platform-module-lifecycle/uninstall', {
       module_key: moduleKey,
       purge,
       preview: true,
@@ -275,7 +275,7 @@ export function executeUninstall(
 ) {
   return unwrap<ModuleOperationTask>(
     client.post(
-      '/platformapi/instance-tools/modules/uninstall',
+      '/platformapi/v1/platform-module-lifecycle/uninstall',
       {
         module_key: moduleKey,
         purge,
@@ -292,7 +292,7 @@ export function executeUninstall(
 
 export function disableModule(moduleKey: string, changeReason: string) {
   return unwrap<Record<string, unknown>>(
-    client.post('/platformapi/instance-tools/modules/disable', {
+    client.post('/platformapi/v1/platform-module-lifecycle/disable', {
       module_key: moduleKey,
       change_reason: changeReason,
     })
@@ -301,7 +301,7 @@ export function disableModule(moduleKey: string, changeReason: string) {
 
 export function syncModules(moduleKey?: string) {
   return unwrap<Record<string, unknown>>(
-    client.post('/platformapi/instance-tools/modules/sync', {
+    client.post('/platformapi/v1/platform-module-lifecycle/sync', {
       module_key: moduleKey || '',
     })
   );

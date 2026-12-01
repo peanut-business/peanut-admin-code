@@ -117,14 +117,14 @@ function tenantData<T>(result: {
 export async function tenantLogin(email: string, password: string) {
   const response = await tenantClient.post<
     TenantEnvelope<TenantSessionOutcome>
-  >('/adminapi/tenant/session/login', { email, password });
+  >('/adminapi/v1/auth/tenant-session/login', { email, password });
   return tenantData(response);
 }
 
 export async function selectTenant(challengeToken: string, tenantId: number) {
   const response = await tenantClient.post<
     TenantEnvelope<TenantAuthentication>
-  >('/adminapi/tenant/session/select', {
+  >('/adminapi/v1/auth/tenant-session/select', {
     challenge_token: challengeToken,
     tenant_id: tenantId,
   });
@@ -133,7 +133,7 @@ export async function selectTenant(challengeToken: string, tenantId: number) {
 
 export async function tenantSwitch(accessToken: string) {
   const response = await tenantClient.post<TenantEnvelope<TenantSelection>>(
-    '/adminapi/tenant/session/switch',
+    '/adminapi/v1/auth/tenant-session/switch-challenge',
     {},
     { headers: { Authorization: `Bearer ${accessToken}` } }
   );
@@ -156,7 +156,7 @@ export async function refreshTenantSession(
       const response = await tenantClient.post<
         TenantEnvelope<TenantAuthentication>
       >(
-        '/adminapi/tenant/session/refresh',
+        '/adminapi/v1/auth/tenant-session/refresh',
         {},
         { headers: { Authorization: `Bearer ${accessToken}` } }
       );
@@ -181,7 +181,7 @@ export async function refreshTenantSession(
 
 export async function tenantLogout(token: string): Promise<void> {
   await tenantClient.post(
-    '/adminapi/tenant/session/logout',
+    '/adminapi/v1/auth/tenant-session/logout',
     {},
     { headers: { Authorization: `Bearer ${token}` } }
   );

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace app\common\infrastructure\authorization;
 
+use app\common\validation\instance\InstanceToolAccessGuard;
+use app\common\enum\instance\DeploymentMode;
 use app\platform\infrastructure\module\ThinkPhpModuleGovernanceProvider;
 use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Kernel\Authorization\TenantAuthorizationRepository;
@@ -11,6 +13,7 @@ use PeanutAdmin\Kernel\Menu\MenuDefinition;
 use PeanutAdmin\Kernel\Menu\MenuCatalogRepository;
 use PeanutAdmin\Kernel\Menu\MenuRegistry;
 use PeanutAdmin\Modules\Identity\Authorization\CorePermissionCatalog;
+use PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeAuthorization;
 use PeanutAdmin\Modules\Identity\Contract\TenantAuthorizationQuery;
 use PeanutAdmin\Modules\Identity\Menu\MenuAdministrationService;
 use PeanutAdmin\Modules\Identity\Module\TenantEntitlementService;
@@ -27,15 +30,10 @@ use think\facade\Db;
 final class CoreTenantModuleAdminBridge
 {
     private const APPLICATION_PERMISSION_OWNER = 'peanut.admin';
+    private const CUSTOM_MENU_OWNER = 'application';
 
     /** @var array<string,array{key:string,module_key:string|null,status:string}|null> */
     private array $permissionStateCache = [];
-
-    /** @var array<int,array{modules:list<string>,permissions:list<string>}> */
-    private array $entitlementProjectionCache = [];
-
-    /** @var array<int,list<string>> */
-    private array $tenantModuleKeysCache = [];
 
     /** @var list<string>|null */
     private ?array $deploymentModulesCache = null;
@@ -58,6 +56,15 @@ final class CoreTenantModuleAdminBridge
         return array_column($this->menuAdministration->records(), 'key');
     }
 
+    public function directRoleAuthorization(TenantContext $context): ?TenantRoleNodeAuthorization
+    {
+        if (!class_exists(TenantRoleNodeAuthorization::class)) {
+            return null;
+        }
+        $authorization = app(TenantRoleNodeAuthorization::class);
+        return $authorization->source($context) === 'direct' ? $authorization : null;
+    }
+
     /**
      * Returns the effective permission keys without constructing menu projections.
      * @return list<string>
@@ -76,35 +83,36 @@ final class CoreTenantModuleAdminBridge
     /** @return array{menu:list<array<string,mixed>>,permissions:list<string>} */
     public function accessData(mixed $tenantContext): array
     {
-        $data = $this->accessProjection($tenantContext, false);
+        $direct = $tenantContext instanceof TenantContext ? $this->directRoleAuthorization($tenantContext) : null;
+        $data = $this->accessProjection($tenantContext, false, direct: $direct);
         return ['menu' => $data['menu'], 'permissions' => $data['permissions']];
     }
 
+    /** @param list<array<string,mixed>> $menus @return list<array<string,mixed>> */
+    public function tenantMenuPresentation(int $tenantId, array $menus): array
+    {
+        return DeploymentMode::fromConfiguredValue(config('deployment.mode')) === DeploymentMode::MultiTenant
+            ? $this->menuAdministration->applyTenantPresentation($tenantId, $menus)
+            : $menus;
+    }
+
     /**
-     * Lightweight, revision-keyed cached payload for /adminapi/user/info.
+     * Lightweight, revision-keyed cached payload for /adminapi/v1/auth/tenant-session/info.
      * Skips unused registered_permissions / registered_system_menu_permissions calculations.
      *
-     * @return array{menu:list<array<string,mixed>>,permissions:list<string>,system_menu_rows:list<array<string,mixed>>,managed_menu_keys:list<string>,assignable_menu_records:list<array<string,mixed>>}
+     * @return array{menu:list<array<string,mixed>>,permissions:list<string>,system_menu_rows:list<array<string,mixed>>,managed_menu_keys:list<string>,assignable_menu_records:list<array<string,mixed>>,action_bindings?:list<array<string,mixed>>,authorization_source?:'direct',api_access?:list<array{method:string,path:string}>}
      */
     public function userAccessData(TenantContext $tenantContext): array
     {
         if ($tenantContext->tenantId < 1 || $tenantContext->memberId < 1) {
             return ['menu' => [], 'permissions' => [], 'system_menu_rows' => [], 'managed_menu_keys' => [], 'assignable_menu_records' => []];
         }
+        $direct = $this->directRoleAuthorization($tenantContext);
         $pdo = Db::connect()->getPdo();
-        if ($pdo !== false && $pdo->inTransaction()) {
-            return $this->accessProjection($tenantContext, false, true);
+        if ($direct !== null || ($pdo !== false && $pdo->inTransaction())) {
+            return $this->accessProjection($tenantContext, false, true, $direct);
         }
-        $license = $this->entitlements->license($tenantContext->tenantId, context: $tenantContext);
-        $cacheKey = implode(':', [
-            'admin:user-access:v1',
-            $tenantContext->tenantId,
-            $tenantContext->memberId,
-            $tenantContext->authorizationRevision,
-            $tenantContext->tenantAuthorizationRevision,
-            $license['state'] ?? 'missing',
-            (int) ($license['revision'] ?? 0),
-        ]);
+        $cacheKey = $this->memberProjectionKey($tenantContext, 'admin:user-access:v4');
         return Cache::remember(
             $cacheKey,
             fn(): array => $this->accessProjection($tenantContext, false, true),
@@ -118,11 +126,16 @@ final class CoreTenantModuleAdminBridge
      */
     public function adminShellAccessData(TenantContext $tenantContext): array
     {
-        return $this->accessProjection($tenantContext, true);
+        return $this->accessProjection($tenantContext, true, direct: $this->directRoleAuthorization($tenantContext));
     }
 
     /** Local values never survive this call or bypass a later independent qualification. */
-    private function accessProjection(mixed $tenantContext, bool $includeShell, bool $includeActionBindings = false): array
+    private function accessProjection(
+        mixed $tenantContext,
+        bool $includeShell,
+        bool $includeActionBindings = false,
+        ?TenantRoleNodeAuthorization $direct = null,
+    ): array
     {
         if (!$tenantContext instanceof TenantContext
             || $tenantContext->tenantId < 1
@@ -132,53 +145,64 @@ final class CoreTenantModuleAdminBridge
                 'system_menu_rows' => [], 'assignable_menu_records' => []];
         }
 
+        if ($direct !== null) {
+            $selected = $direct->selectedNodeKeys($tenantContext);
+            $menu = $this->directMenuRecords($selected);
+            return [
+                'menu' => $menu,
+                'permissions' => $direct->grantedOperations($tenantContext),
+                'registered_permissions' => [],
+                'registered_system_menu_permissions' => [],
+                'managed_menu_keys' => array_column($this->cachedMenuRecords(), 'key'),
+                'system_menu_rows' => [],
+                'assignable_menu_records' => $menu,
+                'authorization_source' => 'direct',
+                'api_access' => $includeActionBindings ? $direct->grantedApiAccess($tenantContext) : [],
+                'action_bindings' => $includeActionBindings
+                    ? $this->directActionBindings(
+                        $menu, [...$selected, ...$direct->ownerRecoveryActionKeys($tenantContext)], includeGroupActions: true,
+                    )
+                    : [],
+            ];
+        }
+
         $permissions = $this->basePermissions($tenantContext);
         $tenantOwner = $this->isTenantOwner($tenantContext);
         $deploymentModules = $this->cachedDeploymentModules();
-        $entitlements = ($tenantOwner || $includeShell)
-            ? $this->cachedEntitlementProjection($tenantContext->tenantId)
-            : ['modules' => [], 'permissions' => []];
-        $tenantModules = ($tenantOwner || $includeShell)
-            ? $entitlements['modules']
-            : $this->cachedTenantModuleKeys($tenantContext->tenantId);
+        $permissionsInPlans = ($tenantOwner || $includeShell)
+            ? $this->entitlements->permissionKeys($tenantContext->tenantId) : [];
         $installed = array_fill_keys($deploymentModules, true);
-        $activeOwners = array_values(array_unique([
-            self::APPLICATION_PERMISSION_OWNER,
-            'instance.tenant',
-            ...array_filter($tenantModules, static fn(string $key): bool => isset($installed[$key])),
-        ]));
+        $activeOwners = [self::APPLICATION_PERMISSION_OWNER, 'instance.tenant', ...$deploymentModules];
         $nativeRecords = $this->cachedMenuRecords();
-        $definitions = $this->activeDefinitionsFromRecords($nativeRecords);
+        $allowStandaloneMenus = InstanceToolAccessGuard::fromConfiguredValue(config('deployment.mode'))->allows();
+        $definitions = $this->activeDefinitionsFromRecords($nativeRecords, $allowStandaloneMenus);
         $corePermissions = ($tenantOwner || $includeShell) ? $this->registeredCoreTenantPermissions() : [];
         $registeredPermissions = ($tenantOwner || $includeShell)
-            ? $this->registeredLicensedSubset(
-                array_values(array_intersect($this->registeredPermissionsForOwners($activeOwners, $corePermissions), $entitlements['permissions'])),
-                $entitlements['modules'],
+            ? $this->registeredSubset(
+                array_values(array_intersect($this->registeredPermissionsForOwners($activeOwners, $corePermissions), $permissionsInPlans)),
                 installed: $installed,
             ) : [];
+        $roleKeys = $this->identityAuthorization->legacyMenuRoleKeys($tenantContext);
         $visible = (new MenuRegistry($definitions))->visible(
             'admin-web',
-            static fn(string $moduleKey): bool => in_array($moduleKey, $deploymentModules, true),
-            static fn(string $moduleKey): bool => in_array($moduleKey, $tenantModules, true),
-            static fn(string $permission): bool => in_array($permission, $permissions, true),
+            static fn(string $moduleKey): bool => ($allowStandaloneMenus && $moduleKey === self::CUSTOM_MENU_OWNER) || isset($installed[$moduleKey]),
+            static fn(): bool => true,
+            static fn(string $permission): bool => in_array($permission, $roleKeys, true),
         );
+        $licensedKeys = $this->identityAuthorization->legacyMenuKeys($tenantContext->tenantId);
+        $menuRows = $this->renderServerMenuRecords($visible, $nativeRecords, $roleKeys);
         $systemMenus = [];
         $data = [
-            'menu' => $visible === [] ? [] : $this->renderServerMenuRecords(
-                $visible,
-                $nativeRecords,
-                $permissions,
-            ),
+            'menu' => $this->licensedMenuRows($menuRows, $licensedKeys, $tenantOwner),
             'permissions' => array_values(array_unique($permissions)),
         ];
         if ($includeShell) {
             $data['registered_permissions'] = $registeredPermissions;
-            $data['registered_system_menu_permissions'] = $this->registeredLicensedSubset(
+            $data['registered_system_menu_permissions'] = $this->registeredSubset(
                 array_values(array_intersect(
                     $this->registeredSystemMenuPermissionsForOwners($activeOwners, $corePermissions, $nativeRecords),
-                    $entitlements['permissions'],
+                    $permissionsInPlans,
                 )),
-                $entitlements['modules'],
                 installed: $installed,
             );
             $data['managed_menu_keys'] = array_column($nativeRecords, 'key');
@@ -186,14 +210,25 @@ final class CoreTenantModuleAdminBridge
             $assignable = (new MenuRegistry($definitions))->visible(
                 'admin-web',
                 static fn(string $moduleKey): bool => isset($installed[$moduleKey]),
-                static fn(string $moduleKey): bool => in_array($moduleKey, $tenantModules, true),
-                static fn(string $permission): bool => in_array($permission, $entitlements['permissions'], true),
+                static fn(): bool => true,
+                static fn(string $permission): bool => in_array($permission, $permissionsInPlans, true),
             );
-            $data['assignable_menu_records'] = $this->renderServerMenuRecords($assignable, $nativeRecords, null);
+            $data['assignable_menu_records'] = $this->licensedMenuRows($this->renderServerMenuRecords($assignable, $nativeRecords, null), $licensedKeys);
         } elseif ($includeActionBindings) {
             $data['managed_menu_keys'] = array_column($nativeRecords, 'key');
             $data['system_menu_rows'] = $systemMenus;
             $data['assignable_menu_records'] = $data['menu'];
+            $roleSet = array_fill_keys($roleKeys, true);
+            $licensed = array_fill_keys($licensedKeys, true);
+            $actions = [];
+            foreach ($nativeRecords as $node) {
+                $gate = $node['instance_permission'] ?? $node['required_permission'] ?? $node['key'];
+                if (isset($licensed[$node['key']], $roleSet[$gate])) {
+                    $actions[] = $node['key'];
+                }
+            }
+            $recovery = $tenantOwner ? app(TenantRoleNodeAuthorization::class)->ownerRecoveryActionKeys($tenantContext) : [];
+            $data['action_bindings'] = $this->directActionBindings($data['menu'], [...$actions, ...$recovery]);
         }
         return $data;
     }
@@ -204,21 +239,46 @@ final class CoreTenantModuleAdminBridge
         if ($tenantId < 1) {
             return [];
         }
-        $qualification = $this->moduleGovernance->qualification();
-        $deploymentModules = array_map(
-            static fn($module): string => $module->moduleKey,
-            $qualification->installedModules(),
-        );
-        $tenantModules = $this->entitlements->moduleKeys($tenantId);
+        $deploymentModules = $this->cachedDeploymentModules();
         $permissions = $this->entitlements->permissionKeys($tenantId);
-        $visible = (new MenuRegistry($this->menuCatalog->activeDefinitions('tenant')))->visible(
+        $catalogRecords = $this->cachedMenuRecords();
+        $managed = array_fill_keys(array_column(array_filter($catalogRecords, static fn(array $row): bool =>
+            ($row['source'] ?? null) !== 'custom' && !in_array($row['type'] ?? null, ['action', 'operation'], true)), 'key'), true);
+        $definitions = array_filter($this->menuCatalog->activeDefinitions('tenant'), static fn(MenuDefinition $definition): bool =>
+            isset($managed[$definition->key]));
+        $visible = (new MenuRegistry($definitions))->visible(
             'admin-web',
             static fn(string $moduleKey): bool => in_array($moduleKey, $deploymentModules, true),
-            static fn(string $moduleKey): bool => in_array($moduleKey, $tenantModules, true),
+            static fn(): bool => true,
             static fn(string $permission): bool => in_array($permission, $permissions, true),
         );
 
-        return $this->serverMenuRecords($visible);
+        return $this->licensedMenuRows($this->renderServerMenuRecords($visible, $catalogRecords, null),
+            $this->identityAuthorization->legacyMenuKeys($tenantId));
+    }
+
+    /** Keep original role visibility; an unselected ancestor is only a container. */
+    private function licensedMenuRows(array $rows, array $licensedKeys, bool $owner = false): array
+    {
+        $selected = array_fill_keys($licensedKeys, true);
+        $byKey = array_column($rows, null, 'menu_key');
+        $visible = [];
+        foreach ($byKey as $key => $row) {
+            if ((!isset($selected[$key]) && !($owner && TenantRoleNodeAuthorization::isOwnerRecoveryMenu($key)))
+                || $row['type'] === 'M') {
+                continue;
+            }
+            $visible[$key] = $row;
+            $parent = $row['parent_key'];
+            while ($parent !== null && isset($byKey[$parent]) && !isset($visible[$parent])) {
+                $container = $byKey[$parent];
+                $container['type'] = 'M';
+                $container['paths'] = '';
+                $visible[$parent] = $container;
+                $parent = $container['parent_key'];
+            }
+        }
+        return array_values($visible);
     }
 
     /** @return list<string> */
@@ -227,19 +287,7 @@ final class CoreTenantModuleAdminBridge
         if ($tenantId < 1) {
             return [];
         }
-        $qualification = $this->moduleGovernance->qualification();
-        $installed = array_fill_keys(array_map(
-            static fn($module): string => $module->moduleKey,
-            $qualification->installedModules(),
-        ), true);
-        $active = array_values(array_unique([
-            self::APPLICATION_PERMISSION_OWNER,
-            'instance.tenant',
-            ...array_filter(
-                $this->entitlements->moduleKeys($tenantId),
-                static fn(string $moduleKey): bool => isset($installed[$moduleKey]),
-            ),
-        ]));
+        $active = [self::APPLICATION_PERMISSION_OWNER, 'instance.tenant', ...$this->cachedDeploymentModules()];
         return $this->registeredPermissionSubset($tenantId, $this->registeredPermissionsForOwners($active, $this->registeredCoreTenantPermissions()));
     }
 
@@ -249,34 +297,7 @@ final class CoreTenantModuleAdminBridge
         if ($tenantId < 1 || $permission === '') {
             return false;
         }
-        $read = TenantAuthService::authenticatedRead();
-        $projection = $read !== null && $read['context']->tenantId === $tenantId
-            ? $this->entitlements->permissionProjection($tenantId) : null;
-        if (!in_array($permission, $projection['permissions'] ?? $this->entitlements->permissionKeys($tenantId), true)) {
-            return false;
-        }
-        $state = $this->identityAuthorization->permissionStates([$permission])[$permission] ?? null;
-        if (($state['key'] ?? null) !== $permission || $state['status'] !== 'active') {
-            return false;
-        }
-        $owner = $state['module_key'] ?? null;
-        if ($owner === 'core') {
-            return in_array($permission, CorePermissionCatalog::TENANT, true);
-        }
-        if (in_array($owner, [self::APPLICATION_PERMISSION_OWNER, 'instance.tenant'], true)) {
-            return true;
-        }
-        if (!is_string($owner) || $owner === '') {
-            return false;
-        }
-        // An inactive license projects no modules; moduleKeys still includes installed foundations.
-        $modules = ($projection['modules'] ?? []) !== []
-            ? $projection['modules'] : $this->entitlements->moduleKeys($tenantId);
-        if (!in_array($owner, $modules, true)) {
-            return false;
-        }
-        $this->moduleGovernance->registry()->requireInstalled($owner, false);
-        return true;
+        return $this->registeredPermissionSubset($tenantId, [$permission]) !== [];
     }
 
     /** One admitted read shares its versioned effective grants across endpoint and business decisions.
@@ -285,11 +306,11 @@ final class CoreTenantModuleAdminBridge
      */
     public function permissionInputs(TenantContext $context, array $permissions): array
     {
+        if ($permissions === []) {
+            return ['registered' => [], 'owned' => []];
+        }
         if (TenantAuthService::authenticatedRead($context) !== null) {
-            $license = $this->entitlements->license($context->tenantId, context: $context);
-            // Time passing can change the commercial ceiling without a database write.
-            $key = implode(':', ['identity:permission-snapshot:v1', $context->tenantId, $context->memberId,
-                $context->authorizationRevision, $context->tenantAuthorizationRevision, $license['state'] ?? 'missing']);
+            $key = $this->memberProjectionKey($context, 'identity:permission-snapshot:v4');
             $snapshot = Cache::remember($key,
                 fn(): array => $this->identityAuthorization->permissionSnapshot($context), 300);
             $states = array_intersect_key($snapshot, array_fill_keys($permissions, true));
@@ -298,9 +319,26 @@ final class CoreTenantModuleAdminBridge
         }
         $owned = array_keys($states);
         return [
-            'registered' => $this->registeredLicensedSubset($owned, null, $states),
+            'registered' => $this->registeredSubset($owned, $states),
             'owned' => $owned,
         ];
+    }
+
+    private function memberProjectionKey(TenantContext $context, string $projection): string
+    {
+        $versions = [];
+        foreach ($this->entitlements->licenses($context->tenantId, context: $context) as $license) {
+            if ($license['effective']) {
+                $versions[] = [$license['id'], $license['revision'], $license['plan_id'], $license['plan_revision']];
+            }
+        }
+        return implode(':', ['rebuildable:tenant', $context->tenantId, $projection, $context->memberId,
+            $context->authorizationRevision, $context->tenantAuthorizationRevision, hash('sha256', json_encode($versions, JSON_THROW_ON_ERROR))]);
+    }
+
+    public function legacyApiKeys(TenantContext $actor, array $endpoint, array $keys): array
+    {
+        return $this->identityAuthorization->legacyApiKeys($actor, $endpoint, $keys);
     }
 
     /** @param list<string> $permissions @return list<string> */
@@ -309,20 +347,17 @@ final class CoreTenantModuleAdminBridge
         if ($tenantId < 1 || $permissions === []) {
             return [];
         }
-        $entitlements = $this->entitlements->permissionProjection($tenantId);
-        return $this->registeredLicensedSubset(
-            array_values(array_intersect($permissions, $entitlements['permissions'])),
-            $entitlements['modules'],
+        return $this->registeredSubset(
+            array_values(array_intersect($permissions, $this->entitlements->permissionKeys($tenantId))),
         );
     }
 
-    /** Null module selection is used only with this call's already licensed member grants.
-     * @param list<string> $permissions @param list<string>|null $licensedModules
+    /** @param list<string> $permissions
      * @param array<string,array{key:string,module_key:string|null,status:string}>|null $states
      * @param array<string,true>|null $installed Qualified by installedModules in this same projection.
      * @return list<string>
      */
-    private function registeredLicensedSubset(array $permissions, ?array $licensedModules = null, ?array $states = null, ?array $installed = null): array
+    private function registeredSubset(array $permissions, ?array $states = null, ?array $installed = null): array
     {
         if ($permissions === []) {
             return [];
@@ -341,8 +376,7 @@ final class CoreTenantModuleAdminBridge
                 $registered[] = $permission;
                 continue;
             }
-            if ($owner === null || $owner === ''
-                || ($licensedModules !== null && !in_array($owner, $licensedModules, true))) {
+            if ($owner === null || $owner === '') {
                 continue;
             }
             if ($installed !== null) {
@@ -375,20 +409,8 @@ final class CoreTenantModuleAdminBridge
         if ($tenantId < 1) {
             return [];
         }
-        $qualification = $this->moduleGovernance->qualification();
-        $installed = array_fill_keys(array_map(
-            static fn($module): string => $module->moduleKey,
-            $qualification->installedModules(),
-        ), true);
-        $active = array_fill_keys(array_values(array_unique([
-            self::APPLICATION_PERMISSION_OWNER,
-            'instance.tenant',
-            ...array_filter(
-                $this->entitlements->moduleKeys($tenantId),
-                static fn(string $moduleKey): bool => isset($installed[$moduleKey]),
-            ),
-        ])), true);
-        return $this->registeredPermissionSubset($tenantId, $this->registeredSystemMenuPermissionsForOwners(array_keys($active), $this->registeredCoreTenantPermissions()));
+        $active = [self::APPLICATION_PERMISSION_OWNER, 'instance.tenant', ...$this->cachedDeploymentModules()];
+        return $this->registeredPermissionSubset($tenantId, $this->registeredSystemMenuPermissionsForOwners($active, $this->registeredCoreTenantPermissions()));
     }
 
     /** Read current grants without retaining them beyond this projection. @return list<string> */
@@ -511,26 +533,6 @@ final class CoreTenantModuleAdminBridge
         return $result;
     }
 
-    /** @return array{modules:list<string>,permissions:list<string>} */
-    private function cachedEntitlementProjection(int $tenantId): array
-    {
-        if (!isset($this->entitlementProjectionCache[$tenantId])) {
-            $projection = $this->entitlements->permissionProjection($tenantId);
-            $this->entitlementProjectionCache[$tenantId] = $projection;
-            $this->tenantModuleKeysCache[$tenantId] = $projection['modules'];
-        }
-        return $this->entitlementProjectionCache[$tenantId];
-    }
-
-    /** @return list<string> */
-    private function cachedTenantModuleKeys(int $tenantId): array
-    {
-        if (!isset($this->tenantModuleKeysCache[$tenantId])) {
-            $this->tenantModuleKeysCache[$tenantId] = $this->entitlements->moduleKeys($tenantId);
-        }
-        return $this->tenantModuleKeysCache[$tenantId];
-    }
-
     /** @return list<string> */
     private function cachedDeploymentModules(): array
     {
@@ -554,50 +556,126 @@ final class CoreTenantModuleAdminBridge
      * @param list<array<string,mixed>> $records
      * @return list<MenuDefinition>
      */
-    private function activeDefinitionsFromRecords(array $records): array
+    private function activeDefinitionsFromRecords(array $records, bool $allowStandaloneMenus, bool $direct = false): array
     {
         $definitions = [];
         foreach ($records as $row) {
-            if (($row['scope'] ?? null) !== 'tenant' || ($row['status'] ?? null) !== 'active') {
+            if (($row['scope'] ?? null) !== 'tenant' || ($row['status'] ?? null) !== 'active'
+                || in_array($row['type'], ['action', 'operation'], true)) {
                 continue;
             }
             $rawClientKeys = $row['client_keys_json'] ?? ($row['client_keys'] ?? []);
             $clientKeys = is_array($rawClientKeys) ? $rawClientKeys : json_decode((string) $rawClientKeys, true);
+            $type = (string) $row['type'];
+            $routeName = $row['route_name'] === null ? null : (string) $row['route_name'];
+            $componentKey = $row['component_key'] === null ? null : (string) $row['component_key'];
+            $permission = $row['instance_permission'] ?? $row['required_permission'];
+            if (($row['source'] ?? null) === 'custom' && $row['module_key'] === self::CUSTOM_MENU_OWNER) {
+                $isPage = in_array($type, ['page', 'link'], true);
+                $canNavigate = $isPage && ($direct || (is_string($permission) && $permission !== ''));
+                $isLink = $isPage && ($row['navigation_mode'] ?? 'route') !== 'route';
+                $clientKeys = $allowStandaloneMenus && ($type === 'group' || $canNavigate) ? ['admin-web'] : [];
+                if ($isLink && $canNavigate) {
+                    // The application resolves the configured target. The adopted Core
+                    // registry represents tenant navigation entries using page metadata.
+                    $type = 'page';
+                    $routeName ??= (string) $row['key'];
+                    $componentKey = 'AdminMenuNavigation';
+                } elseif ($isPage && !$canNavigate) {
+                    // An ungated legacy page remains in the tree as an ancestor only.
+                    $type = 'group';
+                }
+            }
             $definitions[] = new MenuDefinition(
-                key: (string) $row['key'],
-                moduleKey: (string) $row['module_key'],
-                scope: (string) $row['scope'],
-                parentKey: $row['parent_key'] === null ? null : (string) $row['parent_key'],
-                type: (string) $row['type'],
-                name: (string) $row['name'],
-                routeName: $row['route_name'] === null ? null : (string) $row['route_name'],
-                routePath: $row['route_path'] === null ? null : (string) $row['route_path'],
-                componentKey: $row['component_key'] === null ? null : (string) $row['component_key'],
-                requiredPermission: ($row['instance_permission'] ?? null) !== null
-                    ? (string) $row['instance_permission']
-                    : ($row['required_permission'] === null ? null : (string) $row['required_permission']),
-                clientKeys: is_array($clientKeys) ? array_values(array_map('strval', $clientKeys)) : [],
-                sortOrder: (int) ($row['sort_order'] ?? 0),
-                icon: $row['icon'] === null ? null : (string) $row['icon'],
+                (string) $row['key'],
+                (string) $row['module_key'],
+                (string) $row['scope'],
+                $row['parent_key'] === null ? null : (string) $row['parent_key'],
+                $type,
+                (string) $row['name'],
+                $routeName,
+                $row['route_path'] === null ? null : (string) $row['route_path'],
+                $componentKey,
+                $permission === null ? null : (string) $permission,
+                is_array($clientKeys) ? array_values(array_map('strval', $clientKeys)) : [],
+                (int) ($row['sort_order'] ?? 0),
+                $row['icon'] === null ? null : (string) $row['icon'],
+                $row['navigation_mode'] ?? null,
             );
         }
         return $definitions;
     }
 
-    /**
-     * @param list<MenuDefinition> $definitions
-     * @return list<array<string,mixed>>
-     */
-    private function serverMenuRecords(array $definitions, ?array $permissions = null): array
+    /** @param list<string> $selectedKeys @return list<array<string,mixed>> */
+    private function directMenuRecords(array $selectedKeys): array
     {
-        if ($definitions === []) {
+        if ($selectedKeys === []) {
             return [];
         }
-        return $this->renderServerMenuRecords(
-            $definitions,
-            $this->menuAdministration->records(),
-            $permissions,
-        );
+        $records = $this->cachedMenuRecords();
+        $allowStandaloneMenus = InstanceToolAccessGuard::fromConfiguredValue(config('deployment.mode'))->allows();
+        $availableModules = array_fill_keys($this->cachedDeploymentModules(), true);
+        $clientMenus = array_column(array_filter(
+            $this->activeDefinitionsFromRecords($records, $allowStandaloneMenus, direct: true),
+            static fn(MenuDefinition $definition): bool => in_array('admin-web', $definition->clientKeys, true)
+                && ($definition->moduleKey === 'core'
+                    || isset($availableModules[$definition->moduleKey])
+                    || ($allowStandaloneMenus && $definition->moduleKey === self::CUSTOM_MENU_OWNER)),
+        ), null, 'key');
+        $visible = [];
+        foreach ($selectedKeys as $key) {
+            $chain = [];
+            while ($key !== null && isset($clientMenus[$key]) && !isset($chain[$key])) {
+                $chain[$key] = $clientMenus[$key];
+                $key = $clientMenus[$key]->parentKey;
+            }
+            if ($key === null) {
+                $visible += $chain;
+            }
+        }
+        $selected = array_fill_keys($selectedKeys, true);
+        $menus = $this->renderServerMenuRecords(array_values($visible), $records, null);
+        foreach ($menus as &$menu) {
+            $menu['perms'] = '';
+            $menu['required_permission'] = null;
+            if (!isset($selected[$menu['menu_key']])) {
+                // A structural ancestor cannot grant its own route.
+                $menu['type'] = 'M';
+                $menu['paths'] = '';
+            }
+        }
+        unset($menu);
+        return $menus;
+    }
+
+    private function directActionBindings(array $menus, array $selectedKeys, bool $includeGroupActions = false): array
+    {
+        $pages = array_column(array_filter($menus, static fn(array $menu): bool =>
+            $menu['type'] === 'C' && $menu['navigation_mode'] === 'route' && str_starts_with($menu['paths'], '/')),
+            'paths', 'menu_key');
+        $selected = array_fill_keys($selectedKeys, true);
+        $bindings = [];
+        $records = $this->cachedMenuRecords();
+        $groups = $includeGroupActions ? array_fill_keys(array_column(array_filter(
+            $records, static fn(array $node): bool =>
+                $node['type'] === 'group' && $node['status'] === 'active' && (int) $node['is_disable'] === 0
+        ), 'key'), true) : [];
+        foreach ($records as $node) {
+            $parent = $node['parent_key'] ?? '';
+            $path = $pages[$parent] ?? (isset($groups[$parent]) ? '' : null);
+            if ($path === null || ($node['status'] ?? null) !== 'active'
+                || !in_array($node['type'], ['action', 'operation'], true)) {
+                continue;
+            }
+            $bindings[] = [
+                'page_path' => $path,
+                'action_key' => $path === '' ? $node['key'] : ($node['route_path'] ?: $node['key']),
+                'permission_key' => $node['instance_permission'] ?? $node['required_permission'] ?? $node['key'],
+                'granted' => isset($selected[$node['key']]) && (int) $node['is_show'] === 1
+                    && (int) $node['is_disable'] === 0,
+            ];
+        }
+        return $bindings;
     }
 
     /** @param list<MenuDefinition> $definitions @param list<array<string,mixed>> $nativeRecords */
@@ -620,7 +698,9 @@ final class CoreTenantModuleAdminBridge
             if (!isset($ids[$definition->key])) {
                 continue;
             }
-            $instancePermission = $nativeRows[$definition->key]['instance_permission'] ?? null;
+            $native = $nativeRows[$definition->key];
+            $instancePermission = $native['instance_permission'] ?? null;
+            $navigationMode = $native['navigation_mode'] ?? 'route';
             $records[$definition->key] = [
                 'id' => $ids[$definition->key],
                 'pid' => $ids[$definition->parentKey] ?? 0,
@@ -631,7 +711,9 @@ final class CoreTenantModuleAdminBridge
                 'sort' => -$definition->sortOrder,
                 'perms' => $instancePermission ?? $definition->requiredPermission ?? '',
                 'paths' => $definition->routePath ?? '',
-                'component' => $definition->componentKey ?? '',
+                'navigation_mode' => $native['type'] === 'link' && $navigationMode === 'route'
+                    ? 'external-new-window' : $navigationMode,
+                'component' => $nativeRows[$definition->key]['component_key'] ?? '',
                 'is_cache' => (int) $nativeRows[$definition->key]['is_cache'],
                 'is_show' => (int) $nativeRows[$definition->key]['is_show'],
                 'is_disable' => (int) $nativeRows[$definition->key]['is_disable'],

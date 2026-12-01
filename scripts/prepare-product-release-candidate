@@ -924,17 +924,18 @@ def require_derived_release_generators() -> None:
             fail(f"required derived release generator is missing: {relative}")
 
 
-def install_web_api_generator_dependencies() -> None:
-    run(
-        [corepack_command(), "--dir", str(ROOT / "web"), "install", "--frozen-lockfile", "--ignore-scripts"],
-        cwd=ROOT,
-    )
+def install_derived_generator_dependencies() -> None:
+    for directory in ("web", "platform", "pc", "uniapp", "tools/quality"):
+        run(
+            [corepack_command(), "--dir", str(ROOT / directory), "install", "--frozen-lockfile", "--ignore-scripts"],
+            cwd=ROOT,
+        )
 
 
 def run_derived_release_generators(stage: str) -> None:
     require_derived_release_generators()
     if stage == "before_metadata":
-        install_web_api_generator_dependencies()
+        install_derived_generator_dependencies()
         run([php_command(), str(ROOT / "scripts/generate-api-contracts.php")], cwd=ROOT)
     elif stage == "legal":
         run([node_command(), str(ROOT / "scripts/generate-release-legal.mjs")], cwd=ROOT)

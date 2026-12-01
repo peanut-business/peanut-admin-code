@@ -14,11 +14,11 @@ const detailPage = read('uniapp/src/pages/news_detail/news_detail.vue');
 const newsApi = read('uniapp/src/api/news.ts');
 
 for (const endpoint of [
-  'api/article/cate',
-  'api/article/lists',
-  'api/article/detail',
-  'api/article/addCollect',
-  'api/article/cancelCollect',
+  'api/v1/article/consumer-article/cate',
+  'api/v1/article/consumer-article/lists',
+  'api/v1/article/consumer-article/detail',
+  'api/v1/article/consumer-article/add-collect',
+  'api/v1/article/consumer-article/cancel-collect',
 ]) {
   assert.equal(
     newsApi.includes(`'${endpoint}'`),

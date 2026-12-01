@@ -1,8 +1,19 @@
-import type { components as GeneratedPlatformSchemas } from '../../../web/src/generated/openapi';
+import type {
+  components as GeneratedPlatformSchemas,
+  operations as GeneratedPlatformOperations,
+} from '../../../web/src/generated/openapi';
 
-// Direct node-role read/save types are derived from the native OpenAPI generator.
-export type RoleNodePrepared = GeneratedPlatformSchemas['schemas']['PlatformRoleNodePrepared'];
-export type RoleNodeSaved = GeneratedPlatformSchemas['schemas']['PlatformRoleNodeSaved'];
+export type TenantProfile = GeneratedPlatformSchemas['schemas']['PlatformTenant'];
+export type TenantProfileInput = GeneratedPlatformSchemas['schemas']['PlatformTenantProfileRequest'];
+export type PlatformRoleNodeSelection = GeneratedPlatformSchemas['schemas']['PlatformRoleNodeSelection'];
+export type PlatformRoleNodeWrite = GeneratedPlatformSchemas['schemas']['PlatformRoleNodeSaveRequest'];
+export type PlatformRoleAuthorizationRow = GeneratedPlatformSchemas['schemas']['PlatformRoleAuthorizationRow'];
+export type PlatformPublicMemberRoleNodes = GeneratedPlatformSchemas['schemas']['PlatformPublicMemberRoleNodes'];
+type PlatformPublicMemberRoleNodesWrite = GeneratedPlatformSchemas['schemas']['PlatformPublicMemberRoleNodesReplaceRequest'];
+export type PlatformTenantRoleNodes = GeneratedPlatformSchemas['schemas']['AdminRoleNodeGrants'];
+export type PlatformNavigationLink = GeneratedPlatformSchemas['schemas']['PlatformNavigationLink'];
+export type PlanMenuEntitlements = GeneratedPlatformSchemas['schemas']['TenantPlanMenus'];
+type PlanMenuEntitlementsWrite = GeneratedPlatformSchemas['schemas']['TenantPlanMenusWrite'];
 
 import axios from 'axios';
 import { createMemoryRefreshCoordinator } from '@peanut-admin/vue';
@@ -33,6 +44,7 @@ import {
   platformOpsMaintenanceClose,
   platformOpsMaintenanceSchedule,
   platformOpsOverviewPage,
+  platformRefreshCache,
   platformOpsProvidersPage,
   platformOpsRestoreVerify,
   platformOpsTaskRead,
@@ -47,16 +59,26 @@ import {
   platformPermissionBundleUpdate,
   platformPermissionCatalogRead,
   platformPermissionMenusPage,
+  platformMenuDirectApiBindingRead,
+  platformMenuDirectApiBindingWrite,
+  platformMenuNavigationUpdate,
+  platformTenantMenusPage,
+  platformTenantMenuNavigationUpdate,
+  platformTenantMenuBindingRead,
+  platformTenantMenuBindingWrite,
   platformPermissionMenuBindingUpdate,
-  platformPermissionMenuApiBindingUpdate,
   platformPlanActions,
   platformPlansPage,
   platformRoleArchive,
   platformRoleAuthorizationPreview,
   platformRoleAuthorizationCatalogAudit,
-  platformRoleNodePrepare,
-  platformRoleNodeSave,
   platformRoleCreate,
+  platformRoleAuthorizationPage,
+  platformRoleNodesRead,
+  platformTenantRoleNodesRead,
+  platformTenantPublicRoleNodesRead,
+  platformTenantPublicRoleNodesSave,
+  platformRoleNodeSave,
   platformRolePermissionAssign,
   platformRolesPage,
   platformRoleUpdate,
@@ -67,6 +89,7 @@ import {
   platformStorageSpaceCreateActions,
   platformTenantCreate,
   platformTenantDetail,
+  platformTenantProfileUpdate,
   platformTenantEntitlementsPage,
   platformTenantEntryBindingActions,
   platformTenantEntryBindingsPage,
@@ -80,16 +103,16 @@ import {
 import {
   readPlan,
   readPlanPage,
-  readPlanModules,
   readTenantLicense,
-  type Plan,
+  readTenantLicensePage,
+  type PlanCreate,
+  type PlanUpdate,
   type LicenseInput,
 } from './tenant-license';
 import {
   readPermissionApi,
   readPermissionBundle,
   readPermissionMenuBinding,
-  readNativeMenuApiBindingResult,
   readPermissionPage,
   type PermissionAudience,
 } from './permission-bundles';
@@ -177,14 +200,21 @@ export interface OfficialUpdatePreview {
   selection_sha256: string;
 }
 
+export interface RuntimeModuleDependency {
+  module_key: string;
+  version: string;
+  satisfied: boolean;
+  unavailable_reason: string | null;
+}
+
 export interface RuntimeModuleStatus {
   module_key: string;
   name: string;
   version: string;
   status: string;
-  tenant_enabled_count: number;
-  dependencies: unknown[];
-  optional_dependencies: unknown[];
+  plan_reference_count: number;
+  dependencies: RuntimeModuleDependency[];
+  optional_dependencies: RuntimeModuleDependency[];
   pending_actions: string[];
 }
 
@@ -204,12 +234,20 @@ export interface Session {
   expires_in: number;
 }
 
+export type PlatformMenuPresentation = NonNullable<
+  GeneratedPlatformSchemas['schemas']['PlatformSessionInfo']['menu_presentation']
+>[number];
+
 export interface SessionInfo {
   audience: 'platform';
   account_id: string;
+  account_email?: string | null;
   platform_operator_id: string;
+  authorization_source: GeneratedPlatformSchemas['schemas']['PlatformSessionInfo']['authorization_source'];
   permissions: string[];
   navigation: string[];
+  navigation_links: PlatformNavigationLink[];
+  menu_presentation: PlatformMenuPresentation[];
   api_access: PlatformApiAccess[];
 }
 
@@ -225,6 +263,7 @@ function readSessionInfo(value: unknown): SessionInfo {
     typeof row.platform_operator_id !== 'string' ||
     !strings(row.permissions) ||
     !strings(row.navigation) ||
+    !Array.isArray(row.navigation_links) ||
     !Array.isArray(row.api_access)
   )
     throw new Error('平台会话授权信息不完整，请刷新后重试');
@@ -239,12 +278,47 @@ function readSessionInfo(value: unknown): SessionInfo {
       throw new Error('平台 API 授权信息格式异常');
     return { method: endpoint.method.toUpperCase(), path: endpoint.path };
   });
+  const links = row.navigation_links.map((item: unknown): PlatformNavigationLink => {
+    if (typeof item !== 'object' || item === null || Array.isArray(item))
+      throw new Error('平台导航信息格式异常');
+    const { key, parent_key, name, icon, route_path, navigation_mode } = item as Record<string, unknown>;
+    if (
+      typeof key !== 'string' ||
+      (parent_key !== null && typeof parent_key !== 'string') ||
+      typeof name !== 'string' ||
+      typeof route_path !== 'string' ||
+      (navigation_mode !== 'internal' && navigation_mode !== 'external' &&
+        navigation_mode !== 'external-new-window' && navigation_mode !== 'iframe')
+    )
+      throw new Error('平台导航信息格式异常');
+    return { key, parent_key, name, icon: typeof icon === 'string' ? icon : '', route_path, navigation_mode };
+  });
+  const presentation = Array.isArray(row.menu_presentation)
+    ? row.menu_presentation.map((item: unknown): PlatformMenuPresentation => {
+        if (typeof item !== 'object' || item === null || Array.isArray(item))
+          throw new Error('平台菜单展示信息格式异常');
+        const { key, route_path, name, icon, sort_order, is_show } = item as Record<string, unknown>;
+        if (
+          typeof key !== 'string' ||
+          (route_path !== null && typeof route_path !== 'string') ||
+          (name !== null && typeof name !== 'string') ||
+          typeof sort_order !== 'number' || !Number.isInteger(sort_order) ||
+          typeof is_show !== 'boolean'
+        )
+          throw new Error('平台菜单展示信息格式异常');
+        return { key, route_path, name, icon: typeof icon === 'string' ? icon : '', sort_order, is_show };
+      })
+    : [];
   return {
     audience: 'platform',
     account_id: row.account_id,
+    account_email: typeof row.account_email === 'string' ? row.account_email : null,
     platform_operator_id: row.platform_operator_id,
+    authorization_source: row.authorization_source === 'direct' ? 'direct' : 'legacy',
     permissions: row.permissions,
     navigation: row.navigation,
+    navigation_links: links,
+    menu_presentation: presentation,
     api_access: access,
   };
 }
@@ -277,20 +351,6 @@ export interface EntryBinding {
   host: string;
   client_key: 'admin-web' | 'member-api';
   status: 'active' | 'disabled';
-}
-
-export interface ModuleState {
-  id: number | null;
-  tenant_id: number;
-  module_key: string;
-  status: 'not_enabled' | 'enabled' | 'disabled';
-  source: string;
-  config_revision: number;
-  effective_at: string | null;
-  expires_at: string | null;
-  disabled_reason: string | null;
-  installed_version: string;
-  installation_status: 'active';
 }
 
 export interface Operator {
@@ -772,16 +832,20 @@ const handleResponse = async (response: AxiosResponse<Envelope<unknown>>) => {
   const config = response.config as SessionRequestConfig;
   const snapshot = config.platformSession || getPlatformSessionSnapshot();
   const sessionEndpoint = [
-    '/platformapi/session/login',
-    '/platformapi/session/refresh',
-    '/platformapi/session/logout',
+    '/platformapi/v1/session/login',
+    '/platformapi/v1/session/refresh',
+    '/platformapi/v1/session/logout',
   ].includes(config.url || '');
   const recoverableUnauthorized =
     envelope?.code === 40100 &&
     snapshot.token !== null &&
     !config.platformSkipSessionRecovery &&
     !sessionEndpoint;
-  const canRefresh = recoverableUnauthorized && !config.platformRefreshRetried;
+  const canRefresh =
+    recoverableUnauthorized &&
+    !config.platformRefreshRetried &&
+    typeof navigator !== 'undefined' &&
+    !!navigator.locks;
   if (
     !isPlatformIdentityCurrent(snapshot) ||
     (!canRefresh && !isPlatformSessionCurrent(snapshot))
@@ -803,7 +867,7 @@ const handleResponse = async (response: AxiosResponse<Envelope<unknown>>) => {
             if (activeToken && activeToken !== snapshot.token)
               return activeToken;
             const result = await client.post<Envelope<Session>>(
-              '/platformapi/session/refresh',
+              '/platformapi/v1/session/refresh',
               {},
               {
                 platformSession: snapshot,
@@ -950,58 +1014,100 @@ function requestEndpoint(
   return client.request({ ...config, method, url });
 }
 
-export const api = {
-  planModules: async (page = 1) =>
-    readPlanModules(
-      await unwrap<unknown>(
-        requestEndpoint(platformDeveloperRuntimeRead.endpoints[0], {
-          params: { page, page_size: 100 },
-        })
-      )
+type PlatformMenuApiCatalogQuery = GeneratedPlatformOperations['getPlatformMenuApiChoices']['parameters']['query'];
+type PlatformMenuApiBinding = GeneratedPlatformSchemas['schemas']['MenuApiBinding'];
+type PlatformMenuApiChoices = GeneratedPlatformSchemas['schemas']['MenuApiChoices'];
+export type PlatformNavigationMenuWrite = GeneratedPlatformSchemas['schemas']['PlatformNavigationMenuWrite'];
+type PlatformMenuApiNode = GeneratedPlatformSchemas['schemas']['PlatformMenuApiNode'];
+
+export const platformMenuApiBindings = {
+  tree: async (signal: AbortSignal, includeRoleLinks = false) =>
+    unwrap<PlatformMenuApiNode[]>(requestEndpoint(platformPermissionMenusPage.endpoints[0], {
+      signal, params: includeRoleLinks ? { include_role_links: '1' } : undefined,
+    })),
+  saveNavigation: (data: PlatformNavigationMenuWrite, signal: AbortSignal) =>
+    unwrap<GeneratedPlatformSchemas['schemas']['PlatformNavigationMenuConfig']>(
+      requestEndpoint(platformMenuNavigationUpdate.endpoints[0], { data, signal })
     ),
+  detail: async (menuKey: string, signal: AbortSignal) =>
+    unwrap<PlatformMenuApiBinding>(requestEndpoint(platformMenuDirectApiBindingRead.endpoints[0], {
+      params: { menu_key: menuKey }, signal,
+    })),
+  replace: (data: GeneratedPlatformSchemas['schemas']['MenuApiBindingWrite'], signal: AbortSignal) =>
+    unwrap<PlatformMenuApiBinding>(requestEndpoint(platformMenuDirectApiBindingWrite.endpoints[0], { data, signal })),
+  catalog: async (params: PlatformMenuApiCatalogQuery, signal: AbortSignal) =>
+    unwrap<PlatformMenuApiChoices>(requestEndpoint(platformMenuDirectApiBindingRead.endpoints[1], {
+      params, signal,
+    })),
+};
+
+export const platformTenantMenus = {
+  tree: (signal: AbortSignal, tenantId?: string) =>
+    unwrap<PlatformMenuApiNode[]>(requestEndpoint(platformTenantMenusPage.endpoints[0], {
+      signal, params: tenantId ? { tenant_id: tenantId } : undefined,
+    })),
+  saveNavigation: (data: PlatformNavigationMenuWrite, signal: AbortSignal) =>
+    unwrap<GeneratedPlatformSchemas['schemas']['PlatformNavigationMenuConfig']>(
+      requestEndpoint(platformTenantMenuNavigationUpdate.endpoints[0], { data, signal })
+    ),
+  detail: (menuKey: string, signal: AbortSignal) =>
+    unwrap<PlatformMenuApiBinding>(requestEndpoint(platformTenantMenuBindingRead.endpoints[0], {
+      params: { menu_key: menuKey }, signal,
+    })),
+  replace: (data: GeneratedPlatformSchemas['schemas']['MenuApiBindingWrite'], signal: AbortSignal) =>
+    unwrap<PlatformMenuApiBinding>(requestEndpoint(platformTenantMenuBindingWrite.endpoints[0], { data, signal })),
+  catalog: (params: PlatformMenuApiCatalogQuery, signal: AbortSignal) =>
+    unwrap<PlatformMenuApiChoices>(requestEndpoint(platformTenantMenuBindingRead.endpoints[1], {
+      params, signal,
+    })),
+};
+
+export const api = {
+  refreshCache: (signal: AbortSignal) =>
+    unwrap<unknown>(requestEndpoint(platformRefreshCache.endpoints[0], { signal })),
   plans: async (page = 1) =>
     readPlanPage(
       await unwrap<unknown>(
         requestEndpoint(platformPlansPage.endpoints[0], { params: { page, page_size: 100 } })
       )
     ),
-  createPlan: async (data: {
-    code: string;
-    name: string;
-    module_keys: string[];
-    permission_keys: string[];
-    change_reason: string;
-  }) =>
+  planMenus: (planId: number, signal: AbortSignal) =>
+    unwrap<PlanMenuEntitlements>(
+      requestEndpoint(platformPlansPage.endpoints[0], {
+        params: { menu_plan_id: planId }, signal,
+      })
+    ),
+  replacePlanMenus: (data: PlanMenuEntitlementsWrite, signal: AbortSignal) =>
+    unwrap<PlanMenuEntitlements>(
+      requestEndpoint(platformPlanActions.update.endpoints[0], { data, signal })
+    ),
+  createPlan: async (data: PlanCreate) =>
     readPlan(await unwrap<unknown>(
       requestEndpoint(platformPlanActions.create.endpoints[0], { data })
     )),
-  updatePlan: async (data: {
-    id: number;
-    expected_revision: number;
-    name: string;
-    status: Plan['status'];
-    module_keys: string[];
-    permission_keys: string[];
-    change_reason: string;
-  }) => readPlan(await unwrap<unknown>(
+  updatePlan: async (data: PlanUpdate) => readPlan(await unwrap<unknown>(
     requestEndpoint(platformPlanActions.update.endpoints[0], { data })
   )),
-  tenantLicense: async (tenantId: number) =>
+  tenantLicenses: async (page: number, signal: AbortSignal) =>
+    readTenantLicensePage(await unwrap<unknown>(
+      requestEndpoint(platformTenantEntitlementsPage.endpoints[1], { params: { page }, signal })
+    )),
+  tenantLicense: async (tenantId: number, signal?: AbortSignal) =>
     readTenantLicense(
       await unwrap<unknown>(
         requestEndpoint(platformTenantEntitlementsPage.endpoints[1], {
-          params: { tenant_id: tenantId },
+          params: { tenant_id: tenantId }, signal,
         })
-      )
+      ), tenantId
     ),
   saveTenantLicense: async (data: LicenseInput) =>
     readTenantLicense(
-      await unwrap<unknown>(requestEndpoint(platformTenantLicenseUpdate.endpoints[0], { data }))
+      await unwrap<unknown>(requestEndpoint(platformTenantLicenseUpdate.endpoints[0], { data })), data.tenant_id
     ),
   permissionMenus: async () =>
     readPermissionPage(
       await unwrap<unknown>(
-        requestEndpoint(platformPermissionMenusPage.endpoints[0])
+        requestEndpoint(['GET', '/platformapi/v1/permission-api/menus'])
       ),
       readPermissionMenuBinding
     ),
@@ -1014,21 +1120,6 @@ export const api = {
     readPermissionMenuBinding(
       await unwrap<unknown>(
         requestEndpoint(platformPermissionMenuBindingUpdate.endpoints[0], { data })
-      )
-    ),
-  replaceNativeMenuApiBindings: async (data: {
-    menu_key: string;
-    expected_menu_revision: string;
-    expected_permission_revision: string;
-    api_ids: string[];
-    change_reason: string;
-  }) =>
-    readNativeMenuApiBindingResult(
-      await unwrap<unknown>(
-        requestEndpoint(platformPermissionMenuApiBindingUpdate.endpoints[0], {
-          data,
-          platformSkipSessionRecovery: true,
-        } as SessionRequestConfig)
       )
     ),
   createPermissionBundle: async (data: {
@@ -1103,7 +1194,7 @@ export const api = {
     return queueSessionCookieRequest(async () => {
       const snapshot = getPlatformSessionSnapshot();
       const session = await unwrap<Session>(
-        client.post('/platformapi/session/login', { email, password }, {
+        client.post('/platformapi/v1/session/login', { email, password }, {
           platformSession: snapshot,
         } as SessionRequestConfig)
       );
@@ -1119,7 +1210,7 @@ export const api = {
       let cleared: PlatformSessionSnapshot | null = null;
       try {
         await unwrap(
-          client.post('/platformapi/session/logout', {}, {
+          client.post('/platformapi/v1/session/logout', {}, {
             platformSession: snapshot,
           } as SessionRequestConfig)
         );
@@ -1132,19 +1223,29 @@ export const api = {
       return cleared;
     }, getPlatformSessionSnapshot());
   },
-  sessionInfo: async () =>
+  sessionInfo: async (signal?: AbortSignal) =>
     readSessionInfo(
-      await unwrap<unknown>(client.get('/platformapi/session/info'))
+      await unwrap<unknown>(client.get('/platformapi/v1/session/info', { signal }))
     ),
-  tenants: (page = 1, pageSize = 100) =>
+  tenants: (page = 1, pageSize = 100, signal?: AbortSignal) =>
     unwrap<Page<Tenant>>(
       requestEndpoint(platformTenantsPage.endpoints[0], {
-        params: { page, page_size: pageSize },
+        params: { page, page_size: pageSize }, signal,
       })
     ),
   tenantDetail: (id: number) =>
-    unwrap<Record<string, unknown>>(
+    unwrap<TenantProfile>(
       requestEndpoint(platformTenantDetail.endpoints[0], { params: { id } })
+    ),
+  updateTenantProfile: (data: TenantProfileInput, signal: AbortSignal) =>
+    unwrap<TenantProfile>(
+      requestEndpoint(platformTenantProfileUpdate.endpoints[0], { data, signal }),
+      new Map([
+        ['REVISION_MISMATCH', '租户资料已被更新，请重新打开详情后再编辑。'],
+        ['TENANT_CLOSED', '已关闭的租户无法编辑资料。'],
+        ['TENANT_LOCALE_INVALID', '请输入有效的语言代码，例如 zh-CN。'],
+        ['TENANT_TIMEZONE_INVALID', '请输入有效的时区，例如 Asia/Shanghai。'],
+      ])
     ),
   tenantOwner: (tenantId: number) =>
     unwrap<TenantOwner>(
@@ -1194,13 +1295,13 @@ export const api = {
     ),
   inspectInvitation: (token: string) =>
     unwrap<InvitationInspection>(
-      client.get('/adminapi/tenant/owner-invitations/inspect', {
+      client.get('/adminapi/v1/tenant-owner-invitation-public/inspect', {
         params: { token },
       })
     ),
   acceptInvitation: (token: string, newAccountPassword?: string) =>
     unwrap<Record<string, unknown>>(
-      client.post('/adminapi/tenant/owner-invitations/accept', {
+      client.post('/adminapi/v1/tenant-owner-invitation-public/accept', {
         token,
         new_account_password: newAccountPassword || '',
       })
@@ -1219,12 +1320,6 @@ export const api = {
     unwrap(
       requestEndpoint(platformTenantEntryBindingActions.disable.endpoints[0], {
         data: { binding_id: bindingId, change_reason: changeReason },
-      })
-    ),
-  moduleStates: (tenantId: number) =>
-    unwrap<Page<ModuleState>>(
-      requestEndpoint(platformTenantEntitlementsPage.endpoints[2], {
-        params: { tenant_id: tenantId, page: 1, page_size: 100 },
       })
     ),
   operators: (page = 1, pageSize = 100, signal?: AbortSignal) =>
@@ -1337,26 +1432,6 @@ export const api = {
       ),
       candidate.operator_id
     ),
-  prepareRoleNodes: (roleId: string, nodeKeys: string[]) =>
-    unwrap<RoleNodePrepared>(
-      requestEndpoint(platformRoleNodePrepare.endpoints[0], {
-        data: { role_id: roleId, node_keys: nodeKeys },
-        platformSkipSessionRecovery: true,
-      } as SessionRequestConfig)
-    ),
-  saveRoleNodes: (prepared: RoleNodePrepared, reason: string) =>
-    unwrap<RoleNodeSaved>(
-      requestEndpoint(platformRoleNodeSave.endpoints[0], {
-        data: {
-          role_id: prepared.role_id,
-          node_keys: prepared.node_keys,
-          expected_revision: prepared.expected_revision,
-          expected_catalog_sha256: prepared.expected_catalog_sha256,
-          change_reason: reason,
-        },
-        platformSkipSessionRecovery: true,
-      } as SessionRequestConfig)
-    ),
   auditRoleAuthorizationCatalog: async (
     candidate: RoleAuthorizationCatalogCandidate,
     signal: AbortSignal
@@ -1370,6 +1445,27 @@ export const api = {
         } as SessionRequestConfig)
       )
     ),
+  roleAuthorizationRows: (
+    params: GeneratedPlatformOperations['listPlatformRoleAuthorizationRows']['parameters']['query'], signal: AbortSignal
+  ) => unwrap<GeneratedPlatformSchemas['schemas']['PlatformRoleAuthorizationRows']>(
+    requestEndpoint(platformRoleAuthorizationPage.endpoints[0], { params, signal })
+  ),
+  roleNodes: (roleId: string, signal: AbortSignal) =>
+    unwrap<PlatformRoleNodeSelection>(requestEndpoint(platformRoleNodesRead.endpoints[0], {
+      params: { role_id: roleId }, signal,
+    })),
+  replaceRoleNodes: (data: PlatformRoleNodeWrite, signal: AbortSignal) =>
+    unwrap<GeneratedPlatformSchemas['schemas']['PlatformRoleNodeSaved']>(
+      requestEndpoint(platformRoleNodeSave.endpoints[0], { data, signal })
+    ),
+  tenantRoleNodes: (tenantId: string, roleId: string, signal: AbortSignal) =>
+    unwrap<PlatformTenantRoleNodes>(requestEndpoint(platformTenantRoleNodesRead.endpoints[0], {
+      params: { tenant_id: tenantId, role_id: roleId }, signal,
+    })),
+  publicMemberRoleNodes: (signal: AbortSignal) =>
+    unwrap<PlatformPublicMemberRoleNodes>(requestEndpoint(platformTenantPublicRoleNodesRead.endpoints[0], { signal })),
+  replacePublicMemberRoleNodes: (data: PlatformPublicMemberRoleNodesWrite, signal: AbortSignal) =>
+    unwrap<PlatformPublicMemberRoleNodes>(requestEndpoint(platformTenantPublicRoleNodesSave.endpoints[0], { data, signal })),
   replaceRolePermissions: (
     role: PlatformRole,
     permissionKeys: string[],
@@ -1403,20 +1499,20 @@ export const api = {
     unwrap(requestEndpoint(platformStorageAccountCreate.endpoints[0], { data: payload })),
   updateStorageAccount: (payload: Record<string, unknown>) =>
     unwrap(
-      client.post('/platformapi/infrastructure/storage/account/update', payload)
+      client.post('/platformapi/v1/file/platform-storage/update-account', payload)
     ),
   createStorageSpace: (payload: Record<string, unknown>) =>
     unwrap(requestEndpoint(platformStorageSpaceCreateActions.fine.endpoints[0], { data: payload })),
   updateStorageSpace: (payload: Record<string, unknown>) =>
     unwrap(
-      client.post('/platformapi/infrastructure/storage/space/update', payload)
+      client.post('/platformapi/v1/file/platform-storage/update-space', payload)
     ),
   setStorageRoute: (payload: Record<string, unknown>) =>
     unwrap(requestEndpoint(platformStorageRouteUpdateActions.fine.endpoints[0], { data: payload })),
-  audit: (page = 1, pageSize = 20) =>
+  audit: (page = 1, pageSize = 20, filters: Omit<NonNullable<GeneratedPlatformOperations['listPlatformAuditEvents']['parameters']['query']>, 'page' | 'page_size'> = {}) =>
     unwrap<Page<AuditEvent>>(
       requestEndpoint(platformAuditPage.endpoints[0], {
-        params: { page, page_size: pageSize },
+        params: { ...filters, page, page_size: pageSize },
       })
     ),
   backupCenter: (page = 1) =>
@@ -1451,27 +1547,37 @@ export const api = {
         params: { page, page_size: 20 },
       })
     ),
-  developerCatalog: (moduleKey = '') =>
+  developerCatalog: (moduleKey = '', signal?: AbortSignal) =>
     unwrap<DeveloperCenterCatalogSnapshot>(
       requestEndpoint(platformDeveloperPage.endpoints[0], {
         params: moduleKey ? { module_key: moduleKey } : {},
+        signal,
       })
     ),
-  officialModuleUpdates: (channel: 'stable' | 'prerelease') =>
+  developerCacheCatalog: (signal?: AbortSignal) =>
+    unwrap<GeneratedPlatformSchemas['schemas']['PlatformDeveloperCacheCatalog']>(
+      requestEndpoint(platformDeveloperPage.endpoints[0], {
+        params: { section: 'cache' },
+        signal,
+      })
+    ),
+  officialModuleUpdates: (channel: 'stable' | 'prerelease', signal?: AbortSignal) =>
     unwrap<OfficialUpdateSnapshot>(
       requestEndpoint(platformDeveloperOfficialUpdatesRead.endpoints[0], {
         params: { channel },
-        timeout: OFFICIAL_MODULE_READ_TIMEOUT_MS,
+        signal,
       })
     ),
   previewOfficialModule: (
     selection: OfficialModuleSelection,
-    operation: 'install' | 'update' = 'update'
+    operation: 'install' | 'update' = 'update',
+    signal?: AbortSignal
   ) =>
     unwrap<OfficialUpdatePreview>(
       requestEndpoint(platformDeveloperOfficialActions[operation].endpoints[0], {
         data: { ...selection, dry_run: true },
         timeout: OFFICIAL_MODULE_READ_TIMEOUT_MS,
+        signal,
       }),
       moduleOperationErrors
     ),
@@ -1545,8 +1651,8 @@ export const api = {
         typeof item.version !== 'string' ||
         !('status' in item) ||
         typeof item.status !== 'string' ||
-        !('tenant_enabled_count' in item) ||
-        typeof item.tenant_enabled_count !== 'number' ||
+        !('plan_reference_count' in item) ||
+        typeof item.plan_reference_count !== 'number' ||
         !('dependencies' in item) ||
         !Array.isArray(item.dependencies) ||
         !('optional_dependencies' in item) ||
@@ -1564,7 +1670,7 @@ export const api = {
         name: item.name,
         version: item.version,
         status: item.status,
-        tenant_enabled_count: item.tenant_enabled_count,
+        plan_reference_count: item.plan_reference_count,
         dependencies: item.dependencies,
         optional_dependencies: item.optional_dependencies,
         pending_actions: item.pending_actions,

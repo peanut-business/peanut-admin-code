@@ -262,6 +262,7 @@ function hostMetadataFiles(string $repositoryRoot): array
             'server/app/api/metadata/application/adminapi.php',
             'server/app/api/metadata/application/platform.php',
             'server/app/api/metadata/application/permission-bundles.php',
+            'server/app/api/metadata/application/menu-api-binding.php',
             'server/app/api/metadata/application/installation.php',
         ],
     );
@@ -589,6 +590,8 @@ function buildCatalog(string $repositoryRoot, array $contract, array $inventory)
             'owner' => $endpoint['owner'],
             'controller' => $endpoint['controller'],
             'action' => $endpoint['action'],
+            'summary' => $operation['summary'] ?? null,
+            'description' => $operation['description'] ?? null,
             'auth' => $auth,
             'default_permission_keys' => $defaultKeys,
             'prerequisite_permission_keys' => $prerequisites,
@@ -905,7 +908,7 @@ function accessMetadata(array $endpoint, ?string $exception): array
             'kind' => 'tenant_action',
             'key' => is_string($endpoint['permission'] ?? null) && $endpoint['permission'] !== ''
                 ? $endpoint['permission']
-                : preg_replace('#^/adminapi/#', '', (string) $endpoint['path']),
+                : preg_replace('#^/adminapi/v1/#', '', (string) $endpoint['path']),
         ];
     } elseif (hasMiddlewareSuffix($classes, '\\LoginMiddleware')) {
         $mode = 'tenant_session';
@@ -917,7 +920,7 @@ function accessMetadata(array $endpoint, ?string $exception): array
 
     $controller = (string) ($endpoint['controller'] ?? '');
     $action = (string) ($endpoint['action'] ?? '');
-    if (str_ends_with($controller, '\\PlatformSessionController')) {
+    if ($controller === \app\platform\controller\SessionController::class) {
         $mode = match ($action) {
             'login', 'logout' => 'platform_host',
             'refresh' => 'platform_refresh',

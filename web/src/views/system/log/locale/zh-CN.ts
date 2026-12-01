@@ -1,4 +1,5 @@
 export default {
+  'systemLog.page.description': '查询后台操作记录，核对请求来源、时间和参数。',
   'menu.system.log': '操作日志',
 
   'systemLog.operation.clear': '清空日志',

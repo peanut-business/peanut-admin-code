@@ -1,43 +1,11 @@
 <template>
-  <PageContent>
-    <PageHeader><h1>{{ $t('menu.system.dept') }}</h1></PageHeader>
-    <el-card class="general-card">
-      <el-form :model="queryParams" inline style="margin-bottom: 16px">
-        <el-form-item prop="name" :label="$t('systemDept.search.name')">
-          <el-input
-            v-model="queryParams.name"
-            :placeholder="$t('systemDept.search.name.placeholder')"
-            clearable
-            @keyup.enter="fetchData"
-          />
-        </el-form-item>
-        <el-form-item prop="status" :label="$t('systemDept.search.status')">
-          <el-select
-            v-model="queryParams.status"
-            :placeholder="$t('systemDept.search.status.all')"
-            clearable
-            style="width: 180px"
-          >
-            <el-option :value="1" :label="$t('systemDept.status.normal')">{{
-              $t('systemDept.status.normal')
-            }}</el-option>
-            <el-option :value="0" :label="$t('systemDept.status.disabled')">{{
-              $t('systemDept.status.disabled')
-            }}</el-option>
-          </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-space>
-            <el-button type="primary" @click="fetchData">
-              {{ $t('systemDept.operation.search') }}
-            </el-button>
-            <el-button @click="resetQuery">
-              {{ $t('systemDept.operation.reset') }}
-            </el-button>
-          </el-space>
-        </el-form-item>
-      </el-form>
-      <div class="department-actions">
+  <PageContent class="pa-list-page">
+    <PageHeader>
+      <h1>{{ $t('menu.system.dept') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('systemDept.page.description') }}
+      </p>
+      <template #actions>
         <el-button
           v-permission="['core.department.create']"
           type="primary"
@@ -46,18 +14,98 @@
           <template #icon><Plus /></template>
           {{ $t('systemDept.operation.create') }}
         </el-button>
-        <span>按层展开，每次最多20项</span>
-      </div>
+      </template>
+    </PageHeader>
+    <el-card class="general-card">
+      <PageToolbar
+        class="pa-page-query"
+        :label="$t('systemDept.operation.search')"
+      >
+        <el-form
+          class="pa-page-filters"
+          :model="queryParams"
+          label-position="left"
+          @submit.prevent="fetchData"
+        >
+          <el-form-item prop="name" :label="$t('systemDept.search.name')">
+            <el-input
+              v-model="queryParams.name"
+              :placeholder="$t('systemDept.search.name.placeholder')"
+              clearable
+            />
+          </el-form-item>
+          <el-form-item prop="status" :label="$t('systemDept.search.status')">
+            <el-select
+              v-model="queryParams.status"
+              :placeholder="$t('systemDept.search.status.all')"
+              clearable
+            >
+              <el-option :value="1" :label="$t('systemDept.status.normal')">{{
+                $t('systemDept.status.normal')
+              }}</el-option>
+              <el-option :value="0" :label="$t('systemDept.status.disabled')">{{
+                $t('systemDept.status.disabled')
+              }}</el-option>
+            </el-select>
+          </el-form-item>
+          <el-form-item class="pa-page-filters__actions" label-width="0">
+            <el-space>
+              <el-button type="primary" native-type="submit">
+                {{ $t('systemDept.operation.search') }}
+              </el-button>
+              <el-button @click="resetQuery">
+                {{ $t('systemDept.operation.reset') }}
+              </el-button>
+            </el-space>
+          </el-form-item>
+        </el-form>
+      </PageToolbar>
+      <TableResultsToolbar>
+        <template #hint>
+          <span aria-live="polite">
+            <template v-if="loading">{{ $t('systemDept.results.loading') }}</template>
+            <template v-else-if="isSearch && !directory.error.value">
+              {{ $t('systemDept.results.matches', { count: directory.pages.value[0]?.count ?? 0 }) }}
+            </template>
+            <template v-else-if="!directory.error.value">
+              {{ $t('systemDept.results.hint') }}
+            </template>
+          </span>
+        </template>
+        <template #actions>
+          <TableActionsMenu :label="$t('systemDept.results.actions')" @command="fetchData">
+            <el-dropdown-item command="refresh">
+              {{ $t('systemDept.results.refresh') }}
+            </el-dropdown-item>
+          </TableActionsMenu>
+        </template>
+      </TableResultsToolbar>
+      <el-alert
+        v-if="directory.error.value && !loading"
+        class="pa-page-list-error"
+        :title="directory.error.value"
+        type="error"
+        :closable="false"
+        show-icon
+      >
+        <el-button link type="danger" @click="fetchData">
+          {{ $t('page.retry') }}
+        </el-button>
+      </el-alert>
       <el-table
+        v-if="!directory.error.value || directory.tree.value.length"
         :key="tableRevision"
+        ref="departmentTable"
         v-loading="loading"
+        class="pa-page-table"
         row-key="id"
-        :data="directory.tree.value"
+        :data="isSearch ? directory.tree.value : rootDepartments"
+        :lazy="!isSearch"
+        :load="loadBranch"
+        :default-expand-all="isSearch"
         scrollbar-tabindex="0"
         aria-label="部门列表；可水平滚动查看全部列和操作"
-        border
         :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
-        @expand-change="expandDepartment"
       >
         <el-table-column
           prop="name"
@@ -68,15 +116,9 @@
             <span :title="row.name">{{ row.name }}</span>
             <span v-if="row.structuralOnly">（路径）</span>
             <el-button
-              v-if="!isSearch && row.hasChildren"
-              link
-              @click="loadChildren(row.id)"
-              >展开子部门</el-button
-            >
-            <el-button
               v-if="!isSearch && directory.pages.value[row.id]?.hasMore"
               link
-              @click="loadChildren(row.id, true)"
+              @click="loadMoreChildren(row.id)"
               >加载下一页</el-button
             >
           </template>
@@ -115,7 +157,7 @@
                 >{{ $t('systemDept.operation.addChild') }}</el-button
               >
               <el-button
-                v-permission="['core.department.update']"
+                v-if="canEditRecord()"
                 link
                 size="small"
                 @click="handleEdit(row)"
@@ -138,20 +180,14 @@
             </el-space>
           </template>
         </el-table-column>
+        <template #empty><el-empty :image-size="64" /></template>
       </el-table>
-      <div v-if="loading">部门目录正在加载…</div>
-      <div v-else>
-        匹配 {{ directory.pages.value[0]?.count ?? 0 }} 项；祖先路径不计数
+      <div v-if="directory.pages.value[0]?.hasMore" class="pa-page-pagination">
+        <el-button
+          :loading="directory.busy.value[0]"
+          @click="directory.read(0, true)"
+        >{{ $t('systemDept.results.more') }}</el-button>
       </div>
-      <el-button
-        v-if="directory.pages.value[0]?.hasMore"
-        :loading="directory.busy.value[0]"
-        @click="directory.read(0, true)"
-        >加载下一页</el-button
-      >
-      <el-button v-if="directory.error.value" @click="fetchData">{{
-        directory.error.value
-      }}</el-button>
     </el-card>
 
     <el-dialog
@@ -169,8 +205,8 @@
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
         <el-form-item prop="pid" :label="$t('systemDept.field.pid')">
           <DepartmentPicker
-            v-model="form.pid"
             :key="pickerRevision"
+            v-model="form.pid"
             :root-label="$t('systemDept.field.pid.root')"
             :disabled="isRootDepartmentEdit || (isEdit && !canMoveDepartment)"
           />
@@ -269,12 +305,14 @@
 </template>
 
 <script lang="ts" setup>
-  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
+  import TableActionsMenu from '@/components/crud/TableActionsMenu.vue';
+  import TableResultsToolbar from '@/components/crud/TableResultsToolbar.vue';
+  import { PageContent, PageHeader, PageToolbar } from '@peanut-admin/ui-vue';
   import { computed, ref, reactive } from 'vue';
   import { useRoute } from 'vue-router';
   import { useI18n } from 'vue-i18n';
   import { ElMessage } from 'element-plus';
-  import type { FormInstance } from 'element-plus';
+  import type { FormInstance, TableInstance } from 'element-plus';
   import { Plus } from '@element-plus/icons-vue';
   import useLoading from '@/hooks/loading';
   import {
@@ -288,7 +326,7 @@
     type DeptForm,
     type DirectoryDepartment,
   } from '@/api/system/dept';
-  import { hasPermission } from '@/hooks/permission';
+  import { hasMenuAction, hasPermission } from '@/hooks/permission';
   import {
     DepartmentPicker,
     useDepartmentDirectory,
@@ -297,9 +335,12 @@
   } from './parent-options';
 
   const route = useRoute();
+  const canEditRecord = () =>
+    hasMenuAction('core.department.update', route.path, 'core.department.update');
   const { t } = useI18n();
   const { loading, setLoading } = useLoading(true);
   const directory = useDepartmentDirectory(getDeptList);
+  const departmentTable = ref<TableInstance>();
   const tableRevision = ref(0);
   const pickerRevision = ref(0);
   const { isSearch } = directory;
@@ -330,10 +371,28 @@
     fetchData();
   };
 
-  const loadChildren = (id: number, next = false) => directory.read(id, next);
-  const expandDepartment = (row: DirectoryDepartment, expanded: boolean) => {
-    if (expanded && !isSearch.value && !directory.pages.value[row.id])
-      loadChildren(row.id);
+  const childrenOf = (parent: number) =>
+    directory.rows.value
+      .filter((row) => row.pid === parent)
+      .sort((a, b) => a.sort - b.sort || a.id - b.id);
+
+  const rootDepartments = computed(() => childrenOf(ROOT_DEPARTMENT_ID));
+  const loadBranch = async (
+    row: DirectoryDepartment,
+    _node: unknown,
+    resolve: (children: DirectoryDepartment[]) => void
+  ) => {
+    const table = departmentTable.value;
+    await directory.read(row.id);
+    if (table === departmentTable.value) resolve(childrenOf(row.id));
+  };
+
+  const loadMoreChildren = async (id: number) => {
+    const table = departmentTable.value;
+    await directory.read(id, true);
+    if (table === departmentTable.value) {
+      table?.updateKeyChildren(String(id), childrenOf(id));
+    }
   };
 
   const formatTime = (value?: number | string): string => {
@@ -446,6 +505,7 @@
   };
 
   const handleEdit = async (record: DirectoryDepartment) => {
+    if (!canEditRecord()) return;
     isEdit.value = true;
     isRootDepartmentEdit.value = record.pid === ROOT_DEPARTMENT_ID;
     const { data } = await getDeptDetail(record.id);
@@ -457,6 +517,7 @@
   };
 
   const handleSubmit = async () => {
+    if (isEdit.value && !canEditRecord()) return;
     const valid = await formRef.value?.validate().catch(() => false);
     if (!valid) return;
     submitLoading.value = true;
@@ -489,18 +550,11 @@
 
 <script lang="ts">
   export default {
-    name: 'tenant.departments.list',
+    name: 'TenantDepartmentsList',
   };
 </script>
 
 <style scoped lang="less">
-  .department-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-    margin-bottom: 16px;
-  }
   :deep(.el-table .el-scrollbar__wrap:focus-visible) {
     outline: 2px solid var(--el-color-primary);
     outline-offset: -2px;

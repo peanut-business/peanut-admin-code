@@ -23,17 +23,17 @@
 
 ## 3. 缓存表
 
-所有下列键均使用配置中的应用、数据库和环境 namespace。派生数据的 TTL 为 300 秒；Host 入口的当前 revision 键无 TTL，绑定/租户状态写入成功后旋转。修订号控制更新可见性，派生数据的 TTL 用于旧数据回收。
+所有下列键均使用配置中的应用、数据库和环境 namespace。 缓存键使用 `rebuildable:instance:` 或 `rebuildable:tenant:T:` 标记可重建范围。租户头像菜单的「更新缓存」清理当前租户范围。平台顶部的「更新缓存」清理当前实例下的全部可重建范围。两个入口成功后重新载入当前页面，保留会话、偏好和已保存草稿。登录限流、重复提交保护及编译后的模块注册表使用独立位置。派生数据的 TTL 为 300 秒；Host 入口的当前 revision 键无 TTL，绑定/租户状态写入成功后旋转。修订号控制更新可见性，派生数据的 TTL 用于旧数据回收。
 
-| 内容/Owner | 键（省略 namespace） | 读取/重建入口 | 失效依据 |
+| 内容/Owner | 键（省略 namespace 和可重建范围前缀） | 读取/重建入口 | 失效依据 |
 | --- | --- | --- | --- |
 | Host/客户端到租户映射/Identity | `identity:tenant-entry:v2:entryRevision:hash(host,client_key)` | `ThinkPhpTenantEntryBindingLookup::binding`；miss 核对绑定和租户状态 | 绑定启停及租户状态事务成功后旋转原生缓存 revision；旧请求回填的旧 revision 不再被新请求选择 |
-| 业务接口当前成员资料/宿主+Identity | `identity:admin-principal:v1:T:M:MA:TA:TR:PR` | `AdminAuthorizationService::principalForRequest`；miss 读取成员、账号与角色，不计算可切换租户数量 | 成员/角色授权版本、租户版本、账号/成员资料时间戳摘要 |
-| 成员有效权限/Identity | `identity:permission-snapshot:v1:T:M:MA:TA:licenseState` | `CoreTenantModuleAdminBridge::permissionInputs`；miss 通过 `TenantAuthorizationQuery::permissionSnapshot` 计算完整有效集合 | 成员/租户授权版本；许可证状态随当前时间计算 |
-| 已安装模块字典/Identity | `identity:installed-modules:v1:T:TA` | `TenantModuleStateQueries::installationRecord`；miss 一次读取完整安装字典；按 module_key 取值 | 目录及安装生命周期在同事务递增所有租户授权版本 |
-| 租户公共资料/Identity | `identity:tenant-profile:v1:T:TR` | `AdminDirectoryQuery::tenantProfile`；id/code/name/display_name/locale/timezone | `PlatformTenantAdminService::updateTenant/transitionTenant` 递增租户 revision |
-| 当前页负责人名称/Identity | `identity:member-names:v1:T:TA:hash(sortedIDs)` | `AdminDirectoryQuery::memberDisplayNames`；miss 按租户批量读取唯一成员ID，最多500个一批 | 成员写入口和自助改名在事务内递增租户授权版本 |
-| 已有许可证及套餐模块/Identity | `identity:license:v1:T:TA`、`identity:plan-module:v1:…` | `TenantEntitlementService` | 套餐/许可写入口推进 tenant authorization_revision；许可时间窗每次重新判断 |
+| 业务接口当前成员资料/宿主+Identity | `identity:admin-principal:v1:M:MA:TA:TR:PR` | `AdminAuthorizationService::principalForRequest`；miss 读取成员、账号与角色，不计算可切换租户数量 | 成员/角色授权版本、租户版本、账号/成员资料时间戳摘要 |
+| 成员有效权限/Identity | `identity:permission-snapshot:v1:M:MA:TA:licenseState` | `CoreTenantModuleAdminBridge::permissionInputs`；miss 通过 `TenantAuthorizationQuery::permissionSnapshot` 计算完整有效集合 | 成员/租户授权版本；许可证状态随当前时间计算 |
+| 已安装模块字典/Identity | `identity:installed-modules:v1:TA` | `TenantModuleStateQueries::installationRecord`；miss 一次读取完整安装字典；按 module_key 取值 | 目录及安装生命周期在同事务递增所有租户授权版本 |
+| 租户公共资料/Identity | `identity:tenant-profile:v1:TR` | `AdminDirectoryQuery::tenantProfile`；id/code/name/display_name/locale/timezone | `PlatformTenantAdminService::updateTenant/transitionTenant` 递增租户 revision |
+| 当前页负责人名称/Identity | `identity:member-names:v1:TA:hash(sortedIDs)` | `AdminDirectoryQuery::memberDisplayNames`；miss 按租户批量读取唯一成员ID，最多500个一批 | 成员写入口和自助改名在事务内递增租户授权版本 |
+| 已有许可证及套餐模块/Identity | `identity:license:v1:TA`、`identity:plan-module:v1:…` | `TenantEntitlementService` | 套餐/许可写入口推进 tenant authorization_revision；许可时间窗每次重新判断 |
 
 T=tenantId，M=memberId，MA=member authorization_revision，TA=tenant authorization_revision，TR=tenant revision，PR=account/member updated_at 摘要。模块字典内容是系统级数据，目前复用已有租户授权版本失效，因此不同租户可能保存相同字典；没有另建全局版本表。
 

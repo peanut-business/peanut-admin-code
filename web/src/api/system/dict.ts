@@ -35,17 +35,17 @@ export interface ListRes<T> {
 }
 
 export function getDictTypeList(params: DictTypeListParams) {
-  return axios.get<ListRes<DictTypeRecord>>('/adminapi/dict/type/lists', {
+  return axios.get<ListRes<DictTypeRecord>>('/adminapi/v1/reference-codes/dict-type/lists', {
     params,
   });
 }
 
 export function getDictTypeAll() {
-  return axios.get<DictTypeOption[]>('/adminapi/dict/type/all');
+  return axios.get<DictTypeOption[]>('/adminapi/v1/reference-codes/dict-type/all');
 }
 
 export function addDictType(data: DictTypeForm) {
-  return axios.post('/adminapi/dict/type/add', {
+  return axios.post('/adminapi/v1/reference-codes/dict-type/add', {
     name: data.name,
     type: data.type,
     is_disable: data.is_disable,
@@ -54,7 +54,7 @@ export function addDictType(data: DictTypeForm) {
 }
 
 export function editDictType(data: DictTypeForm) {
-  return axios.post('/adminapi/dict/type/edit', {
+  return axios.post('/adminapi/v1/reference-codes/dict-type/edit', {
     id: data.id,
     name: data.name,
     type: data.type,
@@ -64,11 +64,11 @@ export function editDictType(data: DictTypeForm) {
 }
 
 export function deleteDictType(id: number) {
-  return axios.post('/adminapi/dict/type/delete', { id });
+  return axios.post('/adminapi/v1/reference-codes/dict-type/delete', { id });
 }
 
 export function updateDictTypeStatus(id: number, isDisable: number) {
-  return axios.post('/adminapi/dict/type/status', {
+  return axios.post('/adminapi/v1/reference-codes/dict-type/update-status', {
     id,
     is_disable: isDisable,
   });
@@ -99,7 +99,7 @@ export interface DictDataListParams {
 }
 
 export function getDictDataList(params: DictDataListParams) {
-  return axios.get<ListRes<DictDataRecord>>('/adminapi/dict/data/lists', {
+  return axios.get<ListRes<DictDataRecord>>('/adminapi/v1/reference-codes/dict-data/lists', {
     params,
   });
 }
@@ -112,13 +112,13 @@ export interface DictDataOption {
 }
 
 export function getDictDataByType(typeValue: string) {
-  return axios.get<DictDataOption[]>('/adminapi/dict/data/byType', {
+  return axios.get<DictDataOption[]>('/adminapi/v1/reference-codes/dict-data/by-type', {
     params: { type_value: typeValue },
   });
 }
 
 export function addDictData(data: DictDataForm) {
-  return axios.post('/adminapi/dict/data/add', {
+  return axios.post('/adminapi/v1/reference-codes/dict-data/add', {
     type_id: data.type_id,
     name: data.name,
     value: data.value,
@@ -129,7 +129,7 @@ export function addDictData(data: DictDataForm) {
 }
 
 export function editDictData(data: DictDataForm) {
-  return axios.post('/adminapi/dict/data/edit', {
+  return axios.post('/adminapi/v1/reference-codes/dict-data/edit', {
     id: data.id,
     name: data.name,
     value: data.value,
@@ -140,11 +140,11 @@ export function editDictData(data: DictDataForm) {
 }
 
 export function deleteDictData(id: number) {
-  return axios.post('/adminapi/dict/data/delete', { id });
+  return axios.post('/adminapi/v1/reference-codes/dict-data/delete', { id });
 }
 
 export function updateDictDataStatus(id: number, isDisable: number) {
-  return axios.post('/adminapi/dict/data/status', {
+  return axios.post('/adminapi/v1/reference-codes/dict-data/update-status', {
     id,
     is_disable: isDisable,
   });

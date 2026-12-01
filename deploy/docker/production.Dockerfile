@@ -37,6 +37,7 @@ RUN pnpm run build:h5
 FROM client-base AS platform-builder
 
 WORKDIR /build/platform
+COPY web/src/assets/style/admin-foundation.css web/src/assets/style/admin-palette.ts /build/web/src/assets/style/
 COPY platform/ ./
 RUN pnpm install --frozen-lockfile
 RUN pnpm run build

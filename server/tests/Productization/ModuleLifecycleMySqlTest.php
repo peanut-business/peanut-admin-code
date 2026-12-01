@@ -77,7 +77,7 @@ $databaseIdentity = ['server_uuid' => strtolower($databaseRow['server_uuid']), '
 
 if (!$resume && $pdo->query('SHOW TABLES')->fetchAll() !== []) { throw new RuntimeException('Synthetic lifecycle database must start empty.'); }
 if ($resume && (!is_file($state . '/source-before.json')
-    || (int) $pdo->query('SELECT COUNT(*) FROM pa_migrations WHERE version=20261103230000')->fetchColumn() !== 1
+    || (int) $pdo->query('SELECT COUNT(*) FROM pa_migrations WHERE version=20261101020000')->fetchColumn() !== 1
     || (!($resumeRuntime || $resumeReinstall) && (int) $pdo->query('SELECT COUNT(*) FROM pa_module_installation')->fetchColumn() !== 0)
     || ($resumeRuntime && $pdo->query("SELECT CONCAT(status,':',installed_version) FROM pa_module_installation WHERE module_key='acme.lifecycle'")->fetchColumn() !== 'active:1.1.0')
     || ($resumeReinstall && $pdo->query("SELECT CONCAT(status,':',installed_version) FROM pa_module_installation WHERE module_key='acme.lifecycle'")->fetchColumn() !== 'uninstalled:1.2.0'))) {

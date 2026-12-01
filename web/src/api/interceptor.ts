@@ -8,10 +8,10 @@ import {
   getToken,
 } from '@/utils/auth';
 import i18n from '@/locale';
-import { isTenantAccessToken } from '@peanut-admin/vue';
 import {
   refreshTenantAccessToken,
   invalidateTenantSession,
+  tenantSessionRecovery,
   type TenantSessionSnapshot,
 } from '@/api/tenant-session-refresh';
 
@@ -64,10 +64,10 @@ const handleResponse = async (response: AxiosResponse<HttpResponse>) => {
   }
   const canRefresh =
     res.code === 40100 &&
-    isTenantAccessToken(snapshot.token) &&
+    tenantSessionRecovery.isRefreshable(snapshot.token) &&
     !retryConfig.tenantRefreshRetried &&
-    retryConfig.url !== '/adminapi/tenant/session/refresh' &&
-    retryConfig.url !== '/adminapi/tenant/session/logout';
+    retryConfig.url !== '/adminapi/v1/auth/tenant-session/refresh' &&
+    retryConfig.url !== '/adminapi/v1/auth/tenant-session/logout';
   if (snapshot.token !== currentSession.token && !canRefresh) {
     return Promise.reject(new Error('The request session has changed.'));
   }

@@ -1,88 +1,96 @@
 <template>
   <section class="crud-page">
-    <div v-if="$slots.search" class="crud-page__search">
-      <div v-show="searchExpanded"><slot name="search" /></div>
-      <el-button v-if="!hideSearchActions" @click="$emit('search')"
-        >查询</el-button
-      >
-      <el-button v-if="!hideSearchActions" @click="$emit('reset')"
-        >重置</el-button
-      >
+    <div v-if="$slots.search" class="crud-page__search pa-page-query">
+      <div v-show="searchExpanded" class="crud-page__search-fields"
+        ><slot name="search"
+      /></div>
+      <div v-if="!hideSearchActions" class="crud-page__search-actions">
+        <el-button @click="$emit('search')">查询</el-button>
+        <el-button @click="$emit('reset')">重置</el-button>
+      </div>
       <el-button text @click="searchExpanded = !searchExpanded">
         {{ searchExpanded ? '收起' : '展开' }}
       </el-button>
     </div>
-    <div class="crud-page__toolbar">
-      <slot name="toolbar" />
-      <el-select
-        v-if="views && !savedViews"
-        placeholder="常用视图"
-        v-bind="{ ariaLabel: '常用视图' }"
-        @change="$emit('applyView', $event)"
-      >
-        <el-option
-          v-for="view in views"
-          :key="view.id"
-          :label="view.label"
-          :value="view.id"
-        />
-      </el-select>
-      <template v-if="views && !savedViews">
-        <el-input
-          v-model="viewName"
-          placeholder="视图名称"
-          v-bind="{ ariaLabel: '视图名称' }"
-          style="width: 150px"
-        />
-        <el-button :disabled="!viewName.trim()" @click="saveView"
-          >保存视图</el-button
-        >
-      </template>
-      <template v-if="savedViewKey">
+    <TableResultsToolbar class="crud-page__toolbar">
+      <template #hint>
+        <slot name="toolbar-left" />
         <el-select
-          v-model="selectedView"
-          placeholder="已保存视图"
-          v-bind="{ ariaLabel: '已保存视图' }"
-          @change="applySavedView"
+          v-if="views && !savedViews"
+          placeholder="常用视图"
+          v-bind="{ ariaLabel: '常用视图' }"
+          @change="$emit('applyView', $event)"
         >
           <el-option
-            v-for="view in savedViewItems"
-            :key="view.name"
-            :label="view.name"
-            :value="view.name"
+            v-for="view in views"
+            :key="view.id"
+            :label="view.label"
+            :value="view.id"
           />
         </el-select>
-        <el-input
-          v-model="savedViewName"
-          maxlength="80"
-          placeholder="视图名称"
-          v-bind="{ ariaLabel: '视图名称' }"
-          style="width: 150px"
-          @keydown.enter="saveCurrentView"
-        />
-        <el-button :disabled="!savedViewName.trim()" @click="saveCurrentView"
-          >保存视图</el-button
-        >
-        <el-button
-          :disabled="!selectedView"
-          @click="applySavedView(selectedView)"
-          >应用视图</el-button
-        >
-        <el-button :disabled="!selectedView" @click="deleteSavedView"
-          >删除视图</el-button
-        >
+        <template v-if="views && !savedViews">
+          <el-input
+            v-model="viewName"
+            placeholder="视图名称"
+            v-bind="{ ariaLabel: '视图名称' }"
+            style="width: 150px"
+          />
+          <el-button :disabled="!viewName.trim()" @click="saveView"
+            >保存视图</el-button
+          >
+        </template>
+        <template v-if="savedViewKey">
+          <el-select
+            v-model="selectedView"
+            placeholder="已保存视图"
+            v-bind="{ ariaLabel: '已保存视图' }"
+            @change="applySavedView"
+          >
+            <el-option
+              v-for="view in savedViewItems"
+              :key="view.name"
+              :label="view.name"
+              :value="view.name"
+            />
+          </el-select>
+          <el-input
+            v-model="savedViewName"
+            maxlength="80"
+            placeholder="视图名称"
+            v-bind="{ ariaLabel: '视图名称' }"
+            style="width: 150px"
+            @keydown.enter="saveCurrentView"
+          />
+          <el-button :disabled="!savedViewName.trim()" @click="saveCurrentView"
+            >保存视图</el-button
+          >
+          <el-button
+            :disabled="!selectedView"
+            @click="applySavedView(selectedView)"
+            >应用视图</el-button
+          >
+          <el-button :disabled="!selectedView" @click="deleteSavedView"
+            >删除视图</el-button
+          >
+        </template>
       </template>
-      <TableColumnSetting
-        ref="columnSettings"
-        v-if="fields && effectiveColumnKey"
-        :key="`${effectiveColumnKey}:${fields
-          .map((field) => field.label)
-          .join('|')}`"
-        :schema="fields"
-        :storage-key="effectiveColumnKey"
-        @change="onColumnsChange"
-      />
-    </div>
+      <template
+        v-if="$slots.toolbar || (fields && effectiveColumnKey)"
+        #actions
+      >
+        <slot name="toolbar" />
+        <TableColumnSetting
+          v-if="fields && effectiveColumnKey"
+          ref="columnSettings"
+          :key="`${effectiveColumnKey}:${fields
+            .map((field) => field.label)
+            .join('|')}`"
+          :schema="fields"
+          :storage-key="effectiveColumnKey"
+          @change="onColumnsChange"
+        />
+      </template>
+    </TableResultsToolbar>
     <el-alert
       v-if="viewError"
       :title="viewError"
@@ -121,7 +129,7 @@
     <el-table
       v-if="!error || loading || data.length > 0"
       v-loading="loading"
-      :class="tableClass"
+      :class="['pa-page-table', tableClass]"
       :data="tableData"
       :row-key="rowKey"
       :show-summary="showSummary"
@@ -139,7 +147,8 @@
         :key="field.key"
         :prop="field.key"
         :label="field.label"
-        :width="field.width"
+        :width="field === flexibleField ? undefined : field.width"
+        :min-width="field === flexibleField ? field.width : undefined"
         :fixed="field.fixed"
       >
         <template #default="{ row }">
@@ -153,7 +162,7 @@
       <el-table-column
         v-if="saveEdit && canEdit && editableFields.length"
         label="操作"
-        width="150"
+        min-width="150"
       >
         <template #default="{ row }">
           <template v-if="editing === row">
@@ -179,10 +188,13 @@
         </template>
       </el-table-column>
       <slot name="columns" />
-      <template v-if="$slots.empty" #empty><slot name="empty" /></template>
+      <template #empty>
+        <slot name="empty"><el-empty :image-size="64" /></slot>
+      </template>
       <slot />
     </el-table>
     <el-pagination
+      class="pa-page-pagination"
       :current-page="pagination.page"
       :page-size="pagination.pageSize"
       :total="pagination.total"
@@ -197,12 +209,16 @@
 <script
   setup
   lang="ts"
-  generic="TRow extends object, TFilters extends Record<string, unknown> = Record<string, unknown>"
+  generic="
+    TRow extends object,
+    TFilters extends Record<string, unknown> = Record<string, unknown>
+  "
 >
   import { computed, ref, shallowRef, watch } from 'vue';
   import { ElLoadingDirective as vLoading } from 'element-plus';
   import useCrudTab from '@/hooks/useCrudTab';
   import TableColumnSetting from './TableColumnSetting.vue';
+  import TableResultsToolbar from './TableResultsToolbar.vue';
 
   interface Field {
     key: string;
@@ -345,6 +361,12 @@
       props.fields?.filter((field) => field.visible !== false) ??
       []
   );
+  const flexibleField = computed(() => {
+    const fields = displayedFields.value;
+    if (fields.some((field) => !field.width)) return undefined;
+    return fields.find((field) => !field.fixed && !['id', 'sort'].includes(field.key))
+      ?? fields.find((field) => !field.fixed);
+  });
   const editableFields = computed(() =>
     displayedFields.value.filter((field) => field.editable)
   );
@@ -512,18 +534,33 @@
     margin-bottom: 16px;
   }
   .crud-page__search,
-  .crud-page__toolbar,
   .crud-page__batch {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
     margin-bottom: 16px;
+  }
+  .crud-page__toolbar {
+    justify-content: flex-start;
+  }
+  .crud-page__search-fields {
+    flex: 1 1 480px;
+    min-width: 0;
+  }
+  .crud-page__search-actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+  }
+  .crud-page__search-actions .el-button + .el-button {
+    margin-left: 0;
   }
   .crud-page__batch {
     position: sticky;
     top: 0;
     z-index: 2;
     background: var(--el-bg-color);
-  }
-  .el-pagination {
-    margin-top: 16px;
-    justify-content: flex-end;
   }
 </style>

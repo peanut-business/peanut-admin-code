@@ -28,7 +28,15 @@ final class InitialScaffoldBaseline extends Migrator
         }
         foreach ($definitions as $definition) {
             if (!$adapter->hasTable($definition[1])) {
-                $this->execute($definition[0]);
+                // A standalone Host baseline has no Identity tables. In a composed
+                // install their earlier migrations make every foreign key available.
+                $ddl = preg_replace_callback(
+                    '/^  CONSTRAINT `[^`]+` FOREIGN KEY .*? REFERENCES `([^`]+)`[^\r\n]+\n/m',
+                    static fn(array $matches): string => $adapter->hasTable($matches[1]) ? $matches[0] : '',
+                    $definition[0],
+                );
+                $ddl = preg_replace('/,\n(\) ENGINE=)/', "\n$1", $ddl);
+                $this->execute($ddl);
             }
         }
     }

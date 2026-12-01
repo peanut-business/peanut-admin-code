@@ -1,42 +1,44 @@
 <template>
   <section v-loading="loading">
     <el-alert v-if="error" :title="error" type="error" :closable="false" />
-    <el-alert
-      title="每个租户只有一张当前许可证。换套餐修改当前引用，续期修改期限；暂停或到期不锁登录、安全及所有者核心管理，也不会自动回落免费套餐。"
-      type="info"
-      :closable="false"
-    />
-    <el-descriptions v-if="loaded" :column="2" border>
-      <el-descriptions-item label="当前套餐">{{
-        license ? `${license.plan_name} (${license.plan_code})` : '未开通'
-      }}</el-descriptions-item>
-      <el-descriptions-item label="许可证状态">{{
-        license ? stateLabels[license.state] : '未开通'
-      }}</el-descriptions-item>
-      <el-descriptions-item label="生效时间">{{
-        license ? displayTime(license.effective_at) : '—'
-      }}</el-descriptions-item>
-      <el-descriptions-item label="到期时间">{{
-        license
-          ? license.expires_at
-            ? displayTime(license.expires_at)
-            : '长期有效'
-          : '—'
-      }}</el-descriptions-item>
-    </el-descriptions>
-    <div class="toolbar"
-      ><el-button :disabled="saving" @click="load">刷新许可证</el-button
-      ><el-button
-        v-if="canManage && loaded"
-        type="primary"
-        :disabled="loading"
-        @click="open"
-        >{{ license ? '换套餐 / 续期 / 暂停' : '开通许可证' }}</el-button
-      ></div
-    >
+    <div class="toolbar">
+      <el-button :disabled="saving || loading" @click="load">刷新套餐授权</el-button>
+      <el-button v-if="canManage && detail" type="primary" @click="open(null)">新增套餐授权</el-button>
+    </div>
+    <template v-if="detail">
+      <h3>套餐授权记录（{{ detail.licenses.length }}）</h3>
+      <el-table :data="detail.licenses" row-key="id" empty-text="暂无套餐授权">
+        <el-table-column type="expand">
+          <template #default="{ row }">
+            <h4>本笔授权的套餐菜单</h4>
+            <el-tree :data="menuTrees.byPlan.get(row.plan_id) ?? []" node-key="id" empty-text="该套餐未授权菜单" />
+          </template>
+        </el-table-column>
+        <el-table-column prop="id" label="授权编号" width="90" />
+        <el-table-column label="套餐" min-width="140">
+          <template #default="{ row }">{{ row.plan_name }}（{{ row.plan_code }}）</template>
+        </el-table-column>
+        <el-table-column label="状态" width="84">
+          <template #default="{ row }">{{ stateLabels[row.state as TenantLicense['state']] }}</template>
+        </el-table-column>
+        <el-table-column label="有效期" min-width="180">
+          <template #default="{ row }">
+            {{ displayTime(row.effective_at) }} 至 {{ row.expires_at ? displayTime(row.expires_at) : '长期有效' }}
+          </template>
+        </el-table-column>
+        <el-table-column v-if="canManage" label="操作" width="72">
+          <template #default="{ row }"><el-button link type="primary" @click="open(row)">编辑</el-button></template>
+        </el-table-column>
+      </el-table>
+      <h3>当前生效授权的菜单</h3>
+      <el-tree :data="menuTrees.effective" node-key="id" empty-text="暂无生效的套餐菜单授权" />
+    </template>
     <el-dialog
+      class="platform-dialog"
       v-model="visible"
-      :title="platformTenantLicenseUpdate.label"
+      :title="editing ? '编辑套餐授权 #' + editing.id : '新增套餐授权'"
+      :show-close="!saving"
+      :close-on-press-escape="!saving"
       width="min(600px, 94vw)"
       :close-on-click-modal="false"
     >
@@ -57,10 +59,10 @@
                 item.status === 'inactive' ? ' · 已停售' : ''
               }`"
               :disabled="
-                item.status === 'inactive' && item.id !== license?.plan_id
+                item.status === 'inactive' && item.id !== editing?.plan_id
               " /></el-select
         ></el-form-item>
-        <el-form-item label="许可证状态"
+        <el-form-item label="套餐授权状态"
           ><el-select v-model="form.status"
             ><el-option
               label="启用（还需在有效期内）"
@@ -91,7 +93,7 @@
           :loading="saving"
           :disabled="catalogLoading || !!catalogError"
           @click="save"
-          >保存许可证</el-button
+          >保存套餐授权</el-button
         ></template
       >
     </el-dialog>
@@ -100,17 +102,53 @@
 
 <script setup lang="ts">
   import { useAsyncAction } from '@peanut-admin/vue';
-  import { onBeforeUnmount, reactive, ref, watch } from 'vue';
+  import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
   import { ElMessage } from 'element-plus';
   import { api } from '../api/platform';
   import type { Plan, TenantLicense } from '../api/tenant-license';
-  import { platformTenantLicenseUpdate } from '../core/platform-shell-definitions';
 
   const props = defineProps<{ tenantId: number; canManage: boolean }>();
-  const emit = defineEmits<{ (event: 'saved'): void }>();
-  const license = ref<TenantLicense | null>(null);
+  const emit = defineEmits<{ (event: 'saved'): void; (event: 'modules', keys: string[]): void }>();
+  type Detail = Awaited<ReturnType<typeof api.tenantLicense>>;
+  type Menu = Detail['menus'][number];
+  type Branch = { id: number; label: string; children: Branch[] };
+  const detail = ref<Detail | null>(null);
+  const editing = ref<TenantLicense | null>(null);
+  let afterLicenseId = 0;
+  const menuTrees = computed(() => {
+    const menus = detail.value?.menus ?? [];
+    const catalog = new Map(menus.map((menu) => [menu.key, menu]));
+    function tree(ids: Set<number>) {
+      const nodes = new Map<string, Branch>();
+      for (const menu of menus) {
+        if (!ids.has(menu.id)) continue;
+        let item: Menu | undefined = menu;
+        while (item && !nodes.has(item.key)) {
+          nodes.set(item.key, {
+            id: item.id, label: ids.has(item.id) ? item.name : item.name + '（仅作分组）', children: [],
+          });
+          item = item.parent_key ? catalog.get(item.parent_key) : undefined;
+        }
+      }
+      const roots: Branch[] = [];
+      for (const menu of menus) {
+        const node = nodes.get(menu.key);
+        if (!node) continue;
+        const parent = menu.parent_key ? nodes.get(menu.parent_key) : undefined;
+        (parent?.children ?? roots).push(node);
+      }
+      return roots;
+    }
+    const effectivePlans = new Set(detail.value?.licenses.filter((row) => row.effective).map((row) => row.plan_id));
+    const effectiveIds = new Set<number>();
+    const byPlan = new Map<number, Branch[]>();
+    for (const { plan_id, menu_ids } of detail.value?.plan_menu_ids ?? []) {
+      byPlan.set(plan_id, tree(new Set(menu_ids)));
+      if (effectivePlans.has(plan_id)) menu_ids.forEach((id) => effectiveIds.add(id));
+    }
+    return { byPlan, effective: tree(effectiveIds) };
+  });
   const plans = ref<Plan[]>([]);
-  const loaded = ref(false);
   const visible = ref(false);
   const formError = ref('');
   let request = 0;
@@ -146,16 +184,17 @@
     const current = ++request;
     const tenantId = props.tenantId;
     cancelLoad();
-    loaded.value = false;
-    const result = await fetchLicense(() => api.tenantLicense(tenantId));
+    detail.value = null;
+    const result = await fetchLicense(({ signal }) => api.tenantLicense(tenantId, signal));
     if (current !== request || result.status !== 'completed') return;
-    license.value = result.data.license;
-    loaded.value = true;
+    detail.value = result.data;
   }
-  async function open() {
-    if (!props.canManage) return;
+  async function open(row: TenantLicense | null) {
+    if (!props.canManage || !detail.value || saving.value) return;
+    editing.value = row;
+    afterLicenseId = detail.value.licenses.reduce((last, item) => Math.max(last, item.id), 0);
     const current = request;
-    const row = license.value;
+    plans.value = [];
     Object.assign(form, {
       plan_id: row?.plan_id || null,
       status: row?.status || 'active',
@@ -181,37 +220,37 @@
     if (result.status === 'failed') formError.value = result.error;
   }
   async function save() {
-    if (!props.canManage) return;
-    if (saving.value || catalogLoading.value || catalogError.value) return;
-    if (!form.plan_id || !form.effective_at || !form.change_reason.trim()) {
+    if (!props.canManage || saving.value || catalogLoading.value || catalogError.value) return;
+    const reason = form.change_reason.trim();
+    const { plan_id, effective_at, expires_at, status } = form;
+    if (!reason || !plan_id || !effective_at) {
       formError.value = '请选择套餐、生效时间并填写变更原因';
       return;
     }
-    if (form.expires_at && form.expires_at <= form.effective_at) {
+    if (expires_at && expires_at <= effective_at) {
       formError.value = '到期时间须晚于生效时间';
       return;
     }
+    const expires = expires_at?.toISOString() ?? null;
     const current = request;
-    const { plan_id, effective_at } = form;
+    const tenant_id = props.tenantId;
+    const target = editing.value
+      ? { license_id: editing.value.id, expected_revision: editing.value.revision }
+      : { after_license_id: afterLicenseId, expected_revision: 0 };
     formError.value = '';
-    const result = await runSave(async () => {
-      const result = await api.saveTenantLicense({
-        tenant_id: props.tenantId,
-        plan_id,
-        status: form.status,
-        effective_at: effective_at.toISOString(),
-        expires_at: form.expires_at?.toISOString() || null,
-        expected_revision: license.value?.revision || 0,
-        change_reason: form.change_reason.trim(),
-      });
-      return result.license;
-    });
+    const result = await runSave(() =>
+      api.saveTenantLicense({
+        tenant_id, plan_id, status,
+        effective_at: effective_at.toISOString(), expires_at: expires,
+        ...target, change_reason: reason,
+      })
+    );
     if (current !== request) return;
     if (result.status === 'failed') formError.value = result.error;
     if (result.status === 'completed') {
-      license.value = result.data;
+      detail.value = result.data;
       visible.value = false;
-      ElMessage.success('许可证已保存');
+      ElMessage.success('套餐授权已保存');
       emit('saved');
     }
   }
@@ -220,12 +259,14 @@
     () => {
       visible.value = false;
       cancelCatalog();
-      license.value = null;
+      editing.value = null;
       void load();
     },
     { immediate: true }
   );
   onBeforeUnmount(() => {
     request += 1;
+    cancelLoad();
+    cancelCatalog();
   });
 </script>

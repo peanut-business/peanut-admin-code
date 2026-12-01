@@ -298,7 +298,8 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
             return $this->installLocked($pluginKey, $preparedDependencies);
         }
 
-        if ($preparedDependencies !== null && $current['status'] === 'failed' && $current['activated_at'] !== null) {
+        if ($preparedDependencies !== null && $current['activated_at'] !== null
+            && in_array($current['status'], ['failed', 'upgrading'], true)) {
             return $this->upgradeLocked($pluginKey, false, null, $preparedDependencies);
         }
 
@@ -503,8 +504,8 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
             throw new ModuleLifecycleException('MODULE_DEPENDENT_INSTALLED', 'Installed dependent Modules must be removed before uninstall.');
         }
         $ownedModuleKeys = Db::name('module_installation')->where('module_key', $pluginKey)->column('module_key');
-        if ($ownedModuleKeys !== [] && $this->tenantStates->hasEnabledModules($ownedModuleKeys)) {
-            throw new ModuleLifecycleException('PLUGIN_TENANT_MODULE_ACTIVE', 'Remove the modules from tenant license plans before uninstall.');
+        if ($ownedModuleKeys !== [] && $this->tenantStates->hasPlanReferences($ownedModuleKeys)) {
+            throw new ModuleLifecycleException('PLUGIN_TENANT_MODULE_ACTIVE', 'Remove plan references to these modules before uninstall.');
         }
         $modules = $this->pluginModuleRows($pluginKey);
         $now = $this->now();
@@ -512,8 +513,8 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
             $moduleKeys = array_column($modules, 'module_key');
             ModuleLifecyclePolicy::assertNoOutstandingWorkflow($moduleKeys);
             $this->tenantStates->lockLifecycleRows($moduleKeys, [$pluginKey]);
-            if ($this->tenantStates->enabledReferencesForUpdate($moduleKeys) !== []) {
-                throw new ModuleLifecycleException('PLUGIN_TENANT_MODULE_ACTIVE', 'Remove the modules from tenant license plans before uninstall.');
+            if ($this->tenantStates->referencedModuleKeys($moduleKeys, lock: true) !== []) {
+                throw new ModuleLifecycleException('PLUGIN_TENANT_MODULE_ACTIVE', 'Remove plan references to these modules before uninstall.');
             }
             $this->catalogs->retire($moduleKeys, false);
             $this->catalogs->finalizePackageRemoval($moduleKeys, false, $now);

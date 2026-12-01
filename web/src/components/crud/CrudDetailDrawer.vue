@@ -14,6 +14,7 @@
         <el-table-column prop="field" label="字段" />
         <el-table-column prop="before" label="修改前" />
         <el-table-column prop="after" label="修改后" />
+        <template #empty><el-empty :image-size="64" /></template>
       </el-table>
       <slot name="diff" />
       <el-collapse v-if="auditHistory?.length" class="detail-history">
@@ -27,6 +28,7 @@
             <el-table-column prop="field" label="字段" />
             <el-table-column prop="before" label="修改前" />
             <el-table-column prop="after" label="修改后" />
+            <template #empty><el-empty :image-size="64" /></template>
           </el-table>
         </el-collapse-item>
       </el-collapse>
@@ -38,6 +40,7 @@
       <el-table-column prop="field" label="字段" />
       <el-table-column prop="before" label="修改前" />
       <el-table-column prop="after" label="修改后" />
+      <template #empty><el-empty :image-size="64" /></template>
     </el-table>
     <slot name="diff" />
   </PrintPreview>

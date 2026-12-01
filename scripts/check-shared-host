@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check the opt-in Scaffold and Official Modules host files from source."""
 import argparse
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -25,6 +26,20 @@ def compare(differences, left_root, left_path, right_root, right_path, right_lab
     except OSError as error:
         differences.append(f"{left_path}: {right_label} {right_path}: {error}")
         return
+
+    if left_path.as_posix() == "server/app/api/metadata/contracts/openapi.json":
+        # This managed JSON source is rendered with PRODUCT_NAME in its title
+        # and envelope description. Compare all remaining bytes exactly.
+        try:
+            config = json.loads(read_source(left_root, "scripts/scaffold-runtime/scaffold.conf.json"))
+            application = json.loads(read_source(right_root, ".peanut/application-manifest.json"))["application"]
+            name = json.dumps(application["name"], ensure_ascii=False)[1:-1].encode()
+            for source, target in config["text_replacements"]["all"].items():
+                if target == {"variable": "PRODUCT_NAME"}:
+                    left = left.replace(source.encode(), name)
+        except (KeyError, TypeError, ValueError, OSError) as error:
+            differences.append(f"{left_path}: cannot read the Scaffold product name projection: {error}")
+            return
 
     if left != right:
         differences.append(f"{left_path}: differs from {right_label} {right_path}")

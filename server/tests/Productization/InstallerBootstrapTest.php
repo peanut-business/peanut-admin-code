@@ -6,6 +6,7 @@ use app\common\services\installation\InstallationPreflightHost;
 
 require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
 require_once dirname(__DIR__, 2) . '/vendor/topthink/framework/src/helper.php';
+$fixtureApp = new \think\App(dirname(__DIR__, 2));
 
 function installerExpect(bool $condition, string $message): void
 {
@@ -50,7 +51,7 @@ foreach (['.git', '.peanut'] as $directory) {
     installerExpect(mkdir($fixture . '/' . $directory, 0775, true), 'unable to create source-mode fixture directory');
 }
 installerExpect(mkdir($temporary . '/resources/schemas', 0775, true), 'unable to create Plugin schema fixture directory');
-foreach (['vendor/autoload.php', 'database/schema/baseline-schema.sql', 'database/schema/baseline-data.sql', 'database/seeds/InitialSeeder.php', 'config/brand.json', 'resources/schemas/module-artifact.schema.json'] as $file) {
+foreach (['vendor/autoload.php', 'database/schema/baseline-schema.sql', 'database/seeds/InitialSeeder.php', 'config/brand.json', 'resources/schemas/module-artifact.schema.json'] as $file) {
     installerExpect(file_put_contents($temporary . '/' . $file, "fixture\n") !== false, 'unable to create preflight fixture file');
 }
 installerExpect(mkdir($temporary . '/vendor/composer', 0775, true), 'unable to create Composer fixture directory');
@@ -100,8 +101,7 @@ $writeEdition = static function (string $mode) use ($fixture, $profiles, $profil
     file_put_contents($fixture . '/.peanut/application-manifest.json', json_encode($manifest, JSON_THROW_ON_ERROR));
 };
 $writeEdition('standalone');
-$priorSourceMode = getenv('PEANUT_INSTALLATION_SOURCE_MODE');
-putenv('PEANUT_INSTALLATION_SOURCE_MODE=development');
+$fixtureApp->env->set('PEANUT_INSTALLATION_SOURCE_MODE', 'development');
 
 $resourceIdentity = [
     'environment' => 'production',
@@ -165,12 +165,12 @@ try {
     );
 
     // The same generated APP preflight is used for standalone and multi-tenant.
-    putenv('PEANUT_INSTALLATION_SOURCE_MODE');
-    $priorDeploymentMode = getenv('DEPLOYMENT_MODE');
+    $fixtureApp->env->set('PEANUT_INSTALLATION_SOURCE_MODE', false);
+    $priorDeploymentMode = $fixtureApp->env->get('DEPLOYMENT_MODE', false);
     try {
         foreach (['standalone', 'multi-tenant'] as $mode) {
             $writeEdition($mode);
-            putenv('DEPLOYMENT_MODE=' . $mode);
+            $fixtureApp->env->set('DEPLOYMENT_MODE', $mode);
             $valid = $host->inspect(false);
             installerExpect($valid['status'] === 'ready', 'generated APP runtime packages must be ready');
             $writeComposerFixture($runtimePackages, [$developmentPackage], [...$runtimePackages, $developmentPackage]);
@@ -207,7 +207,7 @@ try {
         unlink($temporary . '/vendor/topthink/think-migration/src/Service.php');
         $blockedDependency();
     } finally {
-        $priorDeploymentMode === false ? putenv('DEPLOYMENT_MODE') : putenv('DEPLOYMENT_MODE=' . $priorDeploymentMode);
+        $fixtureApp->env->set('DEPLOYMENT_MODE', $priorDeploymentMode);
     }
 
     $hostSource = (string) file_get_contents(
@@ -217,9 +217,6 @@ try {
         installerExpect(!str_contains($hostSource, $mutation), 'preflight host must stay read-only: ' . $mutation);
     }
 } finally {
-    $priorSourceMode === false
-        ? putenv('PEANUT_INSTALLATION_SOURCE_MODE')
-        : putenv('PEANUT_INSTALLATION_SOURCE_MODE=' . $priorSourceMode);
     installerRemoveTemporaryDirectory($fixture);
 }
 
@@ -250,7 +247,7 @@ foreach ([str_repeat('x', $passwords->minimumLength()), '123456789012', 'abcdefg
     validateInitialAdminPassword($validPassword);
 }
 
-$website = brandWebsiteDefaults(dirname(__DIR__, 2));
+$website = InitialInstallationSource::brandWebsiteDefaults(dirname(__DIR__, 2));
 installerExpect($website['name'] === 'Peanut Admin', 'installer must load the canonical brand manifest');
 installerExpect($website['web_logo'] === 'brand/logo.svg', 'installer must seed canonical asset paths');
 

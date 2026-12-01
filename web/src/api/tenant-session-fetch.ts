@@ -1,7 +1,6 @@
 import { ElMessage } from 'element-plus';
 import { assertSessionGeneration, getSessionSnapshot } from '@/utils/auth';
-import { formatRequestError } from '@peanut-admin/client';
-import { createSessionFetch } from '@peanut-admin/client';
+import { formatRequestError, createSessionFetch } from '@peanut-admin/client';
 import { tenantSessionRecovery } from '@/api/tenant-session-refresh';
 
 /** Only module authentication middleware may authorize automatic replay. */
@@ -14,13 +13,13 @@ const fetchWithSession = createSessionFetch({
     );
     const url = new URL(request.url);
     return (
-      url.origin === api.origin && url.pathname.startsWith('/adminapi/api/v1/')
+      url.origin === api.origin && url.pathname.startsWith('/adminapi/v1/')
     );
   },
   isExpired: async (response, request) => {
     if (
       response.status !== 401 ||
-      !new URL(request.url).pathname.startsWith('/adminapi/api/v1/')
+      !new URL(request.url).pathname.startsWith('/adminapi/v1/')
     )
       return false;
     let body: unknown;

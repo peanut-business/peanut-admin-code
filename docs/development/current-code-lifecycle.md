@@ -72,7 +72,7 @@ Controller的initialize由构造函数直接无参调用，不自动注入；Ser
 
 ## 5. 文章编辑例子
 
-文章模块由独立模块应用维护，不随通用脚手架交付；以下链路适用于已采用该模块的应用。`POST /adminapi/peanut.article.edit` 登记在[模块应用的文章路由](https://github.com/peanut-opensource/peanut-module-code/blob/dev/server/app/modules/peanut/article/route/app.php)。该路由实际依次登记Login、OfficialModule、Auth和OperationLog中间件。
+文章模块由独立模块应用维护，不随通用脚手架交付；以下链路适用于已采用该模块的应用。`POST /adminapi/v1/article/article/edit` 登记在[模块应用的文章路由](https://github.com/peanut-opensource/peanut-module-code/blob/dev/server/app/modules/peanut/article/route/app.php)。该路由实际依次登记Login、OfficialModule、Auth和OperationLog中间件。
 
 员工会话、Host和状态检查 → 模块检查 → 文章编辑权限 → ArticleController/CrudTrait::edit → ArticleValidate及允许/可写字段 → ArticleAdministration合同 → 服务核上下文和动作权限 → 事务内锁定分类、文章并核文件引用 → tenantOwnership Scope及模型写入检查 → 保存和响应 → 留痕及上下文恢复。
 
@@ -150,7 +150,7 @@ python3 "$code_root/scripts/project-env" --root "$web_core" --state-root "$code_
 
 日常可变源码联调不构成候选资格：阶段候选通过冻结合同生成 PHP ZIP、Web 六个 TGZ，并由同格式模板 TGZ 创建 APP，按候选原生 Composer/pnpm 锁安装到 APP 自身 `vendor`/`node_modules`，必须拒绝维护者源码链接；正式交付再核适用公开包的最终内容、来源及原生正式锁。
 
-首次安装继续使用网页安装向导，控制台入口是 `php server/database/install.php`。首次空库检查、动态管理员/租户、模块选择、租户模块开通、健康检查和完成锁均由安装业务负责。安装器汇集安装快照、宿主前向迁移和已选模块的 `backend.migrations`，由 ThinkPHP 原生执行器按版本顺序执行。动态身份创建后，通过 `seed:run --seed=InitialSeeder` 写宿主默认数据并同步目录。种子从实际唯一默认租户读取身份，不依赖另一个 PDO 的会话变量；重复或部分初始化拒绝重放。安装完成身份位于 `server/private/installation/installed.json`，包含原生迁移版本与当前源码摘要，不能据此声称官方账本提供历史 checksum 验证。
+首次安装继续使用网页安装向导，控制台入口是 `php server/database/install.php`。首次空库检查、动态管理员/租户、模块选择、健康检查和完成锁均由安装业务负责。安装器汇集安装快照、宿主前向迁移和已选模块的 `backend.migrations`，由 ThinkPHP 原生执行器按版本顺序执行。动态身份创建后，通过 `seed:run --seed=InitialSeeder` 写宿主品牌默认值。Settings 和 File 各自提供原生种子，权限与菜单目录随模块激活同步。重复或部分初始化拒绝重放 Host 种子。安装完成身份位于 `server/private/installation/installed.json`，包含原生迁移版本与当前源码摘要，不能据此声称官方账本提供历史 checksum 验证。
 
 生成应用默认 `peanut create --demo=none`；显式 `--demo=workbench` 记录到应用manifest与 `peanut.demo.preset`，只在正常首次安装的原生锁内将稳定工作台示例写入实际默认租户的 `application.workbench-demo` 设置。工作台读取该持久记录并显示Demo标识；升级不播种，`scripts/seed-demo-data` 只提供 `--plan`，不提供安装后 `--apply`。该preset不启用下述演示账号模式或弱密码策略。
 

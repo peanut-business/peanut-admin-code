@@ -14,12 +14,12 @@ export interface LoginSetting {
 }
 
 export const getUserSetting = () =>
-  axios.get<UserSetting>('/adminapi/config/user');
+  axios.get<UserSetting>('/adminapi/v1/config/config/get-user');
 export const saveUserSetting = (data: UserSetting) =>
-  axios.post('/adminapi/config/user/save', {
+  axios.post('/adminapi/v1/config/config/save-user', {
     default_avatar: data.default_avatar,
   });
 export const getLoginSetting = () =>
-  axios.get<LoginSetting>('/adminapi/config/login');
+  axios.get<LoginSetting>('/adminapi/v1/config/config/get-login');
 export const saveLoginSetting = (data: LoginSetting) =>
-  axios.post('/adminapi/config/login/save', data);
+  axios.post('/adminapi/v1/config/config/save-login', data);

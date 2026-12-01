@@ -1,5 +1,5 @@
 <template>
-  <div class="container">
+  <div class="container pa-blank-layout">
     <div class="logo">
       <img
         alt="机构标识"
@@ -9,15 +9,15 @@
       <span class="logo-name">{{ brandStore.website.name }}</span>
     </div>
     <LoginBanner />
-    <div class="content">
-      <div class="content-inner">
+    <main class="content">
+      <div class="content-inner pa-auth-card">
         <LoginForm />
-        <component v-if="loginExtra" :is="loginExtra" />
+        <component :is="loginExtra" v-if="loginExtra" />
       </div>
       <div class="footer">
         <Footer />
       </div>
-    </div>
+    </main>
   </div>
 </template>
 
@@ -34,9 +34,6 @@
 <style lang="less" scoped>
   .container {
     display: flex;
-    min-height: 100vh;
-    min-height: 100dvh;
-    background: var(--el-bg-color-page);
 
     .banner {
       width: clamp(320px, 31vw, 480px);
@@ -54,16 +51,6 @@
       padding: 64px clamp(24px, 4vw, 72px) 80px;
     }
 
-    .content-inner {
-      width: 100%;
-      max-width: 440px;
-      border: 1px solid var(--el-border-color-lighter);
-      border-radius: 16px;
-      padding: 36px;
-      background: var(--el-bg-color-overlay);
-      box-shadow: var(--el-box-shadow-light);
-    }
-
     .footer {
       position: absolute;
       right: 0;
@@ -77,13 +64,13 @@
     top: 24px;
     left: 24px;
     z-index: 1;
-    display: inline-flex;
+    display: none;
+    max-width: calc(100% - 48px);
     align-items: center;
     gap: 10px;
   }
 
   .logo-name {
-    display: none;
     min-width: 0;
     overflow: hidden;
     color: var(--el-text-color-primary);
@@ -105,8 +92,8 @@
         padding: 90px 20px 56px;
       }
     }
-    .logo-name {
-      display: block;
+    .logo {
+      display: inline-flex;
     }
   }
   @media (max-width: 480px) {

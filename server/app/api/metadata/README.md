@@ -20,7 +20,7 @@ For example, the owner of `peanut.task` adds only its own file at
 declare(strict_types=1);
 
 return [
-    '/adminapi/peanut.task/jobs' => [
+    '/adminapi/v1/task/task-job/index' => [
         'get' => [
             'operationId' => 'listTaskJobs',
             'tags' => ['Task'],

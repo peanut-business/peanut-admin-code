@@ -1,80 +1,77 @@
 <template>
-  <div class="container">
-    <Breadcrumb :items="['menu.system', 'menu.system.dict']" />
+  <PageContent class="pa-list-page">
+    <PageHeader>
+      <h1>{{ $t('menu.system.dict') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('systemDict.page.description') }}
+      </p>
+      <template #actions>
+        <el-button
+          v-if="canManageDict('add')"
+          type="primary"
+          @click="handleAdd"
+        >
+          <template #icon><Plus /></template>
+          {{ $t('systemDict.operation.create') }}
+        </el-button>
+      </template>
+    </PageHeader>
     <el-card class="general-card">
-      <template #header>{{ $t('menu.system.dict') }}</template>
-      <el-row>
-        <el-col :span="18">
-          <el-form :model="formModel" label-position="left">
-            <el-row :gutter="16">
-              <el-col :span="8">
-                <el-form-item prop="name" :label="$t('systemDict.form.name')">
-                  <el-input
-                    v-model="formModel.name"
-                    clearable
-                    :placeholder="$t('systemDict.form.name.placeholder')"
-                  />
-                </el-form-item>
-              </el-col>
-              <el-col :span="8">
-                <el-form-item prop="type" :label="$t('systemDict.form.type')">
-                  <el-input
-                    v-model="formModel.type"
-                    clearable
-                    :placeholder="$t('systemDict.form.type.placeholder')"
-                  />
-                </el-form-item>
-              </el-col>
-              <el-col :span="8">
-                <el-form-item
-                  prop="is_disable"
-                  :label="$t('systemDict.form.status')"
-                >
-                  <el-select
-                    v-model="formModel.is_disable"
-                    clearable
-                    :placeholder="$t('systemDict.form.status.placeholder')"
-                  >
-                    <el-option
-                      v-for="option in statusOptions"
-                      :key="option.value"
-                      :label="option.label"
-                      :value="option.value"
-                    />
-                  </el-select>
-                </el-form-item>
-              </el-col>
-            </el-row>
-          </el-form>
-        </el-col>
-        <el-divider style="height: 84px" direction="vertical" />
-        <el-col :span="6" style="text-align: right">
-          <el-space direction="vertical" :size="18">
-            <el-button type="primary" @click="search">
-              <template #icon><Search /></template>
-              {{ $t('systemDict.form.search') }}
-            </el-button>
-            <el-button @click="reset">
-              <template #icon><Refresh /></template>
-              {{ $t('systemDict.form.reset') }}
-            </el-button>
-          </el-space>
-        </el-col>
-      </el-row>
-      <el-divider style="margin-top: 0" />
-      <el-row style="margin-bottom: 16px">
-        <el-col :span="12">
-          <el-button
-            v-permission="['peanut.reference-codes.manage']"
-            type="primary"
-            @click="handleAdd"
-          >
-            <template #icon><Plus /></template>
-            {{ $t('systemDict.operation.create') }}
-          </el-button>
-        </el-col>
-      </el-row>
-      <div v-if="listError && !loading" role="alert" style="margin-bottom: 16px">
+      <PageToolbar class="pa-page-query" :label="$t('systemDict.form.search')">
+        <el-form
+          class="pa-page-filters"
+          :model="formModel"
+          label-position="left"
+        >
+          <el-form-item prop="name" :label="$t('systemDict.form.name')">
+            <el-input
+              v-model="formModel.name"
+              clearable
+              :placeholder="$t('systemDict.form.name.placeholder')"
+              @keyup.enter="search"
+            />
+          </el-form-item>
+          <el-form-item prop="type" :label="$t('systemDict.form.type')">
+            <el-input
+              v-model="formModel.type"
+              clearable
+              :placeholder="$t('systemDict.form.type.placeholder')"
+              @keyup.enter="search"
+            />
+          </el-form-item>
+          <el-form-item prop="is_disable" :label="$t('systemDict.form.status')">
+            <el-select
+              v-model="formModel.is_disable"
+              clearable
+              :placeholder="$t('systemDict.form.status.placeholder')"
+            >
+              <el-option
+                v-for="option in statusOptions"
+                :key="option.value"
+                :label="option.label"
+                :value="option.value"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item class="pa-page-filters__actions" label-width="0">
+            <el-space>
+              <el-button type="primary" @click="search">
+                <template #icon><Search /></template>
+                {{ $t('systemDict.form.search') }}
+              </el-button>
+              <el-button @click="reset">
+                <template #icon><Refresh /></template>
+                {{ $t('systemDict.form.reset') }}
+              </el-button>
+            </el-space>
+          </el-form-item>
+        </el-form>
+      </PageToolbar>
+      <div
+        v-if="listError && !loading"
+        role="alert"
+        style="margin-bottom: 16px"
+      >
         <el-alert
           :title="
             renderData.length
@@ -88,7 +85,13 @@
           {{ $t('systemDict.list.retry') }}
         </el-button>
       </div>
-      <el-table row-key="id" :loading="loading" :data="renderData" border>
+      <el-table
+        v-if="!listError || renderData.length"
+        v-loading="loading"
+        class="pa-page-table"
+        row-key="id"
+        :data="renderData"
+      >
         <el-table-column
           prop="id"
           :label="$t('systemDict.columns.id')"
@@ -103,15 +106,19 @@
         <el-table-column :label="$t('systemDict.columns.status')" width="90">
           <template #default="{ row }"
             ><el-switch
-              v-if="canManageDict()"
+              v-if="canManageDict('status')"
               :model-value="row.is_disable === 0"
-              @change="(v: string | number | boolean) => handleStatus(row, v as boolean)"
+              @change="
+                (v: string | number | boolean) =>
+                  handleStatus(row, v as boolean)
+              "
             />
             <el-tag v-else :type="row.is_disable === 0 ? 'success' : 'info'">{{
               row.is_disable === 0
                 ? $t('systemDict.status.enabled')
                 : $t('systemDict.status.disabled')
-            }}</el-tag></template>
+            }}</el-tag></template
+          >
         </el-table-column>
         <el-table-column
           :label="$t('systemDict.columns.operations')"
@@ -127,7 +134,7 @@
                 >{{ $t('systemDict.operation.manageData') }}</el-button
               >
               <el-button
-                v-permission="['peanut.reference-codes.manage']"
+                v-if="canManageDict('edit')"
                 link
                 size="small"
                 @click="handleEdit(row)"
@@ -138,7 +145,7 @@
                 @confirm="handleDelete(row)"
                 ><template #reference
                   ><el-button
-                    v-permission="['peanut.reference-codes.manage']"
+                    v-if="canManageDict('delete')"
                     link
                     type="danger"
                     size="small"
@@ -149,19 +156,27 @@
             </el-space>
           </template>
         </el-table-column>
+        <template #empty><el-empty :image-size="64" /></template>
       </el-table>
-      <el-pagination
-        v-model:current-page="pagination.current"
-        v-model:page-size="pagination.pageSize"
-        :total="pagination.total"
-        layout="total, prev, pager, next"
-        style="margin-top: 16px; justify-content: flex-end"
-        @current-change="onPageChange"
-      />
+      <nav
+        v-if="!listError || renderData.length"
+        class="pa-page-pagination"
+        :aria-label="$t('page.pagination')"
+      >
+        <el-pagination
+          v-model:current-page="pagination.current"
+          v-model:page-size="pagination.pageSize"
+          :total="pagination.total"
+          layout="total, prev, pager, next"
+          :pager-count="5"
+          @current-change="onPageChange"
+        />
+      </nav>
     </el-card>
 
     <el-dialog
       v-model="modalVisible"
+      class="pa-page-form-dialog"
       :title="
         isEdit
           ? $t('systemDict.modal.editTitle')
@@ -184,8 +199,8 @@
         </el-form-item>
         <el-form-item prop="remark" :label="$t('systemDict.field.remark')">
           <el-input
-            type="textarea"
             v-model="form.remark"
+            type="textarea"
             :placeholder="$t('systemDict.field.remark.placeholder')"
             maxlength="255"
             show-word-limit
@@ -208,14 +223,15 @@
       :type-id="currentType.id"
       :type-name="currentType.name"
     />
-  </div>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
   import { computed, ref, reactive, onBeforeUnmount } from 'vue';
+  import { PageContent, PageHeader, PageToolbar } from '@peanut-admin/ui-vue';
   import { useI18n } from 'vue-i18n';
   import { useRoute } from 'vue-router';
-  import { hasPermission } from '@/hooks/permission';
+  import { hasMenuAction } from '@/hooks/permission';
   import { ElMessage } from 'element-plus';
   import type { FormInstance } from 'element-plus';
   import { Plus, Refresh, Search } from '@element-plus/icons-vue';
@@ -234,7 +250,12 @@
 
   const { t } = useI18n();
   const route = useRoute();
-  const canManageDict = () => hasPermission('peanut.reference-codes.manage', route.path);
+  const canManageDict = (action: 'add' | 'edit' | 'delete' | 'status') =>
+    hasMenuAction(
+      `peanut.reference-codes.dictionary.type-${action}`,
+      route.path,
+      'peanut.reference-codes.manage'
+    );
   const { loading, setLoading } = useLoading(true);
   const renderData = ref<DictTypeRecord[]>([]);
   const listError = ref(false);
@@ -260,13 +281,14 @@
     { label: t('systemDict.status.disabled'), value: 1 },
   ]);
 
-  const fetchData = async (page = 1, retryQuery?: DictTypeListParams) => {
-    const sequence = ++requestSequence;
+  const fetchData = async (page?: number, retryQuery?: DictTypeListParams) => {
+    requestSequence += 1;
+    const sequence = requestSequence;
     const params: DictTypeListParams = retryQuery
       ? { ...retryQuery }
       : {
           ...formModel.value,
-          page_no: page,
+          page_no: page ?? 1,
           page_size: pagination.pageSize,
         };
     setLoading(true);
@@ -289,11 +311,12 @@
   };
   const retryList = () => {
     if (failedQuery.value) {
-      void fetchData(failedQuery.value.page_no ?? 1, failedQuery.value);
+      return fetchData(failedQuery.value.page_no ?? 1, failedQuery.value);
     }
+    return undefined;
   };
   onBeforeUnmount(() => {
-    requestSequence++;
+    requestSequence += 1;
   });
   fetchData();
 
@@ -338,18 +361,21 @@
   };
 
   const handleAdd = () => {
+    if (!canManageDict('add')) return;
     isEdit.value = false;
     resetForm();
     modalVisible.value = true;
   };
 
   const handleEdit = (record: DictTypeRecord) => {
+    if (!canManageDict('edit')) return;
     isEdit.value = true;
     resetForm({ ...record });
     modalVisible.value = true;
   };
 
   const handleSubmit = async () => {
+    if (!canManageDict(isEdit.value ? 'edit' : 'add')) return;
     const valid = await formRef.value?.validate().catch(() => false);
     if (!valid) return;
     submitLoading.value = true;
@@ -368,12 +394,14 @@
   };
 
   const handleDelete = async (record: DictTypeRecord) => {
+    if (!canManageDict('delete')) return;
     await deleteDictType(record.id);
     ElMessage.success(t('systemDict.tip.success'));
     await fetchData(pagination.current);
   };
 
   const handleStatus = async (record: DictTypeRecord, enabled: boolean) => {
+    if (!canManageDict('status')) return;
     await updateDictTypeStatus(record.id, enabled ? 0 : 1);
     record.is_disable = enabled ? 0 : 1;
     ElMessage.success(t('systemDict.tip.success'));
@@ -385,9 +413,3 @@
     name: 'SystemDict',
   };
 </script>
-
-<style scoped lang="less">
-  .container {
-    padding: 0 20px 20px 20px;
-  }
-</style>

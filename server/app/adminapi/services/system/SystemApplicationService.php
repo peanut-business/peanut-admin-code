@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace app\adminapi\services\system;
 
-use think\facade\Cache;
+use app\common\infrastructure\runtime\FileCache;
 
 /**
  * 系统维护逻辑
@@ -62,14 +62,9 @@ class SystemApplicationService
         ];
     }
 
-    /**
-     * 清除系统缓存
-     */
-    public function clearCache(): bool
+    public function clearCache(int $tenantId): void
     {
-        Cache::tag('application:v1')->clear();
-        del_target_dir(root_path() . 'runtime/file', true);
-        return true;
+        FileCache::clearRebuildable($tenantId);
     }
 
     /** 只读取目录元数据，不创建探针文件。 */

@@ -1,6 +1,7 @@
 import type { RouteRecordRaw } from 'vue-router';
 import appClientMenus from '@/router/app-menus';
 import { validRouteMeta } from '@/router/route-meta';
+import { menuFramePath, menuTarget, serverMenuLinkName } from '@/router/menu-link';
 import type { ServerMenuRecord } from './types';
 
 function normalizePath(path: string): string {
@@ -19,7 +20,10 @@ function indexStaticRoutes(routes: RouteRecordRaw[], parentPath = ''): void {
   routes.forEach((route) => {
     const fullPath = resolvePath(parentPath, route.path);
     const indexedRoute = staticRoutesByPath.get(fullPath);
-    if (!indexedRoute || (indexedRoute.children?.length && !route.children?.length)) {
+    if (
+      !indexedRoute ||
+      (indexedRoute.children?.length && !route.children?.length)
+    ) {
       staticRoutesByPath.set(fullPath, route);
     }
     if (route.children?.length) {
@@ -42,10 +46,9 @@ export default function mapServerMenu(
       const children = mapServerMenu(menu.children || []);
       if (menu.type === 'M') {
         if (children.length === 0) return null;
-        const staticRoute =
-          !menu.menu_key.startsWith('custom.')
-            ? staticRoutesByPath.get(normalizePath(menu.paths || ''))
-            : undefined;
+        const staticRoute = !menu.menu_key.startsWith('custom.')
+          ? staticRoutesByPath.get(normalizePath(menu.paths || ''))
+          : undefined;
         // Presentation-only containers are never registered with the router and
         // never load a component. Every leaf still resolves a static route below.
         return {
@@ -61,6 +64,27 @@ export default function mapServerMenu(
           children,
         };
       }
+      if (menu.navigation_mode && menu.navigation_mode !== 'route') {
+        const destination = menuTarget(menu.navigation_mode, menu.paths);
+        if (!destination) return null;
+        const link: RouteRecordRaw = {
+          path: destination.kind === 'iframe'
+            ? menuFramePath(menu.menu_key)
+            : destination.url,
+          name: serverMenuLinkName(menu.menu_key),
+          meta: {
+            menuTarget: destination,
+            title: menu.name,
+            icon: menu.icon,
+            requiresAuth: true,
+            requiredPermissions: menu.required_permission || menu.perms || undefined,
+            hideInMenu: Number(menu.is_show ?? 1) === 0,
+          },
+          children: [],
+        };
+        return validRouteMeta(link) ? link : null;
+      }
+
       const staticRoute = staticRoutesByPath.get(
         normalizePath(menu.paths || '')
       );
@@ -76,7 +100,9 @@ export default function mapServerMenu(
           requiredPermissions:
             menu.required_permission ||
             menu.perms ||
-            staticRoute.meta?.requiredPermissions,
+            (menu.required_permission === null
+              ? undefined
+              : staticRoute.meta?.requiredPermissions),
           icon: menu.icon || staticRoute.meta?.icon,
           title: menu.name || staticRoute.meta?.title,
           hideInMenu:

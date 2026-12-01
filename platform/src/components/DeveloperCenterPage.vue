@@ -1,62 +1,38 @@
 <template>
-  <section v-loading="(section === 'modules' || section === 'diagnostics') && loading">
-    <el-alert
-      title="仅平台实例级工具；此导航不授权租户业务操作，模块安装与成员授权仍为独立流程。"
-      type="info"
-      :closable="false"
-    />
-    <div v-if="section === 'modules' || section === 'diagnostics'" class="toolbar developer-toolbar">
-      <el-select
-        v-model="selected"
-        clearable
-        filterable
-        placeholder="全部模块"
-        @change="load()"
-      >
-        <el-option
-          v-for="item in moduleChoices"
-          :key="item.key"
-          :label="moduleLabel(item.key, item.name)"
-          :value="item.key"
-        />
-      </el-select>
-      <el-button :loading="loading" @click="load">刷新目录</el-button>
-    </div>
-    <div v-if="section === 'installations'" class="toolbar developer-toolbar">
-      <el-input
-        v-model="selected"
-        clearable
-        aria-label="安装状态模块标识"
-        placeholder="按 Module key 筛选，留空展示全部安装模块"
-        @keyup.enter="loadRuntime(1)"
-      />
-      <el-button :loading="runtimeLoading" @click="loadRuntime(1)">刷新安装状态</el-button>
-    </div>
+  <section class="pa-page-stack platform-developer-page" v-loading="(section === 'modules' || section === 'diagnostics') && loading">
     <el-alert v-if="(section === 'modules' || section === 'diagnostics') && error" :title="error" type="error" show-icon />
-    <el-alert v-if="section === 'installations' && runtimeError"
-      :title="runtimeLoaded ? '安装状态刷新失败，当前仍显示上次成功读取的结果：' + runtimeError : runtimeError"
-      :type="runtimeLoaded ? 'warning' : 'error'" show-icon :closable="false" />
-    <el-card v-if="section === 'official' && canReadUpdates" class="backup-center-card">
-      <template #header>官方模块目录与更新（开发者）</template>
-      <div class="toolbar developer-toolbar">
+    <el-alert v-if="section === 'installations' && runtimeError" :title="runtimeError" type="error" show-icon />
+    <section v-if="section === 'official' && canReadUpdates" class="platform-list-panel">
+      <div class="pa-page-toolbar pa-page-query developer-toolbar">
         <el-select
           v-model="releaseChannel"
-          :disabled="updatesLoading || officialBusy"
+          :disabled="officialBusy"
           aria-label="官方发行渠道"
-          @change="resetOfficialSelection"
+          @change="changeReleaseChannel"
         >
           <el-option label="仅稳定版" value="stable" />
           <el-option label="允许预发行版（RC）" value="prerelease" />
         </el-select>
         <el-button
           :loading="updatesLoading"
-          :disabled="officialBusy || updatesLoading"
+          :disabled="officialBusy"
           @click="checkOfficialUpdates"
           >{{ platformDeveloperOfficialUpdatesRead.label }}</el-button
         >
+        <el-button
+          v-if="canInstall || canUpdate"
+          @click="operationsDrawer = true"
+          >离线包安装 / 升级</el-button
+        >
+        <el-button
+          v-if="canReadTasks"
+          @click="operationsDrawer = true"
+          >查询模块任务</el-button
+        >
       </div>
+      <el-skeleton v-if="updatesLoading && !officialUpdates" :rows="4" animated aria-label="正在读取官方模块目录" />
       <template v-if="officialUpdates">
-        <p
+        <p class="text-secondary"
           >脚手架：{{
             officialUpdates.scaffold.current_version
           }}；当前渠道可用版本：{{
@@ -68,17 +44,22 @@
           <code>peanut upgrade --check</code>
           和原生升级计划；模块升级不会替换应用自有代码。</p
         >
-        <p v-if="officialUpdates.withdrawal_policy === 'legacy-index'">
+        <p class="text-secondary" v-if="officialUpdates.withdrawal_policy === 'legacy-index'">
           此官方目录未提供撤回名单，不能据此确认版本尚未撤回。
         </p>
-        <h3>可发现的官方模块</h3>
-        <el-input
-          v-model="catalogSearch"
-          clearable
-          aria-label="筛选官方模块"
-          placeholder="按模块中文名称或标识筛选"
-        />
-        <el-table
+        <el-tabs class="platform-page-tabs">
+          <el-tab-pane label="可安装目录">
+            <div class="pa-page-toolbar pa-page-query developer-toolbar">
+              <el-input
+                v-model="catalogSearch"
+                clearable
+                aria-label="筛选官方模块"
+                placeholder="按模块中文名称或标识筛选"
+              />
+            </div>
+            <section class="platform-result-block">
+              <div class="pa-page-results-toolbar">{{ visibleOfficialCatalog.length }} 个匹配模块</div>
+              <el-table class="pa-page-table"
           :data="visibleOfficialCatalog"
           empty-text="当前渠道没有匹配模块"
         >
@@ -102,7 +83,7 @@
               catalogDependencies(row)
             }}</template>
           </el-table-column>
-          <el-table-column label="操作" min-width="140">
+          <el-table-column label="操作" width="120" fixed="right">
             <template #default="{ row }">
               <el-button
                 v-if="canInstallOfficial"
@@ -113,9 +94,14 @@
               >
             </template>
           </el-table-column>
-        </el-table>
-        <h3>已采用模块的更新</h3>
-        <el-table :data="officialUpdates.modules">
+          <template #empty><el-empty :image-size="64" description="当前渠道没有匹配模块" /></template>
+              </el-table>
+            </section>
+          </el-tab-pane>
+          <el-tab-pane label="已采用模块的更新">
+            <section class="platform-result-block">
+              <div class="pa-page-results-toolbar">{{ officialUpdates.modules.length }} 个已采用模块</div>
+              <el-table class="pa-page-table" :data="officialUpdates.modules">
           <el-table-column label="模块名称 / 标识" min-width="260">
             <template #default="{ row }">{{ moduleLabel(row.key) }}</template>
           </el-table-column>
@@ -134,7 +120,7 @@
               updateLabels[row.status] || row.status
             }}</template>
           </el-table-column>
-          <el-table-column label="操作" min-width="160">
+          <el-table-column label="操作" width="120" fixed="right">
             <template #default="{ row }">
               <el-button
                 v-if="canUpdateOfficial && row.status === 'update_available'"
@@ -144,13 +130,17 @@
               >
             </template>
           </el-table-column>
-        </el-table>
-        <p
+          <template #empty><el-empty :image-size="64" /></template>
+              </el-table>
+            </section>
+          </el-tab-pane>
+        </el-tabs>
+        <p class="text-secondary"
           >发现新版不代表已兼容或已安装。已采用源码的模块仍可预检安装；预检核对源码、依赖、Edition
           和迁移计划，任务执行时再次核对安装状态。版本及 SHA-256 始终固定。</p
         >
       </template>
-    </el-card>
+    </section>
     <el-alert
       v-if="section === 'official' && updatesError"
       :title="updatesError"
@@ -295,33 +285,204 @@
       <el-alert v-if="packageError && !packageTask" :title="packageError" type="error" show-icon />
       <StructuredDetails v-if="lookedUpTask" :value="lookedUpTask" />
     </el-card>
-    <el-card v-if="section === 'installations' && runtimeLoaded" class="backup-center-card">
-      <template #header>部署安装状态（不代表租户或成员已获授权）</template>
-      <el-table :data="runtimeRows">
+    <el-drawer
+      v-if="section === 'official'"
+      v-model="operationsDrawer"
+      title="模块预检、离线包与任务"
+      direction="rtl"
+      size="min(680px, 94vw)"
+    >
+      <div class="pa-page-stack">
+        <el-card
+          v-if="officialSelection || officialPreview"
+          class="backup-center-card"
+        >
+          <template #header>官方模块预检与确认提交</template>
+          <template v-if="officialSelection && (officialPreview || updatesError)">
+            <h3
+              >{{ officialSelection.module_key }} →
+              {{ officialSelection.version }}</h3
+            >
+            <p
+              >发行目录：{{ officialSelection.catalog_tag }}；包 SHA-256：<code>{{
+                officialSelection.sha256
+              }}</code></p
+            >
+            <el-alert
+              v-if="updatesError"
+              :title="updatesError"
+              type="error"
+              show-icon
+            />
+            <StructuredDetails
+              v-if="officialPreview"
+              :value="officialPreview.plan"
+            />
+            <el-button
+              v-if="officialPreview && canSubmitOfficial"
+              type="primary"
+              :disabled="packageLoading"
+              :loading="officialBusy"
+              @click="applyOfficial"
+              >确认所选版本并提交{{
+                officialOperation === 'install' ? '安装' : '升级'
+              }}任务</el-button
+            >
+          </template>
+        </el-card>
+        <el-card
+          v-if="canInstall || canUpdate || packageTask"
+          class="backup-center-card"
+        >
+          <template #header>上传固定模块包安装或升级</template>
+          <el-form
+            v-if="canInstall || canUpdate"
+            label-position="top"
+            @submit.prevent="submitPackage"
+          >
+            <el-form-item label="操作">
+              <el-select
+                v-model="packageOperation"
+                @change="packageIdempotency = ''"
+              >
+                <el-option v-if="canInstall" label="安装" value="install" />
+                <el-option v-if="canUpdate" label="升级" value="update" />
+              </el-select>
+            </el-form-item>
+            <el-form-item label=".tar 文件">
+              <input
+                type="file"
+                accept=".tar,application/x-tar"
+                @change="selectPackage"
+              />
+            </el-form-item>
+            <el-form-item label="期望 SHA-256"
+              ><el-input
+                v-model="packageSha"
+                maxlength="64"
+                @input="packageIdempotency = ''"
+            /></el-form-item>
+            <el-form-item label="签名 key id（可选）"
+              ><el-input
+                v-model="packageSignature"
+                @input="packageIdempotency = ''"
+            /></el-form-item>
+            <el-button
+              type="primary"
+              :loading="packageLoading"
+              :disabled="officialBusy"
+              @click="submitPackage"
+              >校验并提交任务</el-button
+            >
+          </el-form>
+          <el-alert
+            v-if="packageError"
+            :title="packageError"
+            type="error"
+            show-icon
+          />
+          <template v-if="packageTask">
+            <p
+              >{{ packageTask.task_key }} · {{ packageTask.status }} ·
+              {{ packageTask.current_step }}</p
+            >
+            <p v-if="packageTask.status === 'queued'"
+              >任务已排队，等待当前应用的模块任务处理。</p
+            >
+            <p v-if="packageTask.status === 'succeeded'"
+              >依赖、模块生命周期及当前支持的客户端采用已完成。</p
+            >
+            <el-button
+              v-if="canReadTasks"
+              :loading="packageLoading"
+              :disabled="officialBusy"
+              @click="refreshPackageTask"
+              >刷新任务状态</el-button
+            >
+            <el-alert
+              v-if="packageTask.last_error_code"
+              :title="packageTask.last_error_code"
+              type="error"
+            />
+            <StructuredDetails
+              v-if="packageTask.result"
+              :value="packageTask.result"
+            />
+            <StructuredDetails
+              v-if="packageTask.recovery_pointer"
+              :value="packageTask.recovery_pointer"
+            />
+          </template>
+        </el-card>
+        <el-card v-if="canReadTasks" class="backup-center-card">
+          <template #header>按任务编号查询安装 / 升级结果</template>
+          <div class="toolbar developer-toolbar">
+            <el-input
+              v-model="taskLookupKey"
+              aria-label="模块任务编号"
+              clearable
+              placeholder="输入当前实例的 task_key 查询既有任务"
+              @keyup.enter="lookupTask"
+            />
+            <el-button :loading="packageLoading" :disabled="!taskLookupKey.trim()" @click="lookupTask">
+              查询任务
+            </el-button>
+          </div>
+          <el-alert v-if="packageError && !packageTask" :title="packageError" type="error" show-icon />
+          <StructuredDetails v-if="lookedUpTask" :value="lookedUpTask" />
+        </el-card>
+      </div>
+    </el-drawer>
+    <el-alert
+      v-if="section === 'installations'"
+      type="info"
+      :closable="false"
+      show-icon
+      title="在套餐管理中勾选已安装模块提供的菜单，再为租户签发许可证。成员可使用其角色获准的套餐菜单。"
+    >
+      <el-button v-if="canViewPlans" link type="primary" @click="emit('navigate', 'plans')">前往套餐管理</el-button>
+      <el-button v-if="canViewEntitlements" link type="primary" @click="emit('navigate', 'modules')">前往租户套餐授权</el-button>
+    </el-alert>
+    <section v-if="section === 'installations'" class="platform-list-panel" v-loading="runtimeLoading">
+    <div class="pa-page-toolbar pa-page-query developer-toolbar">
+      <el-input
+        v-model="selected"
+        clearable
+        aria-label="安装状态模块标识"
+        placeholder="按 Module key 筛选，留空展示全部安装模块"
+        @keyup.enter="loadRuntime(1)"
+      />
+      <el-button :loading="runtimeLoading" @click="loadRuntime(1)">刷新安装状态</el-button>
+    </div>
+      <template v-if="runtimeLoaded">
+        <div class="pa-page-results-toolbar">已安装模块及依赖</div>
+        <el-table class="pa-page-table" :data="runtimeRows">
         <el-table-column label="模块名称 / 标识" min-width="260">
           <template #default="{ row }">{{
             moduleLabel(row.module_key, row.name)
           }}</template>
         </el-table-column>
-        <el-table-column prop="version" label="源码版本" />
-        <el-table-column prop="status" label="安装状态" />
-        <el-table-column prop="tenant_enabled_count" label="开通租户数" />
-        <el-table-column label="必需 / 可选能力及不可用原因" min-width="340">
+        <el-table-column prop="version" label="源码版本" width="135" show-overflow-tooltip />
+        <el-table-column prop="status" label="安装状态" width="96" />
+        <el-table-column prop="plan_reference_count" label="引用套餐数" width="104" />
+        <el-table-column label="依赖" min-width="210">
           <template #default="{ row }">
-            <StructuredDetails
-              :value="{
-                required: row.dependencies,
-                optional: row.optional_dependencies,
-              }"
-            />
+            <span class="text-secondary">必需 {{ row.dependencies.length }} · 可选 {{ row.optional_dependencies.length }}</span>
+            <el-button
+              v-if="row.dependencies.length || row.optional_dependencies.length"
+              type="primary"
+              link
+              @click="selectedRuntimeModule = row"
+            >查看依赖</el-button>
           </template>
         </el-table-column>
-        <el-table-column label="失败待办" min-width="220">
+        <el-table-column label="失败待办" min-width="160" show-overflow-tooltip>
           <template #default="{ row }">{{
             row.pending_actions.join('；') || '—'
           }}</template>
         </el-table-column>
-      </el-table>
+        <template #empty><el-empty :image-size="64" /></template>
+        </el-table>
       <el-pagination
         :current-page="runtimePage"
         :page-size="20"
@@ -329,8 +490,30 @@
         layout="prev, pager, next, total"
         @current-change="loadRuntime"
       />
-    </el-card>
-    <template v-if="section === 'diagnostics' && snapshot">
+      </template>
+    </section>
+    <el-dialog
+      :model-value="selectedRuntimeModule !== null"
+      :title="selectedRuntimeModule?.name + ' · 模块依赖'"
+      width="min(720px, 94vw)"
+      class="platform-dialog"
+      @close="selectedRuntimeModule = null"
+    >
+      <el-table :data="selectedRuntimeDependencies" class="pa-page-table">
+        <el-table-column prop="module_key" label="模块" min-width="180" />
+        <el-table-column prop="kind" label="类型" width="76" />
+        <el-table-column prop="version" label="版本要求" min-width="105" />
+        <el-table-column label="状态" min-width="180">
+          <template #default="{ row }">
+            <el-tag :type="row.satisfied ? 'success' : 'warning'">
+              {{ row.satisfied ? '已满足' : (dependencyReasons[row.unavailable_reason] ?? row.unavailable_reason) }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <template #empty><el-empty :image-size="64" /></template>
+      </el-table>
+    </el-dialog>
+    <template v-if="(section === 'diagnostics' || (section === 'modules' && authorView === 'diagnostics')) && snapshot">
       <div class="metric-grid">
         <el-card
           ><span>声明模块</span
@@ -351,35 +534,71 @@
           }}</strong></el-card
         >
       </div>
-      <el-card class="backup-center-card">
-        <template #header>证据边界</template>
-        <el-table :data="statusRows">
+      <section class="platform-list-panel">
+        <div v-if="section === 'modules'" class="pa-page-toolbar pa-page-query developer-toolbar">
+          <el-radio-group v-model="authorView" aria-label="研发检查视角">
+            <el-radio-button value="catalog">本机模块源码合同</el-radio-button>
+            <el-radio-button value="diagnostics">编译与注册诊断</el-radio-button>
+          </el-radio-group>
+          <el-button :loading="loading" @click="load">刷新目录</el-button>
+        </div>
+        <div class="pa-page-results-toolbar">源码、注册与运行证据</div>
+        <el-table class="pa-page-table" :data="statusRows">
           <el-table-column prop="label" label="阶段" width="120" />
           <el-table-column label="状态" width="130">
             <template #default="{ row }"
               ><el-tag :type="tagType(row.status)">{{
-                row.status
+                row.statusLabel
               }}</el-tag></template
             >
           </el-table-column>
-          <el-table-column prop="code" label="原因码" min-width="230" />
+          <el-table-column prop="code" label="原因码" min-width="260" show-overflow-tooltip />
           <el-table-column prop="reason" label="证据说明" min-width="320" />
+          <template #empty><el-empty :image-size="64" /></template>
         </el-table>
-      </el-card>
+      </section>
     </template>
-    <template v-if="section === 'modules' && snapshot">
-      <el-collapse>
+    <section v-if="(section === 'modules' && authorView === 'catalog') || (section === 'diagnostics' && !snapshot)" class="platform-list-panel">
+    <div class="pa-page-toolbar pa-page-query developer-toolbar">
+      <el-radio-group v-if="section === 'modules'" v-model="authorView" aria-label="研发检查视角">
+        <el-radio-button value="catalog">本机模块源码合同</el-radio-button>
+        <el-radio-button value="diagnostics">编译与注册诊断</el-radio-button>
+      </el-radio-group>
+      <el-select
+        v-if="section === 'modules'"
+        v-model="selected"
+        aria-label="模块目录筛选"
+        clearable
+        filterable
+        placeholder="全部模块"
+      >
+        <el-option
+          v-for="item in moduleChoices"
+          :key="item.key"
+          :label="moduleLabel(item.key, item.name)"
+          :value="item.key"
+        />
+      </el-select>
+      <el-button :loading="loading" @click="load">刷新目录</el-button>
+    </div>
+      <el-empty v-if="!loading && !error && !snapshot" description="暂无模块目录" />
+      <el-collapse v-if="section === 'modules' && authorView === 'catalog' && snapshot" v-model="activeModules" class="platform-module-catalog">
         <el-collapse-item
-          v-for="module in snapshot.modules"
+          v-for="module in filteredModules"
           :key="module.key"
           :name="module.key"
         >
           <template #title
-            ><b>{{ module.name }}</b
-            >&nbsp;· {{ module.key }}&nbsp;·
-            {{ module.version || '版本未声明' }}</template
+            >
+              <span class="platform-module-title">
+                <strong>{{ module.name }}</strong>
+                <small>{{ module.key }}</small>
+              </span>
+              <el-tag size="small" type="info">{{ module.version || '版本未声明' }}</el-tag>
+            </template
           >
-          <el-descriptions :column="2" border>
+          <template v-if="activeModules.includes(module.key)">
+          <el-descriptions :column="2" border label-width="130px">
             <el-descriptions-item label="职责">{{
               module.description || '未说明'
             }}</el-descriptions-item>
@@ -405,20 +624,21 @@
               {{ module.documentation.files.length }}</el-descriptions-item
             >
             <el-descriptions-item label="打包预览"
-              >{{ module.package_preview.status
-              }}<template v-if="module.package_preview.file_count">
-                · {{ module.package_preview.file_count }} files</template
+              >{{ packagePreviewLabel(module)
+              }}<template v-if="packagePreview(module).file_count">
+                · {{ packagePreview(module).file_count }} 个文件</template
               ></el-descriptions-item
             >
           </el-descriptions>
-          <el-table :data="evidenceRows(module)" size="small">
+          <el-table class="pa-page-table" :data="evidenceRows(module)" size="small">
             <el-table-column prop="label" label="阶段" width="120" />
-            <el-table-column prop="status" label="状态" width="130" />
-            <el-table-column prop="code" label="原因码" min-width="230" />
+            <el-table-column prop="statusLabel" label="状态" width="130" />
+            <el-table-column prop="code" label="原因码" min-width="260" show-overflow-tooltip />
             <el-table-column prop="reason" label="说明" min-width="320" />
+            <template #empty><el-empty :image-size="64" /></template>
           </el-table>
           <el-tabs>
-            <el-tab-pane label="依赖">
+            <el-tab-pane lazy label="依赖">
               <StructuredDetails
                 :value="{
                   dependencies: module.dependencies,
@@ -426,7 +646,7 @@
                 }"
               />
             </el-tab-pane>
-            <el-tab-pane label="路由与权限">
+            <el-tab-pane lazy label="路由与权限">
               <StructuredDetails
                 :value="{
                   routes: module.generated_api.length
@@ -437,7 +657,7 @@
                 }"
               />
             </el-tab-pane>
-            <el-tab-pane label="服务与 Provider">
+            <el-tab-pane lazy label="服务与 Provider">
               <StructuredDetails
                 :value="{
                   provider: module.provider,
@@ -445,15 +665,15 @@
                 }"
               />
             </el-tab-pane>
-            <el-tab-pane label="生命周期">
+            <el-tab-pane lazy label="生命周期">
               <StructuredDetails :value="module.lifecycle" />
             </el-tab-pane>
-            <el-tab-pane label="事件任务">
+            <el-tab-pane lazy label="事件任务">
               <StructuredDetails
                 :value="{ events: module.events, tasks: module.tasks }"
               />
             </el-tab-pane>
-            <el-tab-pane label="迁移文档">
+            <el-tab-pane lazy label="迁移文档">
               <StructuredDetails
                 :value="{
                   migrations: module.migrations,
@@ -461,18 +681,33 @@
                 }"
               />
             </el-tab-pane>
-            <el-tab-pane label="打包预览">
-              <StructuredDetails :value="module.package_preview" />
+            <el-tab-pane lazy label="打包预览">
+              <el-button
+                v-if="packagePreview(module).status === 'not_checked'"
+                :loading="previewLoading.has(module.key)"
+                @click="loadPackagePreview(module.key)"
+              >计算打包预览</el-button>
+              <el-alert
+                v-if="previewErrors[module.key]"
+                :title="previewErrors[module.key]"
+                type="error"
+                :closable="false"
+              />
+              <StructuredDetails
+                v-if="packagePreview(module).status !== 'not_checked'"
+                :value="packagePreview(module)"
+              />
             </el-tab-pane>
           </el-tabs>
+          </template>
         </el-collapse-item>
       </el-collapse>
-    </template>
+    </section>
   </section>
 </template>
 
 <script setup lang="ts">
-  import { computed, onMounted, onScopeDispose, ref, watch } from 'vue';
+  import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
   import { ElMessageBox } from 'element-plus';
   import { api } from '../api/platform';
   import StructuredDetails from './StructuredDetails.vue';
@@ -493,6 +728,8 @@
   type DeveloperSection = 'modules' | 'installations' | 'official' | 'operations' | 'diagnostics';
   const props = defineProps<{
     section: DeveloperSection;
+    canViewPlans: boolean;
+    canViewEntitlements: boolean;
     canReadCatalog: boolean;
     canReadUpdates: boolean;
     canInstallOfficial: boolean;
@@ -502,17 +739,35 @@
     canUpdate: boolean;
     canReadTasks: boolean;
   }>();
-  const emit = defineEmits<{ 'open-operations': [] }>();
+  const emit = defineEmits<{ 'open-operations': []; navigate: [view: string] }>();
+  const operationsDrawer = ref(false);
+  const authorView = ref<'catalog' | 'diagnostics'>(
+    props.section === 'diagnostics' ? 'diagnostics' : 'catalog'
+  );
+  const canRunOperations = computed(
+    () => props.section === 'operations' || (props.section === 'official' && operationsDrawer.value)
+  );
   const loading = ref(false);
   const error = ref('');
   const runtimeLoading = ref(false);
   const runtimeLoaded = ref(false);
   const runtimeError = ref('');
   const runtimeRows = ref<RuntimeModuleStatus[]>([]);
+  const selectedRuntimeModule = ref<RuntimeModuleStatus | null>(null);
+  const selectedRuntimeDependencies = computed(() => {
+    const module = selectedRuntimeModule.value;
+    return module ? [
+      ...module.dependencies.map((dependency) => ({ ...dependency, kind: '必需' })),
+      ...module.optional_dependencies.map((dependency) => ({ ...dependency, kind: '可选' })),
+    ] : [];
+  });
+  const dependencyReasons: Record<string, string> = {
+    MODULE_NOT_INSTALLED: '未安装',
+    MODULE_NOT_ACTIVE: '未启用',
+    MODULE_VERSION_UNSATISFIED: '版本不满足',
+  };
   const runtimePage = ref(1);
   const runtimeTotal = ref(0);
-  let runtimeGeneration = 0;
-  let runtimeRequestScope = '';
   const packageOperation = ref<'install' | 'update'>(
     props.canInstall ? 'install' : 'update'
   );
@@ -545,13 +800,6 @@
     )
   );
   let officialIdempotency = '';
-  // One official-list request per active official view. GitHub discovery
-  // touches multiple trusted release endpoints; duplicate clicks must not
-  // multiply that outbound fan-out. Epochs fence stale section/channel data.
-  let officialUpdatesGeneration = 0;
-  let officialIntentGeneration = 0;
-  let officialPreviewPending = false;
-  let officialConfirmationPending = false;
   const updateLabels: Record<string, string> = {
     update_available: '有更新，需原生预检',
     current: '源码版本已最新',
@@ -559,42 +807,49 @@
     no_published_candidate: '当前渠道无发行候选',
   };
 
-  function resetOfficialSelection(): void {
-    officialUpdatesGeneration += 1;
-    officialIntentGeneration += 1;
+  let officialCatalogRequest: AbortController | undefined;
+  let officialPreviewRequest: AbortController | undefined;
+  let sectionActivation = 0;
+  let runtimeGeneration = 0;
+  let runtimeRequestScope = '';
+
+  function cancelOfficialCatalog(): void {
+    officialCatalogRequest?.abort();
+    officialCatalogRequest = undefined;
     updatesLoading.value = false;
-    if (officialPreviewPending) {
-      officialPreviewPending = false;
-      officialBusy.value = false;
-    }
+  }
+
+  function changeReleaseChannel(): Promise<void> {
+    cancelOfficialReads();
     officialUpdates.value = null;
     officialSelection.value = null;
     officialPreview.value = null;
     officialIdempotency = '';
-    updatesError.value = '';
+    return checkOfficialUpdates();
   }
 
   async function checkOfficialUpdates(): Promise<void> {
-    if (props.section !== 'official' || !props.canReadUpdates ||
-      officialBusy.value || updatesLoading.value) return;
-    resetOfficialSelection();
-    const generation = officialUpdatesGeneration;
-    const channel = releaseChannel.value;
+    if (props.section !== 'official' || !props.canReadUpdates || officialCatalogRequest) return;
+    const request = new AbortController();
+    officialCatalogRequest = request;
+    officialSelection.value = null;
+    officialPreview.value = null;
+    officialIdempotency = '';
+    updatesError.value = '';
     updatesLoading.value = true;
     try {
-      const results = await api.officialModuleUpdates(channel);
-      if (generation !== officialUpdatesGeneration ||
-        props.section !== 'official' || releaseChannel.value !== channel)
-        return;
+      const results = await api.officialModuleUpdates(releaseChannel.value, request.signal);
+      if (request.signal.aborted) return;
       officialUpdates.value = results;
     } catch (cause) {
-      if (generation === officialUpdatesGeneration &&
-        props.section === 'official' && releaseChannel.value === channel)
-        updatesError.value = cause instanceof Error ? cause.message : '官方更新查询失败';
+      if (!request.signal.aborted)
+        updatesError.value = cause instanceof Error ? '读取官方目录失败。' + cause.message : '读取官方目录失败，请重试。';
     } finally {
-      if (generation === officialUpdatesGeneration)
-        updatesLoading.value = false;
+      if (officialCatalogRequest === request) updatesLoading.value = false;
     }
+    if (!request.signal.aborted && officialUpdates.value && moduleChoices.value.length === 0)
+      await loadOfficialAuthorNames(request.signal);
+    if (officialCatalogRequest === request) officialCatalogRequest = undefined;
   }
 
   function catalogAvailability(row: OfficialModuleCatalogEntry): string {
@@ -652,33 +907,26 @@
     operation: 'install' | 'update'
   ): Promise<void> {
     if (props.section !== 'official' || officialBusy.value || updatesLoading.value) return;
-    const generation = ++officialIntentGeneration;
-    const channel = releaseChannel.value;
+    const request = new AbortController();
+    officialPreviewRequest = request;
     officialOperation.value = operation;
     officialBusy.value = true;
-    officialPreviewPending = true;
     updatesError.value = '';
     officialPreview.value = null;
     officialIdempotency = '';
-    officialSelection.value = { ...selection };
+    officialSelection.value = selection;
     try {
-      const reviewed = await api.previewOfficialModule(selection, operation);
-      // The response is a fixed package intent. A changed channel/section
-      // invalidates it before any user can submit a real install task.
-      if (generation !== officialIntentGeneration ||
-        props.section !== 'official' || releaseChannel.value !== channel)
-        return;
-      officialPreview.value = reviewed;
-      officialPreviewPending = false;
+      const preview = await api.previewOfficialModule(selection, operation, request.signal);
+      if (request.signal.aborted) return;
+      officialPreview.value = preview;
+      operationsDrawer.value = true;
       emit('open-operations');
     } catch (cause) {
-      if (generation === officialIntentGeneration &&
-        props.section === 'official' && releaseChannel.value === channel)
-        updatesError.value =
-          cause instanceof Error ? cause.message : '模块预检未通过';
+      if (!request.signal.aborted)
+        updatesError.value = cause instanceof Error ? cause.message : '模块预检未通过';
     } finally {
-      if (generation === officialIntentGeneration) {
-        officialPreviewPending = false;
+      if (officialPreviewRequest === request) {
+        officialPreviewRequest = undefined;
         officialBusy.value = false;
       }
     }
@@ -686,7 +934,7 @@
 
   async function applyOfficial(): Promise<void> {
     if (
-      props.section !== 'operations' ||
+      !canRunOperations.value ||
       officialBusy.value ||
       packageLoading.value ||
       !canSubmitOfficial.value ||
@@ -694,15 +942,13 @@
       !officialPreview.value
     )
       return;
+    const activation = sectionActivation;
     const selection = { ...officialSelection.value };
     const operation = officialOperation.value;
-    const review = officialPreview.value;
-    const generation = officialIntentGeneration;
     const action = operation === 'install' ? '安装' : '升级';
-    const digest = review.selection_sha256;
+    const digest = officialPreview.value.selection_sha256;
     officialBusy.value = true;
     try {
-      officialConfirmationPending = true;
       const confirmed = await ElMessageBox.confirm(
         '将' +
           action +
@@ -714,21 +960,7 @@
         '确认模块' + action,
         { type: 'warning' }
       ).catch(() => false);
-      officialConfirmationPending = false;
-      if (!confirmed) return;
-      const current = officialSelection.value;
-      if (props.section !== 'operations' ||
-        generation !== officialIntentGeneration ||
-        officialOperation.value !== operation ||
-        !canSubmitOfficial.value ||
-        officialPreview.value !== review ||
-        !current ||
-        current.module_key !== selection.module_key ||
-        current.version !== selection.version ||
-        current.sha256 !== selection.sha256 ||
-        current.catalog_tag !== selection.catalog_tag ||
-        current.channel !== selection.channel)
-        return;
+      if (!confirmed || activation !== sectionActivation || !canSubmitOfficial.value) return;
       updatesError.value = '';
       officialIdempotency ||=
         'official-module-' +
@@ -747,12 +979,45 @@
       updatesError.value =
         cause instanceof Error ? cause.message : '模块任务提交失败';
     } finally {
-      officialConfirmationPending = false;
       officialBusy.value = false;
+    }
+  }
+  const activeModules = ref<string[]>([]);
+  const previews = ref<Record<string, DeveloperModuleCatalog['package_preview']>>({});
+  const previewLoading = ref(new Set<string>());
+  const previewErrors = ref<Record<string, string>>({});
+  function packagePreview(module: DeveloperModuleCatalog) {
+    return previews.value[module.key] ?? module.package_preview;
+  }
+  function packagePreviewLabel(module: DeveloperModuleCatalog): string {
+    const status = packagePreview(module).status;
+    if (status === 'not_checked') return '待计算';
+    if (status === 'ready') return '就绪';
+    return '受阻';
+  }
+  async function loadPackagePreview(key: string): Promise<void> {
+    if (previewLoading.value.has(key)) return;
+    const request = catalogRequest;
+    previewLoading.value.add(key);
+    delete previewErrors.value[key];
+    try {
+      const result = await api.developerCatalog(key);
+      if (request !== catalogRequest || props.section !== 'modules') return;
+      const preview = result.modules.find((module) => module.key === key)?.package_preview;
+      if (!preview) throw new Error('目录中已找不到此模块');
+      previews.value[key] = preview;
+    } catch (cause) {
+      if (request === catalogRequest && props.section === 'modules')
+        previewErrors.value[key] = cause instanceof Error ? cause.message : '打包预览加载失败';
+    } finally {
+      previewLoading.value.delete(key);
     }
   }
   const selected = ref('');
   const snapshot = ref<DeveloperCenterCatalogSnapshot | null>(null);
+  const filteredModules = computed(() =>
+    (snapshot.value?.modules ?? []).filter((module) => !selected.value || module.key === selected.value)
+  );
   const moduleChoices = ref<Array<{ key: string; name: string }>>([]);
   const localModuleNames = computed(
     () => new Map(moduleChoices.value.map(({ key, name }) => [key, name]))
@@ -769,33 +1034,77 @@
     tests: '测试',
     api_catalog: 'API 目录',
   };
-  const statusRows = computed(() =>
-    Object.entries(snapshot.value?.status || {}).map(([key, item]) => ({
-      label: labels[key] || key,
-      ...item,
-    }))
-  );
+  const evidenceStatusLabels: Record<string, string> = {
+    available: '可用',
+    declared: '已声明',
+    discovered: '已发现',
+    registered: '已注册',
+    not_checked: '未探测',
+    not_recorded: '无记录',
+    blocked: '受阻',
+    stale: '已过期',
+    unavailable: '不可用',
+  };
+  function evidenceText(key: string, code: string, status: string): string {
+    const summary = snapshot.value?.summary;
+    switch (code) {
+      case 'MODULE_DECLARATIONS_READ': return '已读取 ' + (summary?.modules ?? 0) + ' 个模块声明。';
+      case 'MODULE_DECLARATION_FOUND': return '已读取此模块的声明文件。';
+      case 'MODULE_DISCOVERY_READY': return '有 ' + (summary?.discovered ?? 0) + ' 个模块通过严格发现检查。';
+      case 'MODULE_DISCOVERED': return '此模块通过了严格发现检查。';
+      case 'MODULE_REGISTRY_READY': return '有 ' + (summary?.registered ?? 0) + ' 个锁定模块已编译并注册。';
+      case 'MODULE_REGISTERED': return '此模块已编译并加入模块注册表。';
+      case 'MODULE_RUNTIME_NOT_PROBED': return '本次只读取诊断目录，未探测模块业务功能是否正常运行。';
+      case 'MODULE_TEST_EVIDENCE_NOT_RECORDED': return '当前没有登记与此源码版本对应的测试结果。';
+      case 'API_CATALOG_AVAILABLE': return '已加载 ' + (summary?.routes ?? 0) + ' 条 API 目录记录。';
+      case 'API_CATALOG_UNAVAILABLE': return '找不到当前源码版本的生成目录，请运行 API 目录生成命令。';
+      case 'API_CATALOG_STALE': return '生成目录与当前源码版本不一致，请重新生成 API 目录。';
+      case 'API_CATALOG_INVALID': return '无法读取生成的 API 目录，请检查目录文件和原因码。';
+      default:
+        if (status === 'blocked') return `${labels[key] ?? '当前阶段'}检查受阻，可用原因码定位问题。`;
+        return '暂时无法确认当前阶段的结果，可用原因码定位问题。';
+    }
+  }
+  function diagnosticRows(items: DeveloperCenterCatalogSnapshot['status'], aggregate = false) {
+    return Object.entries(items).map(([key, item]) => {
+      const status = !aggregate && item.code === 'MODULE_DISCOVERY_READY' ? 'unavailable'
+        : !aggregate && item.code === 'MODULE_REGISTRY_READY' ? 'unavailable'
+        : item.status;
+      return {
+        label: labels[key] ?? key,
+        code: item.code,
+        status,
+        statusLabel: evidenceStatusLabels[status] ?? '未知',
+        reason: !aggregate && item.code === 'MODULE_DISCOVERY_READY' ? '发现检查已运行，未找到此模块。'
+          : !aggregate && item.code === 'MODULE_REGISTRY_READY' ? '注册检查已运行，此模块未加入注册表。'
+          : evidenceText(key, item.code, status),
+      };
+    });
+  }
+  const statusRows = computed(() => diagnosticRows(snapshot.value?.status ?? {}, true));
 
+  let catalogRequest = 0;
   async function load(): Promise<void> {
     const section = props.section;
     if (!props.canReadCatalog || (section !== 'modules' && section !== 'diagnostics'))
       return;
+    const request = ++catalogRequest;
+    activeModules.value = [];
+    previews.value = {};
+    previewErrors.value = {};
     loading.value = true;
     error.value = '';
     try {
-      const next = await api.developerCatalog(selected.value);
-      if (section !== props.section) return;
+      const next = await api.developerCatalog();
+      if (request !== catalogRequest || section !== props.section) return;
       snapshot.value = next;
-      if (!selected.value)
-        moduleChoices.value = next.modules.map(({ key, name }) => ({
-          key,
-          name,
-        }));
+      if (section === 'modules')
+        moduleChoices.value = next.modules.map(({ key, name }) => ({ key, name }));
     } catch (cause) {
-      if (section === props.section)
+      if (request === catalogRequest && section === props.section)
         error.value = cause instanceof Error ? cause.message : '开发者目录加载失败';
     } finally {
-      loading.value = false;
+      if (request === catalogRequest) loading.value = false;
     }
   }
 
@@ -841,7 +1150,7 @@
 
   async function submitPackage(): Promise<void> {
     if (
-      props.section !== 'operations' ||
+      !canRunOperations.value ||
       officialBusy.value ||
       packageLoading.value ||
       (packageOperation.value === 'install'
@@ -879,7 +1188,7 @@
   }
 
   async function lookupTask(): Promise<void> {
-    if (props.section !== 'operations' || !props.canReadTasks ||
+    if (!canRunOperations.value || !props.canReadTasks ||
         packageLoading.value || !taskLookupKey.value.trim()) return;
     packageLoading.value = true;
     packageError.value = '';
@@ -887,11 +1196,11 @@
     const key = taskLookupKey.value.trim();
     try {
       const task = await api.moduleOperationTask(key);
-      if (props.section !== 'operations' || taskLookupKey.value.trim() !== key) return;
+      if (!canRunOperations.value || taskLookupKey.value.trim() !== key) return;
       if (task.task_key !== key) throw new Error('返回任务标识与查询不一致');
       lookedUpTask.value = task;
     } catch (cause) {
-      if (props.section === 'operations')
+      if (canRunOperations.value)
         packageError.value = cause instanceof Error ? cause.message : '查询模块任务失败';
     } finally {
       packageLoading.value = false;
@@ -900,7 +1209,7 @@
 
   async function refreshPackageTask(): Promise<void> {
     if (
-      props.section !== 'operations' ||
+      !canRunOperations.value ||
       !props.canReadTasks ||
       !packageTask.value ||
       packageLoading.value ||
@@ -927,10 +1236,7 @@
   }
 
   function evidenceRows(module: DeveloperModuleCatalog) {
-    return Object.entries(module.evidence).map(([key, item]) => ({
-      label: labels[key] || key,
-      ...item,
-    }));
+    return diagnosticRows(module.evidence);
   }
   function frontendEntries(module: DeveloperModuleCatalog): string {
     if (module.source.frontend_clients.length === 0) return '后端模块';
@@ -949,60 +1255,51 @@
     return 'warning';
   }
 
-  async function loadOfficialAuthorNames(): Promise<void> {
-    if (!props.canReadCatalog || props.section !== 'official') return;
+  async function loadOfficialAuthorNames(signal: AbortSignal): Promise<void> {
+    if (!props.canReadCatalog) return;
     try {
-      const catalog = await api.developerCatalog();
-      if (props.section === 'official')
+      const catalog = await api.developerCatalog('', signal);
+      if (!signal.aborted)
         moduleChoices.value = catalog.modules.map(({ key, name }) => ({ key, name }));
     } catch {
-      // The official release index remains usable without the separate
-      // developer-catalog permission; remote unknown keys stay raw.
-      if (props.section === 'official') moduleChoices.value = [];
+      // The official release index remains usable with module keys.
     }
   }
 
+  function cancelOfficialReads(): void {
+    cancelOfficialCatalog();
+    if (officialPreviewRequest) {
+      officialPreviewRequest.abort();
+      officialPreviewRequest = undefined;
+      officialSelection.value = null;
+      officialPreview.value = null;
+      officialBusy.value = false;
+    }
+  }
   function activateSection(section: DeveloperSection) {
+    sectionActivation += 1;
     if (section !== 'installations') {
       runtimeGeneration += 1;
       runtimeRequestScope = '';
       runtimeLoading.value = false;
-      runtimeRows.value = [];
-      runtimeTotal.value = 0;
-      runtimeLoaded.value = false;
-      runtimeError.value = '';
-    }
-    if (section !== 'official' && officialPreviewPending) {
-      officialIntentGeneration += 1;
-      officialPreviewPending = false;
-      officialBusy.value = false;
-      officialSelection.value = null;
-      officialPreview.value = null;
-      officialIdempotency = '';
-    }
-    if (section !== 'operations' && officialConfirmationPending)
-      officialIntentGeneration += 1;
-    if (section !== 'official' && updatesLoading.value) {
-      // Keep already chosen official operation previews for the operations
-      // page, but do not let a late discovery result re-enter that page.
-      officialUpdatesGeneration += 1;
-      updatesLoading.value = false;
     }
     selected.value = '';
+    if (section !== 'official') {
+      operationsDrawer.value = false;
+      cancelOfficialReads();
+    }
+    if (section === 'diagnostics') authorView.value = 'diagnostics';
+    else if (section === 'modules' && authorView.value !== 'diagnostics') authorView.value = 'catalog';
     if (section === 'modules' || section === 'diagnostics') void load();
     else if (section === 'installations') void loadRuntime(1);
-    else if (section === 'official') {
-      void checkOfficialUpdates();
-      void loadOfficialAuthorNames();
-    }
-    // Operations has no list endpoint and never fetches an unrelated page.
+    else if (section === 'official') void checkOfficialUpdates();
   }
   onMounted(() => activateSection(props.section));
   watch(() => props.section, (section) => activateSection(section));
-  onScopeDispose(() => {
-    officialUpdatesGeneration += 1;
-    officialIntentGeneration += 1;
+  onBeforeUnmount(() => {
     runtimeGeneration += 1;
+    sectionActivation += 1;
+    cancelOfficialReads();
   });
 </script>
 
@@ -1010,17 +1307,17 @@
   .backup-center-card {
     margin-bottom: 16px;
   }
-  .developer-toolbar .el-select {
-    min-width: 320px;
+  .pa-page-query.developer-toolbar {
+    margin-block-end: var(--pa-shell-gap);
+  }
+  .developer-toolbar .el-select,
+  .developer-toolbar .el-input {
+    width: min(320px, 100%);
   }
   @media (max-width: 760px) {
     .developer-toolbar {
       justify-content: flex-start;
       flex-wrap: wrap;
-    }
-    .developer-toolbar .el-select {
-      width: 100%;
-      min-width: 0;
     }
     .developer-toolbar .el-button {
       flex: 1 1 0;

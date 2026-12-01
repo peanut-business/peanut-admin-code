@@ -12,6 +12,7 @@ $directJson = $m['directJson'];
 $emptySuccess = $m['emptySuccess'];
 $query = $m['query'];
 $operation = $m['operation'];
+$positiveId = ['type' => 'integer', 'minimum' => 1];
 
 $schemas = [
     'AdminLoginRequest' => [
@@ -127,9 +128,15 @@ $schemas = [
             'roles' => $ref('StringList'),
             'menu' => ['type' => 'array', 'items' => $ref('AdminMenuNode')],
             'permissions' => $ref('StringList'),
+            'authorization_source' => ['type' => 'string', 'enum' => ['legacy', 'direct']],
+            'api_access' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => false,
+                'required' => ['method', 'path'], 'properties' => [
+                    'method' => ['type' => 'string'], 'path' => ['type' => 'string'],
+                ]]],
             'action_bindings' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => false,
                 'required' => ['page_path', 'action_key', 'permission_key'], 'properties' => [
                     'page_path' => ['type' => 'string'], 'action_key' => ['type' => 'string'], 'permission_key' => ['type' => 'string'],
+                    'granted' => ['type' => 'boolean'],
                 ]]],
             'tenantId' => ['type' => 'string', 'pattern' => '^[1-9][0-9]*$'],
             'accountId' => ['type' => 'string', 'pattern' => '^[1-9][0-9]*$'],
@@ -171,7 +178,7 @@ $schemas = [
     ],
     'AdminWriteRequest' => [
         'type' => 'object',
-        'required' => ['account', 'name', 'role_id', 'disable', 'multipoint_login'],
+        'required' => ['account', 'name', 'disable', 'multipoint_login'],
         'properties' => [
             'id' => ['type' => 'integer', 'minimum' => 1], 'account' => ['type' => 'string', 'format' => 'email', 'maxLength' => 255],
             'username' => ['type' => 'string', 'format' => 'email', 'maxLength' => 255],
@@ -191,6 +198,7 @@ $schemas = [
             'password_confirm' => ['type' => 'string'],
         ],
     ],
+    'AdminMenuNavigationMode' => ['type' => 'string', 'enum' => ['route', 'internal', 'external', 'external-new-window', 'iframe'], 'default' => 'route'],
     'AdminMenuNode' => [
         'type' => 'object',
         'additionalProperties' => $ref('ApplicationDynamicValue'),
@@ -199,19 +207,23 @@ $schemas = [
             'id' => ['type' => 'integer'], 'menu_key' => ['type' => 'string', 'maxLength' => 160], 'parent_key' => ['type' => 'string', 'nullable' => true, 'maxLength' => 160], 'name' => ['type' => 'string'],
             'type' => ['type' => 'string', 'enum' => ['M', 'C', 'A']], 'icon' => ['type' => 'string'],
             'sort' => ['type' => 'integer'], 'perms' => ['type' => 'string'], 'paths' => ['type' => 'string'],
+            'navigation_mode' => $ref('AdminMenuNavigationMode'),
             'component' => ['type' => 'string'], 'is_cache' => ['type' => 'integer', 'enum' => [0, 1]],
             'is_show' => ['type' => 'integer', 'enum' => [0, 1]], 'is_disable' => ['type' => 'integer', 'enum' => [0, 1]],
             'module_key' => ['type' => 'string'], 'managed' => ['type' => 'boolean'],
+            'node_type' => ['type' => 'string', 'enum' => ['group', 'page', 'action', 'operation', 'link']],
             'children' => ['type' => 'array', 'items' => $ref('AdminMenuNode')],
         ],
     ],
     'AdminMenuWriteRequest' => [
         'type' => 'object', 'required' => ['name', 'type'],
+        'description' => '多租户部署仅允许通过编辑入口维护本租户展示配置。只接受 menu_key、name、type、icon、sort 和 is_show，其中 type 为既有请求类型且不用于改写类型，icon 限 64 字符。',
         'properties' => [
             'menu_key' => ['type' => 'string', 'maxLength' => 160], 'name' => ['type' => 'string', 'maxLength' => 50],
             'type' => ['type' => 'string', 'enum' => ['M', 'C', 'A']], 'parent_key' => ['type' => 'string', 'nullable' => true, 'maxLength' => 160],
             'icon' => ['type' => 'string', 'maxLength' => 100], 'sort' => ['type' => 'integer'],
             'perms' => ['type' => 'string', 'maxLength' => 100], 'paths' => ['type' => 'string', 'maxLength' => 200],
+            'navigation_mode' => $ref('AdminMenuNavigationMode'),
             'component' => ['type' => 'string', 'maxLength' => 200], 'is_cache' => ['type' => 'integer', 'enum' => [0, 1]],
             'is_show' => ['type' => 'integer', 'enum' => [0, 1]], 'is_disable' => ['type' => 'integer', 'enum' => [0, 1]],
         ],
@@ -512,10 +524,12 @@ $schemas = [
         ],
     ],
     'Workbench' => [
-        'type' => 'object', 'additionalProperties' => false, 'required' => ['version', 'today', 'menu', 'visitor', 'support', 'sale'],
+        'type' => 'object', 'additionalProperties' => false, 'required' => ['commercial_components_available', 'statistics_state', 'version', 'today', 'menu', 'visitor', 'support', 'sale'],
         'properties' => [
+            'commercial_components_available' => ['type' => 'boolean'],
+            'statistics_state' => ['type' => 'string', 'enum' => ['demo', 'unavailable']],
             'version' => ['type' => 'object', 'additionalProperties' => $ref('ApplicationDynamicValue')],
-            'today' => ['type' => 'object', 'additionalProperties' => ['type' => 'integer']],
+            'today' => ['type' => 'object', 'required' => ['time'], 'properties' => ['time' => ['type' => 'string']], 'additionalProperties' => ['type' => 'integer']],
             'menu' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['name', 'image', 'url'], 'properties' => [
                 'name' => ['type' => 'string'], 'image' => ['type' => 'string'], 'url' => ['type' => 'string'],
             ]]],
@@ -568,6 +582,38 @@ $schemas['AdminRolePermissionsReplaceRequest'] = ['type' => 'object', 'additiona
     'required' => ['role_id', 'expected_revision', 'permission_keys'], 'properties' => [
         'role_id' => $policyId, 'expected_revision' => $policyId,
         'permission_keys' => $permissionKeys + ['maxItems' => 1000],
+    ]];
+$roleNodeKey = ['type' => 'string', 'minLength' => 1, 'maxLength' => 160];
+$roleNodeKeys = ['type' => 'array', 'maxItems' => 1000, 'items' => $roleNodeKey, 'uniqueItems' => true];
+$roleApiId = ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'];
+$roleApiIds = ['type' => 'array', 'maxItems' => 1000, 'items' => $roleApiId, 'uniqueItems' => true];
+$schemas['AdminRoleGrantApi'] = ['type' => 'object', 'additionalProperties' => false,
+    'required' => ['id', 'method', 'path', 'module_key', 'assignable'], 'properties' => [
+        'id' => $roleApiId, 'method' => ['type' => 'string'], 'path' => ['type' => 'string'],
+        'module_key' => ['type' => 'string'], 'assignable' => ['type' => 'boolean'],
+    ]];
+$schemas['AdminRoleGrantNode'] = ['type' => 'object', 'additionalProperties' => false,
+    'required' => ['key', 'parent_key', 'type', 'label', 'api_ids', 'assignable'],
+    'properties' => [
+        'key' => $roleNodeKey, 'parent_key' => $roleNodeKey + ['nullable' => true],
+        'type' => ['type' => 'string', 'enum' => ['group', 'page', 'action', 'operation', 'link']],
+        'label' => ['type' => 'string'],
+        'api_ids' => ['type' => 'array', 'items' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$']],
+        'assignable' => ['type' => 'boolean'],
+    ]];
+$schemas['AdminRoleNodeGrants'] = ['type' => 'object', 'additionalProperties' => false,
+    'required' => ['role_id', 'key', 'mode', 'revision', 'node_keys', 'nodes', 'api_ids', 'api_options'],
+    'properties' => [
+        'role_id' => $ref('NumericStringId'), 'key' => ['type' => 'string'],
+        'mode' => ['type' => 'string', 'enum' => ['direct']], 'revision' => $ref('NumericStringId'),
+        'node_keys' => $roleNodeKeys, 'nodes' => ['type' => 'array', 'items' => $ref('AdminRoleGrantNode')],
+        'api_ids' => $roleApiIds, 'api_options' => ['type' => 'array', 'items' => $ref('AdminRoleGrantApi')],
+    ]];
+$schemas['AdminRoleNodeGrantsReplaceRequest'] = ['type' => 'object', 'additionalProperties' => false,
+    'required' => ['role_id', 'expected_revision', 'node_keys', 'change_reason'],
+    'properties' => [
+        'role_id' => $policyId, 'expected_revision' => $policyId, 'node_keys' => $roleNodeKeys, 'api_ids' => $roleApiIds,
+        'change_reason' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 500],
     ]];
 $schemas['AdminRolePermissionCatalogPage'] = ['type' => 'object', 'additionalProperties' => false,
     'required' => ['items', 'total', 'page_no', 'page_size'], 'properties' => [
@@ -676,68 +722,85 @@ $add = static function (array &$paths, string $method, string $pathName, array $
     $paths[$pathName][strtolower($method)] = $contract;
 };
 
-$add($paths, 'GET', '/adminapi/config/brand', $operation('getAdminEntryBrand', 'AdminAuth', [
+$add($paths, 'GET', '/adminapi/v1/config/config/brand', $operation('getAdminEntryBrand', 'AdminAuth', [
     '200' => $success($ref('AdminBrandConfig')), '403' => $error, '503' => $error,
 ], description: 'Anonymous Admin Host branding. Shared unbound entries return application defaults; bound entries use only their admin-web Tenant.'));
 
 // 会话、当前身份与公开 Tenant owner 邀请。
-$add($paths, 'POST', '/adminapi/user/logout', $operation('adminLogout', 'AdminAuth', ['200' => $emptySuccess]));
-$add($paths, 'POST', '/adminapi/user/info', $operation('getAdminSessionInfo', 'AdminAuth', $ok('AdminInfo')));
+$add($paths, 'POST', '/adminapi/v1/auth/login/logout', $operation('adminLogout', 'AdminAuth', ['200' => $emptySuccess]));
+$add($paths, 'POST', '/adminapi/v1/auth/tenant-session/info', $operation('getAdminSessionInfo', 'AdminAuth', $ok('AdminInfo')));
 $adminMenuList = ['type' => 'array', 'items' => $ref('AdminMenuNode')];
-$add($paths, 'POST', '/adminapi/user/menu', $operation('getAdminSessionMenu', 'AdminAuth', ['200' => $success($adminMenuList), '401' => $error, '403' => $error]));
-$add($paths, 'GET', '/adminapi/login/info', $operation('getAdminLoginInfo', 'AdminAuth', $ok('AdminInfo')));
-$add($paths, 'POST', '/adminapi/tenant/session/login', $operation('tenantSessionLogin', 'TenantSession', ['200' => $directJson($ref('TenantAuthHttpResponse')), '401' => $error, '403' => $error], requestBody: $jsonBody($ref('TenantSessionLoginRequest')), errors: ['TENANT_AUTHENTICATION_REJECTED']));
-$add($paths, 'POST', '/adminapi/tenant/session/switch', $operation('createTenantSwitchChallenge', 'TenantSession', ['200' => $directJson($ref('TenantAuthHttpResponse')), '401' => $error, '403' => $error], errors: ['TENANT_SWITCH_REJECTED']));
-$add($paths, 'POST', '/adminapi/tenant/session/refresh', $operation('refreshTenantSession', 'TenantSession', ['200' => $directJson($ref('TenantAuthHttpResponse')), '401' => $error, '403' => $error], parameters: [
+$add($paths, 'POST', '/adminapi/v1/auth/tenant-session/menu', $operation('getAdminSessionMenu', 'AdminAuth', ['200' => $success($adminMenuList), '401' => $error, '403' => $error]));
+$add($paths, 'GET', '/adminapi/v1/auth/login/info', $operation('getAdminLoginInfo', 'AdminAuth', $ok('AdminInfo')));
+$add($paths, 'POST', '/adminapi/v1/auth/tenant-session/login', $operation('tenantSessionLogin', 'TenantSession', ['200' => $directJson($ref('TenantAuthHttpResponse')), '401' => $error, '403' => $error], requestBody: $jsonBody($ref('TenantSessionLoginRequest')), errors: ['TENANT_AUTHENTICATION_REJECTED']));
+$add($paths, 'POST', '/adminapi/v1/auth/tenant-session/switch-challenge', $operation('createTenantSwitchChallenge', 'TenantSession', ['200' => $directJson($ref('TenantAuthHttpResponse')), '401' => $error, '403' => $error], errors: ['TENANT_SWITCH_REJECTED']));
+$add($paths, 'POST', '/adminapi/v1/auth/tenant-session/refresh', $operation('refreshTenantSession', 'TenantSession', ['200' => $directJson($ref('TenantAuthHttpResponse')), '401' => $error, '403' => $error], parameters: [
     ['in' => 'header', 'name' => 'Authorization', 'required' => true, 'schema' => ['type' => 'string', 'pattern' => '^Bearer pa_tat_\\S+$'], 'description' => '发起刷新会话的 access token，允许过期或已轮换；必须与受保护刷新 cookie 属于同一会话。'],
 ], errors: ['TENANT_REFRESH_CREDENTIAL_INVALID']));
-$add($paths, 'POST', '/adminapi/tenant/session/logout', $operation('logoutTenantSession', 'TenantSession', ['204' => ['description' => '会话已撤销，响应无 body。'], '401' => $error, '403' => $error], errors: ['TENANT_SESSION_INVALID']));
-$add($paths, 'GET', '/adminapi/tenant/owner-invitations/inspect', $operation('inspectTenantOwnerInvitation', 'TenantInvitation', ['200' => $success($ref('InvitationInspection')), '403' => $error, '404' => $error, '410' => $error, '422' => $error], [$query('token', ['type' => 'string', 'pattern' => '^[A-Za-z0-9_-]{43}$'], true)]));
-$add($paths, 'POST', '/adminapi/tenant/owner-invitations/accept', $operation('acceptTenantOwnerInvitation', 'TenantInvitation', ['200' => $success($ref('InvitationAcceptance')), '403' => $error, '404' => $error, '409' => $error, '410' => $error, '422' => $error], requestBody: $jsonBody($ref('InvitationAcceptRequest'))));
+$add($paths, 'POST', '/adminapi/v1/auth/tenant-session/logout', $operation('logoutTenantSession', 'TenantSession', ['204' => ['description' => '会话已撤销，响应无 body。'], '401' => $error, '403' => $error], errors: ['TENANT_SESSION_INVALID']));
+$add($paths, 'GET', '/adminapi/v1/tenant-owner-invitation-public/inspect', $operation('inspectTenantOwnerInvitation', 'TenantInvitation', ['200' => $success($ref('InvitationInspection')), '403' => $error, '404' => $error, '410' => $error, '422' => $error], [$query('token', ['type' => 'string', 'pattern' => '^[A-Za-z0-9_-]{43}$'], true)]));
+$add($paths, 'POST', '/adminapi/v1/tenant-owner-invitation-public/accept', $operation('acceptTenantOwnerInvitation', 'TenantInvitation', ['200' => $success($ref('InvitationAcceptance')), '403' => $error, '404' => $error, '409' => $error, '410' => $error, '422' => $error], requestBody: $jsonBody($ref('InvitationAcceptRequest'))));
 
 // 管理员。
 $adminListParams = [...$pageParams, $query('account', ['type' => 'string']), $query('name', ['type' => 'string']), $query('role_id', ['type' => 'integer', 'minimum' => 1]), $query('export', ['type' => 'integer', 'enum' => [1, 2]])];
-$add($paths, 'GET', '/adminapi/admin/lists', $operation('listAdministrators', 'Administrators', $ok('AdminListData'), $adminListParams));
-$add($paths, 'GET', '/adminapi/admin/detail', $operation('getAdministrator', 'Administrators', $ok('AdminRecord'), $idQuery));
-$add($paths, 'GET', '/adminapi/admin/self', $operation('getCurrentAdministrator', 'Administrators', $ok('AdminRecord')));
-$add($paths, 'POST', '/adminapi/admin/editSelf', $operation('updateCurrentAdministrator', 'Administrators', $mutation, requestBody: $jsonBody($ref('AdminSelfEditRequest'))));
-$add($paths, 'POST', '/adminapi/admin/add', $operation('createAdministrator', 'Administrators', $mutation + ['409' => $error], requestBody: $jsonBody($ref('AdminWriteRequest')), errors: ['ADMIN_ROLE_REQUIRED']));
-$add($paths, 'POST', '/adminapi/admin/edit', $operation('updateAdministrator', 'Administrators', $mutation + ['404' => $error, '409' => $error], requestBody: $jsonBody($ref('AdminWriteRequest')), errors: ['ADMIN_PASSWORD_SELF_SERVICE_REQUIRED', 'ADMIN_ROLE_REQUIRED']));
-$add($paths, 'POST', '/adminapi/admin/delete', $operation('deleteAdministrator', 'Administrators', $mutation + ['404' => $error, '409' => $error], requestBody: $idBody, errors: ['ADMIN_SELF_OPERATION_FORBIDDEN']));
-$add($paths, 'POST', '/adminapi/admin/status', $operation('setAdministratorStatus', 'Administrators', $mutation + ['404' => $error, '409' => $error], requestBody: $statusBody('disable'), errors: ['ADMIN_SELF_OPERATION_FORBIDDEN']));
+$add($paths, 'GET', '/adminapi/v1/auth/admin/lists', $operation('listAdministrators', 'Administrators', $ok('AdminListData'), $adminListParams));
+$add($paths, 'GET', '/adminapi/v1/auth/admin/detail', $operation('getAdministrator', 'Administrators', $ok('AdminRecord'), $idQuery));
+$add($paths, 'GET', '/adminapi/v1/auth/admin/self', $operation('getCurrentAdministrator', 'Administrators', $ok('AdminRecord')));
+$add($paths, 'POST', '/adminapi/v1/auth/admin/edit-self', $operation('updateCurrentAdministrator', 'Administrators', $mutation, requestBody: $jsonBody($ref('AdminSelfEditRequest'))));
+$adminRecoveryCandidate = ['type' => 'object', 'additionalProperties' => false, 'required' => ['id', 'name', 'revision'],
+    'properties' => ['id' => $positiveId, 'name' => ['type' => 'string'], 'revision' => $positiveId]];
+$add($paths, 'GET', '/adminapi/v1/auth/admin/super-admin-recovery-candidates', $operation('listSuperAdminRecoveryCandidates', 'Administrators',
+    ['200' => $success(['type' => 'object', 'additionalProperties' => false, 'required' => ['items', 'total'], 'properties' => [
+        'items' => ['type' => 'array', 'items' => $adminRecoveryCandidate], 'total' => ['type' => 'integer', 'minimum' => 0],
+    ]]), '401' => $error, '403' => $error, '422' => $error],
+    [$query('page_no', $positiveId), $query('page_size', ['type' => 'integer', 'minimum' => 1, 'maximum' => 100]), $query('search', ['type' => 'string', 'maxLength' => 120])],
+    errors: ['MEMBER_RECOVERY_OWNER_REQUIRED']));
+$add($paths, 'POST', '/adminapi/v1/auth/admin/recover-super-admin', $operation('recoverTenantSuperAdmin', 'Administrators',
+    $mutation + ['404' => $error, '409' => $error, '412' => $error], requestBody: $jsonBody([
+        'type' => 'object', 'additionalProperties' => false, 'required' => ['id', 'expected_revision', 'change_reason'],
+        'properties' => ['id' => $positiveId, 'expected_revision' => $positiveId, 'change_reason' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 500]],
+    ]), errors: ['MEMBER_RECOVERY_OWNER_REQUIRED', 'MEMBER_RECOVERY_TARGET_INACTIVE', 'MEMBER_RECOVERY_REASON_REQUIRED']));
+$add($paths, 'POST', '/adminapi/v1/auth/admin/add', $operation('createAdministrator', 'Administrators', $mutation + ['409' => $error], requestBody: $jsonBody($ref('AdminWriteRequest')), errors: ['ADMIN_ROLE_REQUIRED']));
+$add($paths, 'POST', '/adminapi/v1/auth/admin/edit', $operation('updateAdministrator', 'Administrators', $mutation + ['404' => $error, '409' => $error], requestBody: $jsonBody($ref('AdminWriteRequest')), errors: ['ADMIN_PASSWORD_SELF_SERVICE_REQUIRED', 'ADMIN_ROLE_REQUIRED']));
+$add($paths, 'POST', '/adminapi/v1/auth/admin/delete', $operation('deleteAdministrator', 'Administrators', $mutation + ['404' => $error, '409' => $error], requestBody: $idBody, errors: ['ADMIN_SELF_OPERATION_FORBIDDEN']));
+$add($paths, 'POST', '/adminapi/v1/auth/admin/update-status', $operation('setAdministratorStatus', 'Administrators', $mutation + ['404' => $error, '409' => $error], requestBody: $statusBody('disable'), errors: ['ADMIN_SELF_OPERATION_FORBIDDEN']));
 
 // 菜单与角色。
-$add($paths, 'GET', '/adminapi/menu/route', $operation('getAdministratorMenuRoute', 'AdminMenus', ['200' => $success($adminMenuList), '401' => $error, '403' => $error]));
-$add($paths, 'GET', '/adminapi/menu/lists', $operation('listAdminMenus', 'AdminMenus', ['200' => $success($adminMenuList), '401' => $error, '403' => $error]));
-$add($paths, 'GET', '/adminapi/menu/all', $operation('listAssignableAdminMenus', 'AdminMenus', ['200' => $success($adminMenuList), '401' => $error, '403' => $error]));
-$add($paths, 'GET', '/adminapi/menu/detail', $operation('getAdminMenu', 'AdminMenus', $ok('AdminMenuNode'), $menuKeyQuery));
-$add($paths, 'POST', '/adminapi/menu/add', $operation('createAdminMenu', 'AdminMenus', $mutation + ['404' => $error, '409' => $error], requestBody: $jsonBody($ref('AdminMenuWriteRequest')), errors: ['ADMIN_MENU_PARENT_INVALID', 'ADMIN_MENU_PARENT_NOT_FOUND', 'ADMIN_MENU_HIERARCHY_INVALID']));
-$add($paths, 'POST', '/adminapi/menu/edit', $operation('updateAdminMenu', 'AdminMenus', $mutation + ['404' => $error, '409' => $error], requestBody: $jsonBody(['allOf' => [$ref('AdminMenuWriteRequest'), ['type' => 'object', 'required' => ['menu_key']]]]), errors: ['ADMIN_MENU_NOT_FOUND', 'ADMIN_MENU_PARENT_INVALID', 'ADMIN_MENU_PARENT_NOT_FOUND', 'ADMIN_MENU_HIERARCHY_INVALID']));
-$add($paths, 'POST', '/adminapi/menu/delete', $operation('deleteAdminMenu', 'AdminMenus', $mutation + ['404' => $error, '409' => $error], requestBody: $menuKeyBody, errors: ['ADMIN_MENU_NOT_FOUND', 'ADMIN_MENU_HAS_CHILDREN', 'ADMIN_MENU_IN_USE', 'MANAGED_MENU_DELETE_FORBIDDEN']));
-$add($paths, 'POST', '/adminapi/menu/status', $operation('setAdminMenuStatus', 'AdminMenus', $mutation + ['404' => $error], requestBody: $menuStatusBody, errors: ['ADMIN_MENU_NOT_FOUND']));
+$add($paths, 'GET', '/adminapi/v1/auth/menu/route', $operation('getAdministratorMenuRoute', 'AdminMenus', ['200' => $success($adminMenuList), '401' => $error, '403' => $error]));
+$add($paths, 'GET', '/adminapi/v1/auth/menu/lists', $operation('listAdminMenus', 'AdminMenus', ['200' => $success($adminMenuList), '401' => $error, '403' => $error]));
+$add($paths, 'GET', '/adminapi/v1/auth/menu/all', $operation('listAssignableAdminMenus', 'AdminMenus', ['200' => $success($adminMenuList), '401' => $error, '403' => $error],
+    description: '读取当前租户共享的可用菜单目录。'));
+$add($paths, 'GET', '/adminapi/v1/auth/menu/detail', $operation('getAdminMenu', 'AdminMenus', $ok('AdminMenuNode'), $menuKeyQuery));
+$add($paths, 'POST', '/adminapi/v1/auth/menu/add', $operation('createAdminMenu', 'AdminMenus', $mutation + ['404' => $error, '409' => $error], requestBody: $jsonBody($ref('AdminMenuWriteRequest')), errors: ['ADMIN_MENU_PARENT_INVALID', 'ADMIN_MENU_PARENT_NOT_FOUND', 'ADMIN_MENU_HIERARCHY_INVALID', 'ADMIN_MENU_DESTINATION_INVALID', 'ADMIN_MENU_NAVIGATION_SCHEMA_NOT_READY']));
+$add($paths, 'POST', '/adminapi/v1/auth/menu/edit', $operation('updateAdminMenu', 'AdminMenus', $mutation + ['404' => $error, '409' => $error], requestBody: $jsonBody(['allOf' => [$ref('AdminMenuWriteRequest'), ['type' => 'object', 'required' => ['menu_key']]]]), errors: ['ADMIN_MENU_NOT_FOUND', 'ADMIN_MENU_HAS_CHILDREN', 'ADMIN_MENU_PARENT_INVALID', 'ADMIN_MENU_PARENT_NOT_FOUND', 'ADMIN_MENU_HIERARCHY_INVALID', 'ADMIN_MENU_DESTINATION_INVALID', 'ADMIN_MENU_NAVIGATION_SCHEMA_NOT_READY'], description: '在独立部署中修改指定菜单。'));
+$add($paths, 'POST', '/adminapi/v1/auth/menu/delete', $operation('deleteAdminMenu', 'AdminMenus', $mutation + ['404' => $error, '409' => $error], requestBody: $menuKeyBody, errors: ['ADMIN_MENU_NOT_FOUND', 'ADMIN_MENU_HAS_CHILDREN', 'ADMIN_MENU_IN_USE', 'MANAGED_MENU_DELETE_FORBIDDEN']));
+$add($paths, 'POST', '/adminapi/v1/auth/menu/update-status', $operation('setAdminMenuStatus', 'AdminMenus', $mutation + ['404' => $error], requestBody: $menuStatusBody, errors: ['ADMIN_MENU_NOT_FOUND']));
 $rolePage = [
     'type' => 'object', 'additionalProperties' => false, 'required' => ['lists', 'count', 'pageNo', 'pageSize'],
     'properties' => ['lists' => ['type' => 'array', 'items' => $ref('AdminRole')], 'count' => ['type' => 'integer'], 'pageNo' => ['type' => 'integer'], 'pageSize' => ['type' => 'integer']],
 ];
-$add($paths, 'GET', '/adminapi/role/lists', $operation('listAdminRoles', 'AdminRoles', ['200' => $success($rolePage), '401' => $error, '403' => $error], $pageParams));
-$add($paths, 'GET', '/adminapi/role/all', $operation('listAllAdminRoles', 'AdminRoles', ['200' => $success(['type' => 'array', 'items' => $ref('AdminRole')]), '401' => $error, '403' => $error]));
-$add($paths, 'GET', '/adminapi/role/detail', $operation('getAdminRole', 'AdminRoles', $ok('AdminRole'), $idQuery));
-$add($paths, 'POST', '/adminapi/role/add', $operation('createAdminRole', 'AdminRoles', $mutation + ['409' => $error], requestBody: $jsonBody($ref('AdminRoleWriteRequest'))));
-$add($paths, 'POST', '/adminapi/role/edit', $operation('updateAdminRole', 'AdminRoles', $mutation + ['404' => $error, '409' => $error], requestBody: $jsonBody($ref('AdminRoleWriteRequest'))));
-$add($paths, 'POST', '/adminapi/role/delete', $operation('archiveAdminRole', 'AdminRoles', $mutation + ['404' => $error, '409' => $error], requestBody: $idBody));
-$add($paths, 'GET', '/adminapi/role/permissions', $operation('getAdminRolePermissions', 'AdminRoles', $ok('AdminRolePermissions') + ['404' => $error, '422' => $error], [
+$add($paths, 'GET', '/adminapi/v1/auth/role/lists', $operation('listAdminRoles', 'AdminRoles', ['200' => $success($rolePage), '401' => $error, '403' => $error], $pageParams));
+$add($paths, 'GET', '/adminapi/v1/auth/role/all', $operation('listAllAdminRoles', 'AdminRoles', ['200' => $success(['type' => 'array', 'items' => $ref('AdminRole')]), '401' => $error, '403' => $error]));
+$add($paths, 'GET', '/adminapi/v1/auth/role/detail', $operation('getAdminRole', 'AdminRoles', $ok('AdminRole'), $idQuery));
+$add($paths, 'POST', '/adminapi/v1/auth/role/add', $operation('createAdminRole', 'AdminRoles', $mutation + ['409' => $error], requestBody: $jsonBody($ref('AdminRoleWriteRequest'))));
+$add($paths, 'POST', '/adminapi/v1/auth/role/edit', $operation('updateAdminRole', 'AdminRoles', $mutation + ['404' => $error, '409' => $error], requestBody: $jsonBody($ref('AdminRoleWriteRequest'))));
+$add($paths, 'POST', '/adminapi/v1/auth/role/delete', $operation('archiveAdminRole', 'AdminRoles', $mutation + ['404' => $error, '409' => $error], requestBody: $idBody));
+$roleGrantsResponse = $success(['oneOf' => [$ref('AdminRolePermissions'), $ref('AdminRoleNodeGrants')]]);
+$add($paths, 'GET', '/adminapi/v1/auth/role-permission/detail', $operation('getAdminRolePermissions', 'AdminRoles', ['200' => $roleGrantsResponse, '404' => $error, '409' => $error, '422' => $error], [
     ['name' => 'role_id', 'in' => 'query', 'required' => true, 'schema' => $policyId],
 ]));
-$add($paths, 'PUT', '/adminapi/role/permissions', $operation('replaceAdminRolePermissions', 'AdminRoles', $ok('AdminRolePermissions') + ['404' => $error, '409' => $error, '412' => $error, '422' => $error, '428' => $error], requestBody: $jsonBody($ref('AdminRolePermissionsReplaceRequest'))));
-$add($paths, 'GET', '/adminapi/role/permissions/catalog', $operation('getAdminRolePermissionCatalog', 'AdminRoles', $ok('AdminRolePermissionCatalogPage') + ['422' => $error], [
+$add($paths, 'PUT', '/adminapi/v1/auth/role-permission/replace', $operation('replaceAdminRolePermissions', 'AdminRoles', ['200' => $roleGrantsResponse, '404' => $error, '409' => $error, '412' => $error, '422' => $error, '428' => $error], requestBody: $jsonBody([
+    'oneOf' => [$ref('AdminRolePermissionsReplaceRequest'), $ref('AdminRoleNodeGrantsReplaceRequest')],
+])));
+$add($paths, 'GET', '/adminapi/v1/auth/role-permission/catalog', $operation('getAdminRolePermissionCatalog', 'AdminRoles', $ok('AdminRolePermissionCatalogPage') + ['422' => $error], [
     ['name' => 'page_no', 'in' => 'query', 'schema' => ['type' => 'integer', 'minimum' => 1]],
     ['name' => 'page_size', 'in' => 'query', 'schema' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100]],
     ['name' => 'search', 'in' => 'query', 'schema' => ['type' => 'string', 'maxLength' => 120]],
 ]));
 $policyQuery = [$query('role_id', $policyId, true), $query('resource_key', ['type' => 'string', 'minLength' => 1, 'maxLength' => 160], true), $query('operation', ['type' => 'string', 'minLength' => 1, 'maxLength' => 96], true)];
-$add($paths, 'GET', '/adminapi/role/data-policy', $operation('getAdminRoleDataPolicy', 'AdminRoles', $ok('AdminDataPolicy') + ['404' => $error, '422' => $error], $policyQuery));
-$add($paths, 'PUT', '/adminapi/role/data-policy', $operation('replaceAdminRoleDataPolicy', 'AdminRoles', $ok('AdminDataPolicy') + ['404' => $error, '409' => $error, '412' => $error, '422' => $error, '428' => $error], requestBody: $jsonBody($ref('AdminDataPolicyReplaceRequest'))));
-$add($paths, 'GET', '/adminapi/role/data-policy/catalog', $operation('getAdminRoleDataPolicyCatalog', 'AdminRoles', ['200' => $success(['oneOf' => [$ref('AdminDataPolicyCatalogPage'), $ref('AdminDataPolicyOperationConditions')]]), '401' => $error, '403' => $error, '404' => $error, '422' => $error], [
+$add($paths, 'GET', '/adminapi/v1/auth/data-policy/detail', $operation('getAdminRoleDataPolicy', 'AdminRoles', $ok('AdminDataPolicy') + ['404' => $error, '422' => $error], $policyQuery));
+$add($paths, 'PUT', '/adminapi/v1/auth/data-policy/replace', $operation('replaceAdminRoleDataPolicy', 'AdminRoles', $ok('AdminDataPolicy') + ['404' => $error, '409' => $error, '412' => $error, '422' => $error, '428' => $error], requestBody: $jsonBody($ref('AdminDataPolicyReplaceRequest'))));
+$add($paths, 'GET', '/adminapi/v1/auth/data-policy/catalog', $operation('getAdminRoleDataPolicyCatalog', 'AdminRoles', ['200' => $success(['oneOf' => [$ref('AdminDataPolicyCatalogPage'), $ref('AdminDataPolicyOperationConditions')]]), '401' => $error, '403' => $error, '404' => $error, '422' => $error], [
     $query('resource_key', ['type' => 'string', 'minLength' => 1, 'maxLength' => 160]), $query('operation', ['type' => 'string', 'minLength' => 1, 'maxLength' => 96]),
     $query('page_no', ['type' => 'integer', 'minimum' => 1]), $query('page_size', ['type' => 'integer', 'minimum' => 1, 'maximum' => 100]),
 ]));
@@ -767,17 +830,17 @@ $directoryParams = [
     $query('status', ['type' => 'integer', 'enum' => [0, 1]]), $query('ids', ['type' => 'string', 'description' => 'Resolve only: comma-separated positive ids, at most pageSize.']),
 ];
 $directoryResponses = ['200' => $success($departmentList), '400' => $error, '401' => $error, '403' => $error, '404' => $error, '409' => $error];
-$add($paths, 'GET', '/adminapi/dept/lists', $operation(
+$add($paths, 'GET', '/adminapi/v1/dept/dept/lists', $operation(
     'listDepartments',
     'Departments',
     $directoryResponses,
     $directoryParams,
 ));
-$add($paths, 'GET', '/adminapi/dept/all', $operation('listActiveDepartments', 'Departments', $directoryResponses, $directoryParams));
+$add($paths, 'GET', '/adminapi/v1/dept/dept/all', $operation('listActiveDepartments', 'Departments', $directoryResponses, $directoryParams));
 $flatDirectoryParams = $directoryParams;
 $flatDirectoryParams[0] = $query('mode', ['type' => 'string', 'enum' => ['search', 'resolve']], true);
-$add($paths, 'GET', '/adminapi/dept/leaderDept', $operation('listDepartmentLeaderOptions', 'Departments', $directoryResponses, $flatDirectoryParams));
-$add($paths, 'GET', '/adminapi/dept/leader-candidates', $operation(
+$add($paths, 'GET', '/adminapi/v1/dept/dept/leader-dept', $operation('listDepartmentLeaderOptions', 'Departments', $directoryResponses, $flatDirectoryParams));
+$add($paths, 'GET', '/adminapi/v1/dept/dept/leader-candidates', $operation(
     'listDepartmentLeaderCandidates',
     'Departments',
     ['200' => $success(['type' => 'object', 'additionalProperties' => false,
@@ -795,12 +858,12 @@ $add($paths, 'GET', '/adminapi/dept/leader-candidates', $operation(
     errors: ['DEPARTMENT_LEADER_INPUT_INVALID', 'DEPARTMENT_INACTIVE'],
     description: 'Requires department update permission and an active department in the current tenant. Returns active tenant members whose accounts are active, ordered by member id; search is a literal display-name substring. Only the four declared query keys are accepted; page offset must fit PHP_INT_MAX.',
 ));
-$add($paths, 'GET', '/adminapi/dept/detail', $operation('getDepartment', 'Departments', $ok('Department'), $idQuery));
+$add($paths, 'GET', '/adminapi/v1/dept/dept/detail', $operation('getDepartment', 'Departments', $ok('Department'), $idQuery));
 foreach (['add' => 'createDepartment', 'edit' => 'updateDepartment'] as $route => $operationId) {
-    $add($paths, 'POST', '/adminapi/dept/' . $route, $operation($operationId, 'Departments', $mutation + ['404' => $error, '409' => $error], requestBody: $jsonBody($ref('DepartmentWriteRequest'))));
+    $add($paths, 'POST', '/adminapi/v1/dept/dept/' . $route, $operation($operationId, 'Departments', $mutation + ['404' => $error, '409' => $error], requestBody: $jsonBody($ref('DepartmentWriteRequest'))));
 }
-$add($paths, 'POST', '/adminapi/dept/delete', $operation('archiveDepartment', 'Departments', $mutation + ['404' => $error, '409' => $error], requestBody: $idBody));
-$add($paths, 'POST', '/adminapi/dept/status', $operation('setDepartmentStatus', 'Departments', $mutation + ['404' => $error, '409' => $error], requestBody: $statusBody('status')));
+$add($paths, 'POST', '/adminapi/v1/dept/dept/delete', $operation('archiveDepartment', 'Departments', $mutation + ['404' => $error, '409' => $error], requestBody: $idBody));
+$add($paths, 'POST', '/adminapi/v1/dept/dept/update-status', $operation('setDepartmentStatus', 'Departments', $mutation + ['404' => $error, '409' => $error], requestBody: $statusBody('status')));
 $jobPage = [
     'oneOf' => [[
         'type' => 'object', 'additionalProperties' => false, 'required' => ['lists', 'count', 'pageNo', 'pageSize'],
@@ -808,45 +871,49 @@ $jobPage = [
     ], $ref('ExportPageInfo'), $ref('ExportFile')],
 ];
 $jobListParams = [...$pageParams, $query('code', ['type' => 'string']), $query('name', ['type' => 'string']), $query('status', ['type' => 'integer', 'enum' => [0, 1]]), $query('export', ['type' => 'integer', 'enum' => [1, 2]])];
-$add($paths, 'GET', '/adminapi/jobs/lists', $operation('listJobs', 'Jobs', ['200' => $success($jobPage), '401' => $error, '403' => $error], $jobListParams));
-$add($paths, 'GET', '/adminapi/jobs/all', $operation('listActiveJobs', 'Jobs', ['200' => $success(['type' => 'array', 'items' => $ref('Job')]), '401' => $error, '403' => $error]));
-$add($paths, 'GET', '/adminapi/jobs/detail', $operation('getJob', 'Jobs', $ok('Job'), $idQuery));
+$add($paths, 'GET', '/adminapi/v1/dept/jobs/lists', $operation('listJobs', 'Jobs', ['200' => $success($jobPage), '401' => $error, '403' => $error], $jobListParams));
+$add($paths, 'GET', '/adminapi/v1/dept/jobs/all', $operation('listActiveJobs', 'Jobs', ['200' => $success(['type' => 'array', 'items' => $ref('Job')]), '401' => $error, '403' => $error]));
+$add($paths, 'GET', '/adminapi/v1/dept/jobs/detail', $operation('getJob', 'Jobs', $ok('Job'), $idQuery));
 foreach (['add' => 'createJob', 'edit' => 'updateJob'] as $route => $operationId) {
-    $add($paths, 'POST', '/adminapi/jobs/' . $route, $operation($operationId, 'Jobs', $mutation + ['404' => $error, '409' => $error], requestBody: $jsonBody($ref('JobWriteRequest')), errors: ['ADMIN_JOB_NAME_EXISTS', 'ADMIN_JOB_CODE_EXISTS']));
+    $add($paths, 'POST', '/adminapi/v1/dept/jobs/' . $route, $operation($operationId, 'Jobs', $mutation + ['404' => $error, '409' => $error], requestBody: $jsonBody($ref('JobWriteRequest')), errors: ['ADMIN_JOB_NAME_EXISTS', 'ADMIN_JOB_CODE_EXISTS']));
 }
-$add($paths, 'POST', '/adminapi/jobs/delete', $operation('deleteJob', 'Jobs', $mutation + ['404' => $error], requestBody: $idBody, errors: ['ADMIN_JOB_NOT_FOUND']));
-$add($paths, 'POST', '/adminapi/jobs/status', $operation('setJobStatus', 'Jobs', $mutation + ['404' => $error], requestBody: $statusBody('status'), errors: ['ADMIN_JOB_NOT_FOUND']));
+$add($paths, 'POST', '/adminapi/v1/dept/jobs/delete', $operation('deleteJob', 'Jobs', $mutation + ['404' => $error], requestBody: $idBody, errors: ['ADMIN_JOB_NOT_FOUND']));
+$add($paths, 'POST', '/adminapi/v1/dept/jobs/update-status', $operation('setJobStatus', 'Jobs', $mutation + ['404' => $error], requestBody: $statusBody('status'), errors: ['ADMIN_JOB_NOT_FOUND']));
 
 // Tenant 配置与装修。
 $configContracts = [
-    'website' => ['WebsiteConfig', 'getWebsiteConfig', 'saveWebsiteConfig'],
-    'agreement' => ['AgreementConfig', 'getAgreementConfig', 'saveAgreementConfig'],
-    'statistics' => ['StatisticsConfig', 'getStatisticsConfig', 'saveStatisticsConfig'],
-    'user' => ['MemberProfileConfig', 'getMemberProfileConfig', 'saveMemberProfileConfig'],
-    'login' => ['LoginConfig', 'getLoginConfig', 'saveLoginConfig'],
+    'website' => ['WebsiteConfig', 'getWebsiteConfig', 'saveWebsiteConfig', '网站配置'],
+    'agreement' => ['AgreementConfig', 'getAgreementConfig', 'saveAgreementConfig', '用户协议和隐私政策配置'],
+    'statistics' => ['StatisticsConfig', 'getStatisticsConfig', 'saveStatisticsConfig', '网站统计配置'],
+    'user' => ['MemberProfileConfig', 'getMemberProfileConfig', 'saveMemberProfileConfig', '会员资料配置'],
+    'login' => ['LoginConfig', 'getLoginConfig', 'saveLoginConfig', '登录配置'],
 ];
-foreach ($configContracts as $route => [$schema, $getId, $saveId]) {
-    $add($paths, 'GET', '/adminapi/config/' . $route, $operation($getId, 'TenantConfiguration', $ok($schema)));
+foreach ($configContracts as $route => [$schema, $getId, $saveId, $label]) {
+    $add($paths, 'GET', '/adminapi/v1/config/config/get-' . $route, $operation($getId, 'TenantConfiguration', $ok($schema),
+        description: '读取当前租户的' . $label));
     $saveResponse = $route === 'website' ? $ok($schema) : $mutation;
     $requestSchema = $route === 'user' ? 'MemberProfileWriteRequest' : $schema;
-    $add($paths, 'POST', '/adminapi/config/' . $route . '/save', $operation($saveId, 'TenantConfiguration', $saveResponse, requestBody: $jsonBody($ref($requestSchema))));
+    $add($paths, 'POST', '/adminapi/v1/config/config/save-' . $route, $operation($saveId, 'TenantConfiguration', $saveResponse,
+        requestBody: $jsonBody($ref($requestSchema)), description: '保存当前租户的' . $label));
 }
-$add($paths, 'GET', '/adminapi/config/copyright', $operation('getCopyrightConfig', 'TenantConfiguration', $ok('CopyrightItemList')));
-$add($paths, 'POST', '/adminapi/config/copyright/save', $operation('saveCopyrightConfig', 'TenantConfiguration', $mutation, requestBody: $jsonBody($ref('CopyrightConfig'))));
+$add($paths, 'GET', '/adminapi/v1/config/config/get-copyright', $operation('getCopyrightConfig', 'TenantConfiguration', $ok('CopyrightItemList'),
+    description: '读取当前租户的版权信息条目。'));
+$add($paths, 'POST', '/adminapi/v1/config/config/save-copyright', $operation('saveCopyrightConfig', 'TenantConfiguration', $mutation,
+    requestBody: $jsonBody($ref('CopyrightConfig')), description: '保存当前租户的版权信息条目。'));
 $pageListResponse = ['200' => $success(['type' => 'array', 'items' => $ref('DecorationPageSummary')]), '401' => $error, '403' => $error];
 foreach (['mobile' => 'Mobile', 'pc' => 'Pc'] as $kind => $label) {
-    $add($paths, 'GET', "/adminapi/decoration/{$kind}/page/lists", $operation("list{$label}DecorationPages", 'Decoration', $pageListResponse));
-    $add($paths, 'GET', "/adminapi/decoration/{$kind}/page/detail", $operation("get{$label}DecorationPage", 'Decoration', $ok('DecorationPage') + ['404' => $error], $idQuery, errors: ['DECORATION_PAGE_NOT_FOUND']));
-    $add($paths, 'POST', "/adminapi/decoration/{$kind}/page/save", $operation("save{$label}DecorationPage", 'Decoration', $mutation + ['404' => $error, '409' => $error], requestBody: $jsonBody($ref('DecorationPageSaveRequest')), errors: ['DECORATION_PAGE_WRITE_FORBIDDEN', 'DECORATION_PAGE_INVALID', 'DECORATION_PAGE_NOT_FOUND', 'DECORATION_PAGE_TYPE_IMMUTABLE']));
+    $add($paths, 'GET', "/adminapi/v1/decoration/decoration-page/{$kind}-lists", $operation("list{$label}DecorationPages", 'Decoration', $pageListResponse));
+    $add($paths, 'GET', "/adminapi/v1/decoration/decoration-page/{$kind}-detail", $operation("get{$label}DecorationPage", 'Decoration', $ok('DecorationPage') + ['404' => $error], $idQuery, errors: ['DECORATION_PAGE_NOT_FOUND']));
+    $add($paths, 'POST', "/adminapi/v1/decoration/decoration-page/{$kind}-save", $operation("save{$label}DecorationPage", 'Decoration', $mutation + ['404' => $error, '409' => $error], requestBody: $jsonBody($ref('DecorationPageSaveRequest')), errors: ['DECORATION_PAGE_WRITE_FORBIDDEN', 'DECORATION_PAGE_INVALID', 'DECORATION_PAGE_NOT_FOUND', 'DECORATION_PAGE_TYPE_IMMUTABLE']));
 }
-$add($paths, 'GET', '/adminapi/decoration/mobile/article', $operation(
+$add($paths, 'GET', '/adminapi/v1/decoration/decoration-page/article-options', $operation(
     'listDecorationArticleOptions',
     'Decoration',
     ['200' => $success(['type' => 'array', 'items' => $ref('ArticleOption')]), '401' => $error, '403' => $error],
     [$query('limit', ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20])],
 ));
-$add($paths, 'GET', '/adminapi/decoration/tabbar/detail', $operation('getDecorationTabbar', 'Decoration', $ok('DecorationTabbar')));
-$add($paths, 'POST', '/adminapi/decoration/tabbar/save', $operation('saveDecorationTabbar', 'Decoration', $mutation, requestBody: $jsonBody($ref('DecorationTabbarSaveRequest')), errors: ['DECORATION_TABBAR_INVALID']));
+$add($paths, 'GET', '/adminapi/v1/decoration/decoration-tabbar/detail', $operation('getDecorationTabbar', 'Decoration', $ok('DecorationTabbar')));
+$add($paths, 'POST', '/adminapi/v1/decoration/decoration-tabbar/save', $operation('saveDecorationTabbar', 'Decoration', $mutation, requestBody: $jsonBody($ref('DecorationTabbarSaveRequest')), errors: ['DECORATION_TABBAR_INVALID']));
 
 // 生成器；下载返回二进制文件而不是 JSON envelope。
 $generatorPage = static fn(string $item): array => [
@@ -854,21 +921,21 @@ $generatorPage = static fn(string $item): array => [
     'properties' => ['lists' => ['type' => 'array', 'items' => $ref($item)], 'count' => ['type' => 'integer'], 'pageNo' => ['type' => 'integer'], 'pageSize' => ['type' => 'integer']],
 ];
 $generatorParams = [...$pageParams, $query('keyword', ['type' => 'string', 'maxLength' => 100])];
-$add($paths, 'GET', '/adminapi/generator/source-tables', $operation('listGeneratorSourceTables', 'Generator', ['200' => $success($generatorPage('GeneratorTable')), '401' => $error, '403' => $error], $generatorParams));
-$add($paths, 'GET', '/adminapi/generator/lists', $operation('listGeneratorImports', 'Generator', ['200' => $success($generatorPage('GeneratorTable')), '401' => $error, '403' => $error], $generatorParams));
-$add($paths, 'GET', '/adminapi/generator/detail', $operation('getGeneratorImport', 'Generator', $ok('GeneratorTable'), $idQuery));
-$add($paths, 'POST', '/adminapi/generator/import', $operation('importGeneratorTables', 'Generator', $mutation, requestBody: $jsonBody(['type' => 'object', 'required' => ['table_names'], 'properties' => ['table_names' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 20, 'items' => ['type' => 'string', 'pattern' => '^[A-Za-z_][A-Za-z0-9_]{0,63}$']]]])));
-$add($paths, 'POST', '/adminapi/generator/sync', $operation('syncGeneratorImport', 'Generator', $mutation, requestBody: $idBody));
-$add($paths, 'POST', '/adminapi/generator/update', $operation('updateGeneratorImport', 'Generator', $mutation, requestBody: $jsonBody($ref('GeneratorUpdateRequest'))));
+$add($paths, 'GET', '/adminapi/v1/generator/generator/source-tables', $operation('listGeneratorSourceTables', 'Generator', ['200' => $success($generatorPage('GeneratorTable')), '401' => $error, '403' => $error], $generatorParams));
+$add($paths, 'GET', '/adminapi/v1/generator/generator/lists', $operation('listGeneratorImports', 'Generator', ['200' => $success($generatorPage('GeneratorTable')), '401' => $error, '403' => $error], $generatorParams));
+$add($paths, 'GET', '/adminapi/v1/generator/generator/detail', $operation('getGeneratorImport', 'Generator', $ok('GeneratorTable'), $idQuery));
+$add($paths, 'POST', '/adminapi/v1/generator/generator/import', $operation('importGeneratorTables', 'Generator', $mutation, requestBody: $jsonBody(['type' => 'object', 'required' => ['table_names'], 'properties' => ['table_names' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 20, 'items' => ['type' => 'string', 'pattern' => '^[A-Za-z_][A-Za-z0-9_]{0,63}$']]]])));
+$add($paths, 'POST', '/adminapi/v1/generator/generator/sync', $operation('syncGeneratorImport', 'Generator', $mutation, requestBody: $idBody));
+$add($paths, 'POST', '/adminapi/v1/generator/generator/update', $operation('updateGeneratorImport', 'Generator', $mutation, requestBody: $jsonBody($ref('GeneratorUpdateRequest'))));
 $idsBody = $jsonBody(['type' => 'object', 'required' => ['ids'], 'properties' => ['ids' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 20, 'items' => ['type' => 'integer', 'minimum' => 1]]]]);
-$add($paths, 'POST', '/adminapi/generator/delete', $operation('deleteGeneratorImports', 'Generator', $mutation + ['409' => $error], requestBody: $idsBody));
-$add($paths, 'POST', '/adminapi/generator/preview', $operation('previewGeneratorImport', 'Generator', ['200' => $success(['type' => 'array', 'items' => $ref('GeneratorPreviewFile')]), '401' => $error, '403' => $error, '422' => $error], requestBody: $idBody));
-$add($paths, 'POST', '/adminapi/generator/generate', $operation('generateApplicationCode', 'Generator', ['200' => $success($ref('GeneratorDownload')), '401' => $error, '403' => $error, '409' => $error, '422' => $error], requestBody: $idsBody));
-$add($paths, 'GET', '/adminapi/generator/download', $operation('downloadGeneratedApplicationCode', 'Generator', [
+$add($paths, 'POST', '/adminapi/v1/generator/generator/delete', $operation('deleteGeneratorImports', 'Generator', $mutation + ['409' => $error], requestBody: $idsBody));
+$add($paths, 'POST', '/adminapi/v1/generator/generator/preview', $operation('previewGeneratorImport', 'Generator', ['200' => $success(['type' => 'array', 'items' => $ref('GeneratorPreviewFile')]), '401' => $error, '403' => $error, '422' => $error], requestBody: $idBody));
+$add($paths, 'POST', '/adminapi/v1/generator/generator/generate', $operation('generateApplicationCode', 'Generator', ['200' => $success($ref('GeneratorDownload')), '401' => $error, '403' => $error, '409' => $error, '422' => $error], requestBody: $idsBody));
+$add($paths, 'GET', '/adminapi/v1/generator/generator/download', $operation('downloadGeneratedApplicationCode', 'Generator', [
     '200' => ['description' => '一次性 ZIP 下载', 'headers' => ['Content-Disposition' => ['schema' => ['type' => 'string']]], 'content' => ['application/zip' => ['schema' => ['type' => 'string', 'format' => 'binary']]]],
     '401' => $error, '403' => $error, '422' => $error,
 ], [$query('token', ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'], true)]));
-$add($paths, 'GET', '/adminapi/generator/models', $operation('listGeneratorModels', 'Generator', ['200' => $success(['type' => 'array', 'items' => $ref('GeneratorTable')]), '401' => $error, '403' => $error]));
+$add($paths, 'GET', '/adminapi/v1/generator/generator/models', $operation('listGeneratorModels', 'Generator', ['200' => $success(['type' => 'array', 'items' => $ref('GeneratorTable')]), '401' => $error, '403' => $error]));
 
 // 运维信息、日志、应用设置与工作台。
 $logPage = [
@@ -878,30 +945,33 @@ $logPage = [
     ], $ref('ExportPageInfo'), $ref('ExportFile')],
 ];
 $logParams = [...$pageParams, $query('username', ['type' => 'string']), $query('uri', ['type' => 'string']), $query('method', ['type' => 'string']), $query('ip', ['type' => 'string']), $query('start_time', ['type' => 'string']), $query('end_time', ['type' => 'string']), $query('export', ['type' => 'integer', 'enum' => [1, 2]])];
-$add($paths, 'GET', '/adminapi/log/lists', $operation('listOperationLogs', 'OperationLogs', ['200' => $success($logPage), '401' => $error, '403' => $error], $logParams));
-$add($paths, 'POST', '/adminapi/log/clear', $operation('clearOperationLogs', 'OperationLogs', $mutation));
-$add($paths, 'GET', '/adminapi/setting/hot-search/config', $operation('getHotSearchConfig', 'TenantSettings', $ok('HotSearchConfig')));
-$add($paths, 'POST', '/adminapi/setting/hot-search/save', $operation('saveHotSearchConfig', 'TenantSettings', $mutation, requestBody: $jsonBody($ref('HotSearchConfig'))));
-$add($paths, 'GET', '/adminapi/system/info', $operation('getSystemInformation', 'System', $ok('SystemInfo')));
-$add($paths, 'POST', '/adminapi/system/clearCache', $operation('clearSystemCache', 'System', $mutation));
-$add($paths, 'GET', '/adminapi/workbench/index', $operation('getAdminWorkbench', 'Workbench', $ok('Workbench')));
+$add($paths, 'GET', '/adminapi/v1/log/operation-log/lists', $operation('listOperationLogs', 'OperationLogs', ['200' => $success($logPage), '401' => $error, '403' => $error], $logParams));
+$add($paths, 'POST', '/adminapi/v1/log/operation-log/clear', $operation('clearOperationLogs', 'OperationLogs', $mutation));
+$add($paths, 'GET', '/adminapi/v1/setting/hot-search/get-config', $operation('getHotSearchConfig', 'TenantSettings', $ok('HotSearchConfig')));
+$add($paths, 'POST', '/adminapi/v1/setting/hot-search/set-config', $operation('saveHotSearchConfig', 'TenantSettings', $mutation, requestBody: $jsonBody($ref('HotSearchConfig'))));
+$add($paths, 'GET', '/adminapi/v1/system/system/info', $operation('getSystemInformation', 'System', $ok('SystemInfo')));
+$add($paths, 'POST', '/adminapi/v1/system/system/clear-cache', $operation(
+    'clearSystemCache', 'System', $mutation,
+    description: 'Refreshes reconstructible application caches for the authenticated tenant.',
+));
+$add($paths, 'GET', '/adminapi/v1/workbench/index', $operation('getAdminWorkbench', 'Workbench', $ok('Workbench')));
 
 $overrides = [
-    '/adminapi/user/login' => ['post' => $operation(
+    '/adminapi/v1/auth/login/login' => ['post' => $operation(
         'userLogin',
         'AdminAuth',
         ['200' => $success($ref('AdminLoginData')), '401' => $error, '403' => $error, '422' => $error],
         requestBody: $jsonBody($ref('AdminLoginRequest')),
         errors: ['ADMIN_LOGIN_REJECTED'],
     )],
-    '/adminapi/tenant/session/select' => ['post' => $operation(
+    '/adminapi/v1/auth/tenant-session/select' => ['post' => $operation(
         'selectTenant',
         'TenantSession',
         ['200' => $directJson($ref('TenantAuthHttpResponse')), '403' => $error, '422' => $error],
         requestBody: $jsonBody($ref('TenantSessionSelectRequest')),
         errors: ['TENANT_SELECTION_REJECTED'],
     )],
-    '/adminapi/readiness/checklist' => ['get' => $operation(
+    '/adminapi/v1/config/readiness/checklist' => ['get' => $operation(
         'getFirstRunReadinessChecklist',
         'Readiness',
         ['200' => $success($ref('ReadinessChecklist')), '401' => $error, '403' => $error],
@@ -909,6 +979,13 @@ $overrides = [
     )],
 ];
 
-$paths['/adminapi/decoration/mobile/article']['x-peanut-required-modules'] = ['peanut.article'];
-$add($paths, 'GET', '/adminapi/core.tenant.license', $operation('getCurrentTenantLicense', 'TenantPlans', $ok('TenantLicenseData')));
+$paths['/adminapi/v1/decoration/decoration-page/article-options']['x-peanut-required-modules'] = ['peanut.article'];
+$schemas['TenantAdminLicenseData'] = ['type' => 'object', 'additionalProperties' => false,
+    'required' => ['tenant_id', 'license', 'licenses'], 'properties' => [
+        'tenant_id' => ['type' => 'integer', 'minimum' => 1],
+        'license' => ['allOf' => [$ref('TenantLicense')], 'nullable' => true],
+        'licenses' => ['type' => 'array', 'items' => $ref('TenantLicense')],
+    ]];
+$add($paths, 'GET', '/adminapi/v1/auth/tenant-license/detail', $operation('getCurrentTenantLicense', 'TenantPlans',
+    $ok('TenantAdminLicenseData') + ['401' => $error, '403' => $error]));
 return ['paths' => $paths, 'overrides' => $overrides, 'components' => ['schemas' => $schemas]];

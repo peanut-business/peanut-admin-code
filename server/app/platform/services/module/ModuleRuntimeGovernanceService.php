@@ -456,9 +456,9 @@ final class ModuleRuntimeGovernanceService
                 'identifiers' => $protected,
             ];
         }
-        $enabled = $this->tenantStates->enabledModuleReferences($moduleKeys);
+        $enabled = $this->tenantStates->referencedModuleKeys($moduleKeys);
         if ($enabled !== []) {
-            $blockers[] = ['code' => 'PLUGIN_TENANT_MODULE_ACTIVE', 'kind' => 'tenant_enablement', 'identifiers' => $enabled];
+            $blockers[] = ['code' => 'PLUGIN_TENANT_MODULE_ACTIVE', 'kind' => 'plan_reference', 'identifiers' => $enabled];
         }
 
         $states = $this->tenantStates->installationStates($moduleKeys);
@@ -632,7 +632,7 @@ final class ModuleRuntimeGovernanceService
                 throw new ModuleLifecycleException('MODULE_DEPENDENT_INSTALLED', 'Installed Module dependencies must be removed before uninstall.');
             }
             ModuleLifecyclePolicy::assertNoOutstandingWorkflow($moduleKeys);
-            if ($this->tenantStates->enabledReferencesForUpdate($moduleKeys) !== []) {
+            if ($this->tenantStates->referencedModuleKeys($moduleKeys, lock: true) !== []) {
                 throw new ModuleLifecycleException('PLUGIN_TENANT_MODULE_ACTIVE', 'Tenant license plan references block Module uninstall.');
             }
             $this->catalogs->markPackageModulesForRecovery($moduleKeys, $marker, $now);

@@ -45,6 +45,7 @@ const recycle = example.endsWith('-recycle');
 const primary = example.startsWith('string-') ? 'uuid' : 'id';
 const key = primary === 'uuid' ? 'synthetic-record-key' : 7;
 const prefix = `fixture.delivery-record.${example}-view-note`;
+const routePrefix = `/adminapi/v1/fixture/delivery-record/${example}-view-note`;
 const row = (title = 'current row') => ({ [primary]: key, title });
 const result = (rows = [row()], count = 45) => ({
   lists: rows,
@@ -94,7 +95,7 @@ async function recycled() {
   const wrapper = await loaded();
   await button(wrapper, '回收站').trigger('click');
   await drain();
-  expect(pending[1].config.url).toBe(`/adminapi/${prefix}.recycle.list`);
+  expect(pending[1].config.url).toBe(`${routePrefix}/recycle-lists`);
   expect(pending[1].config.params.page_no).toBe(1);
   pending[1].resolve(result());
   await drain();
@@ -166,7 +167,7 @@ describe(`native generated ${example}`, () => {
       `peanut:crud:${prefix}:columns`
     );
     expect(wrapper.text()).not.toContain('api_secret');
-    expect(pending[0].config.url).toBe(`/adminapi/${prefix}.list`);
+    expect(pending[0].config.url).toBe(`${routePrefix}/lists`);
     expect(pending[0].config.params).toEqual({ page_no: 1, page_size: 15 });
     const pagination = wrapper.findComponent(ElPagination);
     expect(pagination.props('total')).toBe(45);
@@ -184,7 +185,7 @@ describe(`native generated ${example}`, () => {
     const wrapper = await loaded();
     await button(wrapper, '详情').trigger('click');
     await drain();
-    expect(pending[1].config.url).toBe(`/adminapi/${prefix}.detail`);
+    expect(pending[1].config.url).toBe(`${routePrefix}/detail`);
     pending[1].resolve({
       ...row('after title'),
       audit_history: [{
@@ -323,7 +324,7 @@ describe(`native generated ${example}`, () => {
       );
       await button(wrapper, '返回普通列表').trigger('click');
       await drain();
-      expect(pending[2].config.url).toBe(`/adminapi/${prefix}.list`);
+      expect(pending[2].config.url).toBe(`${routePrefix}/lists`);
       expect(pending[2].config.params.page_no).toBe(1);
       expect(wrapper.findComponent(ElPopconfirm).exists()).toBe(false);
     });
@@ -335,7 +336,7 @@ describe(`native generated ${example}`, () => {
       restore.vm.$emit('click', new MouseEvent('click'));
       await drain();
       expect(pending).toHaveLength(3);
-      expect(pending[2].config.url).toBe(`/adminapi/${prefix}.restore`);
+      expect(pending[2].config.url).toBe(`${routePrefix}/restore`);
       expect(JSON.parse(pending[2].config.data)).toEqual({ ids: [key] });
       expect(button(wrapper, '返回普通列表').props('disabled')).toBe(true);
       expect(wrapper.findComponent(ElPagination).props('disabled')).toBe(true);
@@ -354,7 +355,7 @@ describe(`native generated ${example}`, () => {
       pending[3].resolve(batch('restored'));
       await drain();
       expect(success).toHaveBeenCalledExactlyOnceWith('恢复成功');
-      expect(pending[4].config.url).toBe(`/adminapi/${prefix}.recycle.list`);
+      expect(pending[4].config.url).toBe(`${routePrefix}/recycle-lists`);
     });
 
     it('the real popconfirm reference and confirm button invoke purge with the typed key', async () => {
@@ -376,7 +377,7 @@ describe(`native generated ${example}`, () => {
       confirm.click();
       await drain();
       expect(pending).toHaveLength(3);
-      expect(pending[2].config.url).toBe(`/adminapi/${prefix}.purge`);
+      expect(pending[2].config.url).toBe(`${routePrefix}/purge`);
       expect(JSON.parse(pending[2].config.data)).toEqual({ ids: [key] });
       pending[2].resolve(
         batch('purged', [
@@ -650,11 +651,11 @@ it('sends only the changed scalar field in a row edit', async () => {
   await input.setValue('changed title');
   await button(wrapper, '确定').trigger('click');
   await drain();
-  expect(pending[1].config.url).toBe(`/adminapi/${prefix}.edit`);
+  expect(pending[1].config.url).toBe(`${routePrefix}/edit`);
   expect(JSON.parse(pending[1].config.data)).toEqual({ [primary]: key, title: 'changed title' });
   pending[1].resolve([]);
   await drain();
-  expect(pending[2].config.url).toBe(`/adminapi/${prefix}.list`);
+  expect(pending[2].config.url).toBe(`${routePrefix}/lists`);
   pending[2].resolve(result([row('changed title')]));
   await drain();
 });

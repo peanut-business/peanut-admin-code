@@ -1,6 +1,25 @@
 <template>
-  <div class="container">
-    <Breadcrumb :items="['menu.decoration', 'menu.decoration.pc']" />
+  <PageContent class="pa-page-stack">
+    <PageHeader>
+      <h1>{{ $t('menu.decoration.pc') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('decoration.pc.description') }}
+      </p>
+      <template #actions>
+        <el-button v-if="page.id && banner" :disabled="loading" @click="load">
+          {{ $t('page.reset') }}
+        </el-button>
+        <el-button
+          v-if="page.id && banner && canSave()"
+          type="primary"
+          :disabled="loading"
+          :loading="submitLoading"
+          @click="handleSubmit"
+        >
+          {{ $t('page.save') }}
+        </el-button>
+      </template>
+    </PageHeader>
     <div v-loading="loading">
       <el-card class="general-card" header="PC 首页 Banner">
         <el-alert type="info" :closable="false" style="margin-bottom: 16px">
@@ -186,25 +205,18 @@
                   ><el-input v-model="banner.styles.height"
                 /></el-form-item>
               </el-form>
-              <el-space class="actions">
-                <el-button
-                  v-permission="['peanut.settings.manage']"
-                  type="primary"
-                  :loading="submitLoading"
-                  @click="handleSubmit"
-                  >保存</el-button
-                >
-                <el-button @click="load">重置</el-button>
-              </el-space>
             </section>
           </div>
         </template>
       </el-card>
     </div>
-  </div>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
+  import { useRoute } from 'vue-router';
+  import { hasMenuAction } from '@/hooks/permission';
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { computed, reactive, ref } from 'vue';
   import { ElMessage } from 'element-plus';
   import FilePicker from '@/components/file-picker/index.vue';
@@ -220,6 +232,9 @@
   } from '@/api/decoration';
   import useDecorationArticleOptions from '../article-options';
 
+  const route = useRoute();
+  const canSave = () =>
+    hasMenuAction('peanut.settings.decoration-pc.save', route.path, 'peanut.settings.manage');
   const loading = ref(true);
   const submitLoading = ref(false);
   const { articleOptions, articleOptionLabel, loadArticleOptions } =
@@ -307,6 +322,7 @@
     item.image = images.select(urls, files, item.image);
   };
   const handleSubmit = async () => {
+    if (!canSave()) return;
     if (
       !page.id ||
       !banner.value ||
@@ -332,21 +348,18 @@
 </script>
 
 <style scoped lang="less">
-  .container {
-    padding: 0 20px 20px;
-  }
   .form-width {
     max-width: 560px;
   }
   .pc-workbench {
     display: grid;
     grid-template-columns: minmax(360px, 44%) minmax(0, 1fr);
-    gap: 20px;
+    gap: var(--pa-shell-spacing);
     align-items: start;
   }
   .preview-pane {
     position: sticky;
-    top: 76px;
+    top: 0;
   }
   .preview-title {
     margin-bottom: 10px;
@@ -434,17 +447,16 @@
     object-fit: cover;
     border-radius: 4px;
   }
-  .actions {
-    margin-top: 20px;
-  }
   .card-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    gap: var(--pa-shell-gap);
   }
   @media (max-width: 1200px) {
     .pc-workbench {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
     .preview-pane {
       position: static;

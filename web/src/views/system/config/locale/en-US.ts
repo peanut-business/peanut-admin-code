@@ -1,4 +1,7 @@
 export default {
+  'systemConfig.page.description':
+    'Set the site name, branding, and links at the bottom of the admin sidebar.',
+  'systemConfig.identity.title': 'Website identity and display',
   'menu.system.config': 'Website Settings',
 
   'systemConfig.operation.save': 'Save',

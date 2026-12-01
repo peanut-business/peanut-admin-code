@@ -22,13 +22,21 @@
 
 管理员新增、编辑通过 `jobs_id` 保存本租户的成员岗位关系，与成员资料、部门、角色及状态同一事务提交。编辑省略该字段保留原关联，显式空数组清空；详情和列表返回实际 `jobs_id`、`jobs_name`。新关联只接受本租户启用且未删除的岗位，已有岗位停用后保留关联；岗位被成员使用时删除返回 409，须先解除关联。岗位关联本身不授予角色或动作权限。
 
-独立权限包表达业务动作，由 Identity 统一维护现有 `pa_permission` 的稳定 key、名称、来源和受众。来源分为系统 `system`、模块 `module` 和实例自建 `custom`；系统及模块定义由源码维护，实例自建定义通过平台后台创建、改名及退役，普通模块同步不覆盖自建定义。不按菜单、按钮或客户端复制定义。权限包与 API 是多对多关联：一个权限包可包含多个 API，同一 API 可被多个权限包复用。单个菜单或按钮的 `perms` 引用一个权限包 key，角色授予同一安全域内的权限包，各客户端复用同一业务授权。
+菜单节点（分组、页面、按钮和无导航操作）直接关联已登记 API；关联由模块开发时声明，或由平台在实例配置中维护。一个 API 可以被多个节点复用；父子层级、导航显示和相同页面地址均不隐式转授 API。角色只授予节点，运行时以成员内部 ID 取得当前租户角色，再由角色的节点集合汇总所关联 API；后端仍逐请求核验身份、租户、对象与数据 Scope。
 
-角色管理的“分配权限”窗口按独立权限包配置授权。`GET /adminapi/role/permissions` 返回角色稳定 key、当前修订和完整 `permission_keys`；`GET /adminapi/role/permissions/catalog` 分页返回当前租户可分配的权限包名称、键及所属模块；`PUT /adminapi/role/permissions` 使用 `role_id`、`expected_revision`、`permission_keys` 原子替换。读取角色、读取目录和分配分别使用 `core.role.read`、`core.permission.read`、`core.role.permission.assign`。保存携带读取到的角色修订；缺失修订返回 428、冲突返回 412，不能自动读取新修订后重试。内置 owner 权限仍禁止修改，平台、退役或模块不可用权限包仍由 Identity 拒绝分配。
+平台负责平台角色、平台菜单/API 关联、套餐可用菜单，以及商业许可证的开通；本期商业许可证不开放租户自行开通。租户只维护本租户的自有角色，并只能把套餐范围内的菜单节点授予成员角色。套餐或许可证收紧时，原角色保留其节点记录但运行时不投影超出当前套餐范围的菜单/API；恢复套餐后按现存节点授权重新计算，不以菜单可见性补发角色授权。
 
-平台角色资料、角色授权、权限包、API目录与关联、菜单与按钮引用各有独立页面。角色读取、分配继续使用 `platform.role.read`、`platform.role.permission.assign`；权限包目录读取使用 `platform.permission.read`，自建定义维护使用 `platform.permission.bundle.manage`；API目录与关联读取使用 `platform.permission.api.read`，关联保存使用 `platform.permission.api.manage`；菜单与按钮引用读取/保存分别使用 `platform.permission.menu.read`、`platform.permission.menu.manage`。页面、读取动作和写入动作分别授权，不因进入角色页面获得其他管理能力。
+角色、菜单/API、套餐和许可证的读取与写入仍各自要求精确的管理 API 权限，页面访问不隐含其他管理能力。系统、模块和平台配置的 API 目录是关联的唯一事实源；前端不得提交自造方法、路径或 API 身份。
 
-平台直接 API 关联目前提供只读迁移预览入口 `POST /platformapi/roles/permissions/preview`。调用者须同时拥有 `platform.role.read`、`platform.permission.api.read` 和 `platform.operator.read`；Identity 服务再次按真实角色权限复核，不能用本次 API 的自定义主要关联代替这些读取权限。请求中的 `operator_id` 仅指定被核对的操作员，调用者身份仍来自已验证的平台会话。
+### 未迁移实例的历史兼容边界
+
+以下“权限包”“`permission_keys`”和旧绑定入口仅描述尚未切换的实例及其等价迁移/回退依据，不是新增开发、套餐配置或角色授权的模型。此类实例继续按已部署的旧鉴权链运行，直到迁移在该实例完成并经请求验收切换；不能把历史包配置与新节点授权混写或假定源码存在即已迁移。
+
+### 未迁移实例的历史兼容边界
+
+以下“权限包”“`permission_keys`”和旧绑定入口仅描述尚未切换的实例及其等价迁移/回退依据，不是新增开发、套餐配置或角色授权的模型。此类实例继续按已部署的旧鉴权链运行，直到迁移在该实例完成并经请求验收切换；不能把历史包配置与新节点授权混写或假定源码存在即已迁移。
+
+平台直接 API 关联目前提供只读迁移预览入口 `POST /platformapi/v1/platform-control-plane-query/preview-role-permissions`。调用者须同时拥有 `platform.role.read`、`platform.permission.api.read` 和 `platform.operator.read`；Identity 服务再次按真实角色权限复核，不能用本次 API 的自定义主要关联代替这些读取权限。请求中的 `operator_id` 仅指定被核对的操作员，调用者身份仍来自已验证的平台会话。
 
 候选由 `nodes` 和 `role_assignments` 组成。节点使用平台稳定 key，类型为 group/page/action/operation；page 表示菜单、action 表示按钮、operation 表示不进入导航的操作。节点直接引用已登记 API ID，候选不经权限包转授；group 只组织结构，不自动授予后代。每个节点必须显式给出 `api_ids`，每个角色必须显式给出 `node_keys`，空数组与缺字段分别处理。单列表内重复关系按集合去重；同一节点或角色重复出现时，只有规范化后完整定义相同才可去重，空/非空或其他冲突定义返回422，不能合并后吞掉清空意图。一个请求最多1000个节点、200个角色、2000条直接API关系和2000个角色节点选择；跨域、缺父、环、退役和悬空关联均须解释，不静默丢弃。API ID、方法、路径、前置权限和模块状态以服务端目录为准。
 
@@ -48,7 +56,7 @@ Platform 的“平台角色”和“角色授权”页在当前会话具备预�
 
 该入口由Scaffold负责路由及响应装配，Identity负责关系、授权和比较。候选应用写入口、角色授权树保存和运行期直接授权切换尚未交付。既有角色写入、权限包消费者及租户套餐合同继续生效。新增API须随相容的Identity候选采用并由原生目录流程登记后才能在实例调用，开发源码验证不等于实例已完成升级。
 
-全角色只读审计 `POST /platformapi/roles/permissions/catalog-audit` 只接受 `role_ids` 和 `role_assignments(role_id, expected_revision, node_keys)`，不接受客户端 `nodes` 或 `api_ids`。明确 `[]` 与未提交选择不同；角色无成员也可以审计。沿用 `platform.role.read`、`platform.permission.api.read` 和 `platform.operator.read` 三项读取权限。
+全角色只读审计 `POST /platformapi/v1/platform-control-plane-query/audit-role-catalog` 只接受 `role_ids` 和 `role_assignments(role_id, expected_revision, node_keys)`，不接受客户端 `nodes` 或 `api_ids`。明确 `[]` 与未提交选择不同；角色无成员也可以审计。沿用 `platform.role.read`、`platform.permission.api.read` 和 `platform.operator.read` 三项读取权限。
 
 正式节点没有第二份手工目录：原生 `scripts/generate-api-contracts.php` 从现有 `platform/src/core/platform-shell-definitions.ts` 生成 `server/generated/platform-role-source.json`。`PlatformRoleNodeSource` 验证 Shell 源摘要，且生成节点制品的字节 SHA-256 也被原生 API 目录的 `inputs` 绑定并由 `GeneratedApiCatalog::load` 检查，核节点引用的 method/path/API ID、归属、受众、默认和前置权限与当前登记 `system_api` 一致；group/page 另核 `system_menu` 登记的来源、父子、route、scope、客户端及有效状态。按钮和无菜单操作来自 Shell 原正式声明，不伪称已额外写入菜单表。File 可选分支只在实际目录存在时纳入，缺少或漂移即拒绝。
 
@@ -60,11 +68,11 @@ Platform 的“平台角色”和“角色授权”页在当前会话具备预�
 
 原生迁移 `20261107000000_platform_permission_sections.php` 按稳定 key 登记拆分权限，并在同一 DML 事务中为已有未定制默认包的原角色继承等价子权限。继承以原稳定 key 的真实归属、启用状态及已有角色授权为依据；`configured=0` 或缺少配置行按现行合同表示源码默认，明确实例配置才是 `configured=1`。拆分映射固定为原能力的子集，不依赖同批其他模块同步前后的可变 API 关联顺序。原角色关系不清空，新增关系才推进角色修订。拆分来源或目标包已配置 `configured=1` 时保留原权限 key、API ID、关联及既有角色授权，不自动补授，也不给自建包补权限；只读权限不会继承写能力。迁移账本保证正常升级不反复授予。
 
-`GET /platformapi/session/info` 的 `permissions` 仍是实际角色权限；新增独立 `api_access: [{method,path}]` 精确投影当前已获准的平台 API。它复用已有 API 关联、全部源码前置权限、模块状态和演示账号写锁，前端按具体方法/路径控制导航、读取和按钮，支持已用自建权限包替换默认绑定的实例。投影只用于展示，后端每次请求仍按当前身份和目录重新鉴权。定义编辑仅限实例自建包；系统及模块定义只读，但其 API 关联可作实例配置。租户只授权已有可用包并只读查看关联，不能创建定义或覆盖实例配置。保存关联使用权限包自己的 `expected_revision`，与角色授权修订独立；显式空 `api_ids` 表示清空该权限包的 API 关联，后续同步不会重新填入源码默认项，但关联修改或自建包退役不能移除管理界面六个必要 API 的最后一个有效平台权限包关联。尚未进行实例配置的权限包跟随源码默认关联的增删，有效关联改变时更新修订。接口字段及该例外的精确范围见 [API 合同](../public/api-and-sdk.md#独立权限包与-api-关联)。
+`GET /platformapi/v1/session/info` 的 `permissions` 仍是实际角色权限；新增独立 `api_access: [{method,path}]` 精确投影当前已获准的平台 API。它复用已有 API 关联、全部源码前置权限、模块状态和演示账号写锁，前端按具体方法/路径控制导航、读取和按钮，支持已用自建权限包替换默认绑定的实例。投影只用于展示，后端每次请求仍按当前身份和目录重新鉴权。定义编辑仅限实例自建包；系统及模块定义只读，但其 API 关联可作实例配置。租户只授权已有可用包并只读查看关联，不能创建定义或覆盖实例配置。保存关联使用权限包自己的 `expected_revision`，与角色授权修订独立；显式空 `api_ids` 表示清空该权限包的 API 关联，后续同步不会重新填入源码默认项，但关联修改或自建包退役不能移除管理界面六个必要 API 的最后一个有效平台权限包关联。尚未进行实例配置的权限包跟随源码默认关联的增删，有效关联改变时更新修订。接口字段及该例外的精确范围见 [API 合同](../public/api-and-sdk.md#独立权限包与-api-关联)。
 
 菜单与按钮管理只引用已有权限包。自建页面菜单可指向已登记的静态业务页面，受管菜单也可在保留源码身份与默认定义的同时显式引用同域有效的已有权限包（system/module/custom）；该实例引用替代默认菜单门槛，清空恢复源码默认，模块同步保留实例引用。按钮沿用 `A` 类型，以 `paths` 保存该页动作标识，由父级 `C` 类型菜单的 `paths` 限定所属页面。用户信息的 `action_bindings` 显式返回页面、动作与权限包的配置关系，前端仅在当前页面按该配置判断按钮权限。API 关联不会把源码默认动作 key 自动加入用户权限；持有 API 关联包也不等于取得另一页同名动作或额外前置权限。
 
-MT 实例的菜单、按钮引用由平台通过 `GET /platformapi/permission/menus` 和 `PUT /platformapi/permission/menus/binding` 配置，分别使用 `platform.permission.menu.read`、`platform.permission.menu.manage`，保存记录平台审计。该入口只维护已有页面与按钮的权限引用，以及尚为空的按钮动作标识；不提供完整菜单增删改，也不改变页面路径、源码身份或模块归属。租户角色授权不能用来修改实例全局菜单配置；原管理端菜单编辑仍限 ST。字段及修订合同见 [API 合同](../public/api-and-sdk.md#实例菜单与按钮引用)。
+MT 实例的菜单、按钮引用由平台通过 `GET /platformapi/v1/permission-api/menus` 和 `PUT /platformapi/v1/permission-api/replace-menu-binding` 配置，分别使用 `platform.permission.menu.read`、`platform.permission.menu.manage`，保存记录平台审计。该入口只维护已有页面与按钮的权限引用，以及尚为空的按钮动作标识；不提供完整菜单增删改，也不改变页面路径、源码身份或模块归属。租户角色授权不能用来修改实例全局菜单配置；原管理端菜单编辑仍限 ST。字段及修订合同见 [API 合同](../public/api-and-sdk.md#实例菜单与按钮引用)。
 
 受保护 API 按实际匹配路由确定登记身份，调用者具有任一关联权限包可满足该 API 的主要动作授权，同时必须满足源码声明的全部前置权限；没有有效关联的受保护 API 拒绝访问。关联管理只替换主要动作权限，不改写 `prerequisite_permission_keys`。现有平台运维的日志、诊断、升级和模块操作仍分别要求 `platform.ops.read` 与其专属动作权限同时成立；将 API 关联到其他权限包后，`platform.ops.read` 仍须独立取得，主要动作的本次请求授权记录不能满足它。只允许关联同一 tenant/platform 受众的受保护 API，公开、仅认证及其他上下文入口的模式仍由源码控制。API 所属模块必须独立满足已安装及租户开通要求，不能因另一个模块的权限包引用它而绕过。身份、租户、对象授权和数据 Scope 继续由原业务入口核验；`resource_operation_permission` 仍属于资源操作的数据授权合同，不作为 API 关联表。
 
@@ -72,7 +80,7 @@ MT 实例的菜单、按钮引用由平台通过 `GET /platformapi/permission/me
 
 例：张三“审核＋S1”“查看＋S2”，不能组合成“审核 S1/S2”。保留授权来源与范围；同动作允许按范围并集，同对象明确拒绝优先。临时/继承/撤销/缓存按统一授权机制，不留隐式权限。
 
-租户管理员通过 `GET /adminapi/role/data-policy/catalog` 分页查看当前已启用模块的资源操作；指定 `resource_key`、`operation` 时返回该操作允许的条件及目标类型。`GET /adminapi/role/data-policy` 使用 `role_id`、`resource_key`、`operation` 读取一份角色策略；`PUT` 同一路径提交这三个定位字段和 `policy`。读取与修改分别要求现有 `core.role.data-policy.read`、`core.role.data-policy.manage`，租户及操作者只来自当前真实会话。
+租户管理员通过 `GET /adminapi/v1/auth/data-policy/catalog` 分页查看当前已启用模块的资源操作；指定 `resource_key`、`operation` 时返回该操作允许的条件及目标类型。`GET /adminapi/v1/auth/data-policy/detail` 使用 `role_id`、`resource_key`、`operation` 读取一份角色策略；`PUT /adminapi/v1/auth/data-policy/replace` 提交这三个定位字段和 `policy`。读取与修改分别要求现有 `core.role.data-policy.read`、`core.role.data-policy.manage`，租户及操作者只来自当前真实会话。
 
 首次配置使用空 `expected_revision`；修改已有策略必须带上读取到的修订，缺失返回 428、过期返回 412。策略只接受登记条件、合法目标、状态、期限及原因；角色动作权限不会自动产生数据范围。配置和办理权限分别验证，不能用租户 owner 绕过普通办理人的对象范围。
 
@@ -149,9 +157,9 @@ MT 实例的菜单、按钮引用由平台通过 `GET /platformapi/permission/me
 
 租户入口域名由 Identity 的 `Platform\Application\TenantEntryBindingAdminService` 管理。控制器保留 HTTP 输入／输出适配，传入同一个已验证平台上下文；所属用例继续检查权限、活动租户、域名与客户端约束、绑定冲突并在同一事务记录审计。类公开不代表允许调用者直接修改绑定表。
 
-多租户管理入口只根据 Identity 数据库中的活动 `admin-web` 域名绑定识别租户，包括公共/default 租户；不配置额外管理域名允许列表。平台入口仍由 `PLATFORM_HOSTS` 单独限定，不能作为租户管理入口。管理端匿名品牌使用 `/adminapi/config/brand`，按同一绑定读取品牌与租户名称。多租户安装不会自动把域名绑定到初始租户，须由平台通过既有域名绑定管理入口登记。登录按绑定租户验证账号成员关系，后续请求继续核对会话租户、成员状态和权限；域名或请求参数不能授予身份。
+多租户管理入口只根据 Identity 数据库中的活动 `admin-web` 域名绑定识别租户，包括公共/default 租户；不配置额外管理域名允许列表。平台入口仍由 `PLATFORM_HOSTS` 单独限定，不能作为租户管理入口。管理端匿名品牌使用 `/adminapi/v1/config/config/brand`，按同一绑定读取品牌与租户名称。多租户安装不会自动把域名绑定到初始租户，须由平台通过既有域名绑定管理入口登记。登录按绑定租户验证账号成员关系，后续请求继续核对会话租户、成员状态和权限；域名或请求参数不能授予身份。
 
-一个管理域名对应一个租户。同一租户的多个成员均可在该入口登录；同一账号属于多个租户时，应访问目标租户的绑定域名登录。管理界面不在已绑定入口提供跨租户选择或切换，后端也拒绝绑定冲突；当前没有跨域会话转移或自动跳转。登录后品牌来自 `/adminapi/user/info` 的已认证租户上下文，退出时同步重置。会员端 `/api/index/config` 与 `/api/pc/config` 的内容、名称均来自同一个 `member-api` Host 上下文；未绑定入口继续拒绝，不跨客户端借用管理绑定。开发代理须保留浏览器请求 Host，使后端沿同一 DB 绑定路径识别租户。
+一个管理域名对应一个租户。同一租户的多个成员均可在该入口登录；同一账号属于多个租户时，应访问目标租户的绑定域名登录。管理界面不在已绑定入口提供跨租户选择或切换，后端也拒绝绑定冲突；当前没有跨域会话转移或自动跳转。登录后品牌来自 `/adminapi/v1/auth/tenant-session/info` 的已认证租户上下文，退出时同步重置。会员端 `/api/v1/index/config` 与 `/api/v1/pc/config` 的内容、名称均来自同一个 `member-api` Host 上下文；未绑定入口继续拒绝，不跨客户端借用管理绑定。开发代理须保留浏览器请求 Host，使后端沿同一 DB 绑定路径识别租户。
 
 租户后台采用统一成员角色管理：具有成员修改、角色分配权限的**当前有效租户所有者**，可在正常成员编辑表单中取消**另一成员**的 `core.tenant-owner`，不暂停账号、不修改其他角色。已有成员允许保留零个角色但身份状态保持原样。Identity原生事务负责租户/版本校验、最后有效Owner保护、权限授权修订与撤权审计；不允许非Owner对Owner降权，不允许取消自己或最后一名有效Owner，也不允许通过普通编辑新增Owner。新增/转交Owner身份仍走受控邀请流程。
 

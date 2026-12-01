@@ -53,7 +53,7 @@ class DecorationPageController extends BaseAdminController
         return $this->save([DecorationEnum::PC_HOME]);
     }
 
-    public function article()
+    public function articleOptions()
     {
         $params = $this->validateInput($this->request->get(), DecorationPageValidate::class . '.article', ['limit'])->validated();
         return $this->data($this->decorationPages->articleOptions(

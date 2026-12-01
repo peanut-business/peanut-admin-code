@@ -23,6 +23,7 @@
           >
         </template>
       </el-table-column>
+      <template #empty><el-empty :image-size="64" /></template>
     </el-table>
     <el-pagination
       :current-page="page"

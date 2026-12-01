@@ -132,7 +132,7 @@ class OperationLogApplicationService
                 $adminId,
                 $username,
                 $ip,
-                'log/clear',
+                'v1/log/operation-log/clear',
                 'POST',
                 ['cleared_count' => $count],
             );

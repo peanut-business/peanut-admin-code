@@ -7,18 +7,11 @@ namespace app\common\infrastructure\scaffold;
 use app\common\value\scaffold\EditionProfile;
 use RuntimeException;
 
-if (!class_exists(\InitialInstallationSource::class, false)) {
-    require_once dirname(__DIR__, 4) . '/database/InitialInstallationSource.php';
-}
-
 final class EditionProjector
 {
     /** The template owns Host sources; CLI adopts the composition from a release. */
-    public function modules(string $stage, array $files, string $sourceServerRoot): array
+    public function modules(string $stage, array $files): array
     {
-        // The thin template preserves Host SQL and its foreign keys. The
-        // installer validates those edges against the modules actually adopted.
-        $database = \InitialInstallationSource::projectTemplate($sourceServerRoot);
         $result = [];
         foreach ($files as $file) {
             $path = $file['path'];
@@ -38,9 +31,6 @@ final class EditionProjector
                 continue;
             }
             $content = (string) file_get_contents($absolute);
-            if (str_starts_with($path, 'server/database/')) {
-                $content = $database[substr($path, strlen('server/database/'))] ?? $content;
-            }
             if ($path === 'server/composer.json') {
                 $composer = json_decode($content, true, 128, JSON_THROW_ON_ERROR);
                 foreach ($composer['autoload']['psr-4'] as $namespace => $directory) {

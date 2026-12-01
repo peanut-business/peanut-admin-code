@@ -1,6 +1,6 @@
 # Peanut Admin Third-Party Notices
 
-Generated for Peanut Admin 5.1.18-rc.50 on 2026-11-27.
+Generated for Peanut Admin 5.1.18-rc.58 on 2026-12-01.
 
 Peanut Admin is licensed under Apache-2.0: Copyright 2026 花生科技. Third-party components remain governed by their own licenses.
 
@@ -18,8 +18,8 @@ Peanut Admin is licensed under Apache-2.0: Copyright 2026 花生科技. Third-pa
 | Arco Design Pro Vue | MIT | The initial management client used Arco Design Pro Vue material; applicable upstream MIT attribution is retained. Source: https://github.com/arco-design/arco-design-pro-vue |
 | LikeAdmin 1.9.4 | MIT | Used as the documented behavioral parity reference. This notice does not claim the application is a clean-room implementation. Source: https://github.com/likeadmin-likeshop/likeadmin_php |
 | ThinkPHP 8 | Apache-2.0 | Backend framework. Its upstream notice is also retained at `server/LICENSE.txt`. Source: https://github.com/top-think/framework |
-| `peanut-admin/core` | Apache-2.0 | Composer core package locked at 5.1.3-rc.23 (cf56b4adc42f021444e42c1a8be3ec66b06a665d). Source: https://github.com/peanut-business/peanut-admin-core-php |
-| Peanut Admin Core Web | Apache-2.0 | npm core packages locked as @peanut-admin/client@5.1.3-rc.24, @peanut-admin/vue@5.1.3-rc.24, @peanut-admin/ui-vue@5.1.3-rc.24, @peanut-admin/nuxt@5.1.3-rc.24, @peanut-admin/uniapp@5.1.3-rc.24, @peanut-admin/testing@5.1.3-rc.24. Source: https://github.com/peanut-business/peanut-admin-core-web |
+| `peanut-admin/core` | Apache-2.0 | Composer core package locked at v5.1.3 (f90f2df738ec6a9303e137d8f965d22a056ebbf7). Source: https://github.com/peanut-business/peanut-admin-core-php |
+| Peanut Admin Core Web | Apache-2.0 | npm core packages locked as @peanut-admin/client@5.1.3, @peanut-admin/vue@5.1.3, @peanut-admin/ui-vue@5.1.3, @peanut-admin/nuxt@5.1.3, @peanut-admin/uniapp@5.1.3, @peanut-admin/testing@5.1.3. Source: https://github.com/peanut-business/peanut-admin-core-web |
 
 ## License handling
 
@@ -104,14 +104,14 @@ These 36 packages are installed with `composer install --no-dev` in the producti
 | `league/flysystem` | `3.35.3` | `MIT` | https://github.com/thephpleague/flysystem.git |
 | `league/flysystem-local` | `3.31.0` | `MIT` | https://github.com/thephpleague/flysystem-local.git |
 | `league/mime-type-detection` | `1.17.0` | `MIT` | https://github.com/thephpleague/mime-type-detection.git |
-| `league/uri` | `7.8.1` | `MIT` | https://github.com/thephpleague/uri.git |
-| `league/uri-interfaces` | `7.8.1` | `MIT` | https://github.com/thephpleague/uri-interfaces.git |
-| `masterminds/html5` | `2.11.0` | `MIT` | https://github.com/Masterminds/html5-php.git |
+| `league/uri` | `7.10.1` | `MIT` | https://github.com/thephpleague/uri.git |
+| `league/uri-interfaces` | `7.10.1` | `MIT` | https://github.com/thephpleague/uri-interfaces.git |
+| `masterminds/html5` | `2.12.0` | `MIT` | https://github.com/Masterminds/html5-php.git |
 | `openspout/openspout` | `v4.33.0` | `MIT` | https://github.com/openspout/openspout.git |
 | `opis/json-schema` | `2.6.0` | `Apache-2.0` | https://github.com/opis/json-schema.git |
 | `opis/string` | `2.1.0` | `Apache-2.0` | https://github.com/opis/string.git |
 | `opis/uri` | `1.1.0` | `Apache-2.0` | https://github.com/opis/uri.git |
-| `peanut-admin/core` | `5.1.3-rc.23` | `Apache-2.0` | https://github.com/peanut-business/peanut-admin-core-php.git |
+| `peanut-admin/core` | `v5.1.3` | `Apache-2.0` | https://github.com/peanut-business/peanut-admin-core-php.git |
 | `psr/container` | `2.0.2` | `MIT` | https://github.com/php-fig/container.git |
 | `psr/http-client` | `1.0.3` | `MIT` | https://github.com/php-fig/http-client.git |
 | `psr/http-factory` | `1.1.0` | `MIT` | https://github.com/php-fig/http-factory.git |
@@ -120,11 +120,11 @@ These 36 packages are installed with `composer install --no-dev` in the producti
 | `psr/simple-cache` | `3.0.0` | `MIT` | https://github.com/php-fig/simple-cache.git |
 | `ralouphie/getallheaders` | `3.0.3` | `MIT` | https://github.com/ralouphie/getallheaders.git |
 | `symfony/deprecation-contracts` | `v3.8.1` | `MIT` | https://github.com/symfony/deprecation-contracts.git |
-| `symfony/html-sanitizer` | `v7.4.23` | `MIT` | https://github.com/symfony/html-sanitizer.git |
-| `symfony/lock` | `v7.4.23` | `MIT` | https://github.com/symfony/lock.git |
+| `symfony/html-sanitizer` | `v7.4.25` | `MIT` | https://github.com/symfony/html-sanitizer.git |
+| `symfony/lock` | `v7.4.24` | `MIT` | https://github.com/symfony/lock.git |
 | `symfony/options-resolver` | `v7.4.22` | `MIT` | https://github.com/symfony/options-resolver.git |
 | `symfony/polyfill-php80` | `v1.43.0` | `MIT` | https://github.com/symfony/polyfill-php80.git |
-| `symfony/rate-limiter` | `v7.4.23` | `MIT` | https://github.com/symfony/rate-limiter.git |
+| `symfony/rate-limiter` | `v7.4.24` | `MIT` | https://github.com/symfony/rate-limiter.git |
 | `topthink/framework` | `v8.1.4` | `Apache-2.0` | https://github.com/top-think/framework.git |
 | `topthink/think-container` | `v3.0.2` | `Apache-2.0` | https://github.com/top-think/think-container.git |
 | `topthink/think-filesystem` | `v3.0.0` | `Apache-2.0` | https://github.com/top-think/think-filesystem.git |

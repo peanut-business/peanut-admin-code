@@ -1,8 +1,21 @@
 <template>
-  <PageContent>
-    <PageHeader
-      ><h1>{{ $t('menu.system.jobs') }}</h1></PageHeader
-    >
+  <PageContent class="pa-list-page">
+    <PageHeader>
+      <h1>{{ $t('menu.system.jobs') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('systemJobs.page.description') }}
+      </p>
+      <template #actions>
+        <el-button
+          v-permission="['core.job.create']"
+          type="primary"
+          @click="handleAdd"
+        >
+          <template #icon><Plus /></template>
+          {{ $t('systemJobs.operation.create') }}
+        </el-button>
+      </template>
+    </PageHeader>
     <el-card class="general-card">
       <CrudPage
         :loading="loading"
@@ -33,7 +46,6 @@
                   v-model="formModel.name"
                   clearable
                   :placeholder="$t('systemJobs.form.name.placeholder')"
-                  @keyup.enter="search"
                 />
               </el-form-item>
               <el-form-item prop="code" :label="$t('systemJobs.form.code')">
@@ -41,7 +53,6 @@
                   v-model="formModel.code"
                   clearable
                   :placeholder="$t('systemJobs.form.code.placeholder')"
-                  @keyup.enter="search"
                 />
               </el-form-item>
               <el-form-item prop="status" :label="$t('systemJobs.form.status')">
@@ -60,7 +71,7 @@
               </el-form-item>
               <el-form-item class="pa-page-filters__actions" label-width="0">
                 <el-space>
-                  <el-button type="primary" @click="search">
+                  <el-button type="primary" native-type="submit">
                     <template #icon><Search /></template>
                     {{ $t('systemJobs.form.search') }}
                   </el-button>
@@ -74,32 +85,23 @@
           </PageToolbar>
         </template>
         <template #toolbar>
-          <el-row style="margin-bottom: 16px">
-            <el-col :span="12">
-              <el-space>
-                <el-button
-                  v-permission="['core.job.create']"
-                  type="primary"
-                  @click="handleAdd"
-                >
-                  <template #icon><Plus /></template>
-                  {{ $t('systemJobs.operation.create') }}
-                </el-button>
-                <el-button @click="openExport">
-                  <template #icon><Download /></template>
-                  {{ $t('systemJobs.operation.export') }}
-                </el-button>
-              </el-space>
-            </el-col>
-          </el-row>
+          <TableActionsMenu
+            :label="$t('page.tableActions')"
+            @command="openExport"
+          >
+            <el-dropdown-item command="export" :icon="Download">
+              {{ $t('systemJobs.operation.export') }}
+            </el-dropdown-item>
+          </TableActionsMenu>
         </template>
         <template #columns>
           <el-table-column :label="$t('systemJobs.columns.status')" width="90"
             ><template #default="{ row }"
               ><el-switch
-                v-if="canAccess('core.job.update')"
+                v-if="canModify('status')"
                 :model-value="row.status === 1"
-                @change="(v: string | number | boolean) => handleStatus(row, v as boolean)" />
+                @change="(v: string | number | boolean) => handleStatus(row, v as boolean)"
+              />
               <el-tag v-else :type="row.status === 1 ? 'success' : 'info'">
                 {{
                   row.status === 1
@@ -107,14 +109,15 @@
                     : $t('systemJobs.status.stopped')
                 }}
               </el-tag></template
-          ></el-table-column>
+            ></el-table-column
+          >
           <el-table-column
             :label="$t('systemJobs.columns.operations')"
             width="160"
             ><template #default="{ row }"
               ><el-space
                 ><el-button
-                  v-permission="['core.job.update']"
+                  v-if="canModify('update')"
                   link
                   size="small"
                   @click="handleEdit(row)"
@@ -141,6 +144,7 @@
 
     <el-dialog
       v-model="modalVisible"
+      class="pa-page-form-dialog"
       :title="
         isEdit
           ? $t('systemJobs.modal.editTitle')
@@ -199,6 +203,7 @@
 
     <el-dialog
       v-model="exportVisible"
+      class="pa-page-form-dialog"
       :title="$t('systemJobs.export.title')"
       :close-on-click-modal="false"
       width="540px"
@@ -272,12 +277,13 @@
 
 <script lang="ts" setup>
   import { PageContent, PageHeader, PageToolbar } from '@peanut-admin/ui-vue';
+  import TableActionsMenu from '@/components/crud/TableActionsMenu.vue';
   import { computed, ref, reactive } from 'vue';
   import { useI18n } from 'vue-i18n';
   import { useRoute } from 'vue-router';
   import { ElMessage } from 'element-plus';
   import { Download, Plus, Refresh, Search } from '@element-plus/icons-vue';
-  import { hasPermission } from '@/hooks/permission';
+  import { hasMenuAction, hasPermission } from '@/hooks/permission';
   import { useUserStore } from '@/store';
   import CrudPage from '@/components/crud/CrudPage.vue';
   import useCrudModal from '@/hooks/useCrudModal';
@@ -317,6 +323,8 @@
   ]);
   const canAccess = (permission: string) =>
     hasPermission(permission, route.path);
+  const canModify = (action: 'update' | 'status') =>
+    hasMenuAction(`core.job.${action}`, route.path, 'core.job.update');
 
   const initialFilters = {
     name: '',
@@ -379,9 +387,7 @@
   } = useCrudModal<JobsForm, JobsRecord>({
     canOpen: (intent) => {
       if (intent === 'view') return false;
-      return canAccess(
-        intent === 'create' ? 'core.job.create' : 'core.job.update'
-      );
+      return intent === 'create' ? canAccess('core.job.create') : canModify('update');
     },
     createForm: defaultForm,
     editForm: (record) => ({ ...defaultForm(), ...record }),
@@ -417,6 +423,7 @@
   };
 
   const handleStatus = async (record: JobsRecord, enabled: boolean) => {
+    if (!canModify('status')) return;
     await updateJobsStatus(record.id, enabled ? 1 : 0);
     record.status = enabled ? 1 : 0;
     record.status_desc = enabled
@@ -506,5 +513,3 @@
     name: 'SystemJobs',
   };
 </script>
-
-<style scoped lang="less"></style>

@@ -1,4 +1,6 @@
 export default {
+  'systemJobs.page.description':
+    'Manage job titles, codes, and status in the organization.',
   'menu.system.jobs': 'Jobs',
 
   'systemJobs.operation.create': 'New Job',

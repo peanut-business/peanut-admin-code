@@ -32,7 +32,7 @@ function standaloneOpsFallbackPlugin(rootDir: string): Plugin {
         "import { defineComponent, h } from 'vue';",
         "export const opsConsoleRuntimeKey = Symbol('peanut.ops-console.runtime');",
         'export function createOpsConsoleRuntime() {',
-        '  return { dispose() {}, async load() {}, async loadLogs() {} };',
+        '  return { canReadMaintenance: () => false, state: { loading: false, maintenanceLoaded: false, maintenance: null }, dispose() {}, async load() {}, async loadLogs() {} };',
         '}',
         "export const OpsConsolePage = defineComponent({ name: 'OpsConsolePageFallback', setup() { return () => h('div', 'Ops module is not installed in standalone scaffold checkout.'); } });",
       ].join('\n');
@@ -68,7 +68,7 @@ export default defineConfig(({ mode }) => {
       allowedHosts,
       proxy: {
         '/platformapi': { target: apiProxyTarget, changeOrigin: false },
-        '/adminapi/tenant/owner-invitations/': {
+        '/adminapi/v1/tenant-owner-invitation-public/': {
           target: apiProxyTarget,
           changeOrigin: false,
         },

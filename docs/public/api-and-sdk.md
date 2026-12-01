@@ -33,25 +33,35 @@ php scripts/generate-api-contracts.php --check
 
 宿主正常响应与应用异常响应的 `X-Trace-Id` 等于 `X-Request-Id`。应用通过 `Access-Control-Expose-Headers` 声明该头，跨源许可由实际部署的 CORS 策略控制。Web 与 Platform 的错误提示仅附加通过格式校验的追踪 ID。服务端 5xx 使用通用提示，未收到 HTTP 响应的网络错误仍使用本地提示。
 
-`GET /adminapi/peanut.document.versions` 和 `DocumentQueries::versions` 只返回获准文档的已提交版本摘要，每页重新按持久 owner 核验 active 的 view 或 archived 的 archive.read。默认 limit 为 20，范围 1–100；可选正整数 before_revision_no 以版本号倒序向更早版本翻页，无总数。摘要不授予正文、文件、下载或恢复权限；选中版本仍走原查询和命令核权。查询拒绝外层事务，避免将未提交版本列为历史。自定义 DocumentQueries 实现须实现新增 versions 方法；现有方法及生命周期协议不变。
+`GET /adminapi/v1/document/document/versions` 和 `DocumentQueries::versions` 只返回获准文档的已提交版本摘要，每页重新按持久 owner 核验 active 的 view 或 archived 的 archive.read。默认 limit 为 20，范围 1–100；可选正整数 before_revision_no 以版本号倒序向更早版本翻页，无总数。摘要不授予正文、文件、下载或恢复权限；选中版本仍走原查询和命令核权。查询拒绝外层事务，避免将未提交版本列为历史。自定义 DocumentQueries 实现须实现新增 versions 方法；现有方法及生命周期协议不变。
 
 模块可以保留真实动态语义的字典，例如扩展属性或配置映射。固定返回对象应列出字段、类型、nullable、枚举和说明。公开合同不得包含数据库凭据、签名密钥、完整 Webhook 请求载荷、远端响应体或内部异常文本。
 
 OpenAPI JSON 可交给支持 OpenAPI 3.0.3 的阅读器构建可读页面；发行站点和 SDK 必须使用同一份生成物及同一产品候选。
 
-## 独立权限包与 API 关联
+路径命名采用[Controller 与命名空间约定](../development/controller-access-and-namespaces.md#http-路由与控制器对应关系)。
+
+## 菜单/API 直接关联与角色节点（现行规则）
+
+API 自动登记来自同一生成目录，身份由 HTTP 方法、规范化路径模板及应用入口生成。模块开发时声明菜单/操作到 API 的关联；平台可以在部署实例上配置该关联，但只能从已登记的同一受众 API 目录选择。分组、页面、按钮和无导航操作均可独立关联 API；一个 API 可复用于多个节点。API 的身份、方法、路径、前置条件、模块归属和受众仍由服务端目录决定，客户端不能伪造或覆盖。
+
+平台管理平台角色、平台节点授权、套餐菜单和商业许可证开通；本期不向租户开放商业许可证开通。租户只管理本租户角色，并只能向角色选择当前套餐范围内的节点。成员以租户内部成员 ID 关联角色；运行时由成员角色的节点集合投影 API 能力，随后仍核验认证、租户、模块开通、对象和数据 Scope。套餐或许可证限制不会删除角色历史选择，但必须即时从菜单与 API 投影中排除超范围节点。
+
+具体请求路径、字段、并发修订和错误码以生成的 OpenAPI 与当前实例实际采用版本为准。下节仅保留未迁移实例的旧合同，不能作为新增功能的合同或与节点授权混写。
+
+## 历史权限包/API 关联（仅未迁移实例）
 
 Identity 统一管理系统、模块及实例自建权限包，`source` 分别为 `system`、`module`、`custom`。菜单、按钮各引用一个稳定权限 key，角色通过既有 `permission_keys` 授予同一 tenant/platform 安全域内可用的包。API 自动登记来自同一生成目录，身份 `api_id` 由 HTTP 方法、规范化路径模板及应用入口生成，与权限包或菜单无关。权限包和 API 为多对多，定义及授权边界见[身份与授权](../architecture/identity-organization-access.md#3-部门岗位角色和数据范围)。
 
 | 入口 | 合同 |
 | --- | --- |
-| `GET /platformapi/permission/bundles` | `audience=tenant\|platform`、`page_no`、`page_size`、`search`；返回权限包 `key/name/module_key/source/audience/status/revision/configured/api_ids` |
-| `POST /platformapi/permission/bundles` | 使用 `key`、`name`、`audience` 创建实例自建包，初始 `status=active` |
-| `PUT /platformapi/permission/bundles` | 使用 `permission_key`、`name`、`status=active\|retired`、`expected_revision` 修改实例自建包；不修改 key 或受众 |
-| `GET /platformapi/permission/apis` | `audience=tenant\|platform`、`page_no`、`page_size`、`search`，另可按 `status=active\|retired` 过滤；返回 API `id/method/path/audience/module_key/access_mode/status/default_permission_keys/prerequisite_permission_keys` |
-| `GET /platformapi/permission/apis/bindings` | 按 `permission_key` 读取一个权限包的完整关联及修订 |
-| `PUT /platformapi/permission/apis/bindings` | 使用 `permission_key`、`expected_revision`、`api_ids` 原子替换关联；空数组明确清空，受下述管理入口约束 |
-| `GET /adminapi/permission/bundles/apis` | 租户按 `permission_key` 只读查看其可用权限包的关联 |
+| `GET /platformapi/v1/permission-api/bundles` | `audience=tenant\|platform`、`page_no`、`page_size`、`search`；返回权限包 `key/name/module_key/source/audience/status/revision/configured/api_ids` |
+| `POST /platformapi/v1/permission-api/create` | 使用 `key`、`name`、`audience` 创建实例自建包，初始 `status=active` |
+| `PUT /platformapi/v1/permission-api/update` | 使用 `permission_key`、`name`、`status=active\|retired`、`expected_revision` 修改实例自建包；不修改 key 或受众 |
+| `GET /platformapi/v1/permission-api/apis` | `audience=tenant\|platform`、`page_no`、`page_size`、`search`，另可按 `status=active\|retired` 过滤；返回 API `id/method/path/audience/module_key/access_mode/status/default_permission_keys/prerequisite_permission_keys` |
+| `GET /platformapi/v1/permission-api/detail` | 按 `permission_key` 读取一个权限包的完整关联及修订 |
+| `PUT /platformapi/v1/permission-api/replace` | 使用 `permission_key`、`expected_revision`、`api_ids` 原子替换关联；空数组明确清空，受下述管理入口约束 |
+| `GET /adminapi/v1/auth/role-permission/apis` | 租户按 `permission_key` 只读查看其可用权限包的关联 |
 
 平台权限包目录读取要求 `platform.permission.read`，创建及定义编辑要求 `platform.permission.bundle.manage`；API目录及关联详情读取要求 `platform.permission.api.read`，关联保存要求 `platform.permission.api.manage`。这些是源码默认权限包，实例显式配置的同域 API 关联仍生效；租户读取要求 `core.permission.read`。列表返回 `items/total/page_no/page_size`，权限包详情同样返回 `source`。`tenant` 受众的自建包 key 使用 `custom.` 前缀，`platform` 受众使用 `platform.custom.` 前缀，前缀后须有标识；完整 key 以小写字母开头，仅含小写字母、数字、点、下划线及连字符，最多100字符，不能与已有 key 重复。系统及模块包定义只读，自建定义不由模块同步覆盖；租户授权已有包，不开放租户自建入口。
 
@@ -59,23 +69,23 @@ Identity 统一管理系统、模块及实例自建权限包，`source` 分别�
 
 API 的 `prerequisite_permission_keys` 始终返回字符串数组，无前置权限时为空；它由源码声明，关联选择器展示但不能修改。多个关联权限包之间按任一满足判断主要动作，前置权限则必须全部满足，即使重新关联也保留原有同时授权要求。源码路由的 `peanut_permission` 标记主要动作，不能将同一路由的其他必需权限并入任一满足的默认关联。
 
-API 所属模块仍独立校验安装及当前租户开通，跨模块引用不会绕过它。受管菜单可引用同域有效的已有权限包（system/module/custom），实例引用仅替代源码默认菜单门槛，清空恢复默认，不与默认包叠加，也不改变 API 的源码前置权限；存储及同步见[菜单定制](../development/menu-navigation.md)。`GET /adminapi/user/info` 的 `action_bindings` 是 `{page_path, action_key, permission_key}` 列表，包含已配置但当前用户未获授权的项，不限权限包来源。它来自页面下 `A` 类型按钮的动作配置，前端按当前 `page_path` 与真实权限包授权判断；API 关联本身不把 `default_permission_keys` 自动授给用户，也不产生页面动作映射。
+API 所属模块仍独立校验安装及当前租户开通，跨模块引用不会绕过它。受管菜单可引用同域有效的已有权限包（system/module/custom），实例引用仅替代源码默认菜单门槛，清空恢复默认，不与默认包叠加，也不改变 API 的源码前置权限；存储及同步见[菜单定制](../development/menu-navigation.md)。`POST /adminapi/v1/auth/tenant-session/info` 的 `action_bindings` 是 `{page_path, action_key, permission_key}` 列表，包含已配置但当前用户未获授权的项，不限权限包来源。它来自页面下 `A` 类型按钮的动作配置，前端按当前 `page_path` 与真实权限包授权判断；API 关联本身不把 `default_permission_keys` 自动授给用户，也不产生页面动作映射。
 
-为保留当前界面的管理修复入口，`GET /platformapi/permission/bundles`、`POST /platformapi/permission/bundles`、`PUT /platformapi/permission/bundles`、`GET /platformapi/permission/apis`、`GET /platformapi/permission/apis/bindings`、`PUT /platformapi/permission/apis/bindings` 各自必须保留至少一个有效平台权限包关联。若关联替换或自建包退役将移除其中任一 API 的最后一个有效关联，整笔修改回滚并返回 409 `API_MANAGEMENT_RECOVERY_REQUIRED`。该限制只针对上述六个精确方法与路径；普通权限包仍可保存空集合。
+为保留当前界面的管理修复入口，`GET /platformapi/v1/permission-api/bundles`、`POST /platformapi/v1/permission-api/create`、`PUT /platformapi/v1/permission-api/update`、`GET /platformapi/v1/permission-api/apis`、`GET /platformapi/v1/permission-api/detail`、`PUT /platformapi/v1/permission-api/replace` 各自必须保留至少一个有效平台权限包关联。若关联替换或自建包退役将移除其中任一 API 的最后一个有效关联，整笔修改回滚并返回 409 `API_MANAGEMENT_RECOVERY_REQUIRED`。该限制只针对上述六个精确方法与路径；普通权限包仍可保存空集合。
 
 ## 平台会话能力投影
 
-`GET /platformapi/session/info` 在原身份、`permissions` 和 `navigation` 之外返回 `api_access` 数组，每项为 `{method: string, path: string}`。方法大写，路径为目录中的规范模板，例如 `GET /platformapi/roles`；动态参数保留目录的花括号模板，例如 `/platformapi/v1/ops/tasks/{task_key}`，不使用路由注册时的冒号写法。只返回当前操作员通过有效 API 绑定、全部源码前置权限及模块状态检查的活动平台权限入口，演示账号写锁时不返回对应写入口。读取不增加角色授权；前端不得把投影写入 `permission_keys` 或把它当作服务端授权凭据。导航和按钮逐个使用精确方法/路径，页面进入不隐含其他 API 能力。权限变更后重新读取会话，所有真实请求仍以服务端当次裁决为准。
+`GET /platformapi/v1/session/info` 在原身份、`permissions` 和 `navigation` 之外返回 `api_access` 数组，每项为 `{method: string, path: string}`。方法大写，路径为目录中的规范模板，例如 `GET /platformapi/v1/platform-control-plane-query/roles`；动态参数保留目录的花括号模板，例如 `/platformapi/v1/platform-ops/task/{task_key}`，不使用路由注册时的冒号写法。只返回当前操作员通过有效 API 绑定、全部源码前置权限及模块状态检查的活动平台权限入口，演示账号写锁时不返回对应写入口。读取不增加角色授权；前端不得把投影写入 `permission_keys` 或把它当作服务端授权凭据。导航和按钮逐个使用精确方法/路径，页面进入不隐含其他 API 能力。权限变更后重新读取会话，所有真实请求仍以服务端当次裁决为准。
 
 ## 平台存储独立读取
 
 | 入口 | 默认权限包 | 返回 data |
 | --- | --- | --- |
-| `GET /platformapi/infrastructure/storage/accounts` | `platform.storage.account.read` | `{accounts: StorageAccountSnapshot[]}` |
-| `GET /platformapi/infrastructure/storage/spaces` | `platform.storage.space.read` | `{spaces: StorageSpaceSnapshot[]}` |
-| `GET /platformapi/infrastructure/storage/routes` | `platform.storage.route.read` | `{routes: StorageRouteSnapshot[]}` |
+| `GET /platformapi/v1/file/platform-storage/accounts` | `platform.storage.account.read` | `{accounts: StorageAccountSnapshot[]}` |
+| `GET /platformapi/v1/file/platform-storage/spaces` | `platform.storage.space.read` | `{spaces: StorageSpaceSnapshot[]}` |
+| `GET /platformapi/v1/file/platform-storage/routes` | `platform.storage.route.read` | `{routes: StorageRouteSnapshot[]}` |
 
-三个入口分别返回对应列表，字段复用既有存储快照，不附带其他配置列表，也不返回供应商凭证。旧 `GET /platformapi/infrastructure/storage` 保留原聚合响应及 API ID，源码默认包改为独立 `platform.storage.legacy.read`，该包只登记，不从旧 `platform.ops.read` 自动补授。原未定制默认包的角色通过迁移获得三个细读权限，可分别撤销；原 `configured=1` 实例对旧聚合 API 的明确关联保留。仍使用旧默认包调用聚合接口的外部客户端需要切换到细读接口或经管理员显式配置兼容授权。前端优先使用获准的细读入口，仅在当前 `api_access` 明确允许旧入口时兼容读取；细读请求失败不会隐式回退到更宽入口。创建空间所需账号目录、调整路由所需空间目录分别检查读取能力。现有写入口和其默认权限保持不变。
+三个入口分别返回对应列表，字段复用既有存储快照，不附带其他配置列表，也不返回供应商凭证。旧 `GET /platformapi/v1/file/platform-storage/snapshot` 保留原聚合响应，已授权主体随 API ID 迁移，源码默认包改为独立 `platform.storage.legacy.read`，该包只登记，不从旧 `platform.ops.read` 自动补授。原未定制默认包的角色通过迁移获得三个细读权限，可分别撤销；原 `configured=1` 实例对旧聚合 API 的明确关联保留。仍使用旧默认包调用聚合接口的外部客户端需要切换到细读接口或经管理员显式配置兼容授权。前端优先使用获准的细读入口，仅在当前 `api_access` 明确允许旧入口时兼容读取；细读请求失败不会隐式回退到更宽入口。创建空间所需账号目录、调整路由所需空间目录分别检查读取能力。现有写入口和其默认权限保持不变。
 
 ## 实例菜单与按钮引用
 
@@ -83,8 +93,8 @@ MT 平台在独立“菜单与按钮权限”页面维护已有租户菜单与�
 
 | 入口 | 合同 |
 | --- | --- |
-| `GET /platformapi/permission/menus` | 无查询参数，返回 `{items,total}`；每项含 `menu_key/parent_key/type/name/page_path/action_key/permission_key/default_permission_key/revision`，`type` 为 `C` 或 `A` |
-| `PUT /platformapi/permission/menus/binding` | 使用 `menu_key`、`permission_key: string\|null`、`action_key: string\|null`、`expected_revision` 保存并返回更新后的单项 |
+| `GET /platformapi/v1/permission-api/menus` | 无查询参数，返回 `{items,total}`；每项含 `menu_key/parent_key/type/name/page_path/action_key/permission_key/default_permission_key/revision`，`type` 为 `C` 或 `A` |
+| `PUT /platformapi/v1/permission-api/replace-menu-binding` | 使用 `menu_key`、`permission_key: string\|null`、`action_key: string\|null`、`expected_revision` 保存并返回更新后的单项 |
 
 `permission_key` 是当前有效引用，`default_permission_key` 是源码默认或旧菜单已登记默认，无法确认时为 null。显式选择同域启用的已有包（system/module/custom），模块包还须属于已安装模块；`permission_key=null` 恢复默认，默认未知时返回 409 `MENU_DEFAULT_PERMISSION_UNKNOWN`，不会猜测或清空授权。菜单只使用一个有效包，实例引用替代默认门槛；角色授权、API 前置权限、模块开通及数据范围仍各自核验。
 
@@ -94,7 +104,7 @@ MT 平台在独立“菜单与按钮权限”页面维护已有租户菜单与�
 
 ## 部门目录分页合同
 
-`GET /adminapi/dept/lists`、`/all`、`/leaderDept` 返回 `{lists, ancestors, count, pageNo, pageSize, hasMore}`，替代原全量数组合同；旧调用缺少明确模式或分页参数返回400，所有自带页面与生成类型同步使用此合同。权限仍为原 `core.department.read`，目录结构不授予成员或业务数据权限，负责人姓名不会自动解析为成员绑定。
+`GET /adminapi/v1/dept/dept/lists`、`/all`、`/leader-dept` 返回 `{lists, ancestors, count, pageNo, pageSize, hasMore}`，替代原全量数组合同；旧调用缺少明确模式或分页参数返回400，所有自带页面与生成类型同步使用此合同。权限仍为原 `core.department.read`，目录结构不授予成员或业务数据权限，负责人姓名不会自动解析为成员绑定。
 
 三个入口都必须传 `mode`、`pageNo>=1`、`pageSize=1..100`。未知字段、溢出、冲突过滤明确拒绝。`mode=children` 必须传 `parent_id`（0为虚拟根），只分页当前父级的直接子节点；`mode=search` 对当前租户目录按 `name`、`status` 全局过滤后分页，不能与 parent_id 混用。名称是数据库当前排序规则下的字面子串，`%`、`_` 不作为通配符。`status=1/0` 精确匹配 active/disabled，不把 archived 当 disabled。`mode=resolve` 使用逗号分隔的正整数 `ids`、第一页、至多 pageSize 个ID，按真实ID恢复已选关联路径，不能混名称/状态/父级过滤。`leaderDept` 仅支持 search/resolve，保持 active 平面候选含义。
 

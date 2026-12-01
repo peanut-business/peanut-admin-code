@@ -11,7 +11,6 @@ use app\common\execution\AdminExecutionContext;
 use app\common\execution\CurrentExecutionContext;
 use PeanutAdmin\Modules\Identity\Authorization\ApiPermissionCatalog;
 use PeanutAdmin\Kernel\Module\ModuleAvailability;
-use PeanutAdmin\Modules\Identity\Module\TenantEntitlementService;
 
 /**
  * 权限中间件（原生 TP 风格）
@@ -30,7 +29,6 @@ class AuthMiddleware
         private readonly DemoAccountPolicy $demoAccounts,
         private readonly ApiPermissionCatalog $apis,
         private readonly ModuleAvailability $modules,
-        private readonly TenantEntitlementService $entitlements,
     ) {}
 
     public function handle($request, \Closure $next)
@@ -46,16 +44,15 @@ class AuthMiddleware
         $path = 'adminapi/' . strtolower(trim($request->pathinfo(), '/'));
         $tenantContext = $current->tenant;
         $authenticatedOnly = $this->accessRegistry->isAuthenticatedOnly((string) $request->method(), $path);
-        $snapshot = !$authenticatedOnly
+        $direct = $authenticatedOnly ? null : $this->authorization->directRoleAuthorization($tenantContext);
+        $snapshot = !$authenticatedOnly && $direct === null
             ? $this->apis->tenantEndpointWithPermissions($request, $tenantContext)
             : null;
         $endpoint = $snapshot !== null ? $snapshot['endpoint'] : $this->apis->endpoint($request, 'tenant', $tenantContext);
         if ($endpoint === null) {
             throw \app\common\http\ApiProblem::fromEnvelope('API 未登记或已退役', null, 40300);
         }
-        if (!$this->apis->moduleAvailable($endpoint, $this->modules)
-            || (!in_array($endpoint['module_key'], ['peanut.admin', 'platform', 'member', 'installation'], true)
-                && !$this->entitlements->allowsModule($tenantContext->tenantId, $endpoint['module_key'], context: $tenantContext))) {
+        if (!$this->apis->moduleAvailable($endpoint, $this->modules)) {
             throw \app\common\http\ApiProblem::fromEnvelope('API 所属模块不可用', null, 40300);
         }
         if ($endpoint['access_mode'] === 'authenticated'
@@ -69,14 +66,17 @@ class AuthMiddleware
                 $request,
                 $tenantContext,
                 $endpoint,
-                $snapshot['permission_keys'] ?? $this->apis->permissionKeys($endpoint, context: $tenantContext),
+                $direct === null
+                    ? ($snapshot['permission_keys'] ?? $this->apis->permissionKeys($endpoint, context: $tenantContext))
+                    : [],
+                $direct,
             );
         if (!$decision->allowed) {
             throw \app\common\http\ApiProblem::fromEnvelope('暂无访问权限', null, 40300);
         }
 
         if (in_array(strtoupper((string) $request->method()), ['POST', 'PUT', 'PATCH', 'DELETE'], true)
-            && $this->demoAccounts->mutationLocked($adminInfo, (string) ($request->rule()?->getOption('peanut_permission') ?? substr($path, strlen('adminapi/'))))) {
+            && $this->demoAccounts->mutationLocked($adminInfo, (string) ($request->rule()?->getOption('peanut_permission') ?? substr($path, strlen('adminapi/v1/'))))) {
             throw \app\common\http\ApiProblem::fromEnvelope('演示账号已锁定关键配置和权限操作', null, 40300);
         }
 

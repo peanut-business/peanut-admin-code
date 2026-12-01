@@ -53,7 +53,7 @@ final readonly class ApplicationTenantBootstrapService
 
         $operationId = $this->executionContexts->current()?->requestId()
             ?? 'tenant-bootstrap:' . $tenantCode;
-        $selectedModules = app(\PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries::class)->activeModuleKeys($tenantId);
+        $selectedModules = app(\PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries::class)->activeInstallationKeys();
         $execution = new SystemExecutionContext(new TenantSystemContext(
             $tenantId,
             'platform.tenant-bootstrap',

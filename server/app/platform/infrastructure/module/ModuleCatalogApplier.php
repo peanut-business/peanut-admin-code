@@ -33,8 +33,13 @@ final readonly class ModuleCatalogApplier
      * @param null|list<string> $moduleKeys Null applies the complete compiled registry; a list applies only that scope.
      * @return array{operation:string,modules:list<string>,catalog_revision:string,changes:array{menus:int,permissions:int,settings:int,reference_codes:int}}
      */
-    public function apply(CompiledModuleRegistry $registry, ?array $moduleKeys = null, bool $invalidate = true, bool $refreshActiveIdentities = false): array
-    {
+    public function apply(
+        CompiledModuleRegistry $registry,
+        ?array $moduleKeys = null,
+        bool $invalidate = true,
+        bool $refreshActiveIdentities = false,
+        ?string $menuStep = null,
+    ): array {
         $manifests = [];
         foreach ($registry->modules as $manifest) {
             $key = (string) ($manifest->data['key'] ?? '');
@@ -53,50 +58,88 @@ final readonly class ModuleCatalogApplier
         $compiledScope = $this->scope($registry, $selected);
         $before = $this->catalogRevision();
         $identityChanged = false;
-        $after = Db::transaction(function () use ($compiledScope, $fullRegistry, $registry, $selected, $selectedKeys, $before, $invalidate, $refreshActiveIdentities, &$identityChanged): string {
-            $this->authorization->synchronize($compiledScope);
-            (new \PeanutAdmin\Modules\Identity\Authorization\ApiPermissionCatalog())->synchronize(
-                \app\common\services\authorization\GeneratedApiCatalog::load(dirname(__DIR__, 4)), $selectedKeys, $fullRegistry,
-            );
-
+        $directMenuBindingsChanged = false;
+        $after = Db::transaction(function () use (
+            $compiledScope, $fullRegistry, $registry, $selected, $selectedKeys,
+            $before, $invalidate, $refreshActiveIdentities, $menuStep, &$identityChanged, &$directMenuBindingsChanged,
+        ): string {
+            if ($menuStep === null) {
+                $this->authorization->synchronize($compiledScope);
+                (new \PeanutAdmin\Modules\Identity\Authorization\ApiPermissionCatalog())->synchronize(
+                    \app\common\services\authorization\GeneratedApiCatalog::load(dirname(__DIR__, 4)), $selectedKeys, $fullRegistry,
+                );
+            }
             $menus = $fullRegistry
                 ? $this->menuCatalog
                 : new ScopedMenuCatalogRepository($this->menuCatalog, $selectedKeys);
-            (new MenuCatalogSynchronizer($menus))->synchronize($fullRegistry ? $registry : $compiledScope);
-
-            $now = new DateTimeImmutable(
-                (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d H:i:s.v'),
-                new DateTimeZone('UTC'),
-            );
             try {
-                $this->settings->synchronize($selected, $now);
+                $directMenuBindingsChanged = (new MenuCatalogSynchronizer($menus))
+                    ->synchronize(
+                        $fullRegistry ? $registry : $compiledScope,
+                        $menuStep,
+                        $menuStep === MenuCatalogSynchronizer::MENU_STEP_API_DEFAULTS ? [] : $this->platformActions($registry),
+                    );
             } catch (ModuleException $exception) {
-                // Keep the deployment-facing failure contract; the owner never exposes its storage.
                 throw new ModuleLifecycleException($exception->errorCode, $exception->getMessage());
             }
+            if ($menuStep === null) {
+                $now = new DateTimeImmutable(
+                    (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d H:i:s.v'),
+                    new DateTimeZone('UTC'),
+                );
+                try {
+                    $this->settings->synchronize($selected, $now);
+                } catch (ModuleException $exception) {
+                    // Keep the deployment-facing failure contract; the owner never exposes its storage.
+                    throw new ModuleLifecycleException($exception->errorCode, $exception->getMessage());
+                }
 
-            $mutations = new ModuleCatalogMutationRepository($this->settings, $this->identityLifecycle);
-            $this->identityLifecycle->retireMissing($selected, false);
-            if ($fullRegistry) {
-                $absent = array_values(array_diff($mutations->activeModuleKeys(), $selectedKeys));
-                if ($absent !== []) {
-                    $this->retire($absent, false);
+                $mutations = new ModuleCatalogMutationRepository($this->settings, $this->identityLifecycle);
+                $this->identityLifecycle->retireMissing($selected, false);
+                if ($fullRegistry) {
+                    $absent = array_values(array_diff($mutations->activeModuleKeys(), $selectedKeys));
+                    if ($absent !== []) {
+                        $this->retire($absent, false);
+                    }
                 }
             }
-            $identityChanged = $refreshActiveIdentities && $this->identityLifecycle->refreshActiveCatalogIdentities($selected) > 0;
+            $identityChanged = $refreshActiveIdentities && $menuStep !== MenuCatalogSynchronizer::MENU_STEP_API_DEFAULTS
+                && $this->identityLifecycle->refreshActiveCatalogIdentities($selected) > 0;
             $after = $this->catalogRevision();
-            if ($invalidate && ($identityChanged || !hash_equals($before, $after))) {
+            if ($invalidate && ($identityChanged || $directMenuBindingsChanged || !hash_equals($before, $after))) {
                 $this->authorization->invalidateTenantAuthorization(['core', ...$selectedKeys]);
             }
             return $after;
         });
 
         return [
-            'operation' => !$identityChanged && hash_equals($before, $after) ? 'unchanged' : 'synced',
+            'operation' => !$identityChanged && !$directMenuBindingsChanged && hash_equals($before, $after) ? 'unchanged' : 'synced',
             'modules' => $selectedKeys,
             'catalog_revision' => $after,
             'changes' => $this->activeCounts($selectedKeys),
+            ...($menuStep === null ? [] : ['menu_step' => $menuStep]),
         ];
+    }
+
+    /** @return list<\PeanutAdmin\Kernel\Menu\MenuDefinition> */
+    private function platformActions(CompiledModuleRegistry $registry): array
+    {
+        $source = dirname(__DIR__, 4) . '/generated/platform-role-source.json';
+        $artifact = json_decode((string) file_get_contents($source), true, 64, JSON_THROW_ON_ERROR);
+        $hasFile = in_array('peanut.file', $registry->moduleKeys(), true);
+        $actions = [];
+        foreach ($artifact['nodes'] as $node) {
+            if (!in_array($node['type'], ['action', 'operation'], true)
+                || (!$hasFile && $node['api_owner'] === 'peanut.file')) {
+                continue;
+            }
+            $actions[] = new \PeanutAdmin\Kernel\Menu\MenuDefinition(
+                $node['key'], 'platform', 'platform', $node['parent_key'], $node['type'],
+                $node['label'], null, null, null, null, ['platform-web'],
+            );
+        }
+        $fixed = array_column(\PeanutAdmin\Modules\Identity\Menu\CoreMenuCatalog::platformPrerequisiteOperations(), null, 'key');
+        return array_values(array_filter($actions, static fn($action): bool => !isset($fixed[$action->key])));
     }
 
     /** @param list<string> $moduleKeys */

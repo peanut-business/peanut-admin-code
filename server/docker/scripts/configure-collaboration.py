@@ -238,7 +238,7 @@ def independent_service_values(data, existing=None):
         raise ValueError('COLLABORATION_SERVICE_BIND_INVALID')
     # Preserve the service owner's explicit advanced settings; only publish
     # this application's paired identity and selected integration coordinates.
-    runtime = {**existing, 'BASE_URL': data['php_origin'].rstrip('/') + '/adminapi/internal/collaboration',
+    runtime = {**existing, 'BASE_URL': data['php_origin'].rstrip('/') + '/adminapi/v1/internal/collaboration',
             'INSTANCE_ID': data['instance_id'], 'SERVICE_INSTANCE_ID': data['service_instance_id'],
             'KEY_ID': data['key_id'], 'SERVICE_SECRET': data['secret'], 'CA_SHA256': data['ca_sha256'],
             'COMPOSE_PROJECT_NAME': data['compose_project'], 'NETWORK': data['network'],

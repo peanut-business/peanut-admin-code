@@ -785,7 +785,7 @@ function assertRequiredIndexes(PDO $pdo, array $requirements): void
 }
 
 /** @return array{baseline_table_count:int,installed_table_count:int,application_migration_count:int,management_member_count:int,menu_count:int,config_count:int,permission_count:int,tenant_count:int,owner_count:int,operator_count:int} */
-function assertCurrentDatabase(PDO $pdo): array
+function assertCurrentDatabase(PDO $pdo, bool $requireModuleCatalogs = true): array
 {
     $expected = canonicalBaselineTables();
     // The native command defaults to "migrations"; this application's database
@@ -864,9 +864,8 @@ SQL)->fetchColumn();
     if (!in_array($deploymentMode, ['standalone', 'multi-tenant'], true)) {
         throw new RuntimeException('DEPLOYMENT_MODE 必须是 standalone 或 multi-tenant');
     }
-    if ($menuCount < 1
+    if (($requireModuleCatalogs && ($menuCount < 1 || $permissionCount < 1))
         || $configCount < 1
-        || $permissionCount < 1
         || $tenantCount !== 1
         || $ownerCount < 1
         || ($deploymentMode === 'multi-tenant' && $operatorCount < 1)) {

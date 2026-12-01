@@ -291,7 +291,7 @@ test(
         }
         assert.equal(
           upstream.requests.filter((item) =>
-            item.path.startsWith('/api/article/detail')
+            item.path.startsWith('/api/v1/article/consumer-article/detail')
           ).length,
           5
         );

@@ -1,8 +1,10 @@
 <template>
   <div class="login-form-wrapper">
-    <div class="login-form-title">{{ $t('login.form.title') }}</div>
+    <h1 class="login-form-title">{{ $t('login.form.title') }}</h1>
     <div class="login-form-sub-title">{{ brandStore.website.slogan }}</div>
-    <div class="login-form-error-msg">{{ errorMessage }}</div>
+    <div v-if="errorMessage" class="login-form-error-msg" role="alert">{{
+      errorMessage
+    }}</div>
     <p v-if="!brandStore.loginEnabled" class="login-disabled-message">
       {{ $t('login.form.disabled') }}
     </p>
@@ -16,21 +18,23 @@
     >
       <el-form-item
         prop="username"
+        :label="$t('login.form.userName.placeholder')"
         :rules="[
           { required: true, message: $t('login.form.userName.errMsg') },
           { type: 'email', message: $t('login.form.userName.formatErrMsg') },
         ]"
       >
-        <el-input
-          v-model="userInfo.username"
-          :placeholder="$t('login.form.userName.placeholder')"
-        >
+        <el-input v-model="userInfo.username" autocomplete="username">
           <template #prefix>
             <el-icon><User /></el-icon>
           </template>
         </el-input>
       </el-form-item>
-      <el-form-item v-if="tenantChoices.length > 0" prop="tenantId">
+      <el-form-item
+        v-if="tenantChoices.length > 0"
+        prop="tenantId"
+        :label="$t('login.form.tenant.label')"
+      >
         <el-select
           v-model="userInfo.tenantId"
           :placeholder="$t('login.form.tenant.placeholder')"
@@ -46,11 +50,12 @@
       </el-form-item>
       <el-form-item
         prop="password"
+        :label="$t('login.form.password.placeholder')"
         :rules="[{ required: true, message: $t('login.form.password.errMsg') }]"
       >
         <el-input
           v-model="userInfo.password"
-          :placeholder="$t('login.form.password.placeholder')"
+          autocomplete="current-password"
           type="password"
           clearable
           show-password
@@ -117,6 +122,7 @@
     if (loading.value) return;
     const valid = await loginForm.value?.validate().catch(() => false);
     if (!valid) return;
+    errorMessage.value = '';
     setLoading(true);
     try {
       const outcome = await userStore.login({ ...userInfo } as LoginData);
@@ -150,20 +156,23 @@
     }
 
     &-title {
+      margin: 0 0 16px;
       color: var(--el-text-color-primary);
-      font-weight: 500;
+      font-weight: 600;
       font-size: 24px;
       line-height: 32px;
     }
 
     &-sub-title {
+      display: none;
+      margin-bottom: 16px;
       color: var(--el-text-color-secondary);
       font-size: 16px;
       line-height: 24px;
     }
 
     &-error-msg {
-      min-height: 28px;
+      margin-bottom: 12px;
       color: var(--el-color-danger);
       line-height: 28px;
     }
@@ -187,5 +196,17 @@
   }
   .login-form :deep(.el-input__wrapper) {
     min-height: 40px;
+  }
+  @media (max-width: 1024px) {
+    .login-form-sub-title {
+      display: block;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .login-form-title {
+      font-size: 20px;
+      line-height: 28px;
+    }
   }
 </style>

@@ -240,32 +240,6 @@ function automaticInstallationInput(): array
     return $input;
 }
 
-/** @return array<string, string> */
-function brandWebsiteDefaults(string $serverDir): array
-{
-    $path = $serverDir . '/config/brand.json';
-    $json = file_get_contents($path);
-    $manifest = is_string($json) ? json_decode($json, true) : null;
-    if (!is_array($manifest)
-        || ($manifest['schema_version'] ?? null) !== 1
-        || !is_array($manifest['website'] ?? null)) {
-        throw new RuntimeException('品牌默认配置格式错误');
-    }
-    $website = [];
-    foreach ($manifest['website'] as $field => $value) {
-        if (!is_string($field) || !is_string($value)) {
-            throw new RuntimeException('品牌默认字段必须是字符串');
-        }
-        $website[$field] = $value;
-    }
-    return $website;
-}
-
-function sqlFiles(string $databaseDir): array
-{
-    return [$databaseDir . '/init.sql'];
-}
-
 function loadCoreRuntime(string $serverDir): void
 {
     $autoload = $serverDir . '/vendor/autoload.php';
@@ -450,42 +424,6 @@ SQL);
             "SELECT COUNT(*) FROM pa_platform_operator WHERE status = 'active'",
         )->fetchColumn(),
     ];
-}
-
-/** @param array<string, string> $website */
-function seedBrandDefaults(PDO $pdo, array $website): void
-{
-    $statement = $pdo->prepare(
-        'INSERT INTO pa_config (type, name, value, create_time, update_time) '
-        . "VALUES ('website', ?, ?, ?, ?) "
-        . 'ON DUPLICATE KEY UPDATE value = VALUES(value), update_time = VALUES(update_time)',
-    );
-    $now = time();
-    $pdo->beginTransaction();
-    try {
-        foreach ($website as $field => $value) {
-            $statement->execute([$field, $value, $now, $now]);
-        }
-        $pdo->commit();
-    } catch (Throwable $exception) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
-        throw $exception;
-    }
-}
-
-/** @return list<string> */
-function applicationMigrationFiles(string $databaseDir): array
-{
-    $files = glob($databaseDir . '/migrations/*.php') ?: [];
-    foreach ($files as $file) {
-        if (!is_file($file) || is_link($file) || !\Phinx\Util\Util::isValidMigrationFileName(basename($file))) {
-            throw new RuntimeException('迁移文件名无效：' . basename($file));
-        }
-    }
-    sort($files, SORT_STRING);
-    return $files;
 }
 
 /**
@@ -676,34 +614,6 @@ function installFreshDatabase(string $serverDir, array $input, ?array $moduleKey
         if (installationStateBlocksFreshDatabase($serverDir)) {
             throw new RuntimeException('INSTALL_STATE_PRESENT: 安装身份状态已存在，拒绝再次初始化数据库');
         }
-        $initial = InitialInstallationSource::project($serverDir, $moduleKeys ?? InitialInstallationSource::modules($serverDir));
-        $initialRoot = $serverDir . '/runtime/temp/installation-database';
-        foreach (['schema', 'migrations'] as $directory) {
-            if (!is_dir($initialRoot . '/' . $directory) && !mkdir($initialRoot . '/' . $directory, 0775, true)) {
-                throw new RuntimeException('INSTALL_INITIAL_DIRECTORY_FAILED');
-            }
-        }
-        foreach (glob($initialRoot . '/migrations/*.php') ?: [] as $file) {
-            if (!unlink($file)) {
-                throw new RuntimeException('INSTALL_INITIAL_MIGRATION_CLEANUP_FAILED');
-            }
-        }
-        foreach ($initial as $path => $content) {
-            if (file_put_contents($initialRoot . '/' . $path, $content) !== strlen($content)) {
-                throw new RuntimeException('INSTALL_INITIAL_WRITE_FAILED');
-            }
-        }
-        $sources = [];
-        foreach (glob($initialRoot . '/migrations/*.php') ?: [] as $file) {
-            $sources[] = ['file' => $file];
-        }
-        foreach (glob($databaseDir . '/migrations/*.php') ?: [] as $file) {
-            $target = $initialRoot . '/migrations/' . basename($file);
-            if (!copy($file, $target)) {
-                throw new RuntimeException('INSTALL_INITIAL_MIGRATION_COPY_FAILED');
-            }
-            $sources[] = ['file' => $target];
-        }
         $selectedKeys = $moduleKeys ?? InitialInstallationSource::modules($serverDir);
         $expected = InitialInstallationSource::tables($serverDir, $selectedKeys);
         $expected[] = (string) $connection->getConfig('prefix') . \think\facade\Config::get('database.migration_table', 'migrations');
@@ -729,7 +639,7 @@ function installFreshDatabase(string $serverDir, array $input, ?array $moduleKey
             $application->make(\PeanutAdmin\Kernel\Module\CompiledModuleRegistry::class)->modules,
             static fn(\PeanutAdmin\Kernel\Module\ManifestDocument $manifest): bool => in_array($manifest->data['key'], $selectedKeys, true),
         );
-        $sources = array_merge($sources, \app\common\module\ModuleMigrationRun::sources($selectedManifests, $serverDir));
+        $sources = \app\common\module\ModuleMigrationRun::sources($selectedManifests, $serverDir, true);
         // Only source discovery changes. The existing native runner owns execution
         // and the original migration versions in the normal migrations ledger.
         $migration = new \app\common\module\ModuleMigrationRun($sources);
@@ -740,7 +650,6 @@ function installFreshDatabase(string $serverDir, array $input, ?array $moduleKey
             replaceInstalledDemoCredentialHashes($pdo, [$adminEmail, $platformCredentials['email'] ?? ''], $demoAccounts->credentialHash());
         }
         $application->console->call('seed:run', ['--seed=InitialSeeder']);
-        seedBrandDefaults($pdo, brandWebsiteDefaults($serverDir));
         require_once $databaseDir . '/WorkbenchDemoData.php';
         WorkbenchDemoData::seed($application, (int) $coreIdentity['tenant_id']);
         if (\think\facade\Db::connect() !== $connection || $connection->getPdo() !== $pdo || $pdo->inTransaction()) {
@@ -755,11 +664,9 @@ function installFreshDatabase(string $serverDir, array $input, ?array $moduleKey
             'SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME',
         )->fetchAll(PDO::FETCH_COLUMN));
         $missing = array_values(array_diff($expected, $actual));
-        $activeMenus = (int) $pdo->query('SELECT COUNT(*) FROM pa_system_menu')->fetchColumn();
         $configCount = (int) $pdo->query('SELECT COUNT(*) FROM pa_config')->fetchColumn();
         $identityCounts = coreIdentityCounts($pdo, $tenantBootstrap['code']);
         if ($missing !== []
-            || $activeMenus === 0
             || $configCount === 0
             || $identityCounts !== ['tenant_count' => 1, 'owner_count' => 1, 'operator_count' => 1]) {
             throw new RuntimeException('安装结果不完整');
@@ -770,7 +677,6 @@ function installFreshDatabase(string $serverDir, array $input, ?array $moduleKey
             'migration' => 'native',
             'tables' => count($actual),
             'expected_tables' => count($expected),
-            'active_menus' => $activeMenus,
             'configs' => $configCount,
             'tenant_bootstrap' => $tenantBootstrap,
             'default_tenant_id' => $coreIdentity['tenant_id'],
@@ -791,13 +697,6 @@ function installFreshDatabase(string $serverDir, array $input, ?array $moduleKey
             }
         }
     }
-}
-
-function main(): int
-{
-    $result = installFreshDatabase(dirname(__DIR__), installationCredentialsFromEnvironment());
-    echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR), PHP_EOL;
-    return 0;
 }
 
 if ($installerIsDirect) {

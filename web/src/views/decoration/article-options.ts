@@ -5,7 +5,7 @@ import {
   getDecorationArticleOptions,
   type DecorationArticleOption,
 } from '@/api/decoration';
-import { hasPermission } from '@/hooks/permission';
+import { hasApiAccess } from '@/hooks/permission';
 
 export default function useDecorationArticleOptions() {
   const route = useRoute();
@@ -13,8 +13,15 @@ export default function useDecorationArticleOptions() {
   const articleInstalled = contributions.some(
     (contribution) => contribution.moduleKey === 'peanut.article'
   );
-  const canRead = computed(() =>
-    articleInstalled && hasPermission('decoration/mobile/article', route.path)
+  const canRead = computed(
+    () =>
+      articleInstalled &&
+      hasApiAccess(
+        'GET',
+        '/adminapi/v1/decoration/decoration-page/article-options',
+        'peanut.article.detail',
+        route.path
+      )
   );
   const articleOptionLabel = computed(() => {
     if (!articleInstalled) return '文章（模块不可用）';

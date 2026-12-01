@@ -12,7 +12,6 @@ function freshSchemaExpect(bool $condition, string $message): void
 $serverRoot = ((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server');
 require_once $serverRoot . '/vendor/autoload.php';
 $schema = (string) file_get_contents($serverRoot . '/database/schema/baseline-schema.sql');
-$data = (string) file_get_contents($serverRoot . '/database/schema/baseline-data.sql');
 $installer = (string) file_get_contents($serverRoot . '/database/install.php');
 $installationHost = (string) file_get_contents(
     $serverRoot . '/app/common/services/installation/InstallationExecutionHost.php',
@@ -34,6 +33,9 @@ foreach ([
     'pa_system_role',
     'pa_system_role_menu',
     'pa_dept',
+    'pa_plugin_installation',
+    'pa_plugin_module',
+    'pa_transaction_setting',
 ] as $retiredTable) {
     $identifier = '/(?<![A-Za-z0-9_])' . preg_quote($retiredTable, '/') . '(?![A-Za-z0-9_])/';
     freshSchemaExpect(!in_array($retiredTable, $applicationTables, true), "retired table remains in canonical schema: {$retiredTable}");
@@ -63,6 +65,17 @@ foreach (['information_schema', 'ALTER TABLE', 'PREPARE ', 'EXECUTE ', 'DEALLOCA
 
 freshSchemaExpect(!in_array('pa_schema_migration', $applicationTables, true) && !in_array('pa_module_migration', $applicationTables, true), 'retired custom migration ledgers remain in the canonical schema');
 require_once $serverRoot . '/database/InitialInstallationSource.php';
+$hostTables = InitialInstallationSource::tables($serverRoot, []);
+freshSchemaExpect($applicationTables === $hostTables, 'scaffold baseline must define exactly its Host tables');
+$seed = (string) file_get_contents($serverRoot . '/database/seeds/InitialSeeder.php');
+freshSchemaExpect(str_contains($seed, 'INSERT INTO pa_config')
+    && !str_contains($seed, 'pa_tenant_setting') && !str_contains($seed, 'CorePermissionCatalog'),
+    'Host seed must write branding only');
+
+if (!is_file($serverRoot . '/app/modules/peanut/identity/module.json')) {
+    echo "FRESH-SCHEMA-BASELINE-001 passed (Host only)\n";
+    return;
+}
 $composition = InitialInstallationSource::composition($serverRoot);
 $mandatory = InitialInstallationSource::modules($serverRoot, false);
 freshSchemaExpect(!in_array('peanut.task', $composition['mandatory'], true)
@@ -94,9 +107,9 @@ foreach (['uk_tenant_setting_namespace', 'uk_tenant_entry_binding', 'uk_owner_in
     'uk_system_dict_type_code', 'uk_system_dict_data_type_value'] as $index) {
     freshSchemaExpect(str_contains($moduleSql, '`' . $index . '`'), "module index missing: {$index}");
 }
-$projected = InitialInstallationSource::project($serverRoot, InitialInstallationSource::modules($serverRoot));
-freshSchemaExpect(str_contains($projected['schema/baseline-data.sql'], "JSON_OBJECT('user_avatar'")
-    && !str_contains($data, "'payment_status'") && !str_contains($data, "'refund_status'"),
-    'fresh scaffold must include brand defaults and leave optional Payment data to its owner');
+$settingsSeed = (string) file_get_contents($serverRoot . '/app/modules/peanut/settings/database/seeds/PeanutSettingsDefaults.php');
+freshSchemaExpect(str_contains($settingsSeed, 'INSERT INTO pa_tenant_setting')
+    && str_contains($settingsSeed, "BrandDefaults::defaultImages()['user_avatar']"),
+    'Settings module must own default tenant data and use the consuming application brand');
 
 echo "FRESH-SCHEMA-BASELINE-001 passed\n";

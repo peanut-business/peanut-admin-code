@@ -1,5 +1,22 @@
 import type { MenuRecord } from '@/api/system/menu';
 
+import type { RoleNodeGrant } from '@/api/system/role';
+
+export type RoleGrantTreeNode = RoleNodeGrant & { children: RoleGrantTreeNode[] };
+
+export function buildRoleGrantTree(nodes: readonly RoleNodeGrant[]): RoleGrantTreeNode[] {
+  const byKey = new Map<string, RoleGrantTreeNode>(
+    nodes.map((node) => [node.key, { ...node, children: [] }])
+  );
+  const roots: RoleGrantTreeNode[] = [];
+  byKey.forEach((node) => {
+    const parent = node.parent_key === null ? undefined : byKey.get(node.parent_key);
+    if (parent) parent.children.push(node);
+    else roots.push(node);
+  });
+  return roots;
+}
+
 export type RoleMenuPermissionNode = MenuRecord & {
   disabled: boolean;
   sharedCount: number;
@@ -18,11 +35,11 @@ export function buildNativeRoleMenuTree(
 ): RoleMenuPermissionNode[] {
   const occurrences = new Map<string, number>();
   const visit = (items: readonly MenuRecord[]): void => {
-    for (const item of items) {
+    items.forEach((item) => {
       if (item.type !== 'M' && item.perms)
         occurrences.set(item.perms, (occurrences.get(item.perms) ?? 0) + 1);
       visit(item.children ?? []);
-    }
+    });
   };
   visit(menus);
   const copy = (items: readonly MenuRecord[]): RoleMenuPermissionNode[] =>
@@ -30,8 +47,12 @@ export function buildNativeRoleMenuTree(
       const count = item.perms ? (occurrences.get(item.perms) ?? 0) : 0;
       return {
         ...item,
-        disabled: readOnly || item.type === 'M' ||
-          !item.perms || !assignable.has(item.perms) || count !== 1,
+        disabled:
+          readOnly ||
+          item.type === 'M' ||
+          !item.perms ||
+          !assignable.has(item.perms) ||
+          count !== 1,
         sharedCount: count,
         children: copy(item.children ?? []),
       };
@@ -45,11 +66,11 @@ export function checkedNativeRoleMenuKeys(
 ): string[] {
   const ids: string[] = [];
   const visit = (nodes: readonly RoleMenuPermissionNode[]): void => {
-    for (const node of nodes) {
+    nodes.forEach((node) => {
       if (node.type !== 'M' && node.perms && grantedKeys.has(node.perms))
         ids.push(node.menu_key);
       visit(node.children);
-    }
+    });
   };
   visit(tree);
   return ids;

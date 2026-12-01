@@ -20,7 +20,11 @@
 
 应用品牌输入保留在应用自有 `server/config/brand.json`，派生客户端品牌及公共可选默认值统一由现有 `scripts/sync-brand-assets.mjs` 生成。Web构建和类型检查先调用该入口；不在页面Store复制默认值、不要求覆盖应用品牌文件来补新字段。更改生成链后，须在真实生成应用中运行受影响入口，不能只用Code自带品牌配置的构建代替。
 
-参考 [ng-alain 样式工具类](https://ng-alain.com/theme/tools/zh)，Web 在 `utilities.less` 由 Less 生成六档间距，xs / sm / md / lg / xl / xxl 对应 4 / 8 / 16 / 24 / 32 / 48px。使用 `p-*`、`m-*`、`gap-*`，横向和纵向可用 `px-*`、`py-*`、`mx-*`、`my-*`。Shell 用 `p-page` 跟随密度，结果提示可用 `text-secondary` 跟随主题。页面相邻卡片由 `pa-page-stack` 或 `pa-list-page` 的 gap 排列。查询分隔线的上下各留 16px，结果工具栏最小高 40px，提示与操作均垂直居中。表格分页在页面内容区默认靠右，窄屏允许换行。页面设置的页签与内容共用一张卡片，位于独立页头下方。
+参考 [ng-alain 样式工具类](https://ng-alain.com/theme/tools/zh)与[全局参数](https://ng-alain.com/theme/global/zh)，两个后台从同一份 `web/src/assets/style/admin-foundation.css` 加载字号、行高、页面圆角及六档间距。xs / sm / md / lg / xl / xxl 对应 4 / 8 / 16 / 24 / 32 / 48px。使用 `p-*`、`m-*`、`gap-*`，横向和纵向可用 `px-*`、`py-*`、`mx-*`、`my-*`；`p-page` 使用 Shell 的页面留白，`text-secondary` 使用主题的次要文字色。共享规则适用于页头、表格和分页器。后台原有样式与应用覆盖入口可以继续用 Less 或 CSS 编写各自的规则。
+
+`admin-palette.ts` 提供共享配色，平台与管理员后台默认使用企业配色。默认布局由同一个 WorkspaceShell 负责，顶栏和侧栏分别使用 `header` 与 `sidebar` 插槽，主区按密度控制留白与滚动。平台顶栏深蓝是实例平台的辨识标记，可在平台应用样式中覆盖 `--pa-platform-header-bg`。登录、租户邀请和无导航的结果页面使用 `pa-blank-layout`；居中页面可组合 `pa-blank-layout--centered`，登录表单使用 `pa-auth-card`。
+
+页面相邻卡片由 `pa-page-stack` 或 `pa-list-page` 的 gap 排列。查询分隔线的上下各留 16px，结果工具栏最小高 40px，提示与操作均垂直居中。表格分页在页面内容区默认靠右，窄屏允许换行。页面设置的页签与内容共用一张卡片，位于独立页头下方。
 
 ## 前端复用与组合边界
 

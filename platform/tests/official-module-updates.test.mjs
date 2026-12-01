@@ -10,9 +10,9 @@ import * as peanutClient from '@peanut-admin/client';
 import * as peanutVue from '@peanut-admin/vue';
 import { transformWithEsbuild } from 'vite';
 
-const updates = '/platformapi/instance-tools/modules/updates';
-const refresh = '/platformapi/session/refresh';
-const catalog = '/platformapi/developer-center/catalog';
+const updates = '/platformapi/v1/platform-module-lifecycle/updates';
+const refresh = '/platformapi/v1/session/refresh';
+const catalog = '/platformapi/v1/platform-developer-center/catalog';
 const transportModules = await Promise.all(
   ['platform-shell-definitions', 'platform-access', 'tenant-license', 'permission-bundles', 'role-authorization-preview', 'platform'].map(async (name) => {
     const directory = name.startsWith('platform-') ? 'core' : 'api';
@@ -49,7 +49,7 @@ const developerModule = {
 
 // Run the platform transport with its real Axios interceptors and Core
 // session code. Only the network adapter and browser storage/lock are fixtures.
-function fixture(t, adapter, loadDeveloper = false, confirmation = async () => 'confirm') {
+function fixture(t, adapter, loadDeveloper = false) {
   const storage = new Map();
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
@@ -76,7 +76,7 @@ function fixture(t, adapter, loadDeveloper = false, confirmation = async () => '
     '@peanut-admin/client': peanutClient,
     '@peanut-admin/vue': peanutVue,
     vue: { ...vue, onMounted: () => {} },
-    'element-plus': { ElMessageBox: { confirm: confirmation } },
+    'element-plus': { ElMessageBox: { confirm: async () => 'confirm' } },
     './StructuredDetails.vue': {},
   };
   const modules = loadDeveloper ? [...transportModules, developerModule] : transportModules;
@@ -87,7 +87,9 @@ function fixture(t, adapter, loadDeveloper = false, confirmation = async () => '
       {
         module,
         FormData,
+        AbortController,
         crypto,
+        navigator,
         require(dependency) {
           if (dependency === '../core/platform-shell-definitions')
             return dependencies['./platform-shell-definitions'];
@@ -110,10 +112,10 @@ function fixture(t, adapter, loadDeveloper = false, confirmation = async () => '
         access.some((item) => item.method === method && item.path === path);
       const props = {
         section,
-        canReadCatalog: allowed('GET', '/platformapi/developer-center/catalog'),
-        canReadUpdates: allowed('GET', '/platformapi/instance-tools/modules/updates'),
-        canReadRuntime: allowed('GET', '/platformapi/instance-tools/modules'),
-        canReadTasks: allowed('GET', '/platformapi/instance-tools/modules/tasks/{task_key}'),
+        canReadCatalog: allowed('GET', '/platformapi/v1/platform-developer-center/catalog'),
+        canReadUpdates: allowed('GET', '/platformapi/v1/platform-module-lifecycle/updates'),
+        canReadRuntime: allowed('GET', '/platformapi/v1/platform-module-lifecycle/lists'),
+        canReadTasks: allowed('GET', '/platformapi/v1/platform-module-lifecycle/task/{task_key}'),
         ...dependencies['./platform-access'].platformDeveloperModuleAccess(access),
       };
       return scope.run(() => {
@@ -134,21 +136,22 @@ function envelope(config, data, code = 20000, status = 200) {
   return { config, status, headers: {}, data: { code, msg: '', data } };
 }
 
-test('only the official catalog extends the platform request timeout', async (t) => {
+test('the official catalog uses the platform timeout with its own cancellation signal', async (t) => {
   const calls = [];
   const api = fixture(t, async (config) => {
     const { method, url, timeout, params } = config;
-    calls.push([method, url, timeout, params?.channel]);
+    calls.push([method, url, timeout, params?.channel, config.signal]);
     return envelope(config, { catalog: [] });
   });
+  const controller = new AbortController();
   for (const channel of ['stable', 'prerelease']) {
-    assert.deepEqual(await api.officialModuleUpdates(channel), { catalog: [] });
+    assert.deepEqual(await api.officialModuleUpdates(channel, controller.signal), { catalog: [] });
   }
   await api.developerCatalog();
   assert.deepEqual(calls, [
-    ['get', updates, 60_000, 'stable'],
-    ['get', updates, 60_000, 'prerelease'],
-    ['get', catalog, 15_000, undefined],
+    ['get', updates, 15_000, 'stable', controller.signal],
+    ['get', updates, 15_000, 'prerelease', controller.signal],
+    ['get', catalog, 15_000, undefined, undefined],
   ]);
 });
 
@@ -171,7 +174,7 @@ test('concurrent catalog reads share session refresh and retain their timeout on
   const refreshCalls = [];
   const api = fixture(t, async (config) => {
     const { url, timeout, params, headers } = config;
-    if (url === '/platformapi/session/login') {
+    if (url === '/platformapi/v1/session/login') {
       return envelope(config, { access_token: 'initial-token' });
     }
     if (url === refresh) {
@@ -201,8 +204,8 @@ test('concurrent catalog reads share session refresh and retain their timeout on
   assert.deepEqual(refreshCalls, [15_000]);
   for (const channel of channels) {
     assert.deepEqual(attempts.filter(([attempt]) => attempt === channel), [
-      [channel, 60_000, 'Bearer initial-token'],
-      [channel, 60_000, 'Bearer refreshed-token'],
+      [channel, 15_000, 'Bearer initial-token'],
+      [channel, 15_000, 'Bearer refreshed-token'],
     ]);
   }
 });
@@ -308,7 +311,7 @@ test('official install and update preserve dry run, confirmation and task lookup
   });
 
   for (const operation of ['install', 'update']) {
-    url = '/platformapi/instance-tools/modules/official-' + operation;
+    url = '/platformapi/v1/platform-module-lifecycle/official-' + operation;
     applied = false;
     assert.deepEqual(
       await api.previewOfficialModule(selection, operation),
@@ -324,14 +327,14 @@ test('official install and update preserve dry run, confirmation and task lookup
       ),
       task
     );
-    url = '/platformapi/instance-tools/modules/tasks/' + task.task_key;
+    url = '/platformapi/v1/platform-module-lifecycle/task/' + task.task_key;
     assert.deepEqual(await api.moduleOperationTask(task.task_key), receipt);
   }
 });
 
 test('the Developer Center independently gates uploaded and official install endpoints', async (t) => {
-  const uploadPath = '/platformapi/instance-tools/modules/install';
-  const officialPath = '/platformapi/instance-tools/modules/official-install';
+  const uploadPath = '/platformapi/v1/platform-module-lifecycle/install';
+  const officialPath = '/platformapi/v1/platform-module-lifecycle/official-install';
   const digest = 'd'.repeat(64);
   const preview = { dry_run: true, selection_sha256: digest, plan: {} };
   const task = { task_key: 'job_synthetic', status: 'queued' };
@@ -438,7 +441,7 @@ test('official preflight delivers a dependency rejection after the default timeo
     );
   }
 
-  const route = '/platformapi/instance-tools/modules/official-';
+  const route = '/platformapi/v1/platform-module-lifecycle/official-';
   assert.deepEqual(requests, [
     [route + 'install', true, 60_000],
     [route + 'install', false, 15_000],
@@ -454,7 +457,7 @@ test('Platform Module list preserves canonical Chinese names and technical keys 
     name: '文件与媒体',
     version: '1.0.50-rc.24',
     status: 'active',
-    tenant_enabled_count: 1,
+    plan_reference_count: 1,
     dependencies: [],
     optional_dependencies: [],
     pending_actions: [],
@@ -462,7 +465,7 @@ test('Platform Module list preserves canonical Chinese names and technical keys 
   };
   const api = fixture(t, async (config) => {
     calls.push([config.method, config.url]);
-    assert.equal(config.url, '/platformapi/instance-tools/modules');
+    assert.equal(config.url, '/platformapi/v1/platform-module-lifecycle/lists');
     return envelope(config, { lists: [row], count: 1 });
   });
   const runtime = await api.runtimeModules('', 1);
@@ -471,22 +474,12 @@ test('Platform Module list preserves canonical Chinese names and technical keys 
     name: row.name,
     version: row.version,
     status: row.status,
-    tenant_enabled_count: row.tenant_enabled_count,
+    plan_reference_count: row.plan_reference_count,
     dependencies: [],
     optional_dependencies: [],
     pending_actions: [],
   });
-  const planModules = await api.planModules(1);
-  assert.deepEqual(JSON.parse(JSON.stringify(planModules.lists[0])), {
-    module_key: row.module_key,
-    name: row.name,
-    status: row.status,
-    tenant: row.tenant,
-  });
-  assert.deepEqual(calls, [
-    ['get', '/platformapi/instance-tools/modules'],
-    ['get', '/platformapi/instance-tools/modules'],
-  ]);
+  assert.deepEqual(calls, [['get', '/platformapi/v1/platform-module-lifecycle/lists']]);
 });
 
 test('a Module list with missing author display name is rejected rather than mislabeled', async (t) => {
@@ -496,7 +489,7 @@ test('a Module list with missing author display name is rejected rather than mis
         module_key: 'peanut.file',
         version: '1.0.50-rc.24',
         status: 'active',
-        tenant_enabled_count: 0,
+        plan_reference_count: 0,
         dependencies: [],
         optional_dependencies: [],
         pending_actions: [],
@@ -506,13 +499,12 @@ test('a Module list with missing author display name is rejected rather than mis
     })
   );
   await assert.rejects(api.runtimeModules(), { message: 'Invalid Module installation row' });
-  await assert.rejects(api.planModules(), { message: '套餐或许可证字段格式异常' });
 });
 
 test('each developer subpage only loads its own read contracts and never loads catalog on operations', async (t) => {
-  const catalog = '/platformapi/developer-center/catalog';
-  const runtime = '/platformapi/instance-tools/modules';
-  const updates = runtime + '/updates';
+  const catalog = '/platformapi/v1/platform-developer-center/catalog';
+  const runtime = '/platformapi/v1/platform-module-lifecycle/lists';
+  const updates = '/platformapi/v1/platform-module-lifecycle/updates';
   const calls = [];
   const { mountDeveloper } = fixture(t, async (config) => {
     calls.push(config.url);
@@ -550,8 +542,8 @@ test('each developer subpage only loads its own read contracts and never loads c
 });
 
 test('the developer page opens only when its declared read or write capability is present', async (t) => {
-  const catalog = '/platformapi/developer-center/catalog';
-  const runtime = '/platformapi/instance-tools/modules';
+  const catalog = '/platformapi/v1/platform-developer-center/catalog';
+  const runtime = '/platformapi/v1/platform-module-lifecycle/lists';
   const { mountDeveloper } = fixture(t, async (config) => {
     throw new Error('No unauthorized request may be made: ' + config.url);
   }, true);
@@ -586,7 +578,7 @@ function officialResult(config, version = '5.1.18-rc.40', channel = 'stable') {
 
 test('official release refresh uses one outbound discovery for repeated clicks while pending', async (t) => {
   const pending = [];
-  const endpoint = '/platformapi/instance-tools/modules/updates';
+  const endpoint = '/platformapi/v1/platform-module-lifecycle/updates';
   const { mountDeveloper } = fixture(t, async (config) => {
     assert.equal(config.url, endpoint);
     return new Promise((resolve) => pending.push({ resolve, config }));
@@ -605,7 +597,7 @@ test('official release refresh uses one outbound discovery for repeated clicks w
 
 test('old official release response cannot overwrite a newer view after leaving and returning', async (t) => {
   const pending = [];
-  const endpoint = '/platformapi/instance-tools/modules/updates';
+  const endpoint = '/platformapi/v1/platform-module-lifecycle/updates';
   const { mountDeveloper } = fixture(t, async (config) =>
     new Promise((resolve) => pending.push({ resolve, config })),
   true);
@@ -630,7 +622,7 @@ test('old official release response cannot overwrite a newer view after leaving 
 
 test('changing channels invalidates pending official result and stale failures cannot hide new channel', async (t) => {
   const pending = [];
-  const endpoint = '/platformapi/instance-tools/modules/updates';
+  const endpoint = '/platformapi/v1/platform-module-lifecycle/updates';
   const { mountDeveloper } = fixture(t, async (config) =>
     new Promise((resolve, reject) => pending.push({ resolve, reject, config })),
   true);
@@ -638,8 +630,7 @@ test('changing channels invalidates pending official result and stale failures c
   const first = panel.checkOfficialUpdates();
   await new Promise((resolve) => setImmediate(resolve));
   panel.releaseChannel.value = 'prerelease';
-  panel.resetOfficialSelection();
-  const latest = panel.checkOfficialUpdates();
+  const latest = panel.changeReleaseChannel();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(pending.length, 2);
   pending[1].resolve(officialResult(pending[1].config, '5.1.18-rc.44', 'prerelease'));
@@ -660,7 +651,7 @@ function deferredIntent() {
 
 test('old official preflight cannot reappear after a channel reset during its network request', async (t) => {
   const pending = [];
-  const endpoint = '/platformapi/instance-tools/modules/official-update';
+  const endpoint = '/platformapi/v1/platform-module-lifecycle/official-update';
   const { mountDeveloper } = fixture(t, (config) => {
     const call = deferredIntent();
     pending.push({ config, ...call });
@@ -671,7 +662,7 @@ test('old official preflight cannot reappear after a channel reset during its ne
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(pending.length, 1);
   panel.releaseChannel.value = 'prerelease';
-  panel.resetOfficialSelection();
+  await panel.changeReleaseChannel();
   pending[0].resolve(envelope(pending[0].config, {
     dry_run: true, selection_sha256: 'b'.repeat(64), plan: {},
   }));
@@ -683,7 +674,7 @@ test('old official preflight cannot reappear after a channel reset during its ne
 
 test('navigating away before official preflight response discards its action intent', async (t) => {
   const pending = [];
-  const endpoint = '/platformapi/instance-tools/modules/official-update';
+  const endpoint = '/platformapi/v1/platform-module-lifecycle/official-update';
   const { mountDeveloper } = fixture(t, (config) => {
     const call = deferredIntent();
     pending.push({ config, ...call });
@@ -705,7 +696,7 @@ test('navigating away before official preflight response discards its action int
 });
 
 test('confirming an old official operation after leaving and returning never submits a task', async (t) => {
-  const endpoint = '/platformapi/instance-tools/modules/official-update';
+  const endpoint = '/platformapi/v1/platform-module-lifecycle/official-update';
   let submissions = 0;
   const confirmation = deferredIntent();
   const { mountDeveloper } = fixture(t, async (config) => {
@@ -732,7 +723,7 @@ test('confirming an old official operation after leaving and returning never sub
 });
 
 test('valid preflight and unchanged confirmation still deliver one exact native task submission', async (t) => {
-  const endpoint = '/platformapi/instance-tools/modules/official-update';
+  const endpoint = '/platformapi/v1/platform-module-lifecycle/official-update';
   const posted = [];
   const { mountDeveloper } = fixture(t, async (config) => {
     posted.push({ url: config.url, payload: JSON.parse(config.data) });
@@ -762,12 +753,12 @@ test('valid preflight and unchanged confirmation still deliver one exact native 
 
 const installedRow = (key = 'peanut.task') => ({
   module_key: key, name: key === 'peanut.task' ? '任务调度' : '业务文档',
-  version: '1.0.36-rc.8', status: 'active', tenant_enabled_count: 1,
+  version: '1.0.36-rc.8', status: 'active', plan_reference_count: 1,
   dependencies: [], optional_dependencies: [], pending_actions: [],
 });
 
 test('installation list coalesces the same pending filter/page and keeps the successful row on a later 503', async (t) => {
-  const endpoint = '/platformapi/instance-tools/modules';
+  const endpoint = '/platformapi/v1/platform-module-lifecycle/lists';
   const calls = [];
   const { mountDeveloper } = fixture(t, (config) => {
     const deferred = deferredIntent();
@@ -795,7 +786,7 @@ test('installation list coalesces the same pending filter/page and keeps the suc
 });
 
 test('newest page/filter result wins over a late older installation list', async (t) => {
-  const endpoint = '/platformapi/instance-tools/modules';
+  const endpoint = '/platformapi/v1/platform-module-lifecycle/lists';
   const calls = [];
   const { mountDeveloper } = fixture(t, (config) => {
     const deferred = deferredIntent();
@@ -821,7 +812,7 @@ test('newest page/filter result wins over a late older installation list', async
 });
 
 test('installation result arriving after leaving section never restores old module list', async (t) => {
-  const endpoint = '/platformapi/instance-tools/modules';
+  const endpoint = '/platformapi/v1/platform-module-lifecycle/lists';
   const calls = [];
   const { mountDeveloper } = fixture(t, (config) => {
     const deferred = deferredIntent();

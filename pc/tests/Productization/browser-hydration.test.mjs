@@ -491,7 +491,7 @@ test(
               const url = new URL(candidate.url());
               return (
                 url.hostname === host &&
-                url.pathname === '/api/article/lists' &&
+                url.pathname === '/api/v1/article/consumer-article/lists' &&
                 candidate.method() === 'GET'
               );
             });

@@ -14,7 +14,7 @@
 | --- | --- |
 | 模块、依赖、各端入口、权限/事件定义 | 随源码结构化声明，编译目录仅派生 |
 | API/公开服务 | 实际路由、类型、标记、注释，生成后核对 |
-| 独立权限包与 API 的实例关联 | 平台维护的全局关联及修订；源码默认项仅用于尚未实例配置的权限包 |
+| 菜单/操作与 API 的实例关联 | 模块声明或平台配置的节点到已登记 API 关系；历史权限包只用于未迁移实例 |
 | 实例安装/升级、租户开通 | 各自数据库记录/交付结果 |
 | 人员许可/本次Scope | 当前身份、角色绑定范围和有效授权，非租户名称/请求列表 |
 | 架构/机制原因 | 本目录的公开专题，不手抄机器目录 |
@@ -23,11 +23,11 @@
 
 Provider目录复用当前App由ModuleComposition保存的同一实例，支持原生think\Service和构造注入；不得为了展示bindings重复无参new、执行register/boot或启动未选择模块。公共服务的绑定标识与Provider详情来自同一次读取。尚未在当前App实例化的Provider仅展示声明/类型事实，空bindings不能解释为其没有扩展能力；runtime_effective保持not_checked。原生只读入口为`php think developer:center --module=<实际模块键>`，它不是运行验收或自动执行事件的入口。
 
-独立权限包定义仍由原系统/模块权限声明维护；平台编辑的是权限包与已登记 API 的关联，不改写 API 路径、受众、所属模块或公开/认证模式。API 目录的自动发现复用既有路由 inventory 和合同生成器，开发者中心继续展示同一生成目录；平台权限配置入口见[身份与授权](../architecture/identity-organization-access.md#3-部门岗位角色和数据范围)。
+模块声明或平台配置维护菜单/操作到已登记 API 的关系，不改写 API 路径、受众、所属模块或公开/认证模式。API 目录的自动发现复用既有路由 inventory 和合同生成器，开发者中心继续展示同一生成目录；平台权限配置入口见[身份与授权](../architecture/identity-organization-access.md#3-部门岗位角色和数据范围)。未迁移实例仍可展示旧权限包资料，但它不是新关联的来源。
 
 ### 开发者导航与身份边界
 
-平台管理端独立“开发者工具”导航组仅包含实例级子页（GET /platformapi/developer-center/catalog 及 /platformapi/instance-tools/*），由独立 Platform Session、平台权限及开发实例开关控制。实例模块安装、升级、重试仅此组，不在租户 Admin 再显示另一套“模块治理”安装器；源码锁、实例安装、租户权益、人员许可四种状态互不替代。
+平台管理端独立“开发者工具”导航组仅包含实例级子页（GET /platformapi/v1/platform-developer-center/catalog 及 /platformapi/v1/instance-tools/*），由独立 Platform Session、平台权限及开发实例开关控制。实例模块安装、升级、重试仅此组，不在租户 Admin 再显示另一套“模块治理”安装器；源码锁、实例安装、租户权益、人员许可四种状态互不替代。
 
 原本将全部内容挤在 `#/developer` 的页面已按正式只读/写能力拆为五个可直达子页：
 - `#/developer/modules` **本机模块**：作者中文名（稳定 Module key）、源码详情与按模块筛选，仅调用有权的 Developer Catalog GET；沿用原权限标识 `platform.developer.catalog`。
@@ -68,13 +68,13 @@ PC Nuxt独立启动成功但页面HTTP503：
 
 `web/src/views/dev-tools/code/index.vue` 使用正式 `POST /adminapi/generator/preview` 与 `GeneratorController::preview`。先显示加载态，只允许最后一次预览响应覆盖内容；弹窗关闭、卸载后晚到的请求不得恢复旧数据，失败与成功无文件分开，并允许对同一数据表重试。原PHP生成器 `GeneratorService` 与安全的ZIP冲突审阅、一次性下载合同不改，原 `core.generator.read` 权限不改。该开发工具仅属于Standalone实例，不能因源测试通过就声称MT5020已运行。
 
-### 平台与租户菜单权限树的迁移门禁（G18）
+### 平台与租户菜单/API 授权（G18）
 
-目录、菜单、按钮必须沿现有正式 `system_menu` 源构建真实可展开树，不允许只在前端凭空合成目录。平台 `permission-menus` 读接口追加原生 tenant-scope 目录节点（type M，不可被旧菜单编辑写入）；菜单和按钮来源保持 Core/Identity 作者的 C/A 原行、修订及动作约束。搜索须保留父节点，重复、环及按钮挂子菜单应拒绝；实际 API 方法/路径只从当前有权读取的正式 API 目录和现有生效关联批量投影，不能发 N+1 请求或用源码默认替代实例明确配置。
+目录、菜单、按钮和无导航操作必须沿正式菜单与 API 目录构建；不允许前端凭空合成节点或 API。模块开发声明节点到 API 的关系，平台只可配置目录中已登记的关系。搜索保留父节点；重复、环和按钮挂子菜单应拒绝。API 方法/路径、前置条件和受众以服务端目录为准，不由前端提交。
 
 **Update, native-menu API binding (staged, not live at 5020):** The native authorization permission mapping already supports multiple registered API IDs per permission and is consumed by AdminAuthorizationService. The authorized Platform menu page now exposes that EXISTING mapping directly for C/A entries with exactly one non-custom, active native tenant permission owner. POST/PUT methods and paths are resolved from the server API catalog and submitted only as API IDs. The new PUT /platformapi/permission/menus/apis requires independent Platform menu/API read and write permissions; it validates both menu and permission revisions, rejects duplicate/foreign/retired/unavailable API IDs, and records the operator, reason, previous and next mappings atomically. No hand-made central bundle is required. A binding affects every role holding that permission, never bypassing tenant license or prerequisites. Shared permission codes are blocked across the entire native registration, including hidden entries; the current development catalog has four such codes spanning twenty menus and requires an explicit Module-author contract decision instead of automatic grants. On Admin /app/roles, the native menu tree allows strict, non-inheriting edits only for exclusively owned assignable permissions, keeping shared/nonmenu grants in the existing keyed editor and original RoleAdminService CAS writer. The staged Platform G18 role-node grant store, migration and source switch are separate and are NOT activated on the live 5020 MySQL instance. The prior rejected G18 schema operation remains out of scope.
 
-Admin `system/menu` 编辑原生入口还受 standalone InstanceToolAccessGuard 限制；MT 不能为实现租户树授权而放宽实例菜单管理写权限。Admin租户角色授权与 Platform 实例角色属于不同scope，不可复用或跨租户套用同一角色API身份。
+未迁移实例的权限包、`permission_keys` 和旧菜单绑定仅用于读取历史事实、等价迁移与回退；在完成实例迁移、切换和真实请求验收前，它们继续按旧鉴权链运行。不得把旧包作为新节点授权的替代，也不得假定模块开发源码已自动切换 5020 或其他实例。
 
 ### G18 直接角色授权源码与当前上线范围
 
@@ -86,7 +86,7 @@ Tenant/Admin 范围与 Platform 不同：多租户 `/admin/system/menu` 的单�
 
 ### 模块列表必须呈现作者中文名称与稳定标识
 
-平台开发者目录的正式 Module Manifest name 是显示名唯一来源；Platform 实例安装状态接口已经返回 name，页面不能在类型解码时丢弃。模块下拉、安装列表、已采用模块更新、官方目录及套餐模块选择均优先显示“中文名称（module.key）”，代码、依赖、安装版本、权限和租户权益始终使用稳定 key，**不得以中文名作为变更/授权标识**。官方目录尚未存在本地作者声明的模块仅显示原始 key，不臆造中文翻译。
+平台开发者目录的正式 Module Manifest name 是显示名唯一来源；Platform 实例安装状态接口已经返回 name，页面不能在类型解码时丢弃。模块下拉、安装列表、已采用模块更新、官方目录均优先显示“中文名称（module.key）”，代码、依赖、安装版本、权限和租户权益始终使用稳定 key，**不得以中文名作为变更/授权标识**。官方目录尚未存在本地作者声明的模块仅显示原始 key，不臆造中文翻译。
 
 套餐管理在获得独立 Platform 模块读取权限时一次读取可分页作者目录进行名称投影，读取失败保留可追溯 key，不能用平台角色或其它租户目录绕过授权。名称投影是只读呈现；套餐保存与成员授权仍使用原 keys 及原有显式写入路径。前端不得重复维护人工 key→中文名常量表。涉及 Element Plus 列插槽的改动，必须执行真实 Vue 模板编译检查；vue-tsc 无报错不代表 Vite 模板编译成功。
 

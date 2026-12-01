@@ -1,6 +1,6 @@
 {
     "schema_version": 2,
-    "template_version": "5.1.18-rc.50",
+    "template_version": "5.1.18-rc.58",
     "protocol": "peanut.create-app-inventory.v2",
     "application": {
         "version": "0.1.0"
@@ -282,7 +282,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a43a7e5da21864011e6bc65c750d25d33117e0c44f3642330f8bab95656c2d96"
+            "source_sha256": "5982d614e96d40ae02c5a36c32b774dbb02fef10006ec9ea6974aa22f64799da"
         },
         {
             "path": "THIRD_PARTY_NOTICES.md",
@@ -296,7 +296,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a19c83029ea8e7d0ec910464d6142359305ffd3b46d081ba0e46265211b2c427"
+            "source_sha256": "64e6fe4d57846e26272015415dd92d39d4555d66c269cb976cfa1d95c05c49aa"
         },
         {
             "path": "compose.yaml",
@@ -475,7 +475,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ebb3b56639709a64d04c40945161638caf33d8ae2477ce0c1464e5eb6c74fd38"
+            "source_sha256": "e2a8e73006c9def9f27c5d1fb347ddf635d83dc1f5676eac992df942176c9299"
         },
         {
             "path": "deploy/docker/read-backend-enum.sh",
@@ -542,7 +542,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a2c153d92246242aa1f9866ff122f92e2d32544f1b4d931f59be940f33a60601"
+            "source_sha256": "add40ebce213273b3e88cab3e4c95f868b9127c47da8028a4c0c51138a5d167a"
         },
         {
             "path": "deploy/nginx/peanut-admin-ssr.conf",
@@ -556,7 +556,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "9e8eec133dad52ab186dc7985d6e3393244c30e9665d99c0b3568ed9fa293b43"
+            "source_sha256": "bb552876796730c0063cddd34b97b6978d4bfc97a007105ce59c5cbb1b64c884"
         },
         {
             "path": "deploy/nginx/peanut-admin.conf",
@@ -570,7 +570,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "228f1eaec4d3ccce1c167dbc055d11f4e957fa3e6f51c73a4555901f8694c8d0"
+            "source_sha256": "5c388b54631d26fbc4d5d03b25b661495e206fe25928df7c8d3afbf580d5f278"
         },
         {
             "path": "deploy/remote-development.env.example",
@@ -667,7 +667,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "4175af1c741b9bfec93edd0aaec549fa39a549d230c97ce0ecfdad7d48baed7f"
+            "source_sha256": "a1a210bcbac7c673f638a774997c1868fbfc7f74d34bf3130aca824075531031"
         },
         {
             "path": "docs/architecture/default-delivery-and-ownership.md",
@@ -681,7 +681,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "cea6151633fd88cc41e2aff2fda90c3223f14d2e183bbcec1e16ed0cfbbc06e5"
+            "source_sha256": "89e7453c996f0463ca346bae526c1a182b65df535dcefb538a4538851428773b"
         },
         {
             "path": "docs/architecture/document-collaboration-standard.md",
@@ -737,7 +737,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "287585745ce96c3e94d73cf4825fc6d56ebeaa28cd1a0d7ac102885cf72b5be8"
+            "source_sha256": "24bd86a08d8d0830bdaaa1aaca5d0e57a79fcca38e37492063de75c4374339ed"
         },
         {
             "path": "docs/architecture/identity-organization-access.md",
@@ -751,7 +751,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ae8ee2c3c90871d607619d5148c512ffc93450a7985c059487e7c959e9288bac"
+            "source_sha256": "f30ee29b4b85aeac57d73f87d9214514e9d96157eeeb787eb7aeaae02c03ae89"
         },
         {
             "path": "docs/architecture/module-composition.md",
@@ -779,7 +779,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "107349d04f2141c697853c932bbe6cddb0f9860eb214e873d49b7fae94d45bfb"
+            "source_sha256": "89cf8cdeda61039581a4bc9f20b7163670d6184655ab81423d9a94d9c12d5642"
         },
         {
             "path": "docs/architecture/overview.md",
@@ -793,7 +793,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "aafbbe0cebecafb15255ea1f5896978f68c05c56368e2f76a8a7cc2f05ac3db5"
+            "source_sha256": "dd5014d55b10dc7f3c06aa4a4b7b43e537f8846f90224f670d8c4ca77a5da87a"
         },
         {
             "path": "docs/architecture/service-bindings.md",
@@ -821,7 +821,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "05e9ea41d0f96262fc5d09e19e94ebca1dac10499566fbc0ae0cf41f4b5f4da4"
+            "source_sha256": "1b708509c126f12faad3a83b80a025a98b45bd17a92405e9408b9884403e39c7"
         },
         {
             "path": "docs/development/agent-project-rules.md",
@@ -849,7 +849,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "612784e8884766df8a01af25e48df47a210898c29617bd5529a6a3f470835052"
+            "source_sha256": "174cf1446076cdb0c7e0b89a11985534e1faff648f7e2eea18fea2a49abe91b1"
         },
         {
             "path": "docs/development/charts.md",
@@ -877,7 +877,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "56ea17449ab2fb2c59cf147cc1ccba850bc681b03346925eb27b6f8e66f0f411"
+            "source_sha256": "709906a34dbddeb773ffbc0ffe2e4c985c65c2a6e7cdb5a26826359e1eb7d06a"
         },
         {
             "path": "docs/development/core-release.md",
@@ -904,7 +904,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f4ef491e86f48d880a87aae5cc4368bb21e5aa4fd2efcb7d725cc0fb4c0d3cd2"
+            "source_sha256": "d7d86250e458983cac2c15fcbb46b54334a1a1860e30323d96f692f7c3aba610"
         },
         {
             "path": "docs/development/developer-center-and-documentation.md",
@@ -918,7 +918,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ad24cee7d8c9b30be747697828a46682845b201c749637f11e354c7a00c09183"
+            "source_sha256": "d500741c78ee7deef3ccd11aadd12568862d702c78fb102a19559eb417443a64"
         },
         {
             "path": "docs/development/menu-navigation.md",
@@ -932,7 +932,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "670211fc5666411109e67a0abd3bda1325cc50d85e47b8f6dbcabd8ade678276"
+            "source_sha256": "e771be05a7d435dd1ac312b1676bd15751bc99ed8afb67f19323376a8111a260"
         },
         {
             "path": "docs/development/php-thinkphp-guidelines.md",
@@ -974,7 +974,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "5e27ab22b96ac670bba6e5f4ba6a48aa82190a6206993d1c67c28f01028ba35c"
+            "source_sha256": "32c5bc1358cc0f27ad755988bb750c3a9003919d3bc252db16385c512c2db2ce"
         },
         {
             "path": "docs/development/standard.md",
@@ -991,6 +991,20 @@
             "source_sha256": "b912917d3af7674b1140532ed0b8c7b21950cd0c7e3536c30c4fcf66583f01d5"
         },
         {
+            "path": "docs/development/ui-components.md",
+            "target": "docs/development/ui-components.md",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "ccfcfaf58462f43a33e3b003266969822053bc883bd184e3fe37bd9dd65a5dae"
+        },
+        {
             "path": "docs/development/ui-guidelines.md",
             "target": "docs/development/ui-guidelines.md",
             "classification": "managed",
@@ -1002,7 +1016,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b6050f05528bb99adb3d9443a938deb708efb07bb52d7528462d14356fcfc3ad"
+            "source_sha256": "13c01adc9a0c499ae62531857cb6408fec0839d72aa4ccf2661df0d5c43c784e"
         },
         {
             "path": "docs/maintenance/README.md",
@@ -1109,7 +1123,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1edc82bfc3f751915b7f87d77c943d8c552d40b78b1a05a601b0beef40354048"
+            "source_sha256": "2b62f0d6c88abdcd77a06c6b559bcce0f146a3622fc4fe1564f883b89b2f487f"
         },
         {
             "path": "docs/public/application-release.md",
@@ -1137,7 +1151,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "c30b8c9e558cc862365116df745b84fcaac94f7dc9c04a735dd4cf4b65b796a5"
+            "source_sha256": "6df96c647f78a00e094734d931c4d1dce65c696b9cbcf4a3771d505a731a3677"
         },
         {
             "path": "docs/public/module-development.md",
@@ -1151,7 +1165,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "747c015edaffa408f2f5962d4ba682d418cf2ad4daae9f8638fb3b0e86ad09e8"
+            "source_sha256": "ab72f3745777bf5ed9bcc2fa2ba32d2216264a1e3b9b43420cd941c84af5f261"
         },
         {
             "path": "docs/public/release-channels.md",
@@ -1194,104 +1208,6 @@
                 "full"
             ],
             "source_sha256": "7871b9819e3994d9c41ffe62db18918df90594fc146b53e70b939a38aaca6ce2"
-        },
-        {
-            "path": "packages/core-php/peanut-admin-core-5.1.3-rc.23.zip",
-            "target": "packages/core-php/peanut-admin-core-5.1.3-rc.23.zip",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "copy",
-            "mode": 420,
-            "profiles": [
-                "minimal",
-                "standard",
-                "full"
-            ],
-            "source_sha256": "38917e0e1cfe9613e1d5261afd98fcb53fbaf73e82705b63f586f67c7be050d4"
-        },
-        {
-            "path": "packages/core-web/peanut-admin-client-5.1.3-rc.24.tgz",
-            "target": "packages/core-web/peanut-admin-client-5.1.3-rc.24.tgz",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "copy",
-            "mode": 420,
-            "profiles": [
-                "minimal",
-                "standard",
-                "full"
-            ],
-            "source_sha256": "15f1d94ecea649f4caec7711c886a67b5311a1921256d64bbad89558a74926bc"
-        },
-        {
-            "path": "packages/core-web/peanut-admin-nuxt-5.1.3-rc.24.tgz",
-            "target": "packages/core-web/peanut-admin-nuxt-5.1.3-rc.24.tgz",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "copy",
-            "mode": 420,
-            "profiles": [
-                "minimal",
-                "standard",
-                "full"
-            ],
-            "source_sha256": "13b5b1c38cafcfe825cc77fae8b22ace2c99a92897bc19bcd40bf38630430c3f"
-        },
-        {
-            "path": "packages/core-web/peanut-admin-testing-5.1.3-rc.24.tgz",
-            "target": "packages/core-web/peanut-admin-testing-5.1.3-rc.24.tgz",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "copy",
-            "mode": 420,
-            "profiles": [
-                "minimal",
-                "standard",
-                "full"
-            ],
-            "source_sha256": "9941166c1a4027eb27bfc7f76530eb9061f38180b6e7ac44fd96d6df1146c875"
-        },
-        {
-            "path": "packages/core-web/peanut-admin-ui-vue-5.1.3-rc.24.tgz",
-            "target": "packages/core-web/peanut-admin-ui-vue-5.1.3-rc.24.tgz",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "copy",
-            "mode": 420,
-            "profiles": [
-                "minimal",
-                "standard",
-                "full"
-            ],
-            "source_sha256": "dd41fb4d9e7cd7947c361e494c652be84519a558dc53572518b8f1f6e91b8eb7"
-        },
-        {
-            "path": "packages/core-web/peanut-admin-uniapp-5.1.3-rc.24.tgz",
-            "target": "packages/core-web/peanut-admin-uniapp-5.1.3-rc.24.tgz",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "copy",
-            "mode": 420,
-            "profiles": [
-                "minimal",
-                "standard",
-                "full"
-            ],
-            "source_sha256": "03ba651c554fcf054492cdf970bf5c83ac11002d0c6ee78cf5fe1220d0bbcc24"
-        },
-        {
-            "path": "packages/core-web/peanut-admin-vue-5.1.3-rc.24.tgz",
-            "target": "packages/core-web/peanut-admin-vue-5.1.3-rc.24.tgz",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "copy",
-            "mode": 420,
-            "profiles": [
-                "minimal",
-                "standard",
-                "full"
-            ],
-            "source_sha256": "81389dd5a073858e3e570a85b2c3a60f09c56f667d2eef73e844d928bb614803"
         },
         {
             "path": "pc/.env.example",
@@ -1434,7 +1350,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "7934ecba0c713ed97c33e03e6515e0fbd1db42946356a84620feca74412d7c1e"
+            "source_sha256": "bd50407163d033381d8eb740895aaead7787e845f7bbd3e3a46fa7302587c095"
         },
         {
             "path": "pc/pages/about.vue",
@@ -1473,7 +1389,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ae82c75f38c4856f2b486cfadf7154ae13d10af0a535bec2c885644fb9f7ab37"
+            "source_sha256": "9f527739f6729ec8dd2f6e6f6870b5a385a54bfaed6c832240622faa9d34460e"
         },
         {
             "path": "pc/pnpm-lock.yaml",
@@ -1486,7 +1402,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "0b68415db269f636833360e3b415ca29998832c39f36b1735771a5610bec2452"
+            "source_sha256": "3c1134a0843474578ab3e83bd4245d358b4e94e86c99f79926e28ae9885c8196"
         },
         {
             "path": "pc/pnpm-workspace.yaml",
@@ -1629,7 +1545,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "7fdb2cfecf42cae88f8a081a786a9f36aa18d443425cf14f1dae620f15042aed"
+            "source_sha256": "607ef37d904f05918f232ef3b7ae233ae42caae404274d9ad8af539b22ef785a"
         },
         {
             "path": "pc/stores/user.ts",
@@ -1668,7 +1584,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "91dcced2b6e3637c3c0d1620500f96f0b2b971fd5d8b7a60b90dd9989c5e4623"
+            "source_sha256": "5daf0cc5abf2e01d5a75ba51b58393f4908abd8181466bc1421d12f1a57b834c"
         },
         {
             "path": "pc/tests/Productization/article-module-capability.test.mjs",
@@ -1681,7 +1597,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "4f6d8622dcb0dadf10016b351ca75405fbf67c5559dc58820baa8a36fd0d175d"
+            "source_sha256": "ec02212457051ca410fc3590c7db42cdc7489ca9c9383d8887a591044edb0bf6"
         },
         {
             "path": "pc/tests/Productization/browser-hydration.test.mjs",
@@ -1694,7 +1610,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "35c086fad0f5fbbd8e492b9d9f3df4e181ff342302b9c5b25455e78011bf7192"
+            "source_sha256": "9d073c1987a571a7db60bc19b352ead6ef9dc1025af6e35fd4f7e7f925b144ab"
         },
         {
             "path": "pc/tests/Productization/fixtures/ssr-upstream.mjs",
@@ -1707,7 +1623,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a648a5ca835a6490e20f2c44ff23fa03fe49d51631fe3d97674243f6845a82b8"
+            "source_sha256": "8aac3230e98508589432ca13feb5328e3379ff9c184caef7ad1df6f99968184a"
         },
         {
             "path": "pc/tests/Productization/module-frontend-source-root.test.mjs",
@@ -1733,7 +1649,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "2a485185d2d5373a0c505b53939dc5abf6a96c8ecb5f7af248fd774a243c96a4"
+            "source_sha256": "87952d55645b992ed58d56ea217a8fb94bc60927a3799df6a41fca2c5dc64f9d"
         },
         {
             "path": "pc/tests/Productization/ssr-multitenant.test.mjs",
@@ -1746,7 +1662,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "999f2457d6d7ad0eb190cff6eef7cd3c548ae3131a98f5dac8a42abdf42cf8ee"
+            "source_sha256": "ad5c62e80848eacf441ba9a95fa95b28417e13cee1ea1886059f57761a0e8e78"
         },
         {
             "path": "pc/tests/request-response.test.mjs",
@@ -1759,7 +1675,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "08507cc7e567a21bb8cf7b03d4df615c604f2bf2eed62267b5fa3559f6d519b8"
+            "source_sha256": "9613a4a7515df41e43ada4445c7b14313ddcec5ac20267897452e20810ff087d"
         },
         {
             "path": "pc/tsconfig.json",
@@ -1880,7 +1796,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e2c94de97554737bb093d0a73a0d9a1f26209949df8781607e93fac91275c5ec"
+            "source_sha256": "a6ba551750cb8b7a1b112474283bf0e83f9b98017c3e2ec87f9d0de799853167"
         },
         {
             "path": "platform/pnpm-lock.yaml",
@@ -1894,7 +1810,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "9222c2febd210de98dc22c499f472a1fc2a4ae51333f76c5fac280f88beab227"
+            "source_sha256": "854d1def7d1f50a9a2ef86197798fe04026ed618ceae65e3ff80e424bd242ce4"
         },
         {
             "path": "platform/pnpm-workspace.yaml",
@@ -1922,7 +1838,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "c3ce073f60fb9e5e0529791a1f82f2f6cb5f511ade636393f840b88e57c2c127"
+            "source_sha256": "3c2081c98d2c0f910a30233642b0b3b1d411a6dd7d32996a723ed081a2a5e985"
         },
         {
             "path": "platform/src/api/password-policy.ts",
@@ -1936,7 +1852,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b94178f603cb9cc5a8325f58dfcfa57424befb7bc8459c682f5bc24b5d2a8bc3"
+            "source_sha256": "7cd21ab327669083e0af14530722f8f49ebe42c74eb2014c0fccdcf0f91bdd60"
         },
         {
             "path": "platform/src/api/permission-bundles.ts",
@@ -1950,7 +1866,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "da1b6ddf4ef7d9400f24526be83c2d45a09aa7007908768c1e442bcf00cbe380"
+            "source_sha256": "beb6a330f925846bc0799da85ffc74e330f3f51beedea292b3f4a3aca3b90e6f"
         },
         {
             "path": "platform/src/api/platform.ts",
@@ -1964,7 +1880,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e43dce29160ed7e0191f7274c896e02e4b6c736d2f5dd1ba61ed11ce61b1fd8a"
+            "source_sha256": "11425f96ead780401937b82cedc7a18d340a1d6f050b1b36960f6d817e705120"
         },
         {
             "path": "platform/src/api/role-authorization-preview.ts",
@@ -1978,7 +1894,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "320e0752ac69d3f326eec8a47ae5f545ae7090e69592ddf1ec17c7fc35ea1eeb"
+            "source_sha256": "9ce1dec07f699e447106f9e99b0f4d1fefad42e47e606de29c91f1cfdf1616f0"
         },
         {
             "path": "platform/src/api/tenant-license.ts",
@@ -1992,7 +1908,35 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "47fc401ead6f0358032733dea92560f945b382c54066dbcfd1890db931d80b88"
+            "source_sha256": "66ef8bcb5a43e8abc5a9c3b1b0a25194a94bb2ed2a34438addb37a4e883407e4"
+        },
+        {
+            "path": "platform/src/application.css",
+            "target": "platform/src/application.css",
+            "classification": "app-owned",
+            "owner": "application",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "f568b2a6747f8f88bd152265eca75c7b9ca339c1ed157eb5a953e5557561fa62"
+        },
+        {
+            "path": "platform/src/components/DeveloperCacheCatalog.vue",
+            "target": "platform/src/components/DeveloperCacheCatalog.vue",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "56e7eedeb26bca89356e643802ae2cb232780a97709ae3fb087386a279a785ab"
         },
         {
             "path": "platform/src/components/DeveloperCenterPage.vue",
@@ -2006,7 +1950,21 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a7d2db5af0b146a607d10a2bcb33a75306073ab2447aaa82414d308f635817e7"
+            "source_sha256": "d3bb45804700ba2d8dd3d908da34e0a320087fcad5beed4dc98a2c381bae28e0"
+        },
+        {
+            "path": "platform/src/components/MenuIconPicker.vue",
+            "target": "platform/src/components/MenuIconPicker.vue",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "e418d276ce612c3e2056451706955e4d115f94192087bdc0be2f90a17650a2af"
         },
         {
             "path": "platform/src/components/PermissionBundlesPanel.vue",
@@ -2020,7 +1978,21 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "8ddbf5f2cebe2f671979db7528a92d216c68dbcd5eb8163e6d8a464262f66220"
+            "source_sha256": "9b21b3c61c96a3236f026704206c55fcaa7b79eaa3e8b49324cf0541646e2feb"
+        },
+        {
+            "path": "platform/src/components/PlanMenuEntitlementsDialog.vue",
+            "target": "platform/src/components/PlanMenuEntitlementsDialog.vue",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "81241838bbdd96d5e4bf43a6d8788b535786855c1fb56388705872a7f4e478f8"
         },
         {
             "path": "platform/src/components/PlansPanel.vue",
@@ -2034,7 +2006,63 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "011bc70b3576ffdd15c448db0043a7178084329c86050c76bb00e0b01412a347"
+            "source_sha256": "031e0285d5c1fe050c91dcd77814abaf158ebfd9fd2aa0ae5d500999c9a6db9f"
+        },
+        {
+            "path": "platform/src/components/PlatformBreadcrumb.vue",
+            "target": "platform/src/components/PlatformBreadcrumb.vue",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "d8fdda63f17a0552be9282d5fb23e05fd25c2fbaee2033e8bc620f4a0bc9c0bf"
+        },
+        {
+            "path": "platform/src/components/PlatformMenuApiBindingsPanel.vue",
+            "target": "platform/src/components/PlatformMenuApiBindingsPanel.vue",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "8176b707b9026a21f19b938411d1efaf9c04281e4ee6076c50a25e6fe4f8535a"
+        },
+        {
+            "path": "platform/src/components/PlatformRoleAuthorizationTable.vue",
+            "target": "platform/src/components/PlatformRoleAuthorizationTable.vue",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "e91c14fc292efa3dca99754cf1a2fefcc2d1f7ad744371415b6d4418784f3355"
+        },
+        {
+            "path": "platform/src/components/PlatformRoleNodesPanel.vue",
+            "target": "platform/src/components/PlatformRoleNodesPanel.vue",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "deb4dcbacc0573ac4bc76e562e6de795162abd39825261a1648cb8322f9fb7c2"
         },
         {
             "path": "platform/src/components/ProviderQualificationCard.vue",
@@ -2048,7 +2076,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "549d4400c0ffd89f150cbe2e983cb24a62f81a79236a515f465fadaf90b1603f"
+            "source_sha256": "d59b3cb9a24999584461e70c748e281fbca1c797df76ab7b213f057cdfb71cae"
         },
         {
             "path": "platform/src/components/RoleAuthorizationPreview.vue",
@@ -2062,7 +2090,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "110caf0c600c36a866085fef8f2bde0922b55cb0808b02f1ab6c975eae4fd40e"
+            "source_sha256": "006e8c4c1dc919ef8d4a369433d3446e8cca172bbb5a2dfe844cdc73d1c4783a"
         },
         {
             "path": "platform/src/components/StructuredDetails.vue",
@@ -2076,7 +2104,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "fc727fd367e4f8d4fd7318206d8441d8a2132c3fd1183495b4019d2d162b8b82"
+            "source_sha256": "e4f1b702ab59581dd9a71ba83ceaf817f4f161242c645e9df41f24b486e412be"
         },
         {
             "path": "platform/src/components/TenantDetailsDialog.vue",
@@ -2090,7 +2118,21 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e76e669fa03eede9e1624460fc83a91469a186edd39d25697ea0b0a8bce8c108"
+            "source_sha256": "602239494d79d01ca9a7934dea5a44698c0a0bdc8b8ac1c6ba748d6252ef6415"
+        },
+        {
+            "path": "platform/src/components/TenantEntitlementsPanel.vue",
+            "target": "platform/src/components/TenantEntitlementsPanel.vue",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "4123c2d732dcc8970dc8c092f0e7bb29e6693afa11aa445ada6a6f4a8d4c9fab"
         },
         {
             "path": "platform/src/components/TenantLicensePanel.vue",
@@ -2104,7 +2146,21 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "6601e2bc1c82497ae1be5aca274e53d28da209478cdd3ee0ad222b47837d8fde"
+            "source_sha256": "8cd2abebd65eaae55d08fea33333d9525cea2c89d926628065239991c5b2077a"
+        },
+        {
+            "path": "platform/src/core/menu-icons.ts",
+            "target": "platform/src/core/menu-icons.ts",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "78a0d302bf04673026bed04dd0c1ea7fb67fe1613c238aef4aef769ab7bd3f92"
         },
         {
             "path": "platform/src/core/permission-menu-tree.ts",
@@ -2132,7 +2188,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "5ebc107c43ea9153d603e947f30b0f4d31e456e36dda838f580cdd71afa7ca65"
+            "source_sha256": "2828532254c913bf2ab14335757da298e5a270f336801220ba4c84946f162030"
         },
         {
             "path": "platform/src/core/platform-shell-definitions.ts",
@@ -2146,7 +2202,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "47a50b775ba118bb32bae1f62ad02504127550ad4725897cf6e8c1f713e87e65"
+            "source_sha256": "53e4e74512dbc0cc274c33b5a5f0ebb949d8e131047cfb939b151b305c31bc3a"
         },
         {
             "path": "platform/src/core/presentation.ts",
@@ -2160,7 +2216,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e866a732114d3e6f18d0fe96a2b6fac2c0b25340389255c58e495f89b4e38b9f"
+            "source_sha256": "41acbbd2d60992345f037ecbd757e54ca830b5e7540a20c7938c0751486285b2"
         },
         {
             "path": "platform/src/main.ts",
@@ -2174,7 +2230,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e0df7377eff5cbfcb6b3d8c1c345362ed310d0ab17c001b2a4144358d71adcb1"
+            "source_sha256": "7d627b48162d21fe602526cc0ae80031f1de3777a495a02e9755097714c4fc31"
         },
         {
             "path": "platform/src/peanut.overrides.ts",
@@ -2202,7 +2258,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ce3ce8355a9a1b4b4f3546ea31919b39ed42ba7502d22637ff97e43d2ad7fde1"
+            "source_sha256": "c519d7a5eb981e370e4008d6e705eb9cfdfa15a8556251cb12c5cf57ed7432b0"
         },
         {
             "path": "platform/src/stubs/modules/peanut-ops/runtime/src/runtime.d.ts",
@@ -2230,7 +2286,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "fb56ea30e85b545deda143138b6e973cdb207dbeeb93aa028c642739547e349c"
+            "source_sha256": "4cf3e96f8a6ade3f87a49f4241d3d4cfd624e7e7ee9de883eba2d884d578f375"
         },
         {
             "path": "platform/tests/Productization/entry-browser.test.mjs",
@@ -2244,7 +2300,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "6b456cf302158a95d1de6d88d0d814aa9e2334ff732f18f0f64c4bfa7b45d235"
+            "source_sha256": "63598942ddf4d8f779a0ebdbaedf2c50f5736d8d090dab61cdea8298a5d09ca4"
         },
         {
             "path": "platform/tests/module-list-template.test.mjs",
@@ -2258,7 +2314,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "134bfd6cc1ab714b98ce617cde2430dc06ee8210b25a793d1bf3ba837f1d9ac5"
+            "source_sha256": "15d9c7403e80e5923ed92be35af7cd8bfcfd8cf220968fe7ecc3f74a72ff3385"
         },
         {
             "path": "platform/tests/official-module-updates.test.mjs",
@@ -2272,7 +2328,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "74985d2772b6daf4c951ff9f2925973b6e662b937a87e999d7cbcdf57364f67d"
+            "source_sha256": "e1da1d1f965753c4a78a3032f8f3541c2f3fd4e72aeed2a5cc3a9f8da7fb7cc1"
         },
         {
             "path": "platform/tests/permission-menu-tree.test.mjs",
@@ -2300,7 +2356,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "4d34ad3b9f70816769c341e0e70056a5b2dc3bed23094b19f915a176b3ae4c0b"
+            "source_sha256": "cce84db2af092d4d5ae8cfdc49cde2ac929948c874b78d7257616292e085efc5"
         },
         {
             "path": "platform/tsconfig.json",
@@ -2314,7 +2370,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "93757269b39b931ad41156786e2be204132fd5696c1d19a05ff2e792240de2e0"
+            "source_sha256": "c569695c0e88dd7795ed3200ff1f5f651c2009068ad4b37454bc7c5a76384680"
         },
         {
             "path": "platform/vite.config.ts",
@@ -2328,7 +2384,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a0e773f07aab319b4dc8c108808b7cdb1a06f071b2464ac734e71ea777cb64db"
+            "source_sha256": "8ddebdb64b7c7cfcadf23dc950ad0665793b553196e60242116c1a9ef18258fc"
         },
         {
             "path": "release-versions.json",
@@ -2449,7 +2505,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "28e611a139ef140837ccb44c937da1a321d5f80a50e9f278878bf6ea6c870775"
+            "source_sha256": "ed7c08de75633f6b7200e9363ce1b63d9c213f9bab43364c87b4b7133f2a0c58"
         },
         {
             "path": "scripts/check-environment-sources",
@@ -2477,7 +2533,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "83a2fb913bba6dc45567f7d125391d54380931a2534a42710716910c4884aeec"
+            "source_sha256": "65b46c1cac5592788c4efbe6772f0cb8666f1991911a48e2e240f72056eab159"
         },
         {
             "path": "scripts/check-module-boundaries.php",
@@ -2784,7 +2840,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "2772b631cb25f350e6c9ffba2f1785cffe311c0df411738338411e96e21f82a8"
+            "source_sha256": "a450bd91c2782bc39a63a84ea8776ba116a50922996848396d0b1a4a511287e8"
         },
         {
             "path": "scripts/generate-platform-role-source.mjs",
@@ -2798,7 +2854,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "3e83d5b1d0fd72a9befb8d955b46895dd2b3b0599e9760496b7f848e3b853f87"
+            "source_sha256": "ba28921a6981a735e4ce410cd83994192865b8e794d2377ccd390d71b391902b"
         },
         {
             "path": "scripts/generate-release-legal.mjs",
@@ -3261,7 +3317,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f5b5b08260b05115dad4a94a4a2357c8b63ce908b0217dd966c3a4f0a5fac31d"
+            "source_sha256": "aed98b5fc5ba67937027d7dc2d58aec633dc4fe5f6c5e88479fad494fcba1d60"
         },
         {
             "path": "scripts/scaffold-runtime/Semver.php",
@@ -3289,7 +3345,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "3ef054e5f3cce57bb30ab03f65195692c24ac0aaf8093f862d3e9cd2af7daa3b"
+            "source_sha256": "e38b6df835d932dcf10ebbc2e90706a82159b48feb6b2d8b10e5031ce69f8088"
         },
         {
             "path": "scripts/scaffold-upgrade",
@@ -3303,7 +3359,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a5074d37bd8a497b936a8d63f751e6c2426f5e02ba1aef353798b005f3607d61"
+            "source_sha256": "e1d846c8952e1cd5de56361f1f103c5d17d2f3f4eb362695646bc3b0db747714"
         },
         {
             "path": "scripts/seed-demo-data",
@@ -4092,7 +4148,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "50b6d487a1b0429be9cbaa80c1fa518016f6c9848750cf8b52a4f8e27da28ff5"
+            "source_sha256": "0f5effe9a7df438a616ca854cbd4e5fa939f25b67e8fcfc593aab39156c254bd"
         },
         {
             "path": "server/app/BaseController.php",
@@ -4176,7 +4232,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "37a64ae2c9c3b44a46fc3d51fc720181ce0bc104badcc03157fb8769d3e938ec"
+            "source_sha256": "22a8b07433f509f2d8d876f3ca312127a6799e25670a5f432918844751dfbf44"
         },
         {
             "path": "server/app/adminapi/controller/auth/DataPolicyController.php",
@@ -4204,7 +4260,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "77137f8b60f21edbbf9d106eaccb9d4b52642b268b237151c228b2ba69926687"
+            "source_sha256": "49dc27ab2c4ef694124ac4b43dd35bd514ed446430603b6867a9bb46ecf49fa6"
         },
         {
             "path": "server/app/adminapi/controller/auth/MenuController.php",
@@ -4218,7 +4274,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "71133a949db6dac90c74e8d2e0d1a78469fc698eb5ab4bae70ce9fa51c9e5280"
+            "source_sha256": "aad2e5e6be70bac217920877bf80de57bc18484de2c139bd3ddbea52fe262810"
         },
         {
             "path": "server/app/adminapi/controller/auth/RoleController.php",
@@ -4232,7 +4288,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ac155cb2ff37fc9b18106a69701071af93b3cd786ded2dfd6998380e02ba42d6"
+            "source_sha256": "d27788cb9717f790982bd4104122a6ab6668c8b0eaf55caac33a6614adafb439"
         },
         {
             "path": "server/app/adminapi/controller/auth/RolePermissionController.php",
@@ -4246,7 +4302,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a409268f5bcae5acbbfa4e373e896374dfaced3fe776ad41ef69fdde21f9eabb"
+            "source_sha256": "c9916ca01d03c336d805dd4834ef6c0bf6b57b215d6925718968355224637087"
         },
         {
             "path": "server/app/adminapi/controller/auth/TenantLicenseController.php",
@@ -4260,7 +4316,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "636812ec3e8d6959a10128a9308c7ac113d52b3cb4f06b0547fa7e5d51b98a61"
+            "source_sha256": "d477c6bc4d32d698820845a75bd39eb641684b5240a961ca6515eb0abf11986c"
         },
         {
             "path": "server/app/adminapi/controller/auth/TenantSessionController.php",
@@ -4274,7 +4330,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "80dce2776e5da07609ba09565d243b120628d5e47278d0aa9e944204dd2492c8"
+            "source_sha256": "aacfc9b51442ddc5193c2045ac6d9b0590f79e8b4ee303e389da6f9b61886b4f"
         },
         {
             "path": "server/app/adminapi/controller/config/ConfigController.php",
@@ -4330,7 +4386,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1438523853816db69be97a1ed13c4de21714588c6e56920817b75b6c97ee227f"
+            "source_sha256": "f9d8e360bc69fa17a8e925280273088ef91394fc9dfe94589d64e225bb71fcd4"
         },
         {
             "path": "server/app/adminapi/controller/decoration/DecorationTabbarController.php",
@@ -4428,7 +4484,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "fffdd7b7cc945d5958ae74739c59a466b2140fad7b049ff56bf16c4feee5c123"
+            "source_sha256": "b8c01e48a18efbf3dcca153e0c282ccd937832a6a3bd54e7067b3178e196d033"
         },
         {
             "path": "server/app/adminapi/http/AdminTokenExtractor.php",
@@ -4456,7 +4512,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f1aa6041c98742c1b2ffb98d6cdb13726b5ccd9d729dfd0ba0bd699e385408d5"
+            "source_sha256": "7af446af0cb8b88143d5d11d214c15880399de8431867109e2a595bba6459283"
         },
         {
             "path": "server/app/adminapi/http/middleware/LoginMiddleware.php",
@@ -4484,7 +4540,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "87cfa3c207df43e1ed98f6cc4bf929ad40affa2232cd7d3fec4ad74bf09c7a6f"
+            "source_sha256": "c702b9a293e72bafd762ed91e7dea4777df2f4fc196c8e35a1075cd64d142f26"
         },
         {
             "path": "server/app/adminapi/infrastructure/AdminApiAccessRegistry.php",
@@ -4582,7 +4638,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "cb04ac3e18eabd963ca0302c6c599a67131d30b9319ddd68b3b71dc0c62e06a7"
+            "source_sha256": "d8d8a890e250ef992bcd9b9a68961fe33c1cc937d14918ba7db2f10e2153d5db"
         },
         {
             "path": "server/app/adminapi/services/OperationLogService.php",
@@ -4610,7 +4666,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "08a00cf521b1e4577a21c90f6825781695cb254bf566934e39f7299b2164f120"
+            "source_sha256": "03a66303a1ed5b81801c74ead7b4dd0efd0c3a45dbed5eaaea1efd33f3ddd1ae"
         },
         {
             "path": "server/app/adminapi/services/auth/AdminApplicationService.php",
@@ -4624,7 +4680,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "26124a20d45e53e39bc0a13d84b01f9e4bf6a7a8f0f8ecd03aa35efc9ba555e8"
+            "source_sha256": "eb67aea01e75f1f3c7dd5810f9d95b18653a9d8d5436a2652bd7f8d1850ba46a"
         },
         {
             "path": "server/app/adminapi/services/auth/LoginApplicationService.php",
@@ -4638,7 +4694,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "cc157db00ab9faee9b28ab0a1d09c7ff9189c25676b136c14c5f523bdeea8aa7"
+            "source_sha256": "bf99c083d4d23d77b70137745d6396584cb1dfb471f7d94f41073a536e882346"
         },
         {
             "path": "server/app/adminapi/services/auth/MenuApplicationService.php",
@@ -4652,7 +4708,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1357d009e85ccd593c56e3a998109eb2a1888b34902513ffa6f5e48f89b4e737"
+            "source_sha256": "b4c60bd345c96a2b76c89f1873c3d9c99fc5a8d7c760c4a287a36eff36ffc5f6"
         },
         {
             "path": "server/app/adminapi/services/auth/RoleApplicationService.php",
@@ -4681,6 +4737,20 @@
                 "full"
             ],
             "source_sha256": "4441e2b8a7de03d8dbc8433eccc00c49965fe53494e6741497dca13151a2b96e"
+        },
+        {
+            "path": "server/app/adminapi/services/auth/TenantSessionInfoQuery.php",
+            "target": "server/app/adminapi/services/auth/TenantSessionInfoQuery.php",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "76fafbd78dc76b1b93b5ceec961be1201958ec3821856162b36e2a3374ad3746"
         },
         {
             "path": "server/app/adminapi/services/config/ConfigApplicationService.php",
@@ -4778,7 +4848,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "07d67316cbc17973db892221f7c2411af1639c1cca64012887b6089c0dbc873c"
+            "source_sha256": "705db07481d39124a6f32de4ed06f566de6b20371535ec79c879f3d9420a6617"
         },
         {
             "path": "server/app/adminapi/services/generator/GeneratorService.php",
@@ -4806,7 +4876,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "91412d9c4245edfdc1f87be100402b8056eafa507cc329bf6af8750320c1857d"
+            "source_sha256": "cfa3c0c79734318ea243f7d9272a11374b13305272867c38ea9caa44ba9f505c"
         },
         {
             "path": "server/app/adminapi/services/setting/HotSearchApplicationService.php",
@@ -4834,7 +4904,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "4b4c139a6d98ea7bb31f0a34cb226f765eac97c9bafda11d7e6cbc14221cc2c5"
+            "source_sha256": "b3f2d15f720a0231f7c067b2c4f5107d1f57f50c09df551896e8d13b35020228"
         },
         {
             "path": "server/app/adminapi/validate/auth/AdminValidate.php",
@@ -4890,7 +4960,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "0a1c15ddf64019c1cb5e0b9916d4a621346bd272ec3a1ee58d7df546bbcf5c59"
+            "source_sha256": "b6d7bb52e9a590d2d5cfa21e5d35ae542620d962437786dd4596944a518283df"
         },
         {
             "path": "server/app/adminapi/validate/config/WebsiteValidate.php",
@@ -5058,7 +5128,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "d4cb8297698ef44e014cbb6ffa18c0706db3b457b51d84cdff574e65abe4912c"
+            "source_sha256": "79eabc3af3f426346cb33deb4f8c9ff06fcaaa7328093135df782dde60232c23"
         },
         {
             "path": "server/app/api/metadata/application/adminapi.php",
@@ -5072,7 +5142,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "5d3370b53fd1a2e01bf7f4ec2d44dc999421c717e73ce70c9170464803c0e303"
+            "source_sha256": "36b5be39d42d2594cc233ea824807e42659715c0ed75d9145f9039b1ff79f27b"
         },
         {
             "path": "server/app/api/metadata/application/common.php",
@@ -5100,7 +5170,21 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f6ae5295d7ba53fe230d332ffddc08b78aac70c193a3825f346ebd8cf5206350"
+            "source_sha256": "9176a966d659d0dc0b4c59fd206977d9b10b40b6fa4043b6e8ecab378eff1647"
+        },
+        {
+            "path": "server/app/api/metadata/application/menu-api-binding.php",
+            "target": "server/app/api/metadata/application/menu-api-binding.php",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "b6847ffcb4960d5e515b8c00dd9478deb1aff75da7699ca55e416d3b2706dd92"
         },
         {
             "path": "server/app/api/metadata/application/permission-bundles.php",
@@ -5114,7 +5198,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "9eedadafdcfeea5a052110c971ec89a2ca1fc6a83fa80e94d3501c114444782f"
+            "source_sha256": "416ed2e49110ca4a68bfb906d035e60706a822405c600c27aa0bee9a5b66aeb0"
         },
         {
             "path": "server/app/api/metadata/application/platform.php",
@@ -5128,7 +5212,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f24ed4d743d5fe7210003b6d90556d14a4789563ec6bacc334c42b784667d78a"
+            "source_sha256": "d2593dd33f8eb56ba733e0bede93a01d616ee16ac3fc7a4274c33938979458d1"
         },
         {
             "path": "server/app/api/metadata/application/shared.php",
@@ -5142,7 +5226,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "35e8250b6f63ed7d8566d524bd67e0f9c248f8d0f59b36c97a65a386301193da"
+            "source_sha256": "7c40429f96f63ab2857729c5ba32f32c2ba9a7a82ad72413b51de514f1cefecb"
         },
         {
             "path": "server/app/api/metadata/contracts/openapi.json",
@@ -5156,7 +5240,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "4b32dc63eecc657718ac1b02f2c9e12134fa76bfbddc87261db55e130f4a2488"
+            "source_sha256": "29cde8f81260f6a5260b5fd011d63101cae5d11609b21fd03ed8413299fbd090"
         },
         {
             "path": "server/app/api/middleware.php",
@@ -5184,7 +5268,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a1c036ff8324ca000f2ee8cdcdb4e5e7cf533247dddef47aa6824c05db416ae8"
+            "source_sha256": "af74b25d862a3d8f077abed348d6faaf70a60308e1bd86c4a1faa68925d3ef9f"
         },
         {
             "path": "server/app/api/middleware/PublicTenantModuleMiddleware.php",
@@ -5198,7 +5282,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1cb035bd3e5c037ac535851a99d6eb11c6cdafbb5bbb12308aff7d48d83fe609"
+            "source_sha256": "4ee1b9a5764dc5a0069111f4e2ee911cd97a1157410e4f7b91e5be0d803107e6"
         },
         {
             "path": "server/app/api/provider.php",
@@ -5408,7 +5492,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f13d04b2c6c3ee5d7361dde4a15aa5a9ec556a932eefb9c748aa428bfb4dba99"
+            "source_sha256": "3c685210434a1a2cd5a067953590ae15d65430ca5a415a6c05971454bdc748c8"
         },
         {
             "path": "server/app/command/ModuleGenerateCrud.php",
@@ -5534,7 +5618,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "2be65c81de7bbc958cc4298ad6c23e822c902a0933b1c59639f008723b5ade31"
+            "source_sha256": "941d41ed74b075c1916083e7cdc73a381d4eaa7ebc0884f12955930a60e48e5e"
         },
         {
             "path": "server/app/command/ModuleReleaseComposition.php",
@@ -5576,7 +5660,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "33b722d9cf353a9de4a8f8819ba03393e04bd6ef22d129a062ca1d70360b859d"
+            "source_sha256": "e282fd07a5b5618b8bfd4ce536a126f33e3855f3d96790af21b10c133651eefa"
         },
         {
             "path": "server/app/command/ModuleUninstall.php",
@@ -5703,6 +5787,20 @@
                 "full"
             ],
             "source_sha256": "4a78ee322444c837820df7b074a2b73c8d48974d94a6bd82e4acdfa8f8ba8509"
+        },
+        {
+            "path": "server/app/command/PlatformDirectAccessSource.php",
+            "target": "server/app/command/PlatformDirectAccessSource.php",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "99f3e73ebd4f77706a619fffe21e53c44cd557eadcfd15b3a5b73e77a6ee0613"
         },
         {
             "path": "server/app/command/TenantDataInventory.php",
@@ -5927,7 +6025,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "116ff79690f1357bd2d44fb4d10ba2fca9e35b1b8dfd74b84d1753d6bfcc5ac5"
+            "source_sha256": "0bfe37c83e5dd17a4b56cd265b13ec6b076bed93b6578743c363bb95f25e4540"
         },
         {
             "path": "server/app/common/contract/authorization/AuthorizedOperationFactory.php",
@@ -5942,6 +6040,34 @@
                 "full"
             ],
             "source_sha256": "9d1be5a839af3ee67c579f55273f4cc60a85fcc7bd51e34b57063b3525995209"
+        },
+        {
+            "path": "server/app/common/contract/authorization/ConsumerMemberAccessPolicy.php",
+            "target": "server/app/common/contract/authorization/ConsumerMemberAccessPolicy.php",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "0941ef5aa925bba6995348bd44d0994b0ef6e8c88806878a6c43b52d328b6685"
+        },
+        {
+            "path": "server/app/common/contract/authorization/ConsumerTenantAccessPolicy.php",
+            "target": "server/app/common/contract/authorization/ConsumerTenantAccessPolicy.php",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "183c77c575e8ab4b30bd771482a97ef721fe840c5bed516f7cb8e87b038d9043"
         },
         {
             "path": "server/app/common/contract/http/OutboundHttpTransport.php",
@@ -6180,7 +6306,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "7f8fc1468f6e0f1b92f85474e7ce71f4810012a064950eeaaa495e9546ed7ffd"
+            "source_sha256": "d5e50f59b4b7e67752ab47f753a4b68be84cc7d9c326a597d71d2e7f1d24a218"
         },
         {
             "path": "server/app/common/dto/authorization/AdminPrincipal.php",
@@ -6586,7 +6712,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "c837fd3c7ad025161645b71fc0db89c006482840fc6664a442034df7a7013fe6"
+            "source_sha256": "4cf28500b3178daa29c9d64caf988a1d21dbb38a2c89f2970dec820e7d9704cb"
         },
         {
             "path": "server/app/common/http/HostApiProblemRenderer.php",
@@ -6670,7 +6796,21 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "8ecb05434680c77425cd908d5c322901fe829acc620f622ddd6473c81282fae6"
+            "source_sha256": "c66734f1948c14d0190d66b1df2856ac54b53dd4e4c874129fae98926d78ad57"
+        },
+        {
+            "path": "server/app/common/http/input/MenuApiBindingInput.php",
+            "target": "server/app/common/http/input/MenuApiBindingInput.php",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "c6209fb7e14ead7d935986bfb19b8e38fc2a0aa137a83dfa37cf7de5c6c75e0f"
         },
         {
             "path": "server/app/common/http/middleware/InstallationStateMiddleware.php",
@@ -6698,7 +6838,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e6bc83627269700dcde30654ea59c8fa930b4bc077521e8dce74dbdfa01c694c"
+            "source_sha256": "ce77667d673eb5bae410ca877e04eb28fdbd6d804e2bcf010911737dd439a33c"
         },
         {
             "path": "server/app/common/http/middleware/RequestGuardMiddleware.php",
@@ -6754,7 +6894,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f754c9e10e47bc77d55bb70f43e4512a3ceab0407d4533e53469e45530df0a44"
+            "source_sha256": "fbb4164c26bb14b1c9c922d3c9b905bd5016a4ca2199127699d69f79a5ef753c"
         },
         {
             "path": "server/app/common/infrastructure/concurrency/ThinkCacheLimiterStorage.php",
@@ -6824,7 +6964,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "8474c33cd75c35f0239842b8aae40e541ffeb3502feab5d20ab4918157f7a267"
+            "source_sha256": "32ea730da2980082eff91d03aacf9becac6c4f39162ab0baf1531516f64f69d1"
         },
         {
             "path": "server/app/common/infrastructure/module/ModuleHostLayoutFactory.php",
@@ -6866,7 +7006,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "4475564c46a6d793fe4c62db339e1905322f0b8730fea15929ba5bcff165aacf"
+            "source_sha256": "5dd92e9473eb3fd1e27d881c282e0f9e11b14f2eb7551011e81ec750d71042ea"
         },
         {
             "path": "server/app/common/infrastructure/notice/ApplicationNoticeSmsSender.php",
@@ -7080,7 +7220,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e7340aca870e65fb31f35ae46ac87747305a8eb01c268c8b2b8fb55607897e11"
+            "source_sha256": "d1330405054cd2250995a3fe73d7a740dfe5fbb7545548044506902c5c67935b"
         },
         {
             "path": "server/app/common/infrastructure/runtime/OperationalLog.php",
@@ -7398,7 +7538,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "bd00de602dd6fff9d4016a2f8c3fce32b69f0067a3d9a1d6d477617135ff309d"
+            "source_sha256": "1159a214b50836272c9aa28bf5a04160eaffc17369c9952a0d44631d2b23b15d"
         },
         {
             "path": "server/app/common/module/ModuleMigrationRun.php",
@@ -7623,7 +7763,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "77a27000e7034b72a41ca48c3af9397a8e207071ca65f6954d90863f3303770c"
+            "source_sha256": "ebdc452f7506088b222896e0451fb8ea6de05729b1fca0754e5a122fc7a3eb2f"
         },
         {
             "path": "server/app/common/services/SpreadsheetTransferService.php",
@@ -7679,7 +7819,35 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "7dd24dcdf5c80f8efa9bbb2854452475366c7103ad45f75c937ef99a8d0aa131"
+            "source_sha256": "a53b40cbe88c54c36eb863bdb9f1fbab8dbbf2de04408571e157c443258debd0"
+        },
+        {
+            "path": "server/app/common/services/authorization/AllowActiveTenantConsumerPolicy.php",
+            "target": "server/app/common/services/authorization/AllowActiveTenantConsumerPolicy.php",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "d4e4b96e85d45c5d963c58e4f037c96844ed87916671629c8d7d31c1a6588c26"
+        },
+        {
+            "path": "server/app/common/services/authorization/AllowAuthenticatedMemberPolicy.php",
+            "target": "server/app/common/services/authorization/AllowAuthenticatedMemberPolicy.php",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "e00ae793a08be1810325893893838d98e174e294344e7b133f324fd21a5eccc3"
         },
         {
             "path": "server/app/common/services/authorization/EndpointPermissionGrant.php",
@@ -7693,7 +7861,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "af3de50574a91250a89b453d90604ec466c958a5aed2b342add408a44675a8b2"
+            "source_sha256": "242d107837e8dec4a029420739a3ad70e664a9246705816a4d2aceff9ecce14b"
         },
         {
             "path": "server/app/common/services/authorization/GeneratedApiCatalog.php",
@@ -7707,7 +7875,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ec43936e19e522bc2b031b4f9e11c1ec8466c8a8cf0f52da0822c8c26d55af0e"
+            "source_sha256": "1d8326ca30d6beb8f2d6a71390326cdcab400531dd109ee78f258b35aee482ce"
         },
         {
             "path": "server/app/common/services/authorization/MenuPermissionUsageQuery.php",
@@ -7791,7 +7959,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "4b32b2d3b177f608a887a259f89a806d2d6a655fc9d575677f31de1fa772b217"
+            "source_sha256": "648961a2faddc871e7c9752e16137935077b87ed15a6bc50ac39d78a1c716b7f"
         },
         {
             "path": "server/app/common/services/installation/InstallationPreflightHost.php",
@@ -7805,7 +7973,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "40afd00842aa3eb52748bf74c5821b4d622e07ac7ae7ebe2ed0b298a9d9b452a"
+            "source_sha256": "4c1c0d53bfa21a3f1acdf2fd4e2ba16833852bd9f8cf5bb0cdbe82bc98e02cb4"
         },
         {
             "path": "server/app/common/services/notice/NoticeChannelService.php",
@@ -8100,7 +8268,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ac1682ab6f561bea22f2035109780b13b136f75fa5fc34484cd5153da52afe26"
+            "source_sha256": "15bc3a77497553a0cfb7cfd2e6089c527036097321568f5a6eebedc2b481f446"
         },
         {
             "path": "server/app/common/validation/scaffold/ScaffoldPathGuard.php",
@@ -8464,7 +8632,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "24e776d76b7d4bdcb4fa01bfc8d2aeaf7f3320a4fbf86cca82c1be206814dc78"
+            "source_sha256": "ee4c7d74f135b156f16cf83b66bddee51cc31800ed754a0aef8c881127c0e422"
         },
         {
             "path": "server/app/platform/controller/PlanLicenseController.php",
@@ -8478,7 +8646,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "31fa6a7471c1b937cd076fec00f4c42b20e5bccc3a82f000a6daa556d6371ea2"
+            "source_sha256": "b55179c86420302bfd7f780a3e54322c6343535c1be57c94cb2be5c6db57dc37"
         },
         {
             "path": "server/app/platform/controller/PlatformAccessController.php",
@@ -8506,7 +8674,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "8111a8b9a9210bc66ed473420c59271dda3ccfe39217607b0d70e503d252a589"
+            "source_sha256": "581cc03bff834d26b528df6932284b9ba16d7631c0ade9b5623bec98d9566463"
         },
         {
             "path": "server/app/platform/controller/PlatformDeveloperCenterController.php",
@@ -8520,7 +8688,21 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "4a8932364d90e717532f4df3713c184d31b879cc62806e66865636ebfe94aea3"
+            "source_sha256": "36e1fcf187e015f92f8874212f8accbbd580eea4f79fe3ead9c9c1eac4ada98e"
+        },
+        {
+            "path": "server/app/platform/controller/PlatformMenuApiBindingController.php",
+            "target": "server/app/platform/controller/PlatformMenuApiBindingController.php",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "0be560f640785ca627cb505f130cc12ba414d1a8e3a309b80ca49027293f2cfb"
         },
         {
             "path": "server/app/platform/controller/PlatformModuleLifecycleController.php",
@@ -8551,6 +8733,20 @@
             "source_sha256": "c82c12ec5963045498c49088495e3fe7932541658deb91fda67859361c3ca22b"
         },
         {
+            "path": "server/app/platform/controller/PlatformRoleAuthorizationController.php",
+            "target": "server/app/platform/controller/PlatformRoleAuthorizationController.php",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "f3a64b2deb69f8d3a65b038663ea368ced923146d8a1966c6ea5f88ed1d19f60"
+        },
+        {
             "path": "server/app/platform/controller/PlatformRoleNodeWriteController.php",
             "target": "server/app/platform/controller/PlatformRoleNodeWriteController.php",
             "classification": "managed",
@@ -8562,21 +8758,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f9f8986b103b37d7294619339a9ec49db3f877e8903881e0ad7e63307fcdccec"
-        },
-        {
-            "path": "server/app/platform/controller/PlatformSessionController.php",
-            "target": "server/app/platform/controller/PlatformSessionController.php",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "minimal",
-                "standard",
-                "full"
-            ],
-            "source_sha256": "a1ebf99a04a7b075c1f065654a39510f0b2822e31ab5a6a4544b28b57176bb94"
+            "source_sha256": "035c5b2d03852203362b2e924dc35bcabbda405b4459416f21fa17453b6781a9"
         },
         {
             "path": "server/app/platform/controller/PlatformStorageController.php",
@@ -8591,6 +8773,20 @@
                 "full"
             ],
             "source_sha256": "ea7b322f3e754875a24cbae2689ba74690e1336dc9a86055577ba1ab8cdbad56"
+        },
+        {
+            "path": "server/app/platform/controller/PlatformSystemController.php",
+            "target": "server/app/platform/controller/PlatformSystemController.php",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "9f823c2acd07a56bbf99c6215869743276b59f554a9e6ec2d48435cfd3b1f9ef"
         },
         {
             "path": "server/app/platform/controller/PlatformTenantBoundaryController.php",
@@ -8618,7 +8814,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "61bdfecf0885646e1c11d1afa065b7d6b337a4f1aef395888434e9bf686b4304"
+            "source_sha256": "8084b8edf5ddf9f7f066d99bb669077cd616b6b50fe9a5f89770c00fbba58290"
         },
         {
             "path": "server/app/platform/controller/PlatformTenantEntryBindingController.php",
@@ -8647,6 +8843,20 @@
                 "full"
             ],
             "source_sha256": "3369ee9ac7311d91b1d56ac0d42688a3fb4330c57635d23d5af9115ee6f204e5"
+        },
+        {
+            "path": "server/app/platform/controller/SessionController.php",
+            "target": "server/app/platform/controller/SessionController.php",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "8d860388d5851a915b3987d486794cbe9a5105c3c9cad73ad82a30124e0072b3"
         },
         {
             "path": "server/app/platform/controller/TenantOwnerInvitationPublicController.php",
@@ -8786,7 +8996,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "c8a759b930b1e1ef68d6945838513e27e98f4e911bf1825d905b5935af28e127"
+            "source_sha256": "d522398a12fe9b02917f42a030f3e4d406ea998ccd3e5e87f31bfcf503621527"
         },
         {
             "path": "server/app/platform/identity/PlatformOperatorIdentity.php",
@@ -8884,7 +9094,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "739c5b922996bbac3fdc898ec24d8af80384209950ea48066431bed104afcbc5"
+            "source_sha256": "b1b43c8131daa1eb6821399349b5fb7b0f51e2644aba24d73168ce1833ce2a3d"
         },
         {
             "path": "server/app/platform/infrastructure/module/ModuleCatalogMutationRepository.php",
@@ -9052,7 +9262,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e410ad1a986f8491ee7b94537f983ff85282aca791a243e1aa562b836d486642"
+            "source_sha256": "dc8ec5766dcc20f86a7dca25375888b11cdcba6937924324a08e730b7aba44e1"
         },
         {
             "path": "server/app/platform/query/PlatformRoleNodeSource.php",
@@ -9066,7 +9276,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a9cafab5299b7c253826de87d1fd96c83e7d69482c5a377eb1cbf09918a2c495"
+            "source_sha256": "d2243ee4af93215505eb79b73f98dcdd2861adf43147d52765876bfb888bc135"
         },
         {
             "path": "server/app/platform/route/app.php",
@@ -9094,7 +9304,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f70b18b1f3ea0bf44630df03d7231e0137fa41fa0ba68a5dd10718ba09784d85"
+            "source_sha256": "c45907e699c80c21889c44a65cacad326da2641fc13817b663ffa73fa4aec19c"
         },
         {
             "path": "server/app/platform/services/CoreTenantOwnerAdminProvisioner.php",
@@ -9122,7 +9332,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f2ef52249da8f15411e1dc9c6d08e23e41635fb6a0a9fb2deaa406b7031582ad"
+            "source_sha256": "9da7de9c41f82978332c1f1635abec5128e6281e4c35c4d1fbb4462473eaf220"
         },
         {
             "path": "server/app/platform/services/PlatformOperatorSessionService.php",
@@ -9136,7 +9346,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "3e45a226f3897a0777d8be1eaacb6e28258f8728a88742321cce75f5565f7732"
+            "source_sha256": "09777d537bfef2ea4e79c954d207e73ea9a01d8f902937f74a75b7e2b5c71a63"
         },
         {
             "path": "server/app/platform/services/PlatformTenantQueryService.php",
@@ -9164,7 +9374,21 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "29b91f73851f7313a9a983fc505e200b820bde54cf3925a611f5e0533c9f55ae"
+            "source_sha256": "51638ed78722fee88f72e7bdea06b8fea1874e87ed141329029668f9d427ca12"
+        },
+        {
+            "path": "server/app/platform/services/developer/DeveloperCacheCatalog.php",
+            "target": "server/app/platform/services/developer/DeveloperCacheCatalog.php",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "11e072093f098519abc79c00a87cd75665698d6fd3324ad6d6df90b5dac685de"
         },
         {
             "path": "server/app/platform/services/developer/DeveloperCenterCatalogService.php",
@@ -9178,7 +9402,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f50ac3c5a3fc8cafe8e50e8707d8cc5d3b4d81affa56ceb57b8d65374202bcb2"
+            "source_sha256": "214eac29e3e401c262393fc5db9e79855ef479f11788370d7f60cdd82ae40b58"
         },
         {
             "path": "server/app/platform/services/module/ModuleAuthorCheckHost.php",
@@ -9206,7 +9430,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "6ba132a237524d5c4a03f8503fd00b09d2e368ef8ea52f3ddc0538baa47e9d08"
+            "source_sha256": "6c782b3d61489b804830b7216b68086ece6c914be6569586a859716c9eac6acd"
         },
         {
             "path": "server/app/platform/services/module/ModuleLifecycleService.php",
@@ -9220,7 +9444,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1b92869946c7b33661e538f4b2a4f9863bd8eabf27cc1f5b8182037443b4f5d2"
+            "source_sha256": "ad0dd9ccabb1987d8a78685e8dd28a4a229167646f19f0378614be3caefbf9e0"
         },
         {
             "path": "server/app/platform/services/module/ModulePackageAdoptionService.php",
@@ -9262,7 +9486,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b17d4c5dbde8122a7f76c846b436b04e1ec3016865f82547f05d66ac279c0bab"
+            "source_sha256": "b907d9c5cc33ac1977d9cb5b45534b3c40146cdf497f3fa0fbc64245b368b2d3"
         },
         {
             "path": "server/app/platform/services/module/ModuleRuntimeGovernanceService.php",
@@ -9276,7 +9500,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e880ce7a7476adf754b56792ddf791de210ca41d69ff87ae8ca01b180e41bd6a"
+            "source_sha256": "ff13902fb663c735c29c0f5312b98af50fb7391fe14a8b94512857d765f70bf3"
         },
         {
             "path": "server/app/platform/services/module/OfficialModuleReleaseService.php",
@@ -9290,7 +9514,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a24667dba7cdfbab8f2386ac25f5bd7cb57b364209dd70cee6cf53127e95c087"
+            "source_sha256": "805e5d1f325c648b0122b9012a0f19fbce307fe20fbda19d9054788f0dddeab4"
         },
         {
             "path": "server/app/platform/services/module/PlatformModuleRuntimeService.php",
@@ -9304,7 +9528,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "70ce70f999cd6cfb2aeaa5b9ca8369e129483f739ade2250cbef38e191dee3ee"
+            "source_sha256": "ef26684410819b7918112ea40cc48fe14ae83b740d3c54217b15090d57253c66"
         },
         {
             "path": "server/app/platform/validate/PlatformAccessValidate.php",
@@ -9346,7 +9570,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "921b802d8b3ccff9e54b4b0a9d273859bc8f03468f36ed4db69dbb1a639e597b"
+            "source_sha256": "751bb96cab5d9ede8b7562765f4c6507ce62d65b218683b4b6cab6af28d61fff"
         },
         {
             "path": "server/app/platform/validate/TenantEntryBindingValidate.php",
@@ -9542,7 +9766,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "8892a932d4d1fb51d387d4cb78e0e8bff150197a9ee40b230a0ec592e206c2ca"
+            "source_sha256": "9aea3e335649a1614925e1709a89533097d3a5d1bf8c38b64fe9737a3c8037d0"
         },
         {
             "path": "server/composer.lock",
@@ -9556,7 +9780,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "6e93135a864d3711f4010da7cc8854de033ed49d715ca4cb68fd9c5909cdd6e9"
+            "source_sha256": "aee48dce4c3aee84513ea31eef2672b7be31857519b751f425e73b49f47f4ca4"
         },
         {
             "path": "server/config/admin_api_access.php",
@@ -9570,7 +9794,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "845edf9ee948592ed86226799354292ab79238b7c772a80dfddfb479e9ded487"
+            "source_sha256": "e41d8fa6a6cd20c3f815b2e89ac500089412a4401aa63c2ed1cc040491f98dbf"
         },
         {
             "path": "server/config/admin_auth.php",
@@ -9654,7 +9878,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a0d7e754bbc2a93991524d718fa9c66fd4ba131370d58c9e93a21536455d1c7a"
+            "source_sha256": "ca26af8dfb2742924df4f0e9189f835731dd076b9a1e4a1de5eaa8cd222b291e"
         },
         {
             "path": "server/config/cookie.php",
@@ -9962,7 +10186,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "2a81ffcb6a82d531d09c0b6ddcbebfe35f9d54086f377dfbe331bfe9ee1fe3fd"
+            "source_sha256": "15ddb48eedd759c01b8a98ff161594fcd867e9119f003489fe30c9a0f1821d90"
         },
         {
             "path": "server/database/WorkbenchDemoData.php",
@@ -9990,7 +10214,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a3c56fca060b6b28282b2740c41819d370c759181a2ce1f348a797f2e27f4e4a"
+            "source_sha256": "64f8d99f55e050746cd52931114bc8db8711909932b00dc6478fb84a5a259439"
         },
         {
             "path": "server/database/install.php",
@@ -10004,7 +10228,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "7199abbd896b85c0d69ee06ae0aa03f3de6399363e190d9f2adaab5160edc727"
+            "source_sha256": "a8e6f70aaf075b84fa43f230ad35640a18042f6256d3a475f8835311e084196d"
         },
         {
             "path": "server/database/installation/20261101020000_initial_scaffold_baseline.php",
@@ -10018,7 +10242,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f09d9c2f71169aba7054319cd0d8d7008cbc76d726bbf918a496582bf8c70675"
+            "source_sha256": "69fe9610e0ded6e2046e08c04f81339a696b8e3d16cdcaab6ff2a3cf6af3c386"
         },
         {
             "path": "server/database/migrations/.gitkeep",
@@ -10035,48 +10259,6 @@
             "source_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
         },
         {
-            "path": "server/database/migrations/20261103230000_unify_module_installation.php",
-            "target": "server/database/migrations/20261103230000_unify_module_installation.php",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "minimal",
-                "standard",
-                "full"
-            ],
-            "source_sha256": "5e0b994e51c401dd8abb9a82db82efa8fbf8c39682d3acd20e099f5d409256dc"
-        },
-        {
-            "path": "server/database/migrations/20261103235000_remove_retired_transaction_setting.php",
-            "target": "server/database/migrations/20261103235000_remove_retired_transaction_setting.php",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "minimal",
-                "standard",
-                "full"
-            ],
-            "source_sha256": "6ae6e84f2c3d5d29919a21377f01ae942765141bd9d46a0c6280d55a84622f4d"
-        },
-        {
-            "path": "server/database/migrations/20261103235500_remove_unchanged_host_examples.php",
-            "target": "server/database/migrations/20261103235500_remove_unchanged_host_examples.php",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "minimal",
-                "standard",
-                "full"
-            ],
-            "source_sha256": "e5aa0df3c21c64d95641a3894954336b9e081c37592f9ca136a2c6ba564d18c1"
-        },
-        {
             "path": "server/database/resource-registry.php",
             "target": "server/database/resource-registry.php",
             "classification": "managed",
@@ -10089,20 +10271,6 @@
                 "full"
             ],
             "source_sha256": "46fb024f2cca89e0e9c32aba8039e351a7b56b77277899cfbf107bd2d52f6261"
-        },
-        {
-            "path": "server/database/schema/baseline-data.sql",
-            "target": "server/database/schema/baseline-data.sql",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "minimal",
-                "standard",
-                "full"
-            ],
-            "source_sha256": "6afda1a08f185862be9e94eddd15d77ac3ca24ff9825a24c0841a4132f825931"
         },
         {
             "path": "server/database/schema/baseline-schema.sql",
@@ -10157,7 +10325,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f4f313ff18146d63647b012dc20071c9a72c4a81d5a2123b0284a8469888c575"
+            "source_sha256": "b3a0da8b67579249ce6d9873cc7d232dfddffbc8dd14c59d512138804d13afd3"
         },
         {
             "path": "server/docker/.env.example",
@@ -10185,7 +10353,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "0cf11edc244f62a7caf67cef320e84a29898f8fadc2a8a61e1b6ada3e095f8b1"
+            "source_sha256": "33af26e08aa0b38b217251babc77edce987eb5279b9faa8ae0c33708568d5ece"
         },
         {
             "path": "server/docker/Dockerfile",
@@ -10325,7 +10493,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "eb4a4ce971a230d3f827e8f1b84e72a21e51ff5103fbdd19d2b4deba519572a9"
+            "source_sha256": "273d2148c8a1ac027ec3cb1938b53b2d6c8262b82d021e53a088f685b777297f"
         },
         {
             "path": "server/docker/conf/nginx.collaboration.conf.template",
@@ -10339,7 +10507,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "8a48531c37fb6933babca3461d8f4b1762e4b3e545b5de1814e93c2abefa07e8"
+            "source_sha256": "3172ff894949a5b64a8f52ff73745370d1a63f9b64229befc48b19f2a0a92f55"
         },
         {
             "path": "server/docker/conf/nginx.conf",
@@ -10353,7 +10521,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1ba976d3a4e2a55496e5b1adc2c9d7b8785bd750aa88aed31fb6b715e8334d1d"
+            "source_sha256": "e5dcb15ebcf5d858211a0188cb5ef895035ff5b4a2d080af540a1e462bb46bcc"
         },
         {
             "path": "server/docker/conf/php-fpm.conf",
@@ -10409,7 +10577,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "983a34ada355d7620ceb9365c20062033a52f90cad80d66ab243ae3ae1a0292a"
+            "source_sha256": "8cef0f2db2dee8ec1d93bc64e3cd89de0088ee21d7fc928bb16f204e2027cf64"
         },
         {
             "path": "server/docker/scripts/configure-runtime.py",
@@ -11402,7 +11570,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "039101718305a1e7c43ba72559926598c6a122d9e6c0655f6a40d791cc80c9f7"
+            "source_sha256": "00ea938db0eb08aebfafe5e9237426f2a656518ec8c12b317627af409d58e9b0"
         },
         {
             "path": "server/generated/openapi.json",
@@ -11416,7 +11584,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "6e67f71b148c5632d1674290e97db13e80e8806a82d5a8535ad707eab8973134"
+            "source_sha256": "8b8f1406585e4051451768f703edd9536bf0bdf0d3ffe543dcf1d4e2a370b533"
         },
         {
             "path": "server/generated/platform-role-source.json",
@@ -11430,7 +11598,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a1d82bd476fb5aedd19ec9a5605180c6438d8db96b2f55441b64abbbb5e08cd8"
+            "source_sha256": "53d36b099a01e6544fcfeaabc3eec60d4adf87d4b87f9fa476284552297952c5"
         },
         {
             "path": "server/module",
@@ -11486,7 +11654,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "951b9ef2f2eba23db57341a6931be5a9faaa79805b2c90e354c295f9c3e5741c"
+            "source_sha256": "98457bdf50bfce2d479a337b5047ceb8e5b08af757e46652c211003889abcc2d"
         },
         {
             "path": "server/phpstan/bootstrap.php",
@@ -11934,7 +12102,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "cbe6ee22b1c3b16af578db9783ef1a3eb3ea33306ea4db4ba11bc7421ff316ac"
+            "source_sha256": "2aba33717a49e646c1e78bb09fab0071a977cc7636fd897bc9633634e65779bd"
         },
         {
             "path": "server/route/app.php",
@@ -11948,7 +12116,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ac7d44995703d608fb09b4e3b78bb82e7b82933120d9a9f9dd822908bf56b6bc"
+            "source_sha256": "7358017f48be77316bf5f845df708f357a90763b3f3d1aa3854ff7491c470b16"
         },
         {
             "path": "server/route/platform.php",
@@ -11962,7 +12130,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "db68999fe3d9cb846e5f3f0f3a33f16f6cc08c71248f7e511fc325fe703f16a5"
+            "source_sha256": "601ccdd4f0617e95ac1f7eed197aa72445ff05f9beec47228eae33ee84451b8a"
         },
         {
             "path": "server/route/public_api.php",
@@ -11976,7 +12144,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e7e586523c4a78d0f8776f774bf3ae15de7d5cdd80e651c9a2538b178c9ca444"
+            "source_sha256": "9fd8a2647e620778c92dae80b49ade37cb0ec2b340f9bbe02b8d40401023b395"
         },
         {
             "path": "server/route/registry_source.php",
@@ -12004,7 +12172,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "12cb620e2cd09bcb7b8300076f9a4a65bd10c098bde06a01130df45f0ed07b4d"
+            "source_sha256": "71c7361c95a7c1ec18dd8081a863be41c599c24a173c95ecb5d6fabb6e127e04"
         },
         {
             "path": "server/tests/Ablation/DataIsolationAblationTest.php",
@@ -13281,7 +13449,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "7bd39405a21675d8ce8d5dfdea93038c9dc8ae9938f318e08833744a309d15a5"
+            "source_sha256": "47796560f3146a406208b8b471ecd41de32938cbc8ddecb3f7d0ca2432bd7901"
         },
         {
             "path": "server/tests/Productization/InitialInstallComposerMirrorTest.php",
@@ -13520,19 +13688,6 @@
         {
             "path": "server/tests/Productization/ModuleInstallPackageDryRunTest.php",
             "target": "server/tests/Productization/ModuleInstallPackageDryRunTest.php",
-            "classification": "excluded",
-            "owner": "template-source-only",
-            "transform": "copy",
-            "mode": 420,
-            "profiles": [
-                "minimal",
-                "standard",
-                "full"
-            ]
-        },
-        {
-            "path": "server/tests/Productization/ModuleInstallationMigrationMySqlTest.php",
-            "target": "server/tests/Productization/ModuleInstallationMigrationMySqlTest.php",
             "classification": "excluded",
             "owner": "template-source-only",
             "transform": "copy",
@@ -13975,6 +14130,19 @@
         {
             "path": "server/tests/Productization/ThinkPhpArchitectureBehaviorMatrixTest.php",
             "target": "server/tests/Productization/ThinkPhpArchitectureBehaviorMatrixTest.php",
+            "classification": "excluded",
+            "owner": "template-source-only",
+            "transform": "copy",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ]
+        },
+        {
+            "path": "server/tests/Productization/scaffold_installation_adoption.py",
+            "target": "server/tests/Productization/scaffold_installation_adoption.py",
             "classification": "excluded",
             "owner": "template-source-only",
             "transform": "copy",
@@ -15893,7 +16061,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b04f9fa32f355556757b55a8204ea60b25eb8b4694afa10133fd584a30f88ad6"
+            "source_sha256": "d22c090aa3fe2d9edaa6a4107e5965d847ba263065a3ea42814c61fdf38dbd2e"
         },
         {
             "path": "uniapp/packages/pages/404/404.vue",
@@ -15932,7 +16100,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b1064a657dfcbf2b9129b436c3274cc0c55d4f73598d1259d1af5f284e3fa835"
+            "source_sha256": "fad8e6be4dba58e0b4b4ad6e146298358783b877df99cf7db1db83e16b846403"
         },
         {
             "path": "uniapp/pnpm-workspace.yaml",
@@ -16010,7 +16178,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "644ff8732d8d51a10f28748976fd50bf5934b179a1e8fd139faae11d31d8bc6d"
+            "source_sha256": "bbb08daa73ff0a67edd61d530160da47b74d6580989ea42a534f57b9cdca02b7"
         },
         {
             "path": "uniapp/src/components/DecorationTabbar.vue",
@@ -16361,7 +16529,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "d0e436f5427fc02ade41aa834e553213828839d2b6b1d9e084435b9b4369f16d"
+            "source_sha256": "2d6d6eb892949ac80dda441b07337438a04b969368ae8e2b609bb40156a1b07d"
         },
         {
             "path": "uniapp/src/utils/page-input.ts",
@@ -16387,7 +16555,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1e6e7bbe291f1da171faea6161447fb030ca447afc9f366c367d64d24c272de1"
+            "source_sha256": "4dd624296c05d225be9d25acb69e8f1c0a183d9a8af427b2e24e66e830ec041a"
         },
         {
             "path": "uniapp/tests/Productization/article-module-capability.test.mjs",
@@ -16400,7 +16568,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "2f57fcb0b9339d9620aa51e4fd5b4273fa4e91543ff1dbb4ecad204a5fd252a3"
+            "source_sha256": "9c622993212ece0a471c2e45bf8ea3845578f3aa3c466873426588017ebb3dd9"
         },
         {
             "path": "uniapp/tests/Productization/decoration-theme.test.mjs",
@@ -16426,7 +16594,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "8dd04b82363473219c79ff972244e36f63812e0d860a3101c02c30c38d7d4b62"
+            "source_sha256": "b8b5193ea2d41cb20e2ae43b777bbeffb20dc989ed262de9e449fc824cf6afaf"
         },
         {
             "path": "uniapp/tests/Productization/h5-reachability.test.mjs",
@@ -16439,7 +16607,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "81d1670666568119ebc70eb2eeb24c8b3cecca6cf6cae30a9b6cb18552752264"
+            "source_sha256": "564424c7dd45f66cf5e252c048ab5b101c44c93d3ca9fa5efa28bcf1f6864c5d"
         },
         {
             "path": "uniapp/tests/Productization/native-build-output.test.mjs",
@@ -16641,7 +16809,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a5d8670f3d6561d8d1575ad7053d8dd0a3626eedabb54dad060e16eca2ea9798"
+            "source_sha256": "6f31908710f8b77a5dd535c062f8c7b8c1a4557e12414858b9519051daa701ef"
         },
         {
             "path": "web/.prettierrc.js",
@@ -16809,7 +16977,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "6bb5510dcf44d8ddd6a57cfa35b41d9cc68047e5d1778b17900cbf56c1b7d668"
+            "source_sha256": "f02c5bf5c6554640e5dbc29e69cbbfcaf5089e648e1cc5888a655bb581be4eba"
         },
         {
             "path": "web/pnpm-lock.yaml",
@@ -16823,7 +16991,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "0320a2971dca4d8ce2f8c72a98adf814238e22b81fcb4adaf60057ea9ad2d268"
+            "source_sha256": "5d62f2087c8cdc0f3d654fcdb41be18d110256689a89dadc11a3dcc4c356b1c6"
         },
         {
             "path": "web/pnpm-workspace.yaml",
@@ -16991,7 +17159,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "776e7f5091010445a96341f53174413ec1a34683677f52f0d27d65000db2876a"
+            "source_sha256": "53a5d3e1c228240569e06b8dcff973fc00344ce03952649bd8988079e8bf9135"
         },
         {
             "path": "web/src/api/decoration-model.ts",
@@ -17019,7 +17187,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "9d64bf829f707f900fb2f6e6951f752c93657b3e905deeb799763770ed37bcb9"
+            "source_sha256": "28c270aa3fc3b0d4787328595fc72f4f2ca7ce34f5b56ab2dfcb880fb62f4a8d"
         },
         {
             "path": "web/src/api/dev-tools/modules.ts",
@@ -17033,7 +17201,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f98a80724114e37b4b74f180f34ba9427028ed9456fbc07c21b2450eba640404"
+            "source_sha256": "f564dc0adafd78eec4a3410d2a112a5b56f8556ae0a18afce2d208ac112833a7"
         },
         {
             "path": "web/src/api/file-provider.ts",
@@ -17047,7 +17215,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "7878b85bfe2fa17cd7a9b31187c87031bd6d974897e0beca584cc90602bb857d"
+            "source_sha256": "3d83df54d4f628fd2f864eb466027e69053e465fe5b7a387018899bce0304d99"
         },
         {
             "path": "web/src/api/install.ts",
@@ -17061,7 +17229,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "6e488fd5d60851920ff7aea77ce1d6be13115377868e3466fe0edbd9471fb4dd"
+            "source_sha256": "9f11772ac2134f3b416afcdf298b8deb1e22f0bf5b312220e643e7a1c7c76505"
         },
         {
             "path": "web/src/api/interceptor.ts",
@@ -17075,7 +17243,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ad010246332e04a74abcf86e653c6f13e706a462b1b762e258747c158a976e06"
+            "source_sha256": "9d94f6da090f77a32b6cdd5eb5729a692faf1b7f36e9a7a5b49ce5803bc5c370"
         },
         {
             "path": "web/src/api/password-policy.ts",
@@ -17089,7 +17257,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "75b4226fdf4cc95c89dc7be2bb14248212c06986c63dc9aeef08fbfd4621b143"
+            "source_sha256": "4825beccde311e5ce11f69e15859fef5cdef52c03dd408bef48554b5c2d26475"
         },
         {
             "path": "web/src/api/readiness.ts",
@@ -17103,7 +17271,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "565b43de5b93a2d9fc0927aa874c0b075bce5c9c482d210646af0726a4d50930"
+            "source_sha256": "25fe23e60f2cacd14da4e255d70c39fd9244a49217083498d206cb85338e408c"
         },
         {
             "path": "web/src/api/system-settings.ts",
@@ -17117,7 +17285,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "91d4acf52e7b55c277a01135c67cb5b14a6c45e0897c50a1973eafe95d5ff795"
+            "source_sha256": "3451e9fff1e61b5ce3e919fef30ed3d750bda3f19aa7dc8282e8f05146494ed9"
         },
         {
             "path": "web/src/api/system/admin.ts",
@@ -17131,7 +17299,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "56001c372f25262a3b8b120e74e7a95ba749cb7fe2012c9f56f23e0fafc0dc39"
+            "source_sha256": "0dc1f0055e656239ef54cb9dee88d0c33df0d5674e8e4e7b862064363e2c6b31"
         },
         {
             "path": "web/src/api/system/config.ts",
@@ -17145,7 +17313,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ce7a84981946f588a012659ef52c60d324adc5623f6b9a8de58617c6284e4c18"
+            "source_sha256": "926cd6a13fa0e702fa60e95451529e59f832fd94dd28c72cf1952ba480b78a70"
         },
         {
             "path": "web/src/api/system/data-policy.ts",
@@ -17159,7 +17327,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "691d968ce16504e566d7d9b3b0d0fa34cabe09d63d538e12516e9596d4f4632c"
+            "source_sha256": "6092605cf243f0e710401ec7815665257a9ffaa1c57b61e88aad48dcda238cc0"
         },
         {
             "path": "web/src/api/system/dept.ts",
@@ -17173,7 +17341,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1d343f7647c740cc9bcad165db3a19febf6fc496eafbfefdd292f7be75245785"
+            "source_sha256": "225ef8130a1e91213df0f612d741cd2c97132dc03c7d3a29ca99dbdf185ae8dd"
         },
         {
             "path": "web/src/api/system/dict.ts",
@@ -17187,7 +17355,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "d1b20011cf9b9c9d16f3a86f40ed85cabfb4d55446b0252db116f0be3e8f7b3c"
+            "source_sha256": "121bfadea1333226bb0bfec999c3e444b00594ca79cf458e65428fb8edba4cbc"
         },
         {
             "path": "web/src/api/system/generator.ts",
@@ -17201,7 +17369,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a1ef7f8531cc542704132192917051b02f77bd0ade1e2a2e963db884f820c334"
+            "source_sha256": "1cf3cbb9bd34f6362fb851a6a04df7abc65eb99df804a76faa04bf4b070829b3"
         },
         {
             "path": "web/src/api/system/jobs.ts",
@@ -17215,7 +17383,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "3cc9c4b9a1e86f9745286d16ff90bab7a0bea296457096d88acdfca6411133f5"
+            "source_sha256": "8c062eb22d6a6c238e7ac34b6da8f724a14099cd12a66bd772e5dba889651812"
         },
         {
             "path": "web/src/api/system/log.ts",
@@ -17229,7 +17397,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "432a7ffabc15ad7697c369eaf5a570e0a5084498d5811c9cc5c120c512de4a85"
+            "source_sha256": "27bda6db1fd013a14e1d6e0ecfe83dc1deded01cef5fb016a4f25774eb4ffab9"
         },
         {
             "path": "web/src/api/system/menu.ts",
@@ -17243,7 +17411,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "73c988c4e64ce06a6436d8f5d00d49397e5bda98287ff97bd76f4dac3a952497"
+            "source_sha256": "e03d2a9785883ed3b91039edae3393d8029f7bcef54f2e8bf3c239a93916a47f"
         },
         {
             "path": "web/src/api/system/role.ts",
@@ -17257,7 +17425,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "dc9a2584e090ae77c0cf6bba952494206016af2e62fb434c029b97777a421400"
+            "source_sha256": "5c593705ba6892d073ffac1d555691b0ef0031203df4ccabfec5d30a4470362f"
         },
         {
             "path": "web/src/api/system/system.ts",
@@ -17271,7 +17439,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "5ba973820a32f02b896bd2021aa06a1bf953574fa1b09755742b3ec38dbd01ee"
+            "source_sha256": "4230e97ad620ac43367a5eacd49ffd3ed0e61e102a6c59d59b5414bf3e69d06e"
         },
         {
             "path": "web/src/api/tenant-license.ts",
@@ -17285,7 +17453,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "79b8a3d0749e4b81995b8cf5964a872b4d897abb8741ed429c11fca1909d39d6"
+            "source_sha256": "82e597716c0a98ba1d1a76b35ab33c911d1f6ca8052fde79de6b8c6329d238bb"
         },
         {
             "path": "web/src/api/tenant-session-fetch.ts",
@@ -17299,7 +17467,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "2c08e68818ef9cb4febe2fe99142a048fcc76a693c17f8ae1fe58b16a9558f9d"
+            "source_sha256": "f147f359768bd1ab279ec7e3371d8c3836f28303d64d5d405034f41be64b6667"
         },
         {
             "path": "web/src/api/tenant-session-refresh.ts",
@@ -17313,7 +17481,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "bf04ddce82829f4871bf5c6542349223d747c45834bbab8201f04ea2e0a2e3f7"
+            "source_sha256": "22fab56d880a3c4b958f01a9ff80ec7ec91a76637ca2f910c2f1e75c83de732d"
         },
         {
             "path": "web/src/api/tenant-session.ts",
@@ -17327,7 +17495,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "4c71e9383b5086a9569c41237570074b420b64535e0456610b532bf1237101e0"
+            "source_sha256": "94184f5146b6750ac9fde26c82fe065e6d1112bf5c1b8c5db584cfb014680d87"
         },
         {
             "path": "web/src/api/user.ts",
@@ -17341,7 +17509,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "3292f654474949c101040a5a0521b1e2e5248cba1c5caa1e2c90456a2e4773b0"
+            "source_sha256": "4c481dfd09756580025e7c082121da2a1c80d07d684ba98ed71e85ed18f8d38f"
         },
         {
             "path": "web/src/api/workbench.ts",
@@ -17355,7 +17523,49 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b5bfb67f7bd4a4b77b5fe27bff9c5c21bda36ed5c9c43e6b8e1ba208def698ea"
+            "source_sha256": "7a58f10d6fd4f2ec8d0a2458d967fc638f8ea8a984b0fc9f9b8d23f7d37ab532"
+        },
+        {
+            "path": "web/src/assets/style/admin-foundation.css",
+            "target": "web/src/assets/style/admin-foundation.css",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "8fddbf0920cf7e7f4d8a9a19228ee871f7fba4accd36b4f060a8a738329e1057"
+        },
+        {
+            "path": "web/src/assets/style/admin-palette.ts",
+            "target": "web/src/assets/style/admin-palette.ts",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "d2296ab55917b5319ba9400af3c3807da8425fc5539723f726041a57814c79b6"
+        },
+        {
+            "path": "web/src/assets/style/application.less",
+            "target": "web/src/assets/style/application.less",
+            "classification": "app-owned",
+            "owner": "application",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "c53c4eb539b8328ff6412202fd09445a540595015f274d7265704051c43d966a"
         },
         {
             "path": "web/src/assets/style/breakpoint.less",
@@ -17383,7 +17593,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ae1cff61b6cbed57283af0643f4c8f6b9b55d20b57937b8a0621b193836cce11"
+            "source_sha256": "0853fe2f2f9b29b04902a2777f26eda94b27f281ef380fc0640a4c3db15b09ab"
         },
         {
             "path": "web/src/assets/world.json",
@@ -17400,6 +17610,20 @@
             "source_sha256": "93dba2d49be25a6862454cd17de5bbb7ac791ac5e0a8bcc1b07b76d850d08fa9"
         },
         {
+            "path": "web/src/components/authorization/MenuApiBindingDialog.vue",
+            "target": "web/src/components/authorization/MenuApiBindingDialog.vue",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "2686132c1d53cd3cf9f27fa1ba79187579bba22533c732b629bb62c250d25cff"
+        },
+        {
             "path": "web/src/components/breadcrumb/index.vue",
             "target": "web/src/components/breadcrumb/index.vue",
             "classification": "managed",
@@ -17411,7 +17635,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "8e86f6875d715568f4ba1cfb077480488109d1e2f91af35a367d0fae9907e5b8"
+            "source_sha256": "71708f0eb454cef01d92505df3009de5f5806826dbc5c959b494dbb6b2e014cc"
         },
         {
             "path": "web/src/components/crud/CrudDetailDrawer.vue",
@@ -17425,7 +17649,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "393dc561cd6344368f9dad5a06c22fd8ecc516dc940afc670b75d015811312d7"
+            "source_sha256": "b33d706ebc4dc06399da5364a4970ba7b710c39fb7113ff7a8791e2cabee7735"
         },
         {
             "path": "web/src/components/crud/CrudImportExport.vue",
@@ -17439,7 +17663,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f639f8fce8f3d0c9c8ac7efe3125c5074f633208e99fc676985cf85680034c43"
+            "source_sha256": "9c89328b8ace8f1a53e7ca9fd60f59605c68207b50427cc3df1bf36161942021"
         },
         {
             "path": "web/src/components/crud/CrudPage.vue",
@@ -17453,7 +17677,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "cc15ad0171d5ccf144f6b668a4fc0efd2551faa8347a5288fb4f216d2087fa8a"
+            "source_sha256": "86b3b8060248f247069b4445a3590dcf5d0cfebedba2ef803fda517fca3034bf"
         },
         {
             "path": "web/src/components/crud/CrudRecycleDrawer.vue",
@@ -17467,7 +17691,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f3aeeaa5bea9c25c381a45b66102497136b371e53f2b95cc707e7d3874bfdb16"
+            "source_sha256": "8aa751dcfc7061515c57f84189a856618f03b2e25f14f144a179f5b89a4b8c90"
         },
         {
             "path": "web/src/components/crud/DeptTreeSelect.vue",
@@ -17596,6 +17820,20 @@
             "source_sha256": "530b1c4ac9ca23a929a4266ac0a8c1d884028772bbba853c914303974d6f2625"
         },
         {
+            "path": "web/src/components/crud/TableActionsMenu.vue",
+            "target": "web/src/components/crud/TableActionsMenu.vue",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "9d936ee990156e67a0e70ae0f7cbb1fcfc414b8d036f86a2a330b141daf38b7f"
+        },
+        {
             "path": "web/src/components/crud/TableColumnSetting.vue",
             "target": "web/src/components/crud/TableColumnSetting.vue",
             "classification": "managed",
@@ -17608,6 +17846,20 @@
                 "full"
             ],
             "source_sha256": "39304629c0004ae1f0417fa598a5e7fb5ebff9f4fdf0fe372db2bbe00855f0f8"
+        },
+        {
+            "path": "web/src/components/crud/TableResultsToolbar.vue",
+            "target": "web/src/components/crud/TableResultsToolbar.vue",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "bd4abf034338ddeba748b8ae42a47dc1d64579ee68610d354ca40baaf587ace0"
         },
         {
             "path": "web/src/components/crud/UserPicker.vue",
@@ -17649,7 +17901,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "44b5945698896bb92e162dd1b3e7e5a72d6fbdeaab9bfc75c268cbe40c2b9c00"
+            "source_sha256": "abfca17c2aecca3d78df55185f7797abc3824ed3260daa0ab58e5cc7159080a6"
         },
         {
             "path": "web/src/components/footer/index.vue",
@@ -17663,7 +17915,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "c5b22d3ce26e4deec69da443748c47ec4f70ea43263e4a2bffc9ccffcd31d70d"
+            "source_sha256": "7fbae398ad58b02e467c3e7514e5a36ccf64a700a0387b51d29df4db82b1372a"
         },
         {
             "path": "web/src/components/global-setting/block.vue",
@@ -17722,6 +17974,34 @@
             "source_sha256": "ffac2ae87a23a6198d97ee9a2458ac4ac951604cbe0a679c8d84360c5b37e75a"
         },
         {
+            "path": "web/src/components/menu/MenuFilterBar.vue",
+            "target": "web/src/components/menu/MenuFilterBar.vue",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "4fae80acd53fc1e22bf9f63909a6b9d0977032e0215507866374d40700feecfe"
+        },
+        {
+            "path": "web/src/components/menu/MenuFrame.vue",
+            "target": "web/src/components/menu/MenuFrame.vue",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "9085eadc8654c125775986dbc731d47b1a1a03b5b41e0c0bc19e8dffddd7e566"
+        },
+        {
             "path": "web/src/components/menu/index.vue",
             "target": "web/src/components/menu/index.vue",
             "classification": "managed",
@@ -17733,7 +18013,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ac9bad3aa93d2ca7d5940def5fe354188797034fea42b22e2b83b6e0f3673c1f"
+            "source_sha256": "1cc17992992bb6f9f2f8dfdf8417eec4ced867f5c85e46568822efced1a11bf1"
         },
         {
             "path": "web/src/components/menu/menu-icons.ts",
@@ -17747,7 +18027,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "4fa9ba8f921ef8081e0b3f4741232604d8e9793ed027b9939a07210ef15d90b9"
+            "source_sha256": "43664681c8d2329d148bdad491c7f7d861d73a277e8f3021854a539ef23fbcf5"
         },
         {
             "path": "web/src/components/menu/use-menu-tree.ts",
@@ -17761,7 +18041,21 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "7ac03c035944f19a64b30529cc98d216606d27404b6961671a580c855a68188f"
+            "source_sha256": "b829d3d8c60774b92f98f41645850e9099ba954d960fe50fdfc7ed81eac77ced"
+        },
+        {
+            "path": "web/src/components/navbar/AccountMenu.vue",
+            "target": "web/src/components/navbar/AccountMenu.vue",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "f5caf46b628852da058dd57ca8ecb492b3a9c099a5ab1cb7f1c2d0c23e3ff81c"
         },
         {
             "path": "web/src/components/navbar/index.vue",
@@ -17775,7 +18069,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ec38da51eb2995d97b84f2a9f463c4ed3b7e76dda018fca1003d7e6f3cb1c2b7"
+            "source_sha256": "9cf6744b338f68060dae869431dbcd1361bb72d5cab491878107b88d7cc04ef7"
         },
         {
             "path": "web/src/components/tab-bar/TabBarMenu.vue",
@@ -17803,7 +18097,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "c93e5e2ad747da26c38b7844676b0cbfbfa30727525d9cca77e4c07dcad1802a"
+            "source_sha256": "35d12a337061d9fd3e975e8c54b50de276f0aa7b35a6e261ecdc1ae9ce85ce6d"
         },
         {
             "path": "web/src/components/tab-bar/readme.md",
@@ -17845,7 +18139,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "3e24c7f9c576ef3b9dd93906ac8abcd91e38c7bda79d4a07e353895773dc0c1e"
+            "source_sha256": "e8d4e19c35d5710b8294de3842fd1013b9e39d01f801d14d994460773a06197e"
         },
         {
             "path": "web/src/config/settings.json",
@@ -17873,7 +18167,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "aededc415a1dd5c4e919faf5e6c176ff190471fefdd267e29d9336af57b5bd99"
+            "source_sha256": "ce9c7b97b77b54d664f71a6024aed1e1e887ba43c12b6cbe8f1e1a25c2db3af5"
         },
         {
             "path": "web/src/core/runtime.ts",
@@ -17887,7 +18181,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "4869eda4dc2b45a02b46883ccb923ee74a35397b7c8afc3b70f95ed09b66fcc7",
+            "source_sha256": "bf890b6c3aedced09ea774b3961314525a3acbe2fcc06c58a54a8853e0e14ded",
             "adapter_kind": "application-provider"
         },
         {
@@ -17930,7 +18224,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e816e4a5dfe6269a3c076614f762088d47c649526af50e6231b3ec86163fcc1f"
+            "source_sha256": "bc8b1b15dbf9894375e649b6e483bde0c875a39778106c396722fdb3270a6d5a"
         },
         {
             "path": "web/src/directive/permission/index.ts",
@@ -17986,7 +18280,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "6750ba65f554e48c14bd864e489961f44d95299972fa8d64e11a9d133b776191"
+            "source_sha256": "1f2857df08f9d72873ccb6a73888197b24b1c49a3ccde951b7502aff34df6f82"
         },
         {
             "path": "web/src/hooks/loading.ts",
@@ -18028,7 +18322,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "d2bd07f53c23c790439c9ef37f2de896fbd0cd12e8780e9c4adf0e84e88438aa"
+            "source_sha256": "2fdf8c6092e067f5bb44387c32b2dc408e6aaaaade5d786e50f90cf256614913"
         },
         {
             "path": "web/src/hooks/public-image-references.ts",
@@ -18070,7 +18364,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "d7cba0ae26304cb15bb322e185ff2c519312c59fc9062928724e389233be90d5"
+            "source_sha256": "0edff3a1a2b7a34c781cf5e032720c6774927f57c719fcf2e4677241dc19e943"
         },
         {
             "path": "web/src/hooks/useCrudModal.ts",
@@ -18154,7 +18448,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "17a8f419013594b48f656e232b1cd011764f2e10d148e558df59771651ba29c4"
+            "source_sha256": "54416861f75dec30c811957d5a5df2520d1ed6f689462332356681d0fdbacebe"
         },
         {
             "path": "web/src/layout/page-layout.vue",
@@ -18168,7 +18462,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "4a8f80e2add5329b3f68e43e3d06840717fe0d58d1c0733b45d869b1a11ae8dc"
+            "source_sha256": "e37358384d23e46f4980017608628f8f9bf9954470ec05eae00ef792f1f47c60"
         },
         {
             "path": "web/src/layout/shell-contributions.vue",
@@ -18182,7 +18476,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "dfb41d8745f2245d401177ccea1a8bf1bde101dc0b29ce53aa94ac9fff7a125d"
+            "source_sha256": "7609b6f654a42839fa4ad17d41994c34be34791d7e1c67368baab4840990ee62"
         },
         {
             "path": "web/src/layout/shell-presets.ts",
@@ -18196,7 +18490,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "3aa1bb77dc0b0a2ce30355405f6c2428cf1540a6dbff9856d7c73d50fc9cd3df"
+            "source_sha256": "04df8ced3495a4bd6d7522d2e09d64514b533fbc1a6fdb97fa474a385f07fbf8"
         },
         {
             "path": "web/src/locale/en-US.ts",
@@ -18210,7 +18504,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "561bb00dd2592030f64a8b0ea80ff6ca4b07b1daf85769458e2a867e8d2c61a5"
+            "source_sha256": "3745c3c8acbc3945d803495de1b1cb8bc7c32dd3b6c75372ca201968e2ebc7e8"
         },
         {
             "path": "web/src/locale/en-US/settings.ts",
@@ -18252,7 +18546,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "197bf29ed133d1ecfb48e4d2144aa46c6b62da1c5b3eac1059b1cbae80ddd24a"
+            "source_sha256": "5cc6854cb51ea33a136ae67e61be9269f6a9137cbd90acbddc5fc0c6be3add13"
         },
         {
             "path": "web/src/locale/zh-CN/settings.ts",
@@ -18280,7 +18574,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "041e20239ba90f6f1dbdf943e2a8566e1ac5282ea4f5f09d9d40d5f637572e20"
+            "source_sha256": "53515669f8ab14b827c05c0486a4e01fe852eb834b95a44d19e5bc8c95385bf6"
         },
         {
             "path": "web/src/module-contributions.ts",
@@ -18406,7 +18700,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "acc1f12658cbd40ae0fd2b16c9f77379fbc1ab69b8b145d9e5b808928a6c32f3"
+            "source_sha256": "d5de6c1a4af00dd59e8d56b3c51fa7abb1daa90ecc23dcf51e3f797744ed7d97"
         },
         {
             "path": "web/src/router/login-destination.ts",
@@ -18421,6 +18715,20 @@
                 "full"
             ],
             "source_sha256": "7bf42c685a11999121a4903bd449ebb09fffa8c96fe1d898a5d5105740a6ebca"
+        },
+        {
+            "path": "web/src/router/menu-link.ts",
+            "target": "web/src/router/menu-link.ts",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "db039480548e2d3bfbd2b886f5beaf99a16ffd8ff3ab9a50de5ee02323e33048"
         },
         {
             "path": "web/src/router/route-meta.ts",
@@ -18546,7 +18854,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "92bd5a259bbff7b309e0f3147665f5a87f1d8654840d03b7413b3a8bc313ab34"
+            "source_sha256": "86cf180b53b336b3fce70dbf37b7bbfac8805d31e6c3620658f63fbd7d08589f"
         },
         {
             "path": "web/src/router/routes/modules/user.ts",
@@ -18588,7 +18896,77 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "237ff01be5b62e737f3bf68fc2954683dbd2c98fe10a570f106c64af22570259"
+            "source_sha256": "7d7a637daf26b556cc320f1c1c4fc389f6a2eb8a23b056a2a899a0ef3d5a66ed"
+        },
+        {
+            "path": "web/src/services/api-directory-tree.ts",
+            "target": "web/src/services/api-directory-tree.ts",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "dfab47ee372d0d53d3a0b36b5a481301f9ab2e90a2f86df8d6dce03e6a18f5d5"
+        },
+        {
+            "path": "web/src/services/menu-filters.ts",
+            "target": "web/src/services/menu-filters.ts",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "42ddbcd20e9f7424bb5c4a3daa95ea0cc74377cdece79cc105427d413c42c6e9"
+        },
+        {
+            "path": "web/src/services/menu-source.ts",
+            "target": "web/src/services/menu-source.ts",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "aad269bf42ee37dc0958aec913e8e8c681615692f035893cc81fb50aaf6b6700"
+        },
+        {
+            "path": "web/src/services/tree-data.ts",
+            "target": "web/src/services/tree-data.ts",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "74ecd2a75d98cbcbac89926d25b72c75347b1280c3af48e1531fa41b0b0a86a4"
+        },
+        {
+            "path": "web/src/services/tree-expansion.ts",
+            "target": "web/src/services/tree-expansion.ts",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "0cb7478be4e8fd8c7a40d146b1d010d9e34d727a7e346f37bd42f111ca05eba5"
         },
         {
             "path": "web/src/store/index.ts",
@@ -18630,7 +19008,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1b7ee3098cccf58f6684b42dba373d69dfee480ec1df31ab4de984eeebc7d926"
+            "source_sha256": "6c501dae7408ab242b52b1edad8dca24022b3fd1a4c9d9b80eb7e81177ba4bbe"
         },
         {
             "path": "web/src/store/modules/app/types.ts",
@@ -18644,7 +19022,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "6bea75b5ac6513c105de67871c41c22a772684bd6bf1045ca7581c3ebc3b4fe7"
+            "source_sha256": "4bdd55df6fa4820ebac96330811aae2956de4a52dc85ae7ccefb10d5c0aefd8d"
         },
         {
             "path": "web/src/store/modules/brand/index.ts",
@@ -18672,7 +19050,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "54129ded4967ce19c56af7f6ced827a19a016b7e15d85b7b0c6e6c67fc30d082"
+            "source_sha256": "af83daadea3239bcf64cfa82e6fb8aab58c615dd0f6a421b69ca0e129d8805e2"
         },
         {
             "path": "web/src/store/modules/user/index.ts",
@@ -18686,7 +19064,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "9dedf31c7cd71fc3c298b2772512bb573c26d19ea08acba11c4e9d080b9c27b0"
+            "source_sha256": "872717b5c9b3fe66a7900e612167517aa4ce24b8fa2106a1f5a595e4ea558bfe"
         },
         {
             "path": "web/src/store/modules/user/types.ts",
@@ -18700,7 +19078,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a0af77efa6d9a0bd536d55f7e09c54204aade642cad2a418c322fad88e2d0218"
+            "source_sha256": "d97e429fb0da7038b3f95676ca437db539ba639a435f6d112eb26594e8f747d5"
         },
         {
             "path": "web/src/types/global.ts",
@@ -18815,6 +19193,20 @@
             "source_sha256": "b17729132927f0c456e47087bdadd1e8120342908ce4bf4fb11778aa409b5db8"
         },
         {
+            "path": "web/src/utils/random-uuid.ts",
+            "target": "web/src/utils/random-uuid.ts",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "a527bfaab2fb414c7725d548db8c7b33d5f5e63106be0a1f101324b623fb91eb"
+        },
+        {
             "path": "web/src/utils/route-listener.ts",
             "target": "web/src/utils/route-listener.ts",
             "classification": "managed",
@@ -18840,7 +19232,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "d5ee040046ff6da18b1c936c2ec6442211932fb8106a496bf749f59097366942"
+            "source_sha256": "0eca5666cd1144b537ed8f64988b4b94c5f29c0861aa8e65ed772017f9091eef"
         },
         {
             "path": "web/src/views/app-setting/hot-search/locale/en-US.ts",
@@ -18854,7 +19246,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "33210724a752fa8f88038492136efdfd8393ab528b9432c1caf2bb2bc1c16b99"
+            "source_sha256": "863cdd66b8a38d070f7abc9c18a98e236d13dd30b0985ca47d39b9ad42df65c6"
         },
         {
             "path": "web/src/views/app-setting/hot-search/locale/zh-CN.ts",
@@ -18868,7 +19260,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "3082fda98435bf3093e47fba87c8b1f3118163b060faa26bef4d5a032920ab7f"
+            "source_sha256": "450ef433480944abb73917d42d15adbc8870f432bd659223cc1591e6e08d1be2"
         },
         {
             "path": "web/src/views/app-setting/readiness/index.vue",
@@ -18882,7 +19274,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "2eb7a84e38ef9c7014bcf1d49924ca53bc582879e4e595a8e28df34d3dd4f993"
+            "source_sha256": "050a7ceb0be78d473d309c37c27d2a4c570e071de94aaeb6f0913e8f6722edcc"
         },
         {
             "path": "web/src/views/app-setting/readiness/locale/en-US.ts",
@@ -18924,7 +19316,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "848c8cb77f81e82e0e1ed4eced33fd4fe9e317967167f8ccf8a6ab461d425411"
+            "source_sha256": "1d291f670f3297633d00f33e256af8122d6b09e030ff8e88aca907e954410224"
         },
         {
             "path": "web/src/views/dashboard/workplace/index.vue",
@@ -18938,7 +19330,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1e0ee02e65c1f90148e936261fe91121194e644b8b982bc130abb17c97d7057e"
+            "source_sha256": "50b8ab2099b3f8404981d6cfd2aac16300312b342625ab874942b566c285da25"
         },
         {
             "path": "web/src/views/dashboard/workplace/locale/en-US.ts",
@@ -18952,7 +19344,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "668889bf2ab4904aca02ba5b61a7a64cdcd506f2183ca8a9b68f3fc5cdbe52f7"
+            "source_sha256": "15cf1a0ff98c61ad0f3a46d4e36a9cbc5f1a84fd80045ea0ec0e5b0fba091bc1"
         },
         {
             "path": "web/src/views/dashboard/workplace/locale/zh-CN.ts",
@@ -18966,7 +19358,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "102e0f771b3f49b7ee75a365b1eadc14fc6f9784b02ad65c5e6500de91692bd9"
+            "source_sha256": "0b609b738a15b5dd60d615fa04f93bf63fe8a1094bdd378205097c0ed7355e24"
         },
         {
             "path": "web/src/views/decoration/article-options.ts",
@@ -18980,7 +19372,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "109fc686fb622832340a67b2c628e92577032431078f0dae216774fadafcd81f"
+            "source_sha256": "86b019c0061dd45d6fcabb5d97c3cd02dc60fa05a3d796877fd1d2b4d50c3d22"
         },
         {
             "path": "web/src/views/decoration/mobile/index.vue",
@@ -18994,7 +19386,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "3d560e6da1e129e99600cc14889fb062c14994f4f8d628f3950fb560dfb7cbd4"
+            "source_sha256": "6105ca4ddffe57ff441c62ea48bf77ec45487fac3c13812a6b69f83ceb2e2d84"
         },
         {
             "path": "web/src/views/decoration/pc/index.vue",
@@ -19008,7 +19400,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "57ab3c8d490f521acd0e4486a72018229c82886380282546ed773107ff8f05d4"
+            "source_sha256": "aeb83d31a87f93ef1272d36db258aef791f89dd6d9ee42aebb0cefed1db7d1fd"
         },
         {
             "path": "web/src/views/decoration/tabbar/index.vue",
@@ -19022,7 +19414,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f84aae9bd8a068a165b6e6327ab758bb420d59e2f4c56e1cf86c18d6bbb04a51"
+            "source_sha256": "f32564ad42252ddf8051489f122469e7d03680bf1b3f0dc579ab2295432eaf9a"
         },
         {
             "path": "web/src/views/dev-tools/code/index.vue",
@@ -19036,7 +19428,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ba0da92dcea2ac1b49eaf0baf534037b399bc03b47110f9d67312093c810b231"
+            "source_sha256": "8591a6bc45df40a0910f651a1806370082df81cca7e8850f457e7fcce0b8e51f"
         },
         {
             "path": "web/src/views/dev-tools/modules/index.vue",
@@ -19050,7 +19442,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "de6bff85f13abd9d01a2200c450eefa5d853d8a1e1fe5f2621912fb35378a1b3"
+            "source_sha256": "f2568861cd6675d0dae0fd533cfe258211c9a63aa0664f686a568d145d144dbe"
         },
         {
             "path": "web/src/views/install/index.vue",
@@ -19064,7 +19456,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e836d3a41856f4c6ff58998615d54e32949e74c8bcb801a1daf609141b4b36e7"
+            "source_sha256": "4f56d9648b148f57aa9f7f389ec0ccf9e816f94e56d07abb0c09bb7d00d2e304"
         },
         {
             "path": "web/src/views/install/locale/en-US.ts",
@@ -19120,7 +19512,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "47a1a87a0110bac333e701e1b50f393712a7702b6d326004d35fe13737b2617a"
+            "source_sha256": "b558a3074ac354414f71141ab511fc3f2a0acae02cd02481fd4e08eab8f83643"
         },
         {
             "path": "web/src/views/login/index.vue",
@@ -19134,7 +19526,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "35f19b7477ebbf78687a0f24716a94d723d1c68e6e86d3f4fcf94d053dc2b034"
+            "source_sha256": "d70d043527822c11410cf4f166270504f571f00920cee79e1dec83f8457f48f2"
         },
         {
             "path": "web/src/views/login/locale/en-US.ts",
@@ -19148,7 +19540,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "0ae971e681a756478608e1bd31e5cb20ff9993f9751f3243a2a1171e9f84e71f"
+            "source_sha256": "637249f1e79f8c12adf4f4c54c9f27eee5c2b49e6e510aa43c48b4b8d8d1b2be"
         },
         {
             "path": "web/src/views/login/locale/zh-CN.ts",
@@ -19162,7 +19554,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "0a813590b2111db033236b99e3fd7e43bf8e0254a3360335987e682628d6702e"
+            "source_sha256": "c2d5e34fb0837ec60e15fa2727e0be2796acdb61b0c90bbb7756886004cb1488"
         },
         {
             "path": "web/src/views/not-found/index.vue",
@@ -19176,7 +19568,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b8b470e666711593c12bd53632fb96123c46950da7f695f01a32d37c7f94e647"
+            "source_sha256": "9cf0d0974bfb671ec6e525cc065e0ae4eb37d5a49b3954b16637e41bb018a977"
         },
         {
             "path": "web/src/views/redirect/index.vue",
@@ -19204,7 +19596,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "83e55758b644f563feb5b755f8a22ce626e90cc2df341548a9f80e511ad7bf19"
+            "source_sha256": "b2a00a657693874a5f0da260bb4817b0a256fea1b6a1ba84bc3980579745735f"
         },
         {
             "path": "web/src/views/system/admin/locale/en-US.ts",
@@ -19218,7 +19610,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "30ce409ffd7f085a7553b33ec60fd34259220b979661815a10293e8aa1998761"
+            "source_sha256": "c163ca141be4b45683ab3da03a8487847136072b330dbcff5f58ec624e95081d"
         },
         {
             "path": "web/src/views/system/admin/locale/zh-CN.ts",
@@ -19232,7 +19624,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1b0c02281ae0009c7bec45f70528977b2741f7660f0b4be6727c3f69bdaa7b99"
+            "source_sha256": "148a07b79c514e107b91f5a9d12a3523d98dbff73fb8ba8bf66f73534f3a4a0d"
         },
         {
             "path": "web/src/views/system/config/index.vue",
@@ -19246,7 +19638,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "4625b22f1de9255a4eaa48e8ac2ed3221512c7dda984287511b6e509b3d8ed96"
+            "source_sha256": "f8330ad95cf47f8011556318406cf6ef693b352dfe6ccc2c131cce4a724da089"
         },
         {
             "path": "web/src/views/system/config/locale/en-US.ts",
@@ -19260,7 +19652,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "cdd1c7fcb669cb44256652fe7be0cc77a9030d529a8f4eb11c3c1366c18d9554"
+            "source_sha256": "588f6ce066efe98af4ff2ac9a1866524d5e21c912805aa94b5570e8b6acfda4e"
         },
         {
             "path": "web/src/views/system/config/locale/zh-CN.ts",
@@ -19274,7 +19666,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "889e73582fcf50bc5c29915be3e0a7b25c7fcece369db61a4ae47f33501a735f"
+            "source_sha256": "866c2e18c6d147e4092f301d15cd1046d6a651b4dfb11446f1bdf7bdc0c33fd7"
         },
         {
             "path": "web/src/views/system/dept/index.vue",
@@ -19288,7 +19680,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "55b1fafd2a3c221cd5649872c093466de228c90fdc7207c27f78d11f6f7b08a6"
+            "source_sha256": "eb38ca42578cece8f38702c671c4f3eaccdc5fb87db85f4e4d38b539cfeba62d"
         },
         {
             "path": "web/src/views/system/dept/locale/en-US.ts",
@@ -19302,7 +19694,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "3a06ae5ff71daf856806e6b624b5924599b963c125f44078af51064c9ec9688a"
+            "source_sha256": "360149bdd58219b2f5be86853b1248fa4de356dd3ae16352bfc5c757bf26c446"
         },
         {
             "path": "web/src/views/system/dept/locale/zh-CN.ts",
@@ -19316,7 +19708,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "7ebe26189f3d1e15b49c1603a066ec3cf540df4bded22ae9d4ec964677d4aea9"
+            "source_sha256": "418b671addf1cc654452191cd4f29e1da95941c310fdd370431a5e9aac9dcd4b"
         },
         {
             "path": "web/src/views/system/dept/parent-options.ts",
@@ -19330,7 +19722,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "41b14b00b9aaa8cc824dbc0be80aed65d92caed9d53a240ec34df1b1226a67c8"
+            "source_sha256": "6947f0aeacb35e27bdd8fad4236f45120f0f7f8dbeb05c12eb60b85aec11512c"
         },
         {
             "path": "web/src/views/system/dict/components/DataDrawer.vue",
@@ -19344,7 +19736,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f078d93a7062a1d853f365dc657c171972edc339e65daac5355b7a35aeae478c"
+            "source_sha256": "9bcb85c640a73224eecbece71dd96d6b8564cc4e8a7ef292ad12f55e45272e36"
         },
         {
             "path": "web/src/views/system/dict/index.vue",
@@ -19358,7 +19750,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "6e53d95d5a47102260d3e550a1f4200d99a7d38f0ba8798df4d2b11a3f38ab13"
+            "source_sha256": "ea8b5acf15e25a446855f683dc6193d6604f195384e781402b26a25ee87ff102"
         },
         {
             "path": "web/src/views/system/dict/locale/en-US.ts",
@@ -19372,7 +19764,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e7f25106cb2081b3699f732c64d21882934845201559e1a83421621a792d8095"
+            "source_sha256": "e531001c468412cdc7e39b6bf989a1cc36ca9e2fd664cf0f56d7ab3765fafe47"
         },
         {
             "path": "web/src/views/system/dict/locale/zh-CN.ts",
@@ -19386,7 +19778,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1be541c738fb91e689b307be0c784a5c6b7973a5cdbaa5abb579d1303d1114ed"
+            "source_sha256": "9c03c6c19e9b482d0ece0edb4b32a0476f7b9ddc1619a718edd6af9dd91ed94a"
         },
         {
             "path": "web/src/views/system/jobs/index.vue",
@@ -19400,7 +19792,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "4afd9bf4bf66cd98303773f5eb5a4d0d16ddbe5eb63d08dc4479d858d43824a2"
+            "source_sha256": "28d76c93b0a462c014fe831b8844d3020c04889f7c78433306bccde61f8c0fff"
         },
         {
             "path": "web/src/views/system/jobs/locale/en-US.ts",
@@ -19414,7 +19806,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "50503ce44d344a89179f0abae71a95c764d26e31e16b8fe0234bce1c5883c9f2"
+            "source_sha256": "211d3e3c1066626f49b236fd02f368a360437710d8748d444201112bac3e5ce9"
         },
         {
             "path": "web/src/views/system/jobs/locale/zh-CN.ts",
@@ -19428,7 +19820,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f281a49030c27f1e5e4b19780e15990c8c1f0368ab67b946daa5fdfbb16dc2eb"
+            "source_sha256": "1216c8629ed0eef9106fe181c7baf2f2cef542923d933ed421df6780610d5a7e"
         },
         {
             "path": "web/src/views/system/log/index.vue",
@@ -19442,7 +19834,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "5e6dafc83814333ee5e5a14f3f9a799b0e7ef871a47ac91997a4b45e1c0d7110"
+            "source_sha256": "363e2972bdd8f9ee5c7c5f589946393b2ac8aeed6b9147790f48cde99ca1f422"
         },
         {
             "path": "web/src/views/system/log/locale/en-US.ts",
@@ -19456,7 +19848,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "511354957ad047ba0d89c75de322b7b1b30e0d4a5b5ba3c1eb64442f9ca5beb8"
+            "source_sha256": "86eabb267123096b5ae88ea03e3b0da586a9dbf245c1eb5482a32bf9d4e4e5b8"
         },
         {
             "path": "web/src/views/system/log/locale/zh-CN.ts",
@@ -19470,7 +19862,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "bfdf1c3ed560c8c8a8cc23172a453afcad08395d5c648002d1b926384a8ba0e7"
+            "source_sha256": "6404e98e4d5b938344ae4a68ae34e67b659cdfb64e9a057499d59955a36a7d76"
         },
         {
             "path": "web/src/views/system/maintenance/index.vue",
@@ -19484,7 +19876,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "690f940c501d96aff067528e622101c5e1f32ac33a646b210d417bdb97f8df5e"
+            "source_sha256": "2d3916c72b3a5026f4f1bed8a0978c2bc115f43aa5b4ad90fa0d5ea405a23d6e"
         },
         {
             "path": "web/src/views/system/maintenance/locale/en-US.ts",
@@ -19498,7 +19890,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "bcc0df3592267497c9a854f8fc455da4b4aa0c465f40c0889a8d051e66df45b7"
+            "source_sha256": "35a536a57d6d87f547db95fe306c51287ed009f45d683d438dcb94d4ee171c85"
         },
         {
             "path": "web/src/views/system/maintenance/locale/zh-CN.ts",
@@ -19512,7 +19904,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "d5efaad258b15ae057a260afb292ff1e504ced2acf7395120575ae1a2d925102"
+            "source_sha256": "5b44a45e4a2142d675232e729bf57c901aed278d63bb138714b667fe73fb904b"
         },
         {
             "path": "web/src/views/system/menu/index.vue",
@@ -19526,7 +19918,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "9c544ba3098a8ba03d40c674540983498ebeff18db941f1fc0e7d96ab2005f0b"
+            "source_sha256": "f536a79af4f0272a2f4f88ac010a86b73adc334b66209136e4d818c4ec58a2ee"
         },
         {
             "path": "web/src/views/system/menu/locale/en-US.ts",
@@ -19540,7 +19932,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a151a68be70699011caccfdea6cebc62bad6f9fd18e328db4245bb7b30a8ca85"
+            "source_sha256": "4e0d63cf32685027787617d178c891bcb09211354da75c0be620933ca77c1c4c"
         },
         {
             "path": "web/src/views/system/menu/locale/zh-CN.ts",
@@ -19554,7 +19946,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "9a64f1e4e3cec31b17e27b4081cf7afe41887cd5fe51e267407c45e58c05493d"
+            "source_sha256": "c9cde8ab6dbfe2fcd9e8005ebb0550c5a0099ea0c9a42e4b24342b771845bf66"
         },
         {
             "path": "web/src/views/system/role/RoleDataPolicyDialog.vue",
@@ -19571,6 +19963,20 @@
             "source_sha256": "1af9a1d9c95ecaea02bba7a7568cc420e5254e12f804fa97e0424829ede4432b"
         },
         {
+            "path": "web/src/views/system/role/SuperAdminRecovery.vue",
+            "target": "web/src/views/system/role/SuperAdminRecovery.vue",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "2f45c0513ac8bce000ccdcdc0e16acfdbe447d9c7a29884a052e6bb3d539b9a5"
+        },
+        {
             "path": "web/src/views/system/role/index.vue",
             "target": "web/src/views/system/role/index.vue",
             "classification": "managed",
@@ -19582,7 +19988,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "9091f2a43e4f1d6657cfb0ba5c29e9dd95cc4fd4b31c8d557a80743b1509c23c"
+            "source_sha256": "c9d986bfa169ab5f4a05275a46e3cb7ca132c7a749b5ebade697e36f8d63b722"
         },
         {
             "path": "web/src/views/system/role/locale/en-US.ts",
@@ -19596,7 +20002,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f3b31c92677eb743f33b2f1c426183241a6f5b67752f5e027d53661803d245e9"
+            "source_sha256": "75584c48addb5dc8dd4897da476c68a698417371f3e6140fa9513cc91288c0de"
         },
         {
             "path": "web/src/views/system/role/locale/zh-CN.ts",
@@ -19610,7 +20016,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ff1da19651ca5d126a8e3997628d4b45b1100aaa0881672c75e3b98e9f7c1d43"
+            "source_sha256": "4dbfe7619f75e9348bd57f0ef7eedeede9c7e707de98d5a19d94d120c94f47f6"
         },
         {
             "path": "web/src/views/system/role/native-role-menu-tree.ts",
@@ -19624,7 +20030,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "7f9bf278ef5197ca90ebb58e53abe708be2981abbf496cb2dd4375f865a5a663"
+            "source_sha256": "aadf9ed9bb90654be4631f7d367e718ac8f39f0234f5bc95ab3f1e4e78cf9df5"
         },
         {
             "path": "web/src/views/user/setting/index.vue",
@@ -19638,7 +20044,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "7f63b78cf1813315d6cb77fa36128276274340444fc075e6ee445b79f9c11567"
+            "source_sha256": "a5e6151289ec8566690da424ebd421999231c14197571a32ef61f512630916d4"
         },
         {
             "path": "web/src/views/user/setting/locale/en-US.ts",
@@ -19652,7 +20058,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "9232d8a52b5970e15f7ce50c92dce172aee56d7695afec8a5f67e9b8262308ff"
+            "source_sha256": "1d45ef54bd2784a7b7b80c3291b4d2ca9f9522db40c6132dd0de641fbf6c8d02"
         },
         {
             "path": "web/src/views/user/setting/locale/zh-CN.ts",
@@ -19666,7 +20072,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "71cc8a9402d7d5b86f09574b53b92e027baee1f5b53e0e2a3276a8954ac1045a"
+            "source_sha256": "7d65f900a7e911b2b2bfde5fe79cbb43b54c447442e8122e044ffc8adb18342c"
         },
         {
             "path": "web/tests/Crud/CrudImportExport.spec.ts",
@@ -19680,7 +20086,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "cfc3cc9376621972d6325730afe73558436247413302cb87c813b57c528c6d0e"
+            "source_sha256": "2f7bb6632b002ffb48dd3952a9cefaa57314377ec2e45f47d6d089266914a1d0"
         },
         {
             "path": "web/tests/Crud/CrudPage.spec.ts",
@@ -19694,7 +20100,21 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f0a97efdde5c165543f0f2072dfba39bdae34828116644b27b53e4d848b1df40"
+            "source_sha256": "3cd0cde9ba8b2aac0f28603e5bc872cd187ff3ddf696714a2d065de9e20d972f"
+        },
+        {
+            "path": "web/tests/Crud/GeneratorImportAccess.spec.ts",
+            "target": "web/tests/Crud/GeneratorImportAccess.spec.ts",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "bc41a86260daaea126811cbc761f24680505d08f82297f66f772f6be029d45aa"
         },
         {
             "path": "web/tests/Crud/printContent.spec.ts",
@@ -19708,7 +20128,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "2cafaa8ad37f1942d67c2bc906a3ce0fb6cdacffcfa27b1fc425aaf73557a830"
+            "source_sha256": "0bbef5de02c3756bbda82a13efb6a774e5e04d8fc894ee80183f6284dc933838"
         },
         {
             "path": "web/tests/Modules/PeanutWorkflow/editor-state.test.mjs",
@@ -19778,7 +20198,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "3143da556779b7d107678a81ca09549e011183770803b55a46543e69a0332505"
+            "source_sha256": "15fa27b41a7629d394fbd116dd2b3137a33d560368879eea1c4f73467c186034"
         },
         {
             "path": "web/tests/Productization/department-parent-options.test.ts",
@@ -19848,7 +20268,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "193c5e36af9af90fdda9a5855ac9b7d3521076179fa675aea2fb6f5a08f72e7a"
+            "source_sha256": "2cb6338e265a7c2330c3f3a414b3967be414c468396b72caf331f0df108e4aa4"
         },
         {
             "path": "web/tests/Productization/generated-crud-consumer.test.mjs",
@@ -19876,7 +20296,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "9084c175bdb5d24975c1704a6ba6b5d009f3d14f27177b0205d708f3c5799ece"
+            "source_sha256": "6252b9044c565f57591e8174d7772c4cd51afde863beca7e12057ead99e47d39"
         },
         {
             "path": "web/tests/Productization/generator-list-latest-response.test.mjs",
@@ -20259,7 +20679,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ac56a8f3562a4d82705e4634fdcd0d1b2f37ed4efd9b51cdec9e8fe677e6ea6b"
+            "source_sha256": "325ae6160b5c57976530582337a490aca331fe862b933d1c64cb57b66eaf979e"
         },
         {
             "path": "web/vitest.optional.config.mjs",

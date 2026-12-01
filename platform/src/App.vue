@@ -1,9 +1,9 @@
 <template>
-  <section v-if="invitationToken" class="login-shell">
-    <el-card class="login-card" v-loading="loading">
+  <section v-if="invitationToken" class="pa-blank-layout pa-blank-layout--centered">
+    <el-card class="login-card pa-auth-card" v-loading="loading">
       <p class="brand">PEANUT ADMIN</p>
+      <h1>接受租户所有者邀请</h1>
       <template v-if="invitation">
-        <h1>接受租户所有者邀请</h1>
         <p class="muted"
           >{{ invitation.tenant_name }} · {{ invitation.display_name }}（{{
             invitation.email_hint
@@ -65,31 +65,31 @@
           ></template
         ></el-result
       >
+      <p v-else role="status">正在核对邀请…</p>
     </el-card>
   </section>
-  <section v-else-if="!authenticated" class="login-shell"
-    ><el-card class="login-card"
+  <section v-else-if="!authenticated" class="pa-blank-layout pa-blank-layout--centered"
+    ><el-card class="login-card pa-auth-card"
       ><p class="brand">PEANUT ADMIN</p><h1>实例平台管理</h1
       ><p class="muted"
         >实例平台操作员使用独立平台会话；平台身份不授予租户业务权限。</p
-      ><el-form @submit.prevent="login"
-        ><el-form-item
+      ><el-form label-position="top" @submit.prevent="login"
+        ><el-form-item label="平台操作员邮箱"
           ><el-input
             v-model="credentials.email"
-            placeholder="实例平台操作员邮箱"
             autocomplete="username" /></el-form-item
-        ><el-form-item
+        ><el-form-item label="密码"
           ><el-input
             v-model="credentials.password"
             type="password"
             show-password
-            placeholder="密码"
             autocomplete="current-password" /></el-form-item
         ><el-alert
           v-if="error"
           :title="error"
           type="error"
           :closable="false"
+          show-icon
         /><el-button
           native-type="submit"
           type="primary"
@@ -104,41 +104,14 @@
     v-else
     :is="platformShell"
     class="app-shell platform-preset"
-    :theme="platformPresentation.theme"
+    :theme="platformTheme"
     :layout="platformPresentation.layout"
     :navigation-mode="platformPresentation.navigationMode"
   >
-    <el-aside
-      width="224px"
-      class="platform-navigation"
-      :class="{ 'navigation-open': navigationOpen }"
-      @keydown.esc.capture="closeNavigation"
-      ><div class="logo">{{ platformPresentation.brand }}</div
-      ><el-menu
-        id="platform-navigation-menu"
-        :mode="
-          platformPresentation.navigationMode === 'top'
-            ? 'horizontal'
-            : 'vertical'
-        "
-        :default-active="view"
-        @select="selectView($event)"
-        ><el-menu-item index="overview">概览</el-menu-item>
-        <component
-          v-for="group in visibleNavigationGroups"
-          :key="group.key"
-          :is="navigationGroup"
-          :index="group.key"
-        >
-          <template #title>{{ group.title }}</template>
-          <el-menu-item v-for="item in group.items" :key="item" :index="item">{{
-            labels[item]
-          }}</el-menu-item>
-        </component>
-      </el-menu></el-aside
-    ><el-container
-      ><el-header
-        ><el-button
+    <template #header>
+      <el-header class="platform-header">
+        <span class="platform-brand">{{ platformPresentation.brand }}</span>
+        <el-button
           class="navigation-toggle"
           text
           :aria-label="navigationOpen ? '关闭导航菜单' : '打开导航菜单'"
@@ -146,13 +119,16 @@
           aria-controls="platform-navigation-menu"
           @click="toggleNavigation"
           >菜单</el-button
-        ><div class="platform-header-title"
-          ><b>{{ title }}</b
-          ><span class="muted"
-            >实例平台控制面 · 账户 {{ platformAccount }}</span
-          ></div
-        ><div class="platform-header-actions"
-          ><el-popover
+        ><PlatformBreadcrumb
+          :at-home="view === 'overview'"
+          :title="title"
+          :group="visibleNavigationGroups.find(group => group.items.some(item => item === view))?.title"
+        />
+        <div class="platform-header-actions">
+          <span v-if="platformAccountLabel" class="platform-header-account" :title="platformAccountLabel">
+            {{ platformAccountLabel }}
+          </span>
+          <el-popover
             v-if="hasPresentationChoices"
             trigger="click"
             width="260"
@@ -229,30 +205,139 @@
             </el-form> </el-popover
           ><el-button text :loading="loading" @click="refreshView"
             >刷新</el-button
+          ><el-button
+            v-if="canApi(...platformRefreshCache.endpoints[0])"
+            text
+            :loading="refreshingCache"
+            @click="refreshCache"
+          >更新缓存</el-button
           ><el-button text @click="logout">退出登录</el-button></div
-        ></el-header
-      ><el-main :key="accessRevision"
-        ><el-breadcrumb class="platform-breadcrumb"
-          ><el-breadcrumb-item>{{
-            platformPresentation.brand
-          }}</el-breadcrumb-item
-          ><el-breadcrumb-item>{{ title }}</el-breadcrumb-item></el-breadcrumb
+        ></el-header>
+    </template>
+    <template #sidebar>
+      <el-aside
+        class="platform-navigation"
+        :class="{ 'navigation-open': navigationOpen }"
+        @keydown.esc.capture="closeNavigation"
         >
+        <el-menu
+          ref="platformMenu"
+          :key="
+            platformPresentation.navigationMode === 'top' && !narrowNavigation
+              ? 'horizontal'
+              : platformPresentation.navigationMode
+          "
+          id="platform-navigation-menu"
+          :mode="
+            platformPresentation.navigationMode === 'top' && !narrowNavigation
+              ? 'horizontal'
+              : 'vertical'
+          "
+          :default-active="view"
+          @select="selectNavigation"
+          >
+          <el-menu-item index="overview" class="platform-nav-root">
+            <el-icon><Odometer /></el-icon><span>概览</span>
+          </el-menu-item>
+          <component
+            v-for="group in visibleNavigationGroups"
+            :key="group.key"
+            :is="navigationGroup"
+            :index="group.key"
+          >
+            <template #title>
+              <el-icon v-if="platformPresentation.navigationMode !== 'grouped'">
+                <component :is="group.icon" />
+              </el-icon>
+              <span>{{ group.title }}</span>
+            </template>
+            <el-menu-item
+              v-for="item in group.items"
+              :key="item"
+              :index="item"
+              class="platform-nav-child"
+              :title="navigationLabel(item)"
+            >
+              <el-icon><component :is="navigationIcon(item) ?? group.icon" /></el-icon>
+              <span>{{ navigationLabel(item) }}</span>
+            </el-menu-item>
+          </component>
+        </el-menu>
+      </el-aside>
+    </template>
+    <el-container>
+      <el-main
+        :key="accessRevision"
+        ref="mainContent"
+        class="p-page"
+        tabindex="0"
+        :aria-label="title"
+      >
+        <PageContent class="pa-page-stack platform-page">
+        <PageHeader v-if="navigationChecking || navigationError || (!opsSections[view] && !panelHeaderViews.has(view))">
+          <h1>{{ title }}</h1>
+          <p v-if="pageDescriptions[view]" class="pa-page-header__description">{{ pageDescriptions[view] }}</p>
+          <template v-if="!navigationChecking && !navigationError" #actions>
+            <el-button
+              v-if="view === platformTenantsPage.view && can(platformTenantCreate.key)"
+              type="primary"
+              @click="openProvisionDialog"
+            >{{ platformTenantCreate.label }}</el-button>
+            <el-button
+              v-if="view === platformTenantEntryBindingsPage.view && canApi(...platformTenantEntryBindingActions.enable.endpoints[0])"
+              type="primary"
+              :disabled="loading || !bindingTenant"
+              @click="openBindingDialog"
+            >{{ platformTenantEntryBindingActions.enable.label }}</el-button>
+            <el-button
+              v-if="view === platformOperatorsPage.view && can(platformOperatorCreate.key)"
+              type="primary"
+              @click="operatorDialog = true"
+            >{{ platformOperatorCreate.label }}</el-button>
+            <template v-if="view === platformRolesPage.view">
+              <el-button
+                v-if="canPreviewRoleAuthorization()"
+                :disabled="loading"
+                @click="roleAuthorizationPreviewOpen = true"
+              >只读候选预览</el-button>
+              <el-button
+                v-if="can(platformRoleCreate.key)"
+                type="primary"
+                @click="roleDialog = true"
+              >{{ platformRoleCreate.label }}</el-button>
+            </template>
+            <el-button
+              v-if="view === platformStoragePages.accounts.view && canApi(...platformStorageAccountCreate.endpoints[0])"
+              type="primary"
+              @click="createStorageAccount"
+            >{{ platformStorageAccountCreate.label }}</el-button>
+            <el-button
+              v-if="view === platformStoragePages.spaces.view && canCreateStorageSpace()"
+              type="primary"
+              :loading="storageOptionsLoading"
+              @click="createStorageSpace"
+            >新增存储空间</el-button>
+          </template>
+        </PageHeader>
         <el-alert
-          v-if="error && view !== platformAuditPage.view"
+          v-if="!navigationChecking && !navigationError && error && view !== platformAuditPage.view"
           :title="error"
           type="error"
           show-icon
           @close="error = ''"
         />
-        <template v-if="view === 'overview'">
+        <el-skeleton v-if="navigationChecking" :rows="4" animated aria-label="正在确认页面访问权限" />
+        <el-alert v-else-if="navigationError" :title="navigationError" type="error" :closable="false" show-icon>
+          <el-button link type="primary" @click="selectView(view)">重试打开页面</el-button>
+        </el-alert>
+        <template v-else-if="view === 'overview'">
           <div class="metric-grid">
             <el-card v-if="canApi(...platformTenantsPage.endpoints[0])"
-              ><span>租户总数</span><strong>{{ tenantTotal }}</strong></el-card
+              ><span>租户总数</span><strong>{{ overviewTenantTotal ?? (loading ? '…' : '未取得') }}</strong></el-card
             >
             <el-card v-if="canApi(...platformOperatorsPage.endpoints[0])"
               ><span>{{ platformOperatorsPage.label }}</span
-              ><strong>{{ operatorTotal }}</strong></el-card
+              ><strong>{{ overviewOperatorTotal ?? (loading ? '…' : '未取得') }}</strong></el-card
             >
             <el-card
               ><span>可访问功能</span
@@ -276,6 +361,15 @@
             </el-descriptions>
           </el-card>
         </template>
+        <iframe
+          v-else-if="activeEmbeddedLink"
+          :key="activeEmbeddedLink.route_path"
+          class="platform-embedded-link"
+          :src="activeEmbeddedLink.route_path"
+          :title="activeEmbeddedLink.name"
+          sandbox="allow-scripts allow-forms"
+          referrerpolicy="no-referrer"
+        />
         <template v-else-if="opsSections[view]">
           <ops-console-page
             :key="view"
@@ -291,6 +385,18 @@
             >
             <template #upgrade
               ><el-alert
+                v-if="opsRuntime.canReadMaintenance()"
+                :title="maintenanceNotice"
+                :type="opsRuntime.state.maintenanceLoaded && opsRuntime.state.maintenance?.state === 'active' ? 'warning' : 'info'"
+                :closable="false"
+                show-icon
+                ><el-button
+                  link
+                  type="primary"
+                  @click="selectView(canView(platformOpsOverviewPage.view) ? platformOpsOverviewPage.view : platformOpsMaintenancePage.view)"
+                  >前往运行状态与维护</el-button
+                ></el-alert
+              ><el-alert
                 v-if="opsErrors.readiness"
                 :title="opsErrors.readiness"
                 type="warning"
@@ -303,7 +409,7 @@
                 v-loading="upgradeReadinessLoading"
                 class="backup-center-card"
                 ><template #header>升级就绪</template
-                ><template v-if="upgradeReadiness"
+                ><div v-if="upgradeReadiness" class="pa-page-stack"
                   ><el-alert
                     :title="`${readinessLabel(
                       upgradeReadiness.state
@@ -364,7 +470,9 @@
                           )}…`
                         : '尚未形成'
                     }}</el-descriptions-item></el-descriptions
-                  ><el-table
+                  ><section>
+            <div class="pa-page-results-toolbar">升级预检明细</div>
+            <el-table class="pa-page-table"
                     :data="upgradeReadiness.checks"
                     empty-text="暂无升级检查"
                     ><el-table-column prop="key" label="检查" /><el-table-column
@@ -378,8 +486,11 @@
                       ><template #default="{ row }">{{
                         opsReason(row.code)
                       }}</template></el-table-column
-                    ></el-table
-                  ></template
+                    >
+              <template #empty><el-empty :image-size="64" description="暂无升级检查" /></template>
+            </el-table
+                  >
+          </section></div
                 ><el-empty v-else description="升级就绪投影尚未加载" /></el-card
               ><el-card
                 v-if="canApi(...platformOpsUpgradeHistory.endpoints[0])"
@@ -429,7 +540,9 @@
                           )}…`
                         : '待形成'
                     }}</el-descriptions-item></el-descriptions
-                  ><el-table
+                  ><section class="platform-list-panel">
+            <div class="pa-page-results-toolbar">最新升级任务的步骤记录</div>
+            <el-table class="pa-page-table"
                     :data="latestUpgrade.steps"
                     empty-text="任务尚未被控制 worker 领取"
                     ><el-table-column label="步骤"
@@ -448,35 +561,44 @@
                       ><template #default="{ row }">{{
                         row.completed_at || '—'
                       }}</template></el-table-column
-                    ></el-table
-                  ></template
+                    >
+              <template #empty><el-empty :image-size="64" description="任务尚未被控制 worker 领取" /></template>
+            </el-table
+                  >
+          </section></template
                 ><el-empty v-else description="暂无应用升级任务" /></el-card
             ></template>
             <template #backup
               ><el-alert
+                v-if="opsRuntime.canReadMaintenance()"
+                :title="maintenanceNotice"
+                :type="opsRuntime.state.maintenanceLoaded && opsRuntime.state.maintenance?.state === 'active' ? 'warning' : 'info'"
+                :closable="false"
+                show-icon
+                ><el-button
+                  link
+                  type="primary"
+                  @click="selectView(canView(platformOpsOverviewPage.view) ? platformOpsOverviewPage.view : platformOpsMaintenancePage.view)"
+                  >前往运行状态与维护</el-button
+                ></el-alert
+              ><el-alert
                 v-if="opsErrors.backups"
                 :title="opsErrors.backups"
                 type="warning"
-                :closable="false" /><el-card
-                v-loading="backupCenterLoading"
-                class="backup-center-card"
-                ><template #header>备份中心</template
-                ><el-alert
+                :closable="false" /><el-card v-loading="backupCenterLoading">
+                <template #header>备份与恢复记录</template>
+                <div class="platform-ops-content pa-page-stack"><el-alert
                   v-if="backupCenter && !backupCenter.source_identity_known"
                   title="源码运行未提供可验证发行身份。可查看备份历史；创建备份、恢复及升级仍需完整来源资格。"
                   type="info"
                   :closable="false" /><template v-if="backupCenter"
                   ><p class="muted">最新已验证备份</p
-                  ><el-alert
-                    v-if="backupCenter.latest_verified === null"
-                    :title="
+                  ><p v-if="backupCenter.latest_verified === null" class="text-secondary">{{
                       backupCenter.backup_contract_status ===
                       'unsupported_schema'
                         ? '需要重新备份，旧记录不适用于当前部署'
                         : '尚无已验证备份'
-                    "
-                    type="info"
-                    :closable="false" /><el-descriptions
+                     }}</p><el-descriptions
                     v-else
                     :column="2"
                     border
@@ -506,16 +628,12 @@
                       }}…</el-descriptions-item
                     ></el-descriptions
                   ><p class="muted">最近恢复验证</p
-                  ><el-alert
-                    v-if="backupCenter.latest_restore_verified === null"
-                    :title="
+                  ><p v-if="backupCenter.latest_restore_verified === null" class="text-secondary">{{
                       backupCenter.restore_contract_status ===
                       'unsupported_schema'
                         ? '需要重新备份并验证恢复，旧记录不适用于当前部署'
                         : '尚无已验证恢复'
-                    "
-                    type="info"
-                    :closable="false" /><el-descriptions
+                    }}</p><el-descriptions
                     v-else
                     :column="2"
                     border
@@ -554,9 +672,9 @@
                       backupCenter.latest_restore_verified.file_count
                     }}</el-descriptions-item></el-descriptions
                   ><p class="muted">备份与恢复任务</p
-                  ><p class="table-scroll-hint"
+                  ><p class="pa-page-results-toolbar"
                     >表格可左右滚动；键盘可聚焦表格后使用方向键查看全部列。</p
-                  ><el-table
+                  ><el-table class="pa-page-table"
                     :data="backupCenter.tasks"
                     empty-text="暂无备份或恢复任务"
                     scrollbar-tabindex="0"
@@ -590,15 +708,17 @@
                       }}</template></el-table-column
                     ><el-table-column
                       prop="updated_at"
-                      label="更新时间" /></el-table
+                      label="更新时间" />
+                     <template #empty><el-empty :image-size="64" description="暂无备份或恢复任务" /></template>
+                   </el-table
                   ><el-pagination
                     :current-page="backupCenter.page"
                     :page-size="backupCenter.page_size"
                     :total="backupCenter.total"
                     layout="prev, pager, next, total"
                     @current-change="loadBackupCenter" /></template
-                ><el-empty v-else description="备份中心快照尚未加载" /></el-card
-            ></template>
+                ><el-empty v-else description="备份中心快照尚未加载" /></div></el-card>
+            </template>
             <template #providers
               ><el-alert
                 v-if="opsErrors.providers"
@@ -623,22 +743,31 @@
           </ops-console-page>
         </template>
         <template v-else-if="view === platformTenantsPage.view"
-          ><div class="toolbar"
-            ><el-button
-              v-if="can(platformTenantCreate.key)"
-              type="primary"
-              @click="openProvisionDialog"
-              >{{ platformTenantCreate.label }}</el-button
-            ></div
-          ><el-table
+          ><section class="platform-list-panel">
+            <div class="pa-page-results-toolbar">共 {{ tenantTotal }} 个租户</div>
+            <el-table class="pa-page-table"
             v-loading="loading"
             :data="tenants"
             row-key="id"
             empty-text="暂无租户"
-            ><el-table-column prop="code" label="租户编码" /><el-table-column
+            ><el-table-column prop="code" label="租户编码" min-width="180" show-overflow-tooltip /><el-table-column
               prop="display_name"
               label="名称"
-            /><el-table-column prop="status" label="状态"
+              min-width="180"
+            >
+              <template #default="{ row }">
+                <el-button
+                  v-if="canApi(...platformTenantDetail.endpoints[0])"
+                  class="platform-table-link"
+                  link
+                  type="primary"
+                  aria-haspopup="dialog"
+                  :title="row.display_name"
+                  @click="showTenant(row)"
+                >{{ row.display_name }}</el-button>
+                <span v-else :title="row.display_name">{{ row.display_name }}</span>
+              </template>
+            </el-table-column><el-table-column prop="status" label="状态" width="96"
               ><template #default="{ row }"
                 ><el-tag :type="statusType(row.status)">{{
                   statusLabel(row.status)
@@ -647,24 +776,24 @@
             ><el-table-column
               prop="revision"
               label="版本"
-              width="90"
-            /><el-table-column label="操作" width="300"
+              width="80"
+            /><el-table-column label="操作" width="260" fixed="right"
               ><template #default="{ row }"
                 ><el-button
-                  v-if="canApi(...platformTenantDetail.endpoints[0])"
+                  v-if="canOpenInvitations()"
                   link
                   type="primary"
-                  @click="showTenant(row)"
-                  >{{ platformTenantDetail.label }}</el-button
-                ><el-button
+                  :disabled="invitationBusy"
+                  @click="openInvitations(row)"
+                >邀请</el-button><el-button
                   v-if="canView(platformTenantEntitlementsPage.view)"
                   link
                   type="primary"
                   @click="
-                    targetTenantId = row.id;
+                    entitlementTarget = row;
                     selectView(platformTenantEntitlementsPage.view);
                   "
-                  >许可证</el-button
+                  >套餐授权</el-button
                 ><el-button
                   v-if="
                     row.status !== 'active' &&
@@ -695,143 +824,41 @@
                   >{{ platformTenantTransitions.close.label }}</el-button
                 ></template
               ></el-table-column
-            ></el-table
-          ><el-pagination
-            :current-page="tenantPage"
-            :page-size="100"
-            :total="tenantTotal"
-            layout="prev, pager, next, total"
-            @current-change="changeTenantPage"
-          />
+            >
+              <template #empty><el-empty :image-size="64" description="暂无租户" /></template>
+            </el-table
+          >
+            <el-pagination
+              :current-page="tenantPage"
+              :page-size="100"
+              :total="tenantTotal"
+              layout="prev, pager, next, total"
+              @current-change="changeTenantPage"
+            />
+          </section>
         </template>
-        <template v-else-if="view === platformTenantOwnerInvitationsPage.view"
-          ><tenant-picker /><div class="two-col"
-            ><el-card
-              ><template #header>发起租户所有者邀请</template
-              ><el-form
-                v-if="canApi(...platformTenantOwnerInvitationActions.create.endpoints[0])"
-                label-position="top"
-                @submit.prevent="sendInvitation"
-                ><el-form-item label="所有者邮箱"
-                  ><el-input v-model="inviteForm.owner_email" /></el-form-item
-                ><el-form-item label="所有者显示名"
-                  ><el-input
-                    v-model="inviteForm.owner_display_name" /></el-form-item
-                ><el-form-item label="有效期（小时）"
-                  ><el-input-number
-                    v-model="inviteForm.expires_in_hours"
-                    :min="1"
-                    :max="720" /></el-form-item
-                ><el-button
-                  native-type="submit"
-                  type="primary"
-                  :loading="loading"
-                  :disabled="!targetTenant"
-                  >{{ platformTenantOwnerInvitationActions.create.label }}</el-button
-                ></el-form
-              ></el-card
-            ><el-card
-              ><template #header>目标租户所有者</template
-              ><el-descriptions v-if="owner" :column="1"
-                ><el-descriptions-item label="姓名">{{
-                  owner.display_name
-                }}</el-descriptions-item
-                ><el-descriptions-item label="邮箱">{{
-                  owner.email || '未登记'
-                }}</el-descriptions-item
-                ><el-descriptions-item label="角色"
-                  >租户所有者（{{ owner.role_key }}）</el-descriptions-item
-                ></el-descriptions
-              ><el-empty
-                v-else
-                description="尚未找到租户所有者" /></el-card></div
-          ><el-table
-            v-loading="loading"
-            :data="invitations"
-            empty-text="暂无邀请"
-            ><el-table-column prop="email" label="邮箱" /><el-table-column
-              prop="display_name"
-              label="显示名"
-            /><el-table-column prop="status" label="状态"
-              ><template #default="{ row }">{{
-                statusLabel(row.status)
-              }}</template></el-table-column
-            ><el-table-column prop="delivery_status" label="投递状态"
-              ><template #default="{ row }">{{
-                statusLabel(row.delivery_status)
-              }}</template></el-table-column
-            ><el-table-column
-              prop="expires_at"
-              label="过期时间"
-            /><el-table-column label="操作" width="160"
-              ><template #default="{ row }"
-                ><el-button
-                  v-if="
-                    row.status === 'pending' &&
-                    canApi(...platformTenantOwnerInvitationActions.resend.endpoints[0])
-                  "
-                  link
-                  type="primary"
-                  @click="resendInvitation(row)"
-                  >{{ platformTenantOwnerInvitationActions.resend.label }}</el-button
-                ><el-button
-                  v-if="
-                    row.status === 'pending' &&
-                    canApi(...platformTenantOwnerInvitationActions.revoke.endpoints[0])
-                  "
-                  link
-                  type="danger"
-                  @click="revokeInvitation(row)"
-                  >{{ platformTenantOwnerInvitationActions.revoke.label }}</el-button
-                ></template
-              ></el-table-column
-            ></el-table
-          ></template
-        >
         <template v-else-if="view === platformTenantEntryBindingsPage.view"
-          ><tenant-picker /><el-alert
-            v-if="!targetTenant"
-            title="当前显示全部租户入口；选择租户后可启用绑定。"
-            type="info"
-            :closable="false"
-          /><div class="two-col"
-            ><el-card
-              ><template #header>启用入口绑定</template
-              ><el-form
-                v-if="
-                  canApi(...platformTenantEntryBindingActions.enable.endpoints[0])
-                "
-                label-position="top"
-                @submit.prevent="enableBinding"
-                ><el-form-item label="域名"
-                  ><el-input
-                    v-model="bindingForm.host"
-                    placeholder="admin.example.com" /></el-form-item
-                ><el-form-item label="客户端"
-                  ><el-select v-model="bindingForm.client_key" class="full"
-                    ><el-option
-                      label="管理端网页"
-                      value="admin-web" /><el-option
-                      label="会员接口"
-                      value="member-api" /></el-select></el-form-item
-                ><el-form-item label="变更原因"
-                  ><el-input
-                    v-model="bindingForm.change_reason" /></el-form-item
-                ><el-button
-                  native-type="submit"
-                  type="primary"
-                  :disabled="!targetTenant"
-                  :loading="loading"
-                  >{{ platformTenantEntryBindingActions.enable.label }}</el-button
-                ></el-form
-              ></el-card
-            ><el-card
-              ><template #header>绑定规则</template
-              ><p class="muted"
-                >一个域名和客户端只能绑定一个有效租户。停用操作会立即撤销该入口识别。</p
-              ></el-card
-            ></div
-          ><el-table
+        >
+          <section class="platform-list-panel">
+            <PageToolbar class="pa-page-query" label="域名绑定筛选">
+              <span class="muted">租户</span>
+              <el-select
+                :model-value="bindingTenantId"
+                :disabled="loading"
+                class="platform-tenant-select"
+                aria-label="筛选租户"
+                @update:model-value="filterBindings"
+              >
+                <el-option label="全部租户" :value="0" />
+                <el-option
+                  v-for="tenant in tenants"
+                  :key="tenant.id"
+                  :label="`${tenant.display_name} (${tenant.code})`"
+                  :value="tenant.id"
+                />
+              </el-select>
+            </PageToolbar>
+            <el-table class="pa-page-table"
             v-loading="loading"
             :data="bindings"
             :empty-text="
@@ -841,18 +868,20 @@
                 ? '暂无入口绑定'
                 : '正在加载入口绑定'
             "
-            ><el-table-column prop="host" label="域名" /><el-table-column
-              prop="tenant_name"
-              label="租户"
-            /><el-table-column prop="client_key" label="客户端"
+            >
+              <el-table-column prop="tenant_name" label="租户" min-width="160" show-overflow-tooltip>
+                <template #default="{ row }">{{ bindingTenantNames.get(row.tenant_id) || row.tenant_name }}</template>
+              </el-table-column>
+              <el-table-column prop="host" label="域名" min-width="240" show-overflow-tooltip />
+              <el-table-column prop="client_key" label="客户端" width="120"
               ><template #default="{ row }">{{
                 clientLabel(row.client_key)
               }}</template></el-table-column
-            ><el-table-column prop="status" label="状态"
+            ><el-table-column prop="status" label="状态" width="96"
               ><template #default="{ row }">{{
                 statusLabel(row.status)
               }}</template></el-table-column
-            ><el-table-column label="操作" width="120"
+            ><el-table-column label="操作" width="96" fixed="right"
               ><template #default="{ row }"
                 ><el-button
                   v-if="
@@ -865,64 +894,30 @@
                   >{{ platformTenantEntryBindingActions.disable.label }}</el-button
                 ></template
               ></el-table-column
-            ></el-table
-          ></template
-        >
-        <PlansPanel v-else-if="view === platformPlansPage.view" :can-api="canApi" />
-        <template v-else-if="view === platformTenantEntitlementsPage.view"
-          ><el-alert
-            title="模块权益由当前许可证的套餐及有效期派生；实例安装与成员授权分别管理。此表只读。"
-            type="info"
-            :closable="false" /><tenant-picker /><TenantLicensePanel
-            v-if="targetTenantId"
-            :key="targetTenantId"
-            :tenant-id="Number(targetTenantId)"
-            :can-manage="canUseEndpoints(platformTenantLicenseUpdate.endpoints)"
-            @saved="loadView" /><el-empty
-            v-if="!targetTenant"
-            description="请先选择操作目标租户" /><el-table
-            v-else
-            v-loading="loading"
-            :data="modules"
-            :empty-text="
-              loading ? '模块列表正在加载…' : '本实例没有已安装的可分配模块'
-            "
-            ><el-table-column
-              prop="module_key"
-              label="模块键" /><el-table-column
-              prop="installed_version"
-              label="安装版本" /><el-table-column
-              prop="installation_status"
-              label="实例安装状态"
-              ><template #default="{ row }">{{
-                statusLabel(row.installation_status)
-              }}</template></el-table-column
-            ><el-table-column prop="status" label="租户开通状态"
-              ><template #default="{ row }">{{
-                statusLabel(row.status)
-              }}</template></el-table-column
-            ><el-table-column prop="source" label="配置来源" /><el-table-column
-              prop="config_revision"
-              label="配置版本" /><el-table-column
-              prop="disabled_reason"
-              label="停用原因" /></el-table
-        ></template>
-        <template v-else-if="Object.hasOwn(storageSections, view)">
-          <el-alert
-            title="存储账号、存储空间与上传路由分别管理。调整上传路由只影响新文件，已有文件保持原存储位置。"
-            type="info"
-            :closable="false"
-          />
-          <template v-if="view === platformStoragePages.accounts.view">
-            <div class="toolbar"
-              ><el-button
-                v-if="canApi(...platformStorageAccountCreate.endpoints[0])"
-                type="primary"
-                @click="createStorageAccount"
-                >{{ platformStorageAccountCreate.label }}</el-button
-              ></div
             >
-            <el-table
+              <template #empty><el-empty :image-size="64" :description="
+              bindingLoadState === 'error'
+                ? '入口绑定加载失败，请刷新重试'
+                : bindingLoadState === 'ready'
+                ? '暂无入口绑定'
+                : '正在加载入口绑定'
+            " /></template>
+            </el-table
+          >
+          </section></template
+        >
+        <PlansPanel v-else-if="view === platformPlansPage.view" :title="title" :can-api="canApi" />
+        <TenantEntitlementsPanel
+          v-else-if="view === platformTenantEntitlementsPage.view"
+          ref="entitlementsPanel"
+          :initial-tenant="entitlementTarget"
+          :can-manage="canUseEndpoints(platformTenantLicenseUpdate.endpoints)"
+        />
+        <template v-else-if="Object.hasOwn(storageSections, view)">
+          <template v-if="view === platformStoragePages.accounts.view">
+            <section class="platform-list-panel">
+            <div class="pa-page-results-toolbar">已登记的存储账号</div>
+            <el-table class="pa-page-table"
               v-loading="loading"
               :data="storage.accounts"
               empty-text="暂无存储账号"
@@ -935,61 +930,62 @@
                   statusLabel(row.status)
                 }}</template></el-table-column
               >
+              <template #empty><el-empty :image-size="64" description="暂无存储账号" /></template>
             </el-table>
+          </section>
           </template>
           <template v-else-if="view === platformStoragePages.spaces.view">
-            <div class="toolbar"
-              ><el-button
-                v-if="canCreateStorageSpace()"
-                :loading="storageOptionsLoading"
-                type="primary"
-                @click="createStorageSpace"
-                >新增存储空间</el-button
-              ></div
-            >
-            <el-table
+            <section class="platform-list-panel">
+            <div class="pa-page-results-toolbar">已登记的存储空间</div>
+            <el-table class="pa-page-table"
               v-loading="loading"
               :data="storage.spaces"
               empty-text="暂无存储空间"
             >
-              <el-table-column prop="space_key" label="标识" />
-              <el-table-column prop="account_key" label="账号" />
-              <el-table-column prop="name" label="名称" />
-              <el-table-column label="访问方式"
+              <el-table-column prop="space_key" label="标识" min-width="130" show-overflow-tooltip />
+              <el-table-column prop="account_key" label="账号" min-width="110" show-overflow-tooltip />
+              <el-table-column prop="name" label="名称" min-width="130" show-overflow-tooltip />
+              <el-table-column label="访问方式" width="96"
                 ><template #default="{ row }">{{
                   row.access_type === 'public' ? '公开' : '私有'
                 }}</template></el-table-column
               >
-              <el-table-column label="Bucket / 目录"
+              <el-table-column label="Bucket / 目录" min-width="160" show-overflow-tooltip
                 ><template #default="{ row }">{{
                   row.bucket || row.local_path || '—'
                 }}</template></el-table-column
               >
-              <el-table-column label="状态"
+              <el-table-column label="状态" width="96"
                 ><template #default="{ row }">{{
                   statusLabel(row.status)
                 }}</template></el-table-column
               >
+              <template #empty><el-empty :image-size="64" description="暂无存储空间" /></template>
             </el-table>
+          </section>
           </template>
-          <el-table
-            v-else
+          <section v-else class="platform-list-panel">
+            <div class="pa-page-results-toolbar">
+              <span>上传用途与目标空间</span>
+              <span class="text-secondary">修改仅影响新文件</span>
+            </div>
+            <el-table class="pa-page-table"
             v-loading="loading"
             :data="storage.routes"
             empty-text="暂无上传路由"
           >
-            <el-table-column prop="route_key" label="用途 / 默认规则" />
-            <el-table-column label="访问方式"
+            <el-table-column prop="route_key" label="用途 / 默认规则" min-width="160" show-overflow-tooltip />
+            <el-table-column label="访问方式" width="96"
               ><template #default="{ row }">{{
                 row.access_type === 'public' ? '公开' : '私有'
               }}</template></el-table-column
             >
-            <el-table-column prop="space_name" label="目标存储空间" />
-            <el-table-column prop="driver" label="供应商" />
+            <el-table-column prop="space_name" label="目标存储空间" min-width="140" show-overflow-tooltip />
+            <el-table-column prop="driver" label="供应商" width="100" />
             <el-table-column
               v-if="canChangeStorageRoute()"
               label="调整存储空间"
-              min-width="220"
+              width="240"
             >
               <template #default="{ row }">
                 <el-select
@@ -1019,37 +1015,32 @@
                 </el-select>
               </template>
             </el-table-column>
-          </el-table>
+            <template #empty><el-empty :image-size="64" description="暂无上传路由" /></template>
+            </el-table>
+          </section>
         </template>
         <template v-else-if="view === platformOperatorsPage.view">
-          <div class="toolbar">
-            <p>管理平台操作员。角色、状态变更按各自权限执行。</p>
-            <el-button
-              v-if="can(platformOperatorCreate.key)"
-              type="primary"
-              @click="operatorDialog = true"
-              >{{ platformOperatorCreate.label }}</el-button
-            >
-          </div>
-          <el-table
+          <section class="platform-list-panel">
+            <div class="pa-page-results-toolbar">共 {{ operatorTotal }} 名平台操作员</div>
+            <el-table class="pa-page-table"
             v-loading="loading"
             :data="operators"
             row-key="id"
             empty-text="暂无平台操作员"
           >
-            <el-table-column prop="display_name" label="显示名" />
-            <el-table-column prop="email" label="邮箱" />
-            <el-table-column label="状态"
+            <el-table-column prop="display_name" label="显示名" min-width="120" show-overflow-tooltip />
+            <el-table-column prop="email" label="邮箱" min-width="220" show-overflow-tooltip />
+            <el-table-column label="状态" width="96"
               ><template #default="{ row }">{{
                 statusLabel(row.status)
               }}</template></el-table-column
             >
-            <el-table-column label="角色"
+            <el-table-column label="角色" min-width="180" show-overflow-tooltip
               ><template #default="{ row }">{{
                 row.role_keys.join('、') || '无'
               }}</template></el-table-column
             >
-            <el-table-column label="操作" min-width="300">
+            <el-table-column label="操作" width="220" fixed="right">
               <template #default="{ row }">
                 <el-button
                   v-if="can(platformOperatorUpdate.key)"
@@ -1097,45 +1088,35 @@
                 >
               </template>
             </el-table-column>
-          </el-table>
-          <el-pagination
-            :current-page="operatorPage"
-            :page-size="100"
-            :total="operatorTotal"
-            layout="prev, pager, next, total"
-            @current-change="changeOperatorPage"
-          />
+            <template #empty><el-empty :image-size="64" description="暂无平台操作员" /></template>
+            </el-table>
+            <el-pagination
+              :current-page="operatorPage"
+              :page-size="100"
+              :total="operatorTotal"
+              layout="prev, pager, next, total"
+              @current-change="changeOperatorPage"
+            />
+          </section>
         </template>
         <template v-else-if="view === platformRolesPage.view">
-          <div class="toolbar">
-            <p>维护平台角色的基本信息。权限分配在独立的角色授权页面进行。</p>
-            <el-button
-              v-if="canPreviewRoleAuthorization()"
-              :disabled="loading"
-              @click="roleAuthorizationPreviewOpen = true"
-            >只读候选预览</el-button>
-            <el-button
-              v-if="can(platformRoleCreate.key)"
-              type="primary"
-              @click="roleDialog = true"
-              >{{ platformRoleCreate.label }}</el-button
-            >
-          </div>
-          <el-table
+          <section class="platform-list-panel">
+            <div class="pa-page-results-toolbar">共 {{ roleTotal }} 个平台角色</div>
+            <el-table class="pa-page-table"
             v-loading="loading"
             :data="roles"
             row-key="id"
             empty-text="暂无平台角色"
           >
-            <el-table-column prop="name" label="角色名称" />
-            <el-table-column prop="key" label="稳定标识" />
-            <el-table-column prop="description" label="说明" />
-            <el-table-column label="来源"
+            <el-table-column prop="name" label="角色名称" min-width="150" show-overflow-tooltip />
+            <el-table-column prop="key" label="稳定标识" min-width="180" show-overflow-tooltip />
+            <el-table-column prop="description" label="说明" min-width="200" show-overflow-tooltip />
+            <el-table-column label="来源" width="96"
               ><template #default="{ row }">{{
                 row.is_builtin ? '系统内置' : '自建'
               }}</template></el-table-column
             >
-            <el-table-column label="状态"
+            <el-table-column label="状态" width="84"
               ><template #default="{ row }">{{
                 statusLabel(row.status)
               }}</template></el-table-column
@@ -1143,9 +1124,9 @@
             <el-table-column
               prop="permission_count"
               label="已授权数"
-              width="100"
+              width="96"
             />
-            <el-table-column label="操作" min-width="230">
+            <el-table-column label="操作" width="180" fixed="right">
               <template #default="{ row }">
                 <el-button
                   v-if="can(platformRoleUpdate.key)"
@@ -1177,106 +1158,53 @@
                 >
               </template>
             </el-table-column>
-          </el-table>
-          <el-pagination
-            :current-page="rolePage"
-            :page-size="100"
-            :total="roleTotal"
-            layout="prev, pager, next, total"
-            @current-change="changeRolePage"
-          />
+            <template #empty><el-empty :image-size="64" description="暂无平台角色" /></template>
+            </el-table>
+            <el-pagination
+              :current-page="rolePage"
+              :page-size="100"
+              :total="roleTotal"
+              layout="prev, pager, next, total"
+              @current-change="changeRolePage"
+            />
+          </section>
         </template>
-        <template v-else-if="view === platformRoleAuthorizationPage.view">
-          <div class="toolbar">
-            <el-select
-              :model-value="permissionRole?.id"
-              filterable
-              placeholder="选择平台角色"
-              style="min-width: min(320px, 80vw)"
-              @change="choosePermissionRole"
-            >
-              <el-option
-                v-for="role in roles"
-                :key="role.id"
-                :value="role.id"
-                :label="
-                  role.name + (role.status === 'archived' ? '（已归档）' : '')
-                "
-              />
-            </el-select>
-            <el-input
-              v-model="permissionSearch"
-              clearable
-              placeholder="搜索权限名称或标识"
-              style="max-width: 340px"
-            />
-            <el-button
-              v-if="canPreviewRoleAuthorization()"
-              :disabled="loading"
-              @click="roleAuthorizationPreviewOpen = true"
-            >只读候选预览</el-button>
-          </div>
-          <el-card>
-            <template #header>{{
-              permissionRole ? permissionRole.name + ' · 角色授权' : '角色授权'
-            }}</template>
-            <p v-if="permissionRole"
-              >当前已授予
-              {{ permissionRole.permission_keys.length }} 项，编辑已选
-              {{ permissionSelection.length }} 项。</p
-            >
-            <el-alert
-              v-if="permissionEditingBlockedReason"
-              :title="permissionEditingBlockedReason"
-              type="info"
-              :closable="false"
-            />
-            <el-alert
-              v-if="unmappedPermissionKeys.length"
-              :title="'目录外权限已保留：' + unmappedPermissionKeys.join('、')"
-              type="warning"
-              :closable="false"
-            />
-            <el-checkbox-group
-              v-model="permissionSelection"
-              :disabled="!canEditPermissions || permissionSubmitting"
-              class="platform-permission-options"
-            >
-              <el-checkbox
-                v-for="permission in visiblePermissions"
-                :key="permission.key"
-                :value="permission.key"
-              >
-                {{ permission.name }} <small>（{{ permission.key }}）</small>
-              </el-checkbox>
-            </el-checkbox-group>
-            <el-button
-              v-if="canApi(...platformRolePermissionAssign.endpoints[0])"
-              type="primary"
-              :disabled="!canEditPermissions || permissionSubmitting"
-              :loading="permissionSubmitting"
-              @click="savePermissions"
-              >{{ platformRolePermissionAssign.label }}</el-button
-            >
-          </el-card>
-        </template>
+        <PlatformRoleAuthorizationTable
+          v-else-if="view === platformRoleAuthorizationPage.view"
+          :key="accessRevision"
+          :can-api="canApi"
+          :authorization-source="platformAuthorizationSource"
+          :initial-role-id="initialAuthorizationRoleId"
+          @initial-role-read="initialAuthorizationRoleId = undefined"
+          @saved="refreshRoleAuthorization"
+        />
         <PermissionBundlesPanel
-          v-else-if="view === platformPermissionBundlesPage.view"
+          v-else-if="
+            view === platformPermissionBundlesPage.view &&
+            platformAuthorizationSource !== 'direct'
+          "
           :key="platformPermissionBundlesPage.view"
+          :title="title"
           section="bundles"
           :can-api="canApi"
         />
         <PermissionBundlesPanel
           v-else-if="view === platformPermissionApisPage.view"
           :key="platformPermissionApisPage.view"
+          :title="title"
           section="apis"
           :can-api="canApi"
+          :direct-authorization="platformAuthorizationSource === 'direct'"
         />
-        <PermissionBundlesPanel
-          v-else-if="view === platformPermissionMenusPage.view"
-          :key="platformPermissionMenusPage.view"
-          section="menus"
+        <PlatformMenuApiBindingsPanel
+          v-else-if="view === platformPermissionMenusPage.view || view === platformTenantMenusPage.view"
+          :key="view"
+          :scope="view === platformTenantMenusPage.view ? 'tenant' : 'platform'"
+          :title="title"
           :can-api="canApi"
+          :direct-authorization="platformAuthorizationSource === 'direct'"
+          @saved="refreshRoleAuthorization"
+          @navigation-saved="refreshView"
         />
         <template v-else-if="view === platformAuditPage.view"
           ><p
@@ -1292,54 +1220,247 @@
               :closable="false"
             /><el-button @click="loadView">重试</el-button></template
           ><template v-else-if="auditLoadState === 'ready'"
-            ><el-table :data="audits" empty-text="暂无平台审计事件"
+            ><section class="platform-list-panel">
+            <PageToolbar class="pa-page-query permission-main-toolbar" label="平台审计筛选">
+              <el-input
+                v-model="auditKeyword"
+                maxlength="160"
+                @keyup.enter="applyAuditFilters"
+                clearable
+                aria-label="搜索请求 ID、操作或目标"
+                placeholder="搜索请求 ID、事件类型、操作或目标"
+              />
+              <el-select
+                v-model="auditOutcome"
+                aria-label="操作结果"
+                placeholder="全部结果"
+              >
+                <el-option label="全部结果" value="" />
+                <el-option label="成功 (success)" value="success" />
+                <el-option label="异常 / 拒绝" value="non-success" />
+              </el-select>
+              <el-date-picker
+                v-model="auditTimeRange"
+                type="datetimerange"
+                range-separator="至"
+                start-placeholder="开始时间"
+                end-placeholder="结束时间"
+                clearable
+              />
+              <el-button type="primary" @click="applyAuditFilters">查询</el-button>
+              <el-button
+                v-if="auditKeyword || auditOutcome || auditTimeRange || auditFiltered"
+                @click="resetAuditFilters"
+              >重置筛选</el-button>
+            </PageToolbar>
+            <div class="pa-page-results-toolbar">
+              <span>{{
+                auditFiltered
+                  ? `共匹配 ${auditTotal} 条审计事件`
+                  : `共 ${auditTotal} 条审计事件`
+              }}</span>
+            </div>
+            <el-table class="pa-page-table" :data="audits" :empty-text="auditFiltered ? '没有匹配的审计事件' : '暂无平台审计事件'"
               ><el-table-column
                 prop="occurred_at"
                 label="时间"
-                width="180" /><el-table-column
+                width="175" /><el-table-column
                 prop="event_type"
-                label="事件类型" /><el-table-column
+                label="事件类型"
+                min-width="160"
+                show-overflow-tooltip /><el-table-column
                 prop="action"
-                label="操作" /><el-table-column
+                label="操作"
+                min-width="160"
+                show-overflow-tooltip /><el-table-column
                 prop="outcome"
-                label="结果" /><el-table-column
+                label="结果"
+                width="90" /><el-table-column
                 prop="target_type"
-                label="目标" /><el-table-column
+                label="目标"
+                min-width="140"
+                show-overflow-tooltip /><el-table-column
                 prop="target_id"
-                label="目标 ID" /><el-table-column
+                label="目标 ID"
+                width="90" /><el-table-column
                 prop="request_id"
-                label="请求 ID" /></el-table
-            ><el-pagination
+                label="请求 ID"
+                min-width="180"
+                show-overflow-tooltip />
+              <template #empty><el-empty :image-size="64" :description="auditFiltered ? '没有匹配的审计事件' : '暂无平台审计事件'" /></template>
+            </el-table
+            >
+            <el-pagination
               v-if="auditTotal > 0"
               :current-page="auditPage"
               :page-size="auditPageSize"
               :total="auditTotal"
               layout="prev, pager, next, total"
-              @current-change="changeAuditPage" /></template
+              @current-change="changeAuditPage"
+            />
+          </section></template
         ></template>
+        <DeveloperCacheCatalog v-else-if="view === platformDeveloperCachePage.view" />
         <template v-else-if="isDeveloperView(view)"
           ><developer-center-page
             :section="developerSection(view)"
             v-bind="developerModuleAccess"
+            :can-view-plans="canView(platformPlansPage.view)"
+            :can-view-entitlements="canView(platformTenantEntitlementsPage.view)"
             :can-read-catalog="canApi(...platformDeveloperPage.endpoints[0])"
             :can-read-updates="canApi(...platformDeveloperOfficialUpdatesRead.endpoints[0])"
             :can-read-runtime="canApi(...platformDeveloperRuntimeRead.endpoints[0])"
             :can-read-tasks="canApi(...platformModuleTaskRead.endpoints[0])"
-            @open-operations="selectView(platformDeveloperPages.operations.view)"
-        /></template> </el-main
+            @open-operations="view !== platformDeveloperPages.official.view && selectView(platformDeveloperPages.operations.view, true)"
+            @navigate="selectView($event)"
+        /></template>
+        </PageContent>
+      </el-main
     ></el-container>
   </component>
-  <TenantDetailsDialog v-model="tenantDetailVisible" :detail="tenantDetail" />
+  <el-drawer
+    v-if="view === platformTenantsPage.view"
+    v-model="invitationDrawer"
+    :title="invitationTenant ? `邀请 · ${invitationTenant.display_name}（${invitationTenant.code}）` : '邀请'"
+    size="min(760px, 100vw)"
+    :close-on-click-modal="false"
+    :close-on-press-escape="!invitationBusy"
+    :show-close="!invitationBusy"
+    @close="!invitationDrawer && clearInvitations()"
+  >
+    <div v-if="invitationTenant" class="pa-page-stack">
+      <el-alert v-if="invitationError" :title="invitationError" type="error" :closable="false" />
+      <el-card v-if="invitationManualLink">
+        <template #header>一次性邀请链接</template>
+        <div class="pa-page-stack">
+          <el-text>当前实例使用人工交付，请记录链接并交给租户所有者。</el-text>
+          <el-input :model-value="invitationManualLink" readonly aria-label="一次性邀请链接" @focus="selectInvitationLink" @click="selectInvitationLink" />
+          <PageToolbar label="邀请链接操作">
+            <el-button @click="copyInvitationLink(invitationManualLink)">复制链接</el-button>
+            <el-link :href="invitationManualLink" target="_blank" rel="noopener noreferrer">打开接受页面</el-link>
+            <el-button type="primary" @click="invitationManualLink = ''">已记录</el-button>
+          </PageToolbar>
+        </div>
+      </el-card>
+      <el-descriptions v-if="canApi(...platformTenantOwnerRead.endpoints[0]) && !invitationLoading" title="当前所有者" :column="1">
+        <el-descriptions-item label="姓名">{{ owner?.display_name ?? '尚未找到租户所有者' }}</el-descriptions-item>
+        <el-descriptions-item v-if="owner" label="邮箱">{{ owner.email || '未登记' }}</el-descriptions-item>
+      </el-descriptions>
+    <el-form v-if="canApi(...platformTenantOwnerInvitationActions.create.endpoints[0])" label-position="top" @submit.prevent="sendInvitation">
+      <el-form-item label="所有者邮箱">
+        <el-input v-model="inviteForm.owner_email" />
+      </el-form-item>
+      <el-form-item label="所有者显示名">
+        <el-input v-model="inviteForm.owner_display_name" />
+      </el-form-item>
+      <el-form-item label="有效期（小时）">
+        <el-input-number v-model="inviteForm.expires_in_hours" :min="1" :max="720" />
+      </el-form-item>
+      <div class="platform-dialog-actions">
+        <el-button native-type="submit" type="primary" :loading="invitationBusy" :disabled="invitationLoading || !!invitationManualLink">
+          {{ platformTenantOwnerInvitationActions.create.label }}
+        </el-button>
+      </div>
+    </el-form>
+      <section v-if="canApi(...platformTenantOwnerInvitationsPage.endpoints[1])" class="platform-list-panel">
+            <div class="pa-page-results-toolbar">邀请记录</div>
+            <el-table class="pa-page-table"
+            v-loading="invitationLoading"
+            :data="invitations"
+            empty-text="暂无邀请"
+            ><el-table-column prop="email" label="邮箱" /><el-table-column
+              prop="display_name"
+              label="显示名"
+            /><el-table-column prop="status" label="状态"
+              ><template #default="{ row }">{{
+                statusLabel(row.status)
+              }}</template></el-table-column
+            ><el-table-column prop="delivery_status" label="投递状态"
+              ><template #default="{ row }">{{
+                statusLabel(row.delivery_status)
+              }}</template></el-table-column
+            ><el-table-column
+              prop="expires_at"
+              label="过期时间"
+            /><el-table-column label="操作" width="160"
+              ><template #default="{ row }"
+                ><el-button
+                  v-if="
+                    row.status === 'pending' &&
+                    canApi(...platformTenantOwnerInvitationActions.resend.endpoints[0])
+                  "
+                  link
+                  type="primary"
+                  :disabled="invitationBusy || !!invitationManualLink"
+                  @click="resendInvitation(row)"
+                  >{{ platformTenantOwnerInvitationActions.resend.label }}</el-button
+                ><el-button
+                  v-if="
+                    row.status === 'pending' &&
+                    canApi(...platformTenantOwnerInvitationActions.revoke.endpoints[0])
+                  "
+                  link
+                  type="danger"
+                  :disabled="invitationBusy || !!invitationManualLink"
+                  @click="revokeInvitation(row)"
+                  >{{ platformTenantOwnerInvitationActions.revoke.label }}</el-button
+                ></template
+              ></el-table-column
+            >
+              <template #empty><el-empty :image-size="64" description="暂无邀请" /></template>
+            </el-table
+          >
+      </section>
+    </div>
+  </el-drawer>
+  <el-dialog
+    v-if="view === platformTenantEntryBindingsPage.view && canApi(...platformTenantEntryBindingActions.enable.endpoints[0])"
+    v-model="bindingDialog"
+    class="platform-dialog"
+    title="启用入口绑定"
+    width="min(520px, 94vw)"
+    :close-on-click-modal="false"
+    :close-on-press-escape="!loading"
+    :show-close="!loading"
+  >
+    <p class="muted">目标租户：{{ bindingTenant?.display_name }}。同一域名和客户端只能绑定一个有效租户。</p>
+    <el-alert v-if="error" :title="error" type="error" :closable="false" />
+    <el-form label-position="top" @submit.prevent="enableBinding">
+      <el-form-item label="域名">
+        <el-input v-model="bindingForm.host" placeholder="admin.example.com" />
+      </el-form-item>
+      <el-form-item label="客户端">
+        <el-select v-model="bindingForm.client_key" class="full">
+          <el-option label="管理端网页" value="admin-web" />
+          <el-option label="会员接口" value="member-api" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="变更原因">
+        <el-input v-model="bindingForm.change_reason" />
+      </el-form-item>
+      <div class="platform-dialog-actions">
+        <el-button :disabled="loading" @click="bindingDialog = false">取消</el-button>
+        <el-button native-type="submit" type="primary" :disabled="!bindingTenant" :loading="loading">
+          {{ platformTenantEntryBindingActions.enable.label }}
+        </el-button>
+      </div>
+    </el-form>
+  </el-dialog>
+  <TenantDetailsDialog
+    v-model="tenantDetailVisible"
+    :detail="tenantDetail"
+    :can-edit="canApi(...platformTenantProfileUpdate.endpoints[0])"
+    @saved="refreshSavedTenant"
+  />
   <RoleAuthorizationPreview
     v-if="roleAuthorizationPreviewOpen && canPreviewRoleAuthorization()"
     :can-preview="canPreviewRoleAuthorization"
     :can-catalog-audit="canAuditRoleAuthorizationCatalog"
-    :can-direct-prepare="() => canApi(...platformRoleNodePrepare.endpoints[0])"
-    :can-direct-save="() => canApi(...platformRoleNodeSave.endpoints[0])"
     :load-directory="loadRoleAuthorizationPreviewDirectory"
     @close="roleAuthorizationPreviewOpen = false"
   />
   <el-dialog
+    class="platform-dialog"
     v-model="roleDialog"
     title="创建平台角色"
     width="min(520px, 94vw)"
@@ -1365,6 +1486,7 @@
     </el-form>
   </el-dialog>
   <el-dialog
+    class="platform-dialog"
     v-model="operatorDialog"
     title="创建平台操作员"
     width="min(520px, 94vw)"
@@ -1395,6 +1517,7 @@
     </el-form>
   </el-dialog>
   <el-dialog
+    class="platform-dialog"
     v-model="operatorRoleDialog"
     title="分配平台角色"
     width="min(640px, 94vw)"
@@ -1439,6 +1562,7 @@
     </el-form>
   </el-dialog>
   <el-dialog
+    class="platform-dialog"
     v-model="provisionDialog"
     title="新建租户"
     width="520px"
@@ -1494,7 +1618,6 @@
 <script setup lang="ts">
   import {
     computed,
-    defineComponent,
     h,
     nextTick,
     onMounted,
@@ -1509,11 +1632,18 @@
     ElMessageBox,
     ElButton,
     ElInput,
-    ElOption,
-    ElSelect,
     type FormInstance,
     type FormRules,
+    type MenuInstance,
   } from 'element-plus';
+  import {
+    Box, Calendar, Collection, Connection, DataAnalysis, Document, FolderOpened,
+    Guide, House, Key, List, Lock, Monitor, Odometer, Operation, SetUp,
+    Switch, Tickets, Tools, Upload, User, UserFilled,
+  } from '@element-plus/icons-vue';
+  import type { Component } from 'vue';
+  import { PageContent, PageHeader, PageToolbar } from '@peanut-admin/ui-vue';
+  import { useAsyncAction } from '@peanut-admin/vue';
   import {
     createOpsConsoleRuntime,
     OpsConsolePage,
@@ -1521,6 +1651,7 @@
   } from './modules/peanut-ops/contribution';
   import {
     api,
+    platformMenuApiBindings,
     createPlatformOpsTransport,
     hasPlatformSession,
     isPlatformSessionCurrent,
@@ -1529,18 +1660,19 @@
     type EntryBinding,
     type Invitation,
     type InvitationInspection,
-    type ModuleState,
     type Operator,
     type OpsBackupCenterSnapshot,
     type OpsUpgradeCenterSnapshot,
     type OpsUpgradeReadinessSnapshot,
     type OpsUpgradeReadinessState,
-    type Permission,
+    type PlatformNavigationLink,
+    type PlatformMenuPresentation,
     type PlatformRole,
     type ProviderQualificationSnapshot,
     type StorageSnapshot,
     type StorageRoute,
     type Tenant,
+    type TenantProfile,
     type TenantOwner,
   } from './api/platform';
   import type { OpsConsoleSection } from './modules/peanut-ops/runtime/src/runtime';
@@ -1551,8 +1683,13 @@
     type PasswordPolicy,
   } from './api/password-policy';
   import ProviderQualificationCard from './components/ProviderQualificationCard.vue';
+  import PlatformBreadcrumb from './components/PlatformBreadcrumb.vue';
   import DeveloperCenterPage from './components/DeveloperCenterPage.vue';
+  import DeveloperCacheCatalog from './components/DeveloperCacheCatalog.vue';
   import PermissionBundlesPanel from './components/PermissionBundlesPanel.vue';
+  import PlatformRoleAuthorizationTable from './components/PlatformRoleAuthorizationTable.vue';
+  import { resolveMenuIcon } from './core/menu-icons';
+  import PlatformMenuApiBindingsPanel from './components/PlatformMenuApiBindingsPanel.vue';
   import RoleAuthorizationPreview from './components/RoleAuthorizationPreview.vue';
   import {
     allowsRoleAuthorizationPreview,
@@ -1573,6 +1710,7 @@
     platformDeveloperNavigation,
     platformDeveloperPage,
     platformDeveloperPages,
+    platformDeveloperCachePage,
     platformDeveloperRuntimeRead,
     platformModuleTaskRead,
     platformOperationsNavigation,
@@ -1585,6 +1723,7 @@
     platformOpsMaintenanceClose,
     platformOpsMaintenanceSchedule,
     platformOpsOverviewPage,
+    platformRefreshCache,
     platformOpsProvidersPage,
     platformOpsRestoreVerify,
     platformOpsTaskRead,
@@ -1600,13 +1739,11 @@
     platformPermissionApisPage,
     platformPermissionBundlesPage,
     platformPermissionMenusPage,
+    platformTenantMenusPage,
     platformPlansPage,
     platformRoleArchive,
     platformRoleAuthorizationPage,
     platformRoleCreate,
-    platformRolePermissionAssign,
-    platformRoleNodePrepare,
-    platformRoleNodeSave,
     platformRolesPage,
     platformRoleUpdate,
     platformStorageAccountCreate,
@@ -1618,6 +1755,7 @@
     platformTenancyNavigation,
     platformTenantCreate,
     platformTenantDetail,
+    platformTenantProfileUpdate,
     platformTenantEntitlementsPage,
     platformTenantEntryBindingActions,
     platformTenantEntryBindingsPage,
@@ -1630,10 +1768,11 @@
     platformViewHash,
   } from './core/platform-shell-definitions';
   import PlansPanel from './components/PlansPanel.vue';
-  import TenantLicensePanel from './components/TenantLicensePanel.vue';
+  import TenantEntitlementsPanel from './components/TenantEntitlementsPanel.vue';
   import {
     platformPresentation,
     platformShell,
+    platformTheme,
     platformUserOptions,
     selectPlatformPreset,
   } from './core/presentation';
@@ -1668,12 +1807,21 @@
   }
   const authenticated = ref(hasPlatformSession());
   const platformAccount = ref('');
+  const platformAccountEmail = ref('');
+  const platformAccountLabel = computed(() =>
+    platformAccountEmail.value && platformAccount.value
+      ? `${platformAccountEmail.value}（ID ${platformAccount.value}）`
+      : ''
+  );
   const loading = ref(false);
+  const { loading: refreshingCache, run: runCacheRefresh } = useAsyncAction(message);
   const error = ref('');
   const view = ref('overview');
   const navigationOpen = ref(false);
-  const navigationViewport = window.matchMedia('(max-width: 760px)');
+  const navigationViewport = window.matchMedia('(max-width: 768px)');
+  const narrowNavigation = ref(navigationViewport.matches);
   function handleNavigationViewportChange(event: MediaQueryListEvent) {
+    narrowNavigation.value = event.matches;
     if (!event.matches) navigationOpen.value = false;
   }
   function closeNavigation() {
@@ -1698,21 +1846,38 @@
   const tenants = ref<Tenant[]>([]);
   const invitations = ref<Invitation[]>([]);
   const bindings = ref<EntryBinding[]>([]);
+  const bindingTenantId = ref(0);
   const bindingLoadState = ref<'idle' | 'loading' | 'ready' | 'error'>('idle');
-  const modules = ref<ModuleState[]>([]);
+  const entitlementTarget = ref<Tenant | null>(null);
+  const entitlementsPanel = ref<InstanceType<typeof TenantEntitlementsPanel> | null>(null);
   const operators = ref<Operator[]>([]);
   const roles = ref<PlatformRole[]>([]);
-  const permissions = ref<Permission[]>([]);
-  const permissionCatalogState = ref<'idle' | 'loading' | 'ready' | 'error'>(
-    'idle'
-  );
-  const permissionCatalogError = ref('');
-  let permissionCatalogRequest = 0;
   const audits = ref<AuditEvent[]>([]);
   const auditPageSize = 20;
   const auditPage = ref(1);
   const auditTotal = ref(0);
   const auditLoadState = ref<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const auditKeyword = ref('');
+  const auditOutcome = ref<'' | 'success' | 'non-success'>('');
+  const auditTimeRange = ref<[Date, Date] | null>(null);
+  const auditFilters = ref<NonNullable<Parameters<typeof api.audit>[2]>>({});
+  const auditFiltered = computed(() => Object.values(auditFilters.value).some(Boolean));
+  function applyAuditFilters() {
+    auditFilters.value = {
+      keyword: auditKeyword.value.trim() || undefined,
+      outcome: auditOutcome.value || undefined,
+      from: auditTimeRange.value?.[0].toISOString(),
+      until: auditTimeRange.value?.[1].toISOString(),
+    };
+    auditPage.value = 1;
+    void loadView();
+  }
+  function resetAuditFilters() {
+    auditKeyword.value = '';
+    auditOutcome.value = '';
+    auditTimeRange.value = null;
+    applyAuditFilters();
+  }
   const storage = ref<StorageSnapshot>({
     accounts: [],
     spaces: [],
@@ -1722,25 +1887,40 @@
   const storageOptionsLoading = ref(false);
   type StorageSection = keyof typeof platformStoragePages;
   const owner = ref<TenantOwner | null>(null);
-  const targetTenantId = ref<number | null>(null);
   let viewRequest = 0;
   const provisionDialog = ref(false);
-  const permissionSelection = ref<string[]>([]);
-  const permissionSearch = ref('');
-  const visiblePermissions = computed(() =>
-    permissions.value.filter((item) =>
-      (item.name + ' ' + item.key)
-        .toLowerCase()
-        .includes(permissionSearch.value.trim().toLowerCase())
-    )
-  );
-  const permissionRole = ref<PlatformRole | null>(null);
-  const permissionSubmitting = ref(false);
+  const initialAuthorizationRoleId = ref<number>();
   const roleAuthorizationPreviewOpen = ref(false);
   const platformPermissions = ref<string[]>([]);
+  const platformAuthorizationSource = ref<'legacy' | 'direct'>('legacy');
   const apiAccess = ref<PlatformApiAccess[]>([]);
+  const platformMenu = ref<MenuInstance>();
+  const platformNavigationLinks = ref(new Map<string, PlatformNavigationLink>());
+  const platformMenuPresentation = ref<PlatformMenuPresentation[]>([]);
+  const developerCacheAvailable = ref(false);
+  const menuGroupsByKey = computed(() => new Map(
+    platformMenuPresentation.value
+      .filter((item) => item.route_path === null)
+      .map((item) => [item.key, item])
+  ));
+  const menuPagesByView = computed(() => new Map(
+    platformMenuPresentation.value.flatMap((item) => {
+      const prefix = '/platform/#/';
+      return item.route_path?.startsWith(prefix) ? [[item.route_path.slice(prefix.length), item] as const] : [];
+    })
+  ));
+
+  const activeEmbeddedLink = computed(() => {
+    const link = platformNavigationLinks.value.get(view.value);
+    return link?.navigation_mode === 'iframe' ? link : undefined;
+  });
+  const navigationIcon = (item: string) =>
+    resolveMenuIcon(platformNavigationLinks.value.get(item)?.icon ?? menuPagesByView.value.get(item)?.icon)
+    ?? navigationIcons[item];
+  const navigationLabel = (item: string) =>
+    platformNavigationLinks.value.get(item)?.name ?? menuPagesByView.value.get(item)?.name ?? labels[item];
   const accessRevision = ref(0);
-  const tenantDetail = ref<Record<string, unknown> | null>(null);
+  const tenantDetail = ref<TenantProfile | null>(null);
   const tenantDetailVisible = ref(false);
   const roleDialog = ref(false);
   const operatorDialog = ref(false);
@@ -1748,6 +1928,8 @@
   const assigningOperator = ref<Operator | null>(null);
   const operatorRoleSelection = ref<number[]>([]);
   const operatorRoleReason = ref('');
+  const overviewTenantTotal = ref<number | null>(null);
+  const overviewOperatorTotal = ref<number | null>(null);
   const tenantPage = ref(1);
   const tenantTotal = ref(0);
   const operatorPage = ref(1);
@@ -1769,35 +1951,40 @@
     null
   );
   const providerQualificationsLoading = ref(false);
+  const navigationChecking = ref(false);
+  const navigationError = ref('');
+  let navigationRequest = 0;
+  let requestedSessionInfo = 0;
+  let appliedSessionInfo = 0;
+  let navigationSession: AbortController | undefined;
   const stopPlatformSessionSync = onPlatformSessionChange((present) => {
+    navigationRequest += 1;
+    navigationSession?.abort();
+    navigationChecking.value = false;
+    navigationError.value = '';
     authenticated.value = present;
     platformPermissions.value = [];
+    platformAuthorizationSource.value = 'legacy';
     apiAccess.value = [];
     accessRevision.value += 1;
     clearProtectedData();
     platformAccount.value = '';
+    platformAccountEmail.value = '';
     tenants.value = [];
     invitations.value = [];
     bindings.value = [];
     bindingLoadState.value = 'idle';
-    modules.value = [];
+    entitlementTarget.value = null;
     operators.value = [];
     roles.value = [];
-    permissions.value = [];
-    permissionCatalogRequest += 1;
-    permissionCatalogState.value = 'idle';
-    permissionCatalogError.value = '';
     audits.value = [];
     auditPage.value = 1;
     auditTotal.value = 0;
     auditLoadState.value = 'idle';
-    owner.value = null;
     storage.value = { accounts: [], spaces: [], routes: [], purposes: [] };
-    permissionRole.value = null;
-    permissionSelection.value = [];
     provisionDialog.value = false;
     view.value = 'overview';
-    targetTenantId.value = null;
+    bindingTenantId.value = 0;
     backupCenterRequest += 1;
     providerQualificationsRequest += 1;
     backupCenter.value = null;
@@ -1813,6 +2000,7 @@
   const canAssignOperatorRoles = () =>
     canUseEndpoints(platformOperatorRolesAssign.endpoints);
   const canPreviewRoleAuthorization = () =>
+    platformAuthorizationSource.value === 'legacy' &&
     (view.value === platformRolesPage.view ||
       view.value === platformRoleAuthorizationPage.view) &&
     allowsRoleAuthorizationPreview(canApi);
@@ -1875,7 +2063,6 @@
   > = {
     'overview': [],
     [platformTenantsPage.view]: platformTenantsPage.endpoints,
-    [platformTenantOwnerInvitationsPage.view]: platformTenantOwnerInvitationsPage.endpoints,
     [platformTenantEntryBindingsPage.view]: platformTenantEntryBindingsPage.endpoints,
     [platformTenantEntitlementsPage.view]: platformTenantEntitlementsPage.endpoints,
     [platformPlansPage.view]: platformPlansPage.endpoints,
@@ -1885,6 +2072,7 @@
     [platformPermissionBundlesPage.view]: platformPermissionBundlesPage.endpoints,
     [platformPermissionApisPage.view]: platformPermissionApisPage.endpoints,
     [platformPermissionMenusPage.view]: platformPermissionMenusPage.endpoints,
+    [platformTenantMenusPage.view]: platformTenantMenusPage.endpoints,
     [platformOpsOverviewPage.view]: platformOpsOverviewPage.endpoints,
     [platformOpsMaintenancePage.view]: platformOpsMaintenancePage.endpoints,
     [platformOpsBackupsPage.view]: platformOpsBackupsPage.endpoints,
@@ -1896,12 +2084,18 @@
     [platformAuditPage.view]: platformAuditPage.endpoints,
   };
   const canView = (name: string) => {
+    if (name === platformPermissionBundlesPage.view && platformAuthorizationSource.value === 'direct')
+      return false;
+    if (name === platformDeveloperCachePage.view)
+      return developerCacheAvailable.value && canUseEndpoints(platformDeveloperCachePage.endpoints);
     if (name === platformDeveloperPages.operations.view)
       return developerModuleAccess.value.canInstall
         || developerModuleAccess.value.canUpdate
         || developerModuleAccess.value.canInstallOfficial
         || developerModuleAccess.value.canUpdateOfficial
         || canApi(...platformModuleTaskRead.endpoints[0]);
+    if (name.startsWith('link/'))
+      return platformNavigationLinks.value.get(name)?.navigation_mode === 'iframe';
     if (Object.hasOwn(storageSections, name))
       return canReadStorage(storageSections[name]!);
     const alternateReadPage = [
@@ -1917,21 +2111,54 @@
       canUseEndpoints(viewRequirements[name]!)
     );
   };
+  const navigationIcons: Record<string, Component> = {
+    tenants: House,
+    endpoints: Connection,
+    modules: Box,
+    plans: Tickets,
+    operators: User,
+    roles: UserFilled,
+    'role-permissions': Key,
+    'permission-bundles': Collection,
+    'permission-apis': Connection,
+    'permission-menus': List,
+    'tenant-menus': List,
+    'storage-accounts': User,
+    'storage-spaces': FolderOpened,
+    'storage-routes': Guide,
+    ops: DataAnalysis,
+    maintenance: Calendar,
+    backups: Collection,
+    upgrades: Upload,
+    diagnostics: Monitor,
+    providers: Switch,
+    audit: Document,
+    'developer/modules': Box,
+    'developer/installations': SetUp,
+    'developer/official': Collection,
+    'developer/operations': Upload,
+    'developer/diagnostics': Monitor,
+    'developer/cache': Monitor,
+  };
+
   const navigationGroups = [
     {
       key: platformTenancyNavigation.id,
+      sourceKey: platformTenancyNavigation.key,
       title: platformTenancyNavigation.label,
+      icon: House,
       items: [
         platformTenantsPage.view,
-        platformTenantOwnerInvitationsPage.view,
         platformTenantEntryBindingsPage.view,
-        platformTenantEntitlementsPage.view,
         platformPlansPage.view,
+        platformTenantEntitlementsPage.view,
       ],
     },
     {
       key: organizationAccessNavigation.id,
+      sourceKey: organizationAccessNavigation.key,
       title: organizationAccessNavigation.label,
+      icon: Lock,
       items: [
         platformOperatorsPage.view,
         platformRolesPage.view,
@@ -1939,43 +2166,81 @@
         platformPermissionBundlesPage.view,
         platformPermissionApisPage.view,
         platformPermissionMenusPage.view,
+        platformTenantMenusPage.view,
       ],
     },
     {
       key: platformStorageNavigation.id,
+      sourceKey: platformStorageNavigation.key,
       title: platformStorageNavigation.label,
-      items: Object.values(platformStoragePages).map((page) => page.view),
+      icon: FolderOpened,
+      items: [
+        ...Object.values(platformStoragePages).map((page) => page.view),
+        platformOpsProvidersPage.view,
+      ],
     },
     {
       key: platformOperationsNavigation.id,
+      sourceKey: platformOperationsNavigation.key,
       title: platformOperationsNavigation.label,
+      icon: Operation,
       items: [
         platformOpsOverviewPage.view,
         platformOpsMaintenancePage.view,
+        platformOpsDiagnosticsPage.view,
         platformOpsBackupsPage.view,
         platformOpsUpgradesPage.view,
-        platformOpsDiagnosticsPage.view,
-        platformOpsProvidersPage.view,
         platformAuditPage.view,
       ],
     },
     {
       key: platformDeveloperNavigation.id,
+      sourceKey: platformDeveloperNavigation.key,
       title: platformDeveloperNavigation.label,
+      icon: Tools,
       items: [
-        platformDeveloperPage.view,
         platformDeveloperPages.installations.view,
         platformDeveloperPages.official.view,
         platformDeveloperPages.operations.view,
+        platformDeveloperPage.view,
         platformDeveloperPages.diagnostics.view,
+        platformDeveloperCachePage.view,
       ],
     },
   ];
-  const visibleNavigationGroups = computed(() =>
-    navigationGroups
-      .map((group) => ({ ...group, items: group.items.filter(canView) }))
-      .filter((group) => group.items.length)
-  );
+  const mergedCompanionViews: Record<string, string> = {
+    [platformOpsMaintenancePage.view]: platformOpsOverviewPage.view,
+    [platformDeveloperPages.operations.view]: platformDeveloperPages.official.view,
+    [platformDeveloperPages.diagnostics.view]: platformDeveloperPage.view,
+  };
+  const visibleNavigationGroups = computed(() => {
+    const groups = navigationGroups.map((group) => {
+      const settings = menuGroupsByKey.value.get(group.sourceKey);
+      const items: string[] = group.items
+        .filter((item) => {
+          if (!canView(item) || menuPagesByView.value.get(item)?.is_show === false) {
+            return false;
+          }
+          const primary = mergedCompanionViews[item];
+          if (primary && canView(primary) && menuPagesByView.value.get(primary)?.is_show !== false) {
+            return false;
+          }
+          return true;
+        })
+        .sort((left, right) =>
+          (menuPagesByView.value.get(left)?.sort_order ?? 99) -
+          (menuPagesByView.value.get(right)?.sort_order ?? 99)
+        );
+      return { ...group, title: settings?.name ?? group.title, icon: resolveMenuIcon(settings?.icon) ?? group.icon, items, settings };
+    }).sort((left, right) => (left.settings?.sort_order ?? 0) - (right.settings?.sort_order ?? 0));
+    const links = { key: 'navigation-links', sourceKey: '', title: '链接', icon: Connection, items: [] as string[] };
+    for (const [item, link] of platformNavigationLinks.value) {
+      const group = groups.find((entry) => entry.sourceKey === link.parent_key);
+      (group ?? links).items.push(item);
+    }
+    return [...groups.filter((group) => group.settings?.is_show !== false), links]
+      .filter((group) => group.items.length);
+  });
   function locationView(): string {
     const hash = window.location.hash.replace(/^#\/?/, '');
     const path = window.location.pathname
@@ -1985,6 +2250,7 @@
     return (
       (
         {
+          owners: platformTenantsPage.view,
           governance: platformRoleAuthorizationPage.view,
           storage: platformStoragePages.accounts.view,
           upgrade: 'upgrades',
@@ -1993,26 +2259,26 @@
     );
   }
   function clearProtectedData() {
+    developerCacheAvailable.value = false;
+    platformNavigationLinks.value.clear();
+    platformMenuPresentation.value = [];
     viewRequest += 1;
+    overviewTenantTotal.value = null;
+    overviewOperatorTotal.value = null;
     storageOptionsLoading.value = false;
-    permissionCatalogRequest += 1;
-    permissions.value = [];
     roles.value = [];
     operators.value = [];
     tenants.value = [];
-    modules.value = [];
-    invitations.value = [];
+    entitlementTarget.value = null;
     bindings.value = [];
     audits.value = [];
-    owner.value = null;
     storage.value = { accounts: [], spaces: [], routes: [], purposes: [] };
     tenantDetail.value = null;
     tenantDetailVisible.value = false;
-    permissionRole.value = null;
-    permissionSelection.value = [];
     roleAuthorizationPreviewOpen.value = false;
-    permissionCatalogState.value = 'idle';
     provisionDialog.value = false;
+    clearInvitations();
+    bindingDialog.value = false;
     roleDialog.value = false;
     operatorDialog.value = false;
     operatorRoleDialog.value = false;
@@ -2025,47 +2291,6 @@
     providerQualifications.value = null;
     opsRuntime.dispose();
   }
-  const unmappedPermissionKeys = computed(() => {
-    const keys = new Set(permissions.value.map((permission) => permission.key));
-    return [
-      ...new Set([
-        ...(permissionRole.value?.permission_keys || []),
-        ...permissionSelection.value,
-      ]),
-    ].filter((key) => !keys.has(key));
-  });
-  const permissionEditingBlockedReason = computed(() => {
-    if (!can('platform.permission.read'))
-      return '缺少读取权限目录的权限，无法安全编辑。';
-    if (!canApi(...platformRolePermissionAssign.endpoints[0]))
-      return '缺少分配角色权限的权限，无法保存。';
-    if (permissionCatalogState.value === 'loading')
-      return '权限目录正在加载，暂不能编辑或保存。';
-    if (permissionCatalogState.value !== 'ready')
-      return (
-        permissionCatalogError.value || '权限目录尚未加载，暂不能编辑或保存。'
-      );
-    if (!permissionRole.value) return '请选择需要编辑权限的角色。';
-    if (
-      roles.value.find((role) => role.id === permissionRole.value?.id)
-        ?.status !== 'active'
-    )
-      return '角色已归档或不可用，仅可查看，不能编辑或保存权限。';
-    if (
-      permissionRole.value.permission_count !==
-      new Set(permissionRole.value.permission_keys).size
-    )
-      return '角色已授予权限列表不完整，已禁止编辑和保存，请刷新后重试。';
-    if (unmappedPermissionKeys.value.length)
-      return '当前目录未包含全部已授予权限，已禁止编辑和保存；请先修复权限目录，再刷新重试。';
-    return '';
-  });
-  const canEditPermissions = computed(
-    () =>
-      view.value === platformRoleAuthorizationPage.view &&
-      !loading.value &&
-      !permissionEditingBlockedReason.value
-  );
   const opsRuntime = createOpsConsoleRuntime({
     transport: createPlatformOpsTransport(),
     providers: [
@@ -2089,6 +2314,15 @@
     canCloseMaintenance: () => canUseEndpoints(platformOpsMaintenanceClose.endpoints),
     canReadTask: () => canApi(...platformOpsTaskRead.endpoints[0]),
     canReadLogs: () => can(platformOpsLogs.key),
+  });
+  const maintenanceNotice = computed(() => {
+    const state = opsRuntime.state;
+    if (!state.maintenanceLoaded)
+      return state.loading ? '正在读取维护窗口…' : '维护窗口状态未知，请刷新后确认。';
+    const window = state.maintenance;
+    if (window?.state === 'scheduled') return `已安排维护窗口：${window.startsAt} 至 ${window.endsAt}`;
+    if (window?.state === 'active') return `维护窗口进行中，至 ${window.endsAt}`;
+    return window ? '维护窗口已关闭。' : '当前未安排维护窗口。';
   });
   provide(opsConsoleRuntimeKey, opsRuntime);
   const credentials = reactive({ email: '', password: '' });
@@ -2150,6 +2384,17 @@
       },
     ],
   };
+  const invitationDrawer = ref(false);
+  const invitationTenant = ref<Tenant | null>(null);
+  const invitationLoading = ref(false);
+  const invitationBusy = ref(false);
+  const invitationError = ref('');
+  const invitationManualLink = ref('');
+  const bindingDialog = ref(false);
+  function openBindingDialog() {
+    error.value = '';
+    bindingDialog.value = true;
+  }
   const inviteForm = reactive({
     owner_email: '',
     owner_display_name: '',
@@ -2175,7 +2420,6 @@
     [platformOpsDiagnosticsPage.view]: platformOpsDiagnosticsPage.label,
     [platformOpsProvidersPage.view]: platformOpsProvidersPage.label,
     [platformTenantsPage.view]: platformTenantsPage.label,
-    [platformTenantOwnerInvitationsPage.view]: platformTenantOwnerInvitationsPage.label,
     [platformTenantEntryBindingsPage.view]: platformTenantEntryBindingsPage.label,
     [platformTenantEntitlementsPage.view]: platformTenantEntitlementsPage.label,
     [platformPlansPage.view]: platformPlansPage.label,
@@ -2183,6 +2427,7 @@
     ...Object.fromEntries(Object.values(platformDeveloperPages).map((page) => [
       page.view, page.label,
     ])),
+    [platformDeveloperCachePage.view]: platformDeveloperCachePage.label,
     [platformStoragePages.accounts.view]: platformStoragePages.accounts.label,
     [platformStoragePages.spaces.view]: platformStoragePages.spaces.label,
     [platformStoragePages.routes.view]: platformStoragePages.routes.label,
@@ -2192,48 +2437,57 @@
     [platformPermissionBundlesPage.view]: platformPermissionBundlesPage.label,
     [platformPermissionApisPage.view]: platformPermissionApisPage.label,
     [platformPermissionMenusPage.view]: platformPermissionMenusPage.label,
+    [platformTenantMenusPage.view]: platformTenantMenusPage.label,
     [platformAuditPage.view]: platformAuditPage.label,
   };
-  const title = computed(() => labels[view.value]);
-  const targetTenant = computed(() =>
-    tenants.value.find((tenant) => tenant.id === targetTenantId.value)
+  const panelHeaderViews = new Set<string>([
+    platformPlansPage.view,
+    platformPermissionBundlesPage.view,
+    platformPermissionApisPage.view,
+    platformPermissionMenusPage.view,
+    platformTenantMenusPage.view,
+  ]);
+  const pageDescriptions: Record<string, string> = {
+    overview: '查看本实例的租户规模、平台操作员和当前可访问的功能。',
+    [platformTenantsPage.view]: '查看租户资料并管理租户的创建、启用、暂停和关闭。',
+    [platformTenantEntryBindingsPage.view]: '按租户管理域名和客户端绑定，决定请求进入哪个租户。',
+    [platformTenantEntitlementsPage.view]: '查看每个租户的全部许可证、各自的有效期和合并后的授权菜单。',
+    [platformStoragePages.accounts.view]: '查看实例配置的存储供应商账号及其启用状态。',
+    [platformStoragePages.spaces.view]: '查看各存储账号下的 Bucket 或目录、访问方式和状态。',
+    [platformStoragePages.routes.view]: '设置各上传用途的目标存储空间，变更适用于后续上传的文件。',
+    [platformOperatorsPage.view]: '管理平台操作员账号，分配平台角色并调整账号状态。',
+    [platformRolesPage.view]: '维护平台角色的基本信息、稳定标识和状态。',
+    [platformRoleAuthorizationPage.view]: '按归属筛选平台或租户角色，查看和分配角色可使用的菜单。',
+    [platformAuditPage.view]: '按时间、操作结果或请求 ID 检索追踪平台治理与运维事件。',
+    [platformDeveloperPage.view]: '查看本机模块源码合同、路由、权限、打包预览及编译与注册阶段证据。',
+    [platformDeveloperPages.installations.view]: '查看已安装模块的版本、依赖和引用套餐数。可在套餐管理中选择模块提供的菜单。',
+    [platformDeveloperPages.official.view]: '按发行渠道浏览官方模块与可用更新，并在当前页完成预检、离线包安装升级与任务查询。',
+    [platformDeveloperPages.operations.view]: '提交固定模块包的安装或升级任务，并按任务编号查询结果。',
+    [platformDeveloperPages.diagnostics.view]: '查看模块源码发现、注册和生成 API 各阶段的运行证据。',
+    [platformDeveloperCachePage.view]: '查看源码登记的缓存键模板、数据依赖和失效规则。',
+  };
+  const title = computed(() => navigationLabel(view.value));
+  const mainContent = ref<{ $el: HTMLElement } | null>(null);
+  watch(view, (next) => {
+    if (next !== platformTenantEntitlementsPage.view) entitlementTarget.value = null;
+    clearInvitations();
+    bindingDialog.value = false;
+    mainContent.value?.$el.scrollTo(0, 0);
+  }, { flush: 'post' });
+  const bindingTenantNames = computed(
+    () => new Map(tenants.value.map((tenant) => [tenant.id, tenant.display_name]))
   );
+  const bindingTenant = computed(() =>
+    tenants.value.find((tenant) => tenant.id === bindingTenantId.value)
+  );
+  function filterBindings(id: number) {
+    bindingTenantId.value = id;
+    void loadView();
+  }
   const latestUpgrade = computed(() => upgradeCenter.value?.tasks[0] || null);
   const activeUpgrade = computed(() =>
     ['queued', 'running'].includes(latestUpgrade.value?.status || '')
   );
-  const TenantPicker = defineComponent({
-    setup: () => () =>
-      h('div', { class: 'toolbar' }, [
-        h('span', { class: 'muted' }, '操作目标租户'),
-        h(
-          ElSelect,
-          {
-            'modelValue': targetTenantId.value,
-            'disabled': loading.value,
-            'onUpdate:modelValue': (id: number) => {
-              if (loading.value || id === targetTenantId.value) return;
-              targetTenantId.value = id;
-              invitations.value = [];
-              owner.value = null;
-              bindings.value = [];
-              modules.value = [];
-              void loadView();
-            },
-            'placeholder': '选择目标租户',
-            'style': 'width: 280px',
-          },
-          () =>
-            tenants.value.map((tenant) =>
-              h(ElOption, {
-                key: tenant.id,
-                label: `${tenant.display_name} (${tenant.code})`,
-                value: tenant.id,
-              })
-            )
-        ),
-      ]),
-  });
   function statusType(status: string) {
     return status === 'active' || status === 'enabled'
       ? 'success'
@@ -2369,7 +2623,12 @@
     return items;
   }
   const loadRoleAuthorizationPreviewDirectory = (signal: AbortSignal) =>
-    readRoleAuthorizationPreviewDirectory(api, canPreviewRoleAuthorization, signal);
+    readRoleAuthorizationPreviewDirectory(
+      api, canPreviewRoleAuthorization, signal,
+      canApi(...platformPermissionMenusPage.endpoints[0])
+        ? () => platformMenuApiBindings.tree(signal, true)
+        : undefined
+    );
   async function loadTenants(
     isCurrent: () => boolean = () => true,
     all = true
@@ -2386,11 +2645,12 @@
       tenants.value = result.lists;
       tenantTotal.value = result.count;
     }
-    if (targetTenantId.value && !targetTenant.value)
-      targetTenantId.value = null;
   }
-  async function loadSessionInfo() {
-    const info = await api.sessionInfo();
+  async function loadSessionInfo(isCurrent = () => true, signal?: AbortSignal) {
+    const request = ++requestedSessionInfo;
+    const info = await api.sessionInfo(signal);
+    if (!isCurrent() || request < appliedSessionInfo) return;
+    appliedSessionInfo = request;
     const fingerprint = (items: PlatformApiAccess[]) =>
       items
         .map((item) => item.method + ' ' + item.path)
@@ -2404,9 +2664,21 @@
       accessRevision.value += 1;
     }
     platformAccount.value = info.account_id;
+    platformAccountEmail.value = info.account_email ?? '';
     platformPermissions.value = info.permissions;
+    platformAuthorizationSource.value = info.authorization_source;
     apiAccess.value = info.api_access;
-    if (!canView(view.value)) view.value = 'overview';
+    developerCacheAvailable.value = info.navigation.includes(
+      '/platform/' + platformViewHash(platformDeveloperCachePage.view)
+    );
+    platformNavigationLinks.value = new Map(
+      info.navigation_links.map((link) => ['link/' + link.key, link])
+    );
+    platformMenuPresentation.value = info.menu_presentation;
+    if (!canView(view.value)) {
+      view.value = 'overview';
+      window.history.replaceState({}, '', platformViewHash(view.value));
+    }
   }
   async function loadBackupCenter(page = 1) {
     if (!canApi(...platformOpsBackupsPage.endpoints[0])) return;
@@ -2475,13 +2747,22 @@
     }
   }
   async function loadOpsView(section: string) {
-    if (section === platformOpsOverviewPage.view)
-      await opsRuntime.load('overview');
-    else if (section === platformOpsMaintenancePage.view)
+    const canReadMaint = canApi(...platformOpsMaintenancePage.endpoints[0]);
+    if (section === platformOpsOverviewPage.view) {
+      await opsRuntime.load('all');
+    } else if (section === platformOpsMaintenancePage.view)
       await opsRuntime.load('maintenance');
-    else if (section === platformOpsBackupsPage.view) await loadBackupCenter();
+    else if (section === platformOpsBackupsPage.view)
+      await Promise.all([
+        loadBackupCenter(),
+        canReadMaint ? opsRuntime.load('maintenance') : Promise.resolve(),
+      ]);
     else if (section === platformOpsUpgradesPage.view)
-      await Promise.all([loadUpgradeReadiness(), loadUpgradeCenter()]);
+      await Promise.all([
+        loadUpgradeReadiness(),
+        loadUpgradeCenter(),
+        canReadMaint ? opsRuntime.load('maintenance') : Promise.resolve(),
+      ]);
     else if (
       section === platformOpsDiagnosticsPage.view &&
       canApi(...platformOpsLogs.endpoints[0])
@@ -2527,15 +2808,16 @@
       error.value = '当前账号无权访问此页面';
       return;
     }
+    if (activeEmbeddedLink.value) {
+      viewRequest += 1;
+      loading.value = false;
+      error.value = '';
+      return;
+    }
     const request = ++viewRequest;
     const requestedView = view.value;
-    const requestedTenantId = targetTenantId.value;
     const isCurrentRequest = () =>
       request === viewRequest && requestedView === view.value;
-    const isCurrentTenantRequest = (tenantId: number | null) =>
-      isCurrentRequest() &&
-      (requestedTenantId === null || requestedTenantId === tenantId) &&
-      targetTenantId.value === tenantId;
     if (opsSections[requestedView]) {
       loading.value = true;
       error.value = '';
@@ -2561,49 +2843,28 @@
         await Promise.all([
           canApi(...platformTenantsPage.endpoints[0])
             ? api.tenants(1, 1).then((result) => {
-                if (isCurrentRequest()) tenantTotal.value = result.count;
+                if (isCurrentRequest()) overviewTenantTotal.value = result.count;
               })
             : Promise.resolve(),
           canApi(...platformOperatorsPage.endpoints[0])
             ? api.operators(1, 1).then((result) => {
-                if (isCurrentRequest()) operatorTotal.value = result.count;
+                if (isCurrentRequest()) overviewOperatorTotal.value = result.count;
               })
             : Promise.resolve(),
         ]);
       } else if (requestedView === platformTenantsPage.view) {
         await loadTenants(isCurrentRequest, false);
-      } else if (requestedView === platformTenantOwnerInvitationsPage.view) {
-        await loadTenants(isCurrentRequest);
-        if (!isCurrentRequest()) return;
-        const tenantId = targetTenantId.value;
-        const ownerData = tenantId
-          ? await Promise.all([
-              api.invitations(tenantId).then((result) => result.lists),
-              canApi(...platformTenantOwnerRead.endpoints[0])
-                ? api.tenantOwner(tenantId)
-                : Promise.resolve(null),
-            ])
-          : null;
-        if (!isCurrentTenantRequest(tenantId)) return;
-        if (ownerData) [invitations.value, owner.value] = ownerData;
-        else [invitations.value, owner.value] = [[], null];
       } else if (requestedView === platformTenantEntryBindingsPage.view) {
         await loadTenants(isCurrentRequest);
         if (!isCurrentRequest()) return;
-        const tenantId = targetTenantId.value;
-        const bindingData = await api.entryBindings(tenantId ?? undefined);
-        if (!isCurrentTenantRequest(tenantId)) return;
+        if (!bindingTenant.value) bindingTenantId.value = 0;
+        const tenantId = bindingTenantId.value;
+        const bindingData = await api.entryBindings(tenantId || undefined);
+        if (!isCurrentRequest() || bindingTenantId.value !== tenantId) return;
         bindings.value = bindingData;
         bindingLoadState.value = 'ready';
       } else if (requestedView === platformTenantEntitlementsPage.view) {
-        await loadTenants(isCurrentRequest);
-        if (!isCurrentRequest()) return;
-        const tenantId = targetTenantId.value;
-        const moduleData = tenantId
-          ? (await api.moduleStates(tenantId)).lists
-          : [];
-        if (!isCurrentTenantRequest(tenantId)) return;
-        modules.value = moduleData;
+        await entitlementsPanel.value?.refresh();
       } else if (Object.hasOwn(storageSections, requestedView)) {
         const result = await readStorageSection(
           storageSections[requestedView]!
@@ -2628,23 +2889,9 @@
           roles.value = result.lists;
           roleTotal.value = result.count;
         }
-      } else if (requestedView === platformRoleAuthorizationPage.view) {
-        const selectedId = permissionRole.value?.id;
-        const [roleRows] = await Promise.all([
-          readSelectionPages((page) => api.roles(page)),
-          loadPermissionCatalog(),
-        ]);
-        if (!isCurrentRequest()) return;
-        roles.value = roleRows;
-        roleTotal.value = roleRows.length;
-        permissionRole.value =
-          roleRows.find((role) => role.id === selectedId) || null;
-        permissionSelection.value = [
-          ...(permissionRole.value?.permission_keys || []),
-        ];
       } else if (requestedView === platformAuditPage.view) {
         const requestedPage = auditPage.value;
-        const result = await api.audit(requestedPage, auditPageSize);
+        const result = await api.audit(requestedPage, auditPageSize, auditFilters.value);
         if (!isCurrentRequest() || requestedPage !== auditPage.value) return;
         const lastPage = Math.max(1, Math.ceil(result.count / auditPageSize));
         if (requestedPage > lastPage) {
@@ -2669,53 +2916,21 @@
       if (request === viewRequest) loading.value = false;
     }
   }
+  async function refreshCache() {
+    const result = await runCacheRefresh(({ signal }) => api.refreshCache(signal));
+    if (result.status === 'completed') window.location.reload();
+    if (result.status === 'failed') ElMessage.error(result.error);
+  }
   async function refreshView() {
+    if (navigationChecking.value || navigationError.value) {
+      await selectView(view.value);
+      return;
+    }
     try {
       await loadSessionInfo();
       await loadView();
     } catch (cause) {
-      clearProtectedData();
-      apiAccess.value = [];
-      accessRevision.value += 1;
-      error.value = message(cause);
-    }
-  }
-  async function loadPermissionCatalog() {
-    const request = ++permissionCatalogRequest;
-    permissionCatalogState.value = 'loading';
-    permissionCatalogError.value = '';
-    permissions.value = [];
-    try {
-      if (!can('platform.permission.read'))
-        throw new Error('缺少读取权限目录的权限。');
-      const rows = await readSelectionPages((page) => {
-        if (
-          request !== permissionCatalogRequest ||
-          !can('platform.permission.read')
-        )
-          throw new Error('读取权限已变更，请刷新后重试。');
-        return api.permissions(page);
-      });
-      if (request !== permissionCatalogRequest) return;
-      if (
-        !rows.every(
-          (permission) =>
-            permission &&
-            typeof permission.key === 'string' &&
-            permission.key.length > 0 &&
-            typeof permission.name === 'string'
-        ) ||
-        rows.length !== new Set(rows.map((permission) => permission.key)).size
-      )
-        throw new Error('权限目录不完整或格式异常，无法安全编辑。');
-      permissions.value = rows;
-      permissionCatalogState.value = 'ready';
-    } catch (cause) {
-      if (request !== permissionCatalogRequest) return;
-      permissionCatalogState.value = 'error';
-      permissionCatalogError.value = `${message(
-        cause
-      )} 已禁止编辑和保存，请刷新后重试。`;
+      if (hasPlatformSession()) error.value = message(cause);
     }
   }
   async function downloadDiagnosticBundle() {
@@ -2778,33 +2993,95 @@
       upgradeSubmitting.value = false;
     }
   }
-  async function selectView(next: string) {
+  async function selectNavigation(next: string) {
+    const link = platformNavigationLinks.value.get(next);
+    if (!link || link.navigation_mode === 'iframe') {
+      await selectView(next);
+      return;
+    }
+
+    platformMenu.value?.updateActiveIndex(view.value);
+    const newWindow = link.navigation_mode === 'external-new-window';
+    const popup = newWindow ? window.open('', '_blank') : null;
+    if (newWindow && !popup) {
+      error.value = '浏览器阻止了新窗口，请允许弹出窗口后重试';
+      return;
+    }
+    if (popup) popup.opener = null;
+
+    let opened = false;
     try {
       await loadSessionInfo();
-      const requested = next;
-      next = redirectLegacyDeveloper(next);
+      const current = platformNavigationLinks.value.get(next);
+      if (!current || current.navigation_mode !== link.navigation_mode) {
+        error.value = '当前账号无权访问此链接，或打开方式已更改';
+        return;
+      }
+      closeNavigation();
+      if (popup) popup.location.replace(current.route_path);
+      else window.location.assign(current.route_path);
+      opened = true;
+    } catch (cause) {
+      if (hasPlatformSession()) error.value = message(cause);
+    } finally {
+      if (!opened) popup?.close();
+    }
+  }
+  function showView(next: string) {
+    if (next === platformAuditPage.view && view.value !== next) auditPage.value = 1;
+    if (view.value !== next) {
+      storageOptionsLoading.value = false;
+      if (opsSections[view.value] || opsSections[next]) opsRuntime.dispose();
+    }
+    view.value = next;
+    const hash = platformViewHash(next);
+    if (window.location.hash !== hash) window.history.pushState({}, '', hash);
+    closeNavigation();
+  }
+  async function selectView(requested: string, afterOfficialPreview = false) {
+    navigationSession?.abort();
+    const session = new AbortController();
+    navigationSession = session;
+    const request = ++navigationRequest;
+    const isCurrent = () => request === navigationRequest && !session.signal.aborted;
+    const next = redirectLegacyDeveloper(requested);
+    const official = platformDeveloperPages.official.view;
+    const hadProvisionalView = navigationChecking.value || !!navigationError.value;
+    const canSwitchImmediately = !afterOfficialPreview && hasPlatformSession() && canView(next)
+      && (hadProvisionalView || view.value === official || next === official);
+    navigationError.value = '';
+    error.value = '';
+    if (canSwitchImmediately) {
+      navigationChecking.value = true;
       replaceLegacyDeveloperUrl(requested, next);
-      if (!canView(next)) {
+      showView(next);
+    }
+    try {
+      await loadSessionInfo(isCurrent, session.signal);
+      if (!isCurrent()) return;
+      navigationChecking.value = false;
+      const allowedView = redirectLegacyDeveloper(requested);
+      if (!canView(allowedView)) {
+        window.history.replaceState({}, '', platformViewHash(view.value));
         error.value = '当前账号无权访问此页面';
         return;
       }
-      if (next === platformAuditPage.view && view.value !== platformAuditPage.view)
-        auditPage.value = 1;
-      if (view.value !== next) {
-        storageOptionsLoading.value = false;
-        if (opsSections[view.value] || opsSections[next]) opsRuntime.dispose();
+      if (!canSwitchImmediately || view.value !== allowedView) {
+        replaceLegacyDeveloperUrl(requested, allowedView);
+        showView(allowedView);
       }
-      view.value = next;
-      const hash = platformViewHash(next);
-      if (window.location.hash !== hash) window.history.pushState({}, '', hash);
-      closeNavigation();
       await loadView();
     } catch (cause) {
-      clearProtectedData();
-      apiAccess.value = [];
-      accessRevision.value += 1;
-      view.value = 'overview';
-      error.value = message(cause);
+      if (!isCurrent() || !hasPlatformSession()) return;
+      navigationChecking.value = false;
+      if (canSwitchImmediately || hadProvisionalView) {
+        window.history.replaceState({}, '', platformViewHash(view.value));
+        navigationError.value = message(cause);
+      } else {
+        error.value = message(cause);
+      }
+    } finally {
+      if (navigationSession === session) navigationSession = undefined;
     }
   }
   function navigateFromLocation() {
@@ -2845,11 +3122,11 @@
     opsRuntime.dispose();
     authenticated.value = false;
     platformPermissions.value = [];
+    platformAuthorizationSource.value = 'legacy';
     apiAccess.value = [];
     clearProtectedData();
     accessRevision.value += 1;
     tenants.value = [];
-    targetTenantId.value = null;
     backupCenter.value = null;
     upgradeReadiness.value = null;
     upgradeCenter.value = null;
@@ -2972,25 +3249,33 @@
       if (request === viewRequest) loading.value = false;
     }
   }
-  async function showManualInvitation(result: Invitation) {
-    if (!result.accept_token) return;
-    let url = `${
-      window.location.origin
-    }/platform/?invitation=${encodeURIComponent(result.accept_token)}`;
+  function refreshSavedTenant(detail: TenantProfile) {
+    if (!tenantDetailVisible.value || tenantDetail.value?.id !== detail.id) return;
+    tenantDetail.value = detail;
+    void loadView();
+  }
+  function takeManualInvitationLink(result: Invitation): string {
+    if (!result.accept_token) return '';
+    const url = `${window.location.origin}/platform/?invitation=${encodeURIComponent(result.accept_token)}`;
     result.accept_token = undefined;
-    const selectLink = (event: FocusEvent) => {
-      if (event.target instanceof HTMLInputElement) event.target.select();
-    };
-    const copyLink = async () => {
-      try {
-        if (!navigator.clipboard?.writeText)
-          throw new Error('Clipboard unavailable');
-        await navigator.clipboard.writeText(url);
-        ElMessage.success('邀请链接已复制');
-      } catch {
-        ElMessage.error('复制失败，请选中链接手动复制');
-      }
-    };
+    return url;
+  }
+  function selectInvitationLink(event: Event) {
+    if (event.target instanceof HTMLInputElement) event.target.select();
+  }
+  async function copyInvitationLink(url: string) {
+    if (!url) return;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(url);
+      ElMessage.success('邀请链接已复制');
+    } catch {
+      ElMessage.error('复制失败，请选中链接手动复制');
+    }
+  }
+  async function showManualInvitation(result: Invitation) {
+    let url = takeManualInvitationLink(result);
+    if (!url) return;
     try {
       await ElMessageBox.alert(
         h('div', [
@@ -3002,8 +3287,8 @@
             'modelValue': url,
             'readonly': true,
             'aria-label': '一次性邀请链接',
-            'onFocus': selectLink,
-            'onClick': selectLink,
+            'onFocus': selectInvitationLink,
+            'onClick': selectInvitationLink,
           }),
           h(
             'div',
@@ -3016,7 +3301,7 @@
               },
             },
             [
-              h(ElButton, { onClick: copyLink }, () => '复制链接'),
+              h(ElButton, { onClick: () => copyInvitationLink(url) }, () => '复制链接'),
               h(
                 'a',
                 {
@@ -3038,59 +3323,97 @@
       url = '';
     }
   }
-  async function sendInvitation() {
-    if (!canApi(...platformTenantOwnerInvitationActions.create.endpoints[0]) || loading.value)
-      return;
-    if (!targetTenantId.value) return;
-    loading.value = true;
-    error.value = '';
+  function canOpenInvitations() {
+    return canApi(...platformTenantOwnerInvitationsPage.endpoints[1])
+      || canApi(...platformTenantOwnerRead.endpoints[0])
+      || canApi(...platformTenantOwnerInvitationActions.create.endpoints[0]);
+  }
+  function clearInvitations() {
+    invitationDrawer.value = false;
+    invitationTenant.value = null;
+    invitationLoading.value = false;
+    invitationBusy.value = false;
+    invitationError.value = '';
+    invitationManualLink.value = '';
+    Object.assign(inviteForm, { owner_email: '', owner_display_name: '', expires_in_hours: 72 });
+    invitations.value = [];
+    owner.value = null;
+  }
+  function openInvitations(tenant: Tenant) {
+    clearInvitations();
+    invitationTenant.value = { ...tenant };
+    invitationDrawer.value = true;
+    void loadInvitations(invitationTenant.value);
+  }
+  async function loadInvitations(tenant: Tenant) {
+    invitationLoading.value = true;
+    invitationError.value = '';
+    const [records, currentOwner] = await Promise.allSettled([
+      canApi(...platformTenantOwnerInvitationsPage.endpoints[1])
+        ? api.invitations(tenant.id).then(({ lists }) => lists)
+        : Promise.resolve([]),
+      canApi(...platformTenantOwnerRead.endpoints[0])
+        ? api.tenantOwner(tenant.id)
+        : Promise.resolve(null),
+    ]);
+    if (invitationTenant.value !== tenant) return;
+    if (records.status === 'fulfilled')
+      invitations.value = records.value.filter(({ tenant_id }) => tenant_id === tenant.id);
+    if (currentOwner.status === 'fulfilled') owner.value = currentOwner.value;
+    const failures = [records, currentOwner].flatMap((result) =>
+      result.status === 'rejected' ? [message(result.reason)] : []
+    );
+    invitationError.value = [...new Set(failures)].join('；');
+    invitationLoading.value = false;
+  }
+  async function updateInvitation(
+    action: keyof typeof platformTenantOwnerInvitationActions,
+    update: (tenant: Tenant) => Promise<void>
+  ) {
+    const tenant = invitationTenant.value;
+    if (!tenant || invitationBusy.value || invitationLoading.value || invitationManualLink.value
+        || !canUseEndpoints(platformTenantOwnerInvitationActions[action].endpoints)) return;
+
+    invitationBusy.value = true;
+    invitationError.value = '';
     try {
-      const result = await api.inviteOwner({
-        tenant_id: targetTenantId.value!,
-        ...inviteForm,
-      });
-      await showManualInvitation(result);
-      ElMessage.success('租户所有者邀请已创建');
-      await loadView();
+      await update(tenant);
+      if (invitationTenant.value === tenant) await loadInvitations(tenant);
     } catch (cause) {
-      error.value = message(cause);
+      if (invitationTenant.value === tenant && cause !== 'cancel' && cause !== 'close')
+        invitationError.value = message(cause);
     } finally {
-      loading.value = false;
+      if (invitationTenant.value === tenant) invitationBusy.value = false;
     }
+  }
+  async function sendInvitation() {
+    await updateInvitation('create', async (tenant) => {
+      const result = await api.inviteOwner({ tenant_id: tenant.id, ...inviteForm });
+      if (invitationTenant.value !== tenant) return;
+      Object.assign(inviteForm, { owner_email: '', owner_display_name: '', expires_in_hours: 72 });
+      invitationManualLink.value = takeManualInvitationLink(result);
+      ElMessage.success('租户所有者邀请已创建');
+    });
   }
   async function resendInvitation(item: Invitation) {
-    if (
-      !canApi(...platformTenantOwnerInvitationActions.resend.endpoints[0]) ||
-      loading.value
-    )
-      return;
-    loading.value = true;
-    error.value = '';
-    try {
+    await updateInvitation('resend', async (tenant) => {
+      if (item.tenant_id !== tenant.id) return;
       const result = await api.resendInvitation(item.id);
-      await showManualInvitation(result);
+      if (invitationTenant.value !== tenant) return;
+      invitationManualLink.value = takeManualInvitationLink(result);
       ElMessage.success('邀请已重新生成');
-      await loadView();
-    } catch (cause) {
-      error.value = message(cause);
-    } finally {
-      loading.value = false;
-    }
+    });
   }
   async function revokeInvitation(item: Invitation) {
-    if (
-      !canApi(...platformTenantOwnerInvitationActions.revoke.endpoints[0]) ||
-      loading.value
-    )
-      return;
-    try {
+    await updateInvitation('revoke', async (tenant) => {
+      if (item.tenant_id !== tenant.id) return;
       await ElMessageBox.confirm(`撤销 ${item.email} 的邀请？`, '确认撤销', {
         type: 'warning',
       });
-      await run(() => api.revokeInvitation(item.id), '邀请已撤销');
-    } catch (cause) {
-      if (cause !== 'cancel' && cause !== 'close') error.value = message(cause);
-    }
+      if (invitationTenant.value !== tenant) return;
+      await api.revokeInvitation(item.id);
+      if (invitationTenant.value === tenant) ElMessage.success('邀请已撤销');
+    });
   }
   async function enableBinding() {
     if (
@@ -3098,13 +3421,16 @@
       loading.value
     )
       return;
-    if (!targetTenantId.value) return;
+    const tenantId = bindingTenantId.value;
+    if (!tenantId) return;
     await run(
-      () =>
-        api.enableEntryBinding({
-          tenant_id: targetTenantId.value!,
+      async () => {
+        await api.enableEntryBinding({
+          tenant_id: tenantId,
           ...bindingForm,
-        }),
+        });
+        bindingDialog.value = false;
+      },
       '入口绑定已启用'
     );
   }
@@ -3202,7 +3528,7 @@
       storageOptionsLoading.value = false;
       const account = await ElMessageBox.prompt(
         '账号标识（见存储账号列表）',
-        '新增 Space',
+        '新增存储空间',
         {
           inputValidator: (value: string) =>
             storage.value.accounts.some((a) => a.account_key === value.trim()),
@@ -3213,12 +3539,12 @@
         (a) => a.account_key === account.value.trim()
       );
       if (!accountRecord) throw new Error('存储账号已变化，请重新加载后重试');
-      const key = await ElMessageBox.prompt('Space 标识', '新增 Space', {
+      const key = await ElMessageBox.prompt('Space 标识', '新增存储空间', {
         inputPattern: /^[a-z][a-z0-9._-]{2,63}$/,
         inputErrorMessage:
           'Space 标识须为 3–64 位小写字母、数字、点、下划线或连字符，且以字母开头',
       });
-      const name = await ElMessageBox.prompt('显示名称', '新增 Space', {
+      const name = await ElMessageBox.prompt('显示名称', '新增存储空间', {
         inputValidator: (value: string) => {
           const length = Array.from(value.trim()).length;
           return length > 0 && length <= 128;
@@ -3227,7 +3553,7 @@
       });
       const access = await ElMessageBox.prompt(
         '公开属性：public / private',
-        '新增 Space',
+        '新增存储空间',
         {
           inputPattern: /^(public|private)$/,
           inputErrorMessage: '请选择 public 或 private',
@@ -3478,48 +3804,17 @@
       if (cause !== 'cancel' && cause !== 'close') error.value = message(cause);
     }
   }
-  function choosePermissionRole(id: number) {
-    const item = roles.value.find((role) => role.id === id);
-    if (!item || !canView(platformRoleAuthorizationPage.view)) return;
-    permissionRole.value = item;
-    permissionSelection.value = [...item.permission_keys];
-  }
   async function openRolePermissions(item: PlatformRole) {
     if (!canView(platformRoleAuthorizationPage.view)) return;
-    permissionRole.value = item;
-    permissionSelection.value = [...item.permission_keys];
+    initialAuthorizationRoleId.value = item.id;
     await selectView(platformRoleAuthorizationPage.view);
   }
-  async function savePermissions() {
-    if (
-      !canEditPermissions.value ||
-      permissionSubmitting.value ||
-      !permissionRole.value
-    )
-      return;
-    const role = permissionRole.value;
-    const selection = [...permissionSelection.value];
-    permissionSubmitting.value = true;
+
+  async function refreshRoleAuthorization() {
     try {
-      const reason = await ElMessageBox.prompt(
-        '变更原因',
-        `保存 ${role.name} 的权限`,
-        { inputPattern: /\S+/, inputErrorMessage: '必须填写原因' }
-      );
-      if (!canEditPermissions.value || permissionRole.value !== role) {
-        error.value =
-          permissionEditingBlockedReason.value ||
-          '角色或页面状态已变化，请重新选择角色后再保存。';
-        return;
-      }
-      await run(
-        () => api.replaceRolePermissions(role, selection, reason.value),
-        '角色权限已更新'
-      );
+      await loadSessionInfo();
     } catch (cause) {
-      if (cause !== 'cancel' && cause !== 'close') error.value = message(cause);
-    } finally {
-      permissionSubmitting.value = false;
+      error.value = message(cause);
     }
   }
   async function archiveRole(item: PlatformRole) {
@@ -3570,6 +3865,7 @@
       handleNavigationViewportChange
     );
     stopPlatformSessionSync();
+    navigationSession?.abort();
     opsRuntime.dispose();
   });
 </script>

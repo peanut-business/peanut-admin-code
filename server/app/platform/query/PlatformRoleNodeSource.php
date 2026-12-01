@@ -6,6 +6,7 @@ namespace app\platform\query;
 
 use app\common\services\authorization\GeneratedApiCatalog;
 use PeanutAdmin\Kernel\Authorization\Application\AdminAccessException;
+use PeanutAdmin\Modules\Identity\Platform\Authorization\PlatformRoleDirectGrantStore;
 use think\facade\Db;
 
 /**
@@ -40,8 +41,7 @@ final class PlatformRoleNodeSource
             }
             foreach ($row['node_keys'] as $key) {
                 if (!is_string($key) || !isset($known[$key]) ||
-                    $known[$key]['type'] === 'group' ||
-                    ($known[$key]['type'] === 'page' && $known[$key]['api_ids'] === [])) {
+                    ($known[$key]['type'] === 'group' && $known[$key]['api_ids'] === [])) {
                     throw $this->invalid('PLATFORM_ROLE_NODE_NOT_REGISTERED');
                 }
             }
@@ -51,7 +51,7 @@ final class PlatformRoleNodeSource
     }
 
     /** @return list<array{key:string,parent_key:?string,type:string,api_ids:list<string>}> */
-    private function currentNodes(): array
+    public function currentNodes(): array
     {
         $serverRoot = dirname(__DIR__, 3);
         $sourcePath = dirname($serverRoot) . '/' . self::SHELL_SOURCE;
@@ -83,6 +83,7 @@ final class PlatformRoleNodeSource
             throw $this->invalid('PLATFORM_ROLE_SOURCE_UNBOUND');
         }
         $apiByRoute = [];
+        $apiById = [];
         $hasFile = false;
         $filePaths = [];
         $nodeIds = [];
@@ -107,16 +108,13 @@ final class PlatformRoleNodeSource
                 throw $this->invalid('PLATFORM_ROLE_API_AMBIGUOUS');
             }
             $apiByRoute[$route] = $api;
+            $apiById[$api['api_id']] = $api;
             if (($api['owner']['key'] ?? null) === 'peanut.file' ||
                 isset($filePaths[$api['path'] ?? ''])) {
                 $hasFile = true;
             }
         }
 
-        // The bundled source may describe an optional Module, but only its
-        // actual active installation can contribute a direct-role node.
-        $referenceCodesActive = Db::name('module_installation')
-            ->where('module_key', 'peanut.reference-codes')->where('status', 'active')->count() > 0;
         $nodes = [];
         $expectedApis = [];
         $menus = [];
@@ -126,13 +124,9 @@ final class PlatformRoleNodeSource
             if (!$hasFile && ($key === 'platform.storage' || str_starts_with($key, 'platform.storage.'))) {
                 continue;
             }
-            if ($key === 'platform.tenant.dictionary-catalog.read' && !$referenceCodesActive) {
-                continue;
-            }
             if (!in_array($definition['type'] ?? null, ['group', 'page', 'action', 'operation'], true) ||
                 !array_key_exists('parent_key', $definition) ||
                 !array_key_exists('route_path', $definition) ||
-                !is_array($definition['api_endpoints']) ||
                 !is_string($definition['api_owner'] ?? null)) {
                 throw $this->invalid('PLATFORM_ROLE_SOURCE_INVALID');
             }
@@ -167,8 +161,72 @@ final class PlatformRoleNodeSource
                 $menus[$key] = $definition;
             }
         }
+        $direct = class_exists(PlatformRoleDirectGrantStore::class) ? app(PlatformRoleDirectGrantStore::class) : null;
+        if ($direct === null || !$direct->menuBindingReady()) {
+            $this->assertRegisteredMenus($menus);
+            $this->assertCurrentApiRows($expectedApis);
+            return $nodes;
+        }
+
+        $registered = Db::name('system_menu')->where('scope', 'platform')
+            ->field('key,parent_key,type,status,is_disable,client_keys_json')
+            ->order('sort_order,key')->select()->toArray();
+        $overrides = $direct->menuApiOverrides(array_column($registered, 'key'));
+        $nodes = array_column($nodes, null, 'key');
+        foreach ($registered as $row) {
+            $key = $row['key'];
+            if ($row['status'] !== 'active' || (int) $row['is_disable'] !== 0) {
+                unset($nodes[$key]);
+                continue;
+            }
+            $clients = json_decode((string) $row['client_keys_json'], true, 32, JSON_THROW_ON_ERROR);
+            if (!is_array($clients) || !in_array('platform-web', $clients, true)
+                || !preg_match('/^platform\.[a-z0-9][a-z0-9_-]*(?:\.[a-z0-9][a-z0-9_-]*)*$/D', $key)
+                || !in_array($row['type'], ['group', 'page', 'action', 'operation', 'link'], true)) {
+                unset($nodes[$key]);
+                continue;
+            }
+            $nodes[$key] = [
+                'key' => $key, 'parent_key' => $row['parent_key'],
+                'type' => $row['type'] === 'link' ? 'page' : $row['type'],
+                'api_ids' => $overrides[$key] ?? ($nodes[$key]['api_ids'] ?? []),
+            ];
+        }
+        $owned = [];
+        foreach ($nodes as &$node) {
+            if ($node['parent_key'] !== null && !isset($nodes[$node['parent_key']])) {
+                $node['parent_key'] = null;
+            }
+            $owned += array_fill_keys($node['api_ids'], true);
+        }
+        unset($node);
+
+        $expectedApis = array_intersect_key($apiById, $owned);
+        if (array_diff_key($owned, $expectedApis) !== []) {
+            throw $this->invalid('PLATFORM_ROLE_API_SOURCE_MISMATCH');
+        }
+        $independent = [];
+        $persisted = $direct->source() === 'direct' ? array_fill_keys(Db::name('platform_role_node')
+            ->whereLike('node_key', 'platform.api.%')->distinct(true)->column('node_key'), true) : [];
+        foreach ($apiById as $id => $api) {
+            if ((!isset($owned[$id]) || isset($persisted['platform.api.' . $id]))
+                && ($api['auth']['mode'] ?? null) === 'platform_permission'
+                && ($api['contract_quality'] ?? null) === 'complete') {
+                $independent[$id] = $api;
+            }
+        }
+        if ($independent !== []) {
+            $activeIds = Db::name('system_api')->where('audience', 'platform')->where('status', 'active')
+                ->where('access_mode', 'platform_permission')->whereIn('id', array_keys($independent))->column('id');
+            sort($activeIds, SORT_STRING);
+            foreach ($activeIds as $id) {
+                $key = 'platform.api.' . $id;
+                $nodes[$key] = ['key' => $key, 'parent_key' => null, 'type' => 'operation', 'api_ids' => [$id]];
+                $expectedApis[$id] = $independent[$id];
+            }
+        }
         $this->assertCurrentApiRows($expectedApis);
-        $this->assertRegisteredMenus($menus);
+        $nodes = array_values($nodes);
         return $nodes;
     }
 
@@ -213,10 +271,7 @@ final class PlatformRoleNodeSource
         }
         foreach ($rows as $menu) {
             $source = $definitions[$menu['key']] ?? null;
-            // Official Platform menus include both Identity's built-in
-            // "system" entries and module-catalog "module" entries. Their
-            // ownership, route, parent, audience and activation must still match.
-            if ($source === null || !in_array($menu['source'], ['system', 'module'], true) ||
+            if ($source === null || $menu['source'] !== 'module' ||
                 $menu['module_key'] !== 'platform' || $menu['scope'] !== 'platform' ||
                 $menu['type'] !== $source['type'] || $menu['parent_key'] !== $source['parent_key'] ||
                 $menu['route_path'] !== $source['route_path'] || $menu['status'] !== 'active' ||

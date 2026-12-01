@@ -406,8 +406,24 @@ export default defineConfig((configEnv) => {
   const apiProxyTarget =
     environment.VITE_API_PROXY_TARGET || 'http://127.0.0.1:20180';
   const base = createBaseConfig(configEnv, environment);
+  const lazyDependencyEntries = [
+    'src/components/crud/TableColumnSetting.vue',
+    'src/modules/peanut-workflow/designer/WorkflowCanvas.vue',
+    'src/modules/peanut-rich-text/src/collaboration/provider.ts',
+    'src/modules/peanut-chart/src/index.ts',
+  ].filter((entry) => existsSync(resolve(configDir, entry)));
+
   return {
     ...base,
+    ...(development
+      ? {
+          optimizeDeps: {
+            ...base.optimizeDeps,
+            entries: ['index.html', ...lazyDependencyEntries],
+            include: ['openapi-fetch', 'sortablejs'],
+          },
+        }
+      : {}),
     plugins: [
       ...(base.plugins || []),
       ...(development
@@ -434,7 +450,11 @@ export default defineConfig((configEnv) => {
         .map((host) => host.trim())
         .filter(Boolean),
       fs: { strict: true },
-      proxy: Object.fromEntries(
+      proxy: {
+        ...(environment.VITE_COLLABORATION_PROXY_TARGET
+          ? { '^/collaboration$': { target: environment.VITE_COLLABORATION_PROXY_TARGET, ws: true } }
+          : {}),
+        ...Object.fromEntries(
         [
           // Installation documents must reach PHP before Vite's SPA fallback.
           '^/(?:admin/)?install(?:ation)?(?:/|$)',
@@ -445,7 +465,8 @@ export default defineConfig((configEnv) => {
           '/brand',
           '/storage',
         ].map((path) => [path, { target: apiProxyTarget, changeOrigin: false }])
-      ),
+        ),
+      },
     },
     build: {
       manifest: true,

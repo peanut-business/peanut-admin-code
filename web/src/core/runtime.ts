@@ -34,10 +34,7 @@ export { PERMISSION_EVALUATOR_OVERRIDE_KEY } from '@peanut-admin/vue';
 export type { PermissionEvaluator } from '@peanut-admin/vue';
 
 const registry = createAdminOverrideRegistry({
-  slots: [
-    permissionEvaluatorSlot,
-    ...ADMIN_SHELL_OVERRIDE_SLOTS,
-  ] as const,
+  slots: [permissionEvaluatorSlot, ...ADMIN_SHELL_OVERRIDE_SLOTS] as const,
   presets: application.PEANUT_ADMIN_PRESETS ?? [],
   overrides: PEANUT_ADMIN_OVERRIDES,
 });
@@ -49,6 +46,10 @@ export const permissionEvaluator = registry.get(
 export const coreOverrideDiagnostics = registry.diagnostics;
 export const workspaceShell = resolveWorkspaceShell(registry, 'tenant');
 export const loginExtra = registry.get('peanut.shell.component.login-extra');
-export const navbarActions = registry.get('peanut.shell.component.navbar-actions');
-export const workbenchExtra = registry.get('peanut.shell.component.workbench-extra');
+export const navbarActions = registry.get(
+  'peanut.shell.component.navbar-actions'
+);
+export const workbenchExtra = registry.get(
+  'peanut.shell.component.workbench-extra'
+);
 export const footerOverride = registry.get('peanut.shell.component.footer');

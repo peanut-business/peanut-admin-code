@@ -12,7 +12,7 @@ export interface LoginData {
 
 export async function getUserInfo() {
   const response = await axios.post<UserState & { website: WebsiteConfig }>(
-    '/adminapi/user/info'
+    '/adminapi/v1/auth/tenant-session/info'
   );
   const bindings: unknown = response.data.action_bindings;
   if (
@@ -23,13 +23,15 @@ export async function getUserInfo() {
         item === null ||
         !('page_path' in item) ||
         typeof item.page_path !== 'string' ||
-        !item.page_path.startsWith('/') ||
+        // Group actions have no page. Page actions use an absolute route.
+        (item.page_path !== '' && !item.page_path.startsWith('/')) ||
         !('action_key' in item) ||
         typeof item.action_key !== 'string' ||
         !item.action_key.trim() ||
         !('permission_key' in item) ||
         typeof item.permission_key !== 'string' ||
-        !item.permission_key.trim()
+        !item.permission_key.trim() ||
+        ('granted' in item && typeof item.granted !== 'boolean')
     )
   )
     throw new Error('Invalid action permission bindings');
@@ -37,5 +39,5 @@ export async function getUserInfo() {
 }
 
 export function getMenuList() {
-  return axios.post<ServerMenuRecord[]>('/adminapi/user/menu');
+  return axios.post<ServerMenuRecord[]>('/adminapi/v1/auth/tenant-session/menu');
 }

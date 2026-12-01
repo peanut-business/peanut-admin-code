@@ -3,7 +3,8 @@ import NProgress from 'nprogress'; // progress bar
 import 'nprogress/nprogress.css';
 
 import { appRoutes } from './routes';
-import { REDIRECT_MAIN, NOT_FOUND_ROUTE } from './routes/base';
+import { DEFAULT_LAYOUT, REDIRECT_MAIN, NOT_FOUND_ROUTE } from './routes/base';
+import { MENU_FRAME_ROUTE } from './menu-link';
 import { DEFAULT_ROUTE_NAME } from './constants';
 import createRouteGuard from './guard';
 
@@ -35,6 +36,18 @@ const router = createRouter({
       },
     },
     ...appRoutes,
+    {
+      path: '/menu-frame',
+      component: DEFAULT_LAYOUT,
+      children: [
+        {
+          path: ':menuKey',
+          name: MENU_FRAME_ROUTE,
+          component: () => import('@/components/menu/MenuFrame.vue'),
+          meta: { requiresAuth: true, hideInMenu: true, ignoreCache: true },
+        },
+      ],
+    },
     REDIRECT_MAIN,
     NOT_FOUND_ROUTE,
   ],

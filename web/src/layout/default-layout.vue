@@ -13,11 +13,11 @@
         :brand="appearance.brand"
       >
         <template #breadcrumb>
-          <el-breadcrumb v-if="appearance.breadcrumb" class="tenant-breadcrumb">
-            <el-breadcrumb-item v-for="item in breadcrumbs" :key="item.path">{{
-              item.label
-            }}</el-breadcrumb-item>
-          </el-breadcrumb>
+          <Breadcrumb
+            v-if="appearance.breadcrumb"
+            class="tenant-breadcrumb"
+            :items="breadcrumbs"
+          />
         </template>
         <template #header-context
           ><ShellContributions name="header-context"
@@ -82,9 +82,14 @@
       <div class="tenant-page-tools"
         ><ShellContributions name="page-tools"
       /></div>
-      <main ref="contentRef" class="tenant-content" tabindex="0"
-        ><PageLayout
-      /></main>
+      <main ref="contentRef" class="tenant-content p-page" tabindex="0">
+        <Breadcrumb
+          v-if="appearance.breadcrumb"
+          class="tenant-breadcrumb tenant-breadcrumb--mobile"
+          :items="breadcrumbs"
+        />
+        <PageLayout />
+      </main>
       <Footer v-if="appStore.footer" />
     </div>
   </component>
@@ -107,11 +112,13 @@
   import { useAppStore, useUserStore } from '@/store';
   import { workspaceShell } from '@/core/runtime';
   import NavBar from '@/components/navbar/index.vue';
+  import Breadcrumb from '@/components/breadcrumb/index.vue';
   import Menu from '@/components/menu/index.vue';
   import Footer from '@/components/footer/index.vue';
   import TabBar from '@/components/tab-bar/index.vue';
   import usePermission from '@/hooks/permission';
   import useResponsive from '@/hooks/responsive';
+  import { DEFAULT_ROUTE } from '@/router/constants';
   import useMenuTree, {
     findMenuRoutePath,
   } from '@/components/menu/use-menu-tree';
@@ -170,7 +177,7 @@
   onBeforeUnmount(() =>
     document.removeEventListener('keydown', protectEditorShortcut, true)
   );
-  useResponsive(true);
+  useResponsive();
   const appearance = computed(() => appStore.shellAppearance);
   const navigationMode = computed(() => appearance.value.navigationMode);
   const isTop = computed(
@@ -185,7 +192,11 @@
   }));
   const breadcrumbs = computed(() =>
     (findMenuRoutePath(menuTree.value, route) ?? route.matched)
-      .filter((item) => item.meta?.locale || item.meta?.title)
+      .filter(
+        (item) =>
+          item.path !== DEFAULT_ROUTE.fullPath &&
+          (item.meta?.locale || item.meta?.title)
+      )
       .map((item) => {
         const locale = String(item.meta?.locale || '');
         const translated =
@@ -314,12 +325,13 @@
       flex-direction: column;
       flex: 1 1 auto;
       min-height: 0;
+      min-width: 0;
       width: 100%;
-      padding: var(--pa-page-inset);
       overflow: hidden;
       > .tenant-page-tools,
       > .footer {
         flex: 0 0 auto;
+        margin-inline: var(--pa-page-inset);
       }
     }
     .tenant-breadcrumb {
@@ -328,13 +340,9 @@
       font-size: 13px;
       line-height: 20px;
       white-space: nowrap;
-      .el-breadcrumb__inner {
-        color: var(--el-text-color-secondary);
-        font-weight: 400;
-      }
-      .el-breadcrumb__item:last-child .el-breadcrumb__inner {
-        color: var(--el-text-color-primary);
-      }
+    }
+    .tenant-breadcrumb--mobile {
+      display: none;
     }
     .tenant-page-tools:empty {
       display: none;
@@ -344,6 +352,7 @@
       min-height: 0;
       min-width: 0;
       width: 100%;
+      // Wide page content scrolls here rather than expanding the workspace.
       overflow: auto;
       > * {
         min-width: 0;
@@ -365,6 +374,10 @@
   @media (max-width: 991px) {
     .tenant-shell .tenant-breadcrumb {
       display: none;
+    }
+    .tenant-shell .tenant-breadcrumb--mobile {
+      display: block;
+      margin-bottom: var(--pa-shell-gap);
     }
   }
   @media (max-width: 768px) {

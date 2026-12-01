@@ -418,6 +418,12 @@ final class InstallationExecutionHost
         $modules = $this->installModules($moduleKeys, $bootstrap);
         $stage = 'tenant_application_bootstrap';
         $this->provisionDefaultApplicationTenant($bootstrap['code']);
+        $stage = 'platform_authorization_bootstrap';
+        $platformSource = app(\app\platform\query\PlatformRoleNodeSource::class);
+        app(\PeanutAdmin\Modules\Identity\Platform\Bootstrap\BootstrapService::class)
+            ->initializePlatformAuthorization(
+                fn(): array => $platformSource->authoritativeCandidate(['role_ids' => [], 'role_assignments' => []])['nodes'],
+            );
         $stage = 'health'; $health = $this->health($moduleKeys);
         $stage = 'completion_marker'; $receipt = $this->writeCompletionMarker($moduleKeys);
         @unlink($this->progressMarker());
@@ -631,7 +637,7 @@ SQL);
             $result = $prepared['packages'][$moduleKey];
             $operations[] = ['key' => $moduleKey, 'operation' => (string) ($result['operation'] ?? '')];
         }
-        $license = $this->licenses->initializeInstallation($moduleKeys, $tenantBootstrap['code']);
+        $license = $this->licenses->initializeInstallation($tenantBootstrap['code']);
         return ['operations' => $operations, 'license' => $license];
     }
 
@@ -639,22 +645,12 @@ SQL);
     private function health(array $moduleKeys): array
     {
         $pdo = $this->pdo();
-        $tenantBootstrap = \installationTenantBootstrapContract($this->serverRoot);
         $health = \assertCurrentDatabase($pdo);
         if ($moduleKeys !== []) {
             if ($this->moduleStates->activeInstallationCount($moduleKeys) !== count($moduleKeys)) {
                 throw new RuntimeException('Official Module installation is incomplete.');
             }
             $definitions = $this->definitionRegistry();
-            $tenantManaged = array_values(array_filter(
-                $moduleKeys,
-                fn(string $moduleKey): bool => !$definitions->isRequiredTenantFoundation($moduleKey),
-            ));
-            if ($tenantManaged !== []) {
-                if ($this->moduleStates->enabledTenantSelectionCount($tenantBootstrap['code'], $tenantManaged) !== count($tenantManaged)) {
-                    throw new RuntimeException('Default Tenant Module selection is incomplete.');
-                }
-            }
             $ownedTables = [];
             foreach ($moduleKeys as $moduleKey) {
                 foreach ($definitions->requireManifest($moduleKey)->data['database']['owned_tables'] ?? [] as $table) {
@@ -759,9 +755,8 @@ SQL);
         $modules = $progress['official_modules'];
         $this->installationSource();
         $pdo = $this->pdo();
-        // This is the existing native post-initialization health check, including the
-        // migration ledger, selected tables, seeded catalogs and active owner identity.
-        $health = \assertCurrentDatabase($pdo);
+        // Module activation synchronizes its catalogs after the native schema and Host seed.
+        $health = \assertCurrentDatabase($pdo, requireModuleCatalogs: false);
         if (\coreIdentityCounts($pdo, \installationTenantBootstrapContract($this->serverRoot)['code'])
             !== ['tenant_count' => 1, 'owner_count' => 1, 'operator_count' => 1]) {
             throw new RuntimeException('INSTALL_RESUME_IDENTITY_INCOMPLETE');

@@ -166,7 +166,7 @@ export function uploadImage(filePath: string): Promise<UploadedImage> {
 
   return new Promise((resolve, reject) => {
     uni.uploadFile({
-      url: `${baseUrl()}/api/upload/image`,
+      url: `${baseUrl()}/api/v1/file/upload/image`,
       filePath,
       name: 'file',
       header: { Authorization: `Bearer ${token}` },

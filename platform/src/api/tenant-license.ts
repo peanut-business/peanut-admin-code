@@ -1,68 +1,12 @@
-export interface Plan {
-  id: number;
-  code: string;
-  name: string;
-  status: 'active' | 'inactive';
-  revision: number;
-  module_keys: string[];
-  permission_keys: string[];
-}
+import type { components } from '../../../web/src/generated/openapi';
 
-export interface TenantLicense {
-  id: number;
-  tenant_id: number;
-  plan_id: number;
-  plan_code: string;
-  plan_name: string;
-  status: 'active' | 'suspended';
-  effective_at: string;
-  expires_at: string | null;
-  revision: number;
-  effective: boolean;
-  state: 'active' | 'suspended' | 'upcoming' | 'expired';
-}
+type PlanSchemas = components['schemas'];
+export type Plan = PlanSchemas['TenantPlan'];
+export type PlanCreate = PlanSchemas['TenantPlanCreate'];
+export type PlanUpdate = PlanSchemas['TenantPlanUpdate'];
 
-export interface LicenseInput {
-  tenant_id: number;
-  plan_id: number;
-  status: 'active' | 'suspended';
-  effective_at: string;
-  expires_at: string | null;
-  expected_revision: number;
-  change_reason: string;
-}
-
-export interface PlanModule {
-  module_key: string;
-  name: string;
-  status: string;
-  tenant: { enableable: boolean; required: boolean; requires: string[] };
-}
-
-export function readPlanModules(value: unknown) {
-  const page = record(value);
-  if (!Array.isArray(page.lists)) throw new Error('套餐模块目录格式异常');
-  const lists = page.lists.map((value): PlanModule => {
-    const row = record(value);
-    const tenant = record(row.tenant);
-    if (
-      typeof tenant.enableable !== 'boolean' ||
-      typeof tenant.required !== 'boolean'
-    )
-      throw new Error('套餐模块租户属性异常');
-    return {
-      module_key: text(row.module_key),
-      name: text(row.name),
-      status: text(row.status),
-      tenant: {
-        enableable: tenant.enableable,
-        required: tenant.required,
-        requires: strings(tenant.requires),
-      },
-    };
-  });
-  return { lists, count: number(page.count) };
-}
+export type TenantLicense = PlanSchemas['TenantLicense'];
+export type LicenseInput = PlanSchemas['TenantLicenseWrite'];
 
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value))
@@ -78,11 +22,6 @@ function number(value: unknown): number {
     throw new Error('套餐或许可证编号格式异常');
   return value;
 }
-function strings(value: unknown): string[] {
-  if (!Array.isArray(value) || !value.every((item) => typeof item === 'string'))
-    throw new Error('套餐权益列表格式异常');
-  return value;
-}
 export function readPlan(value: unknown): Plan {
   const row = record(value);
   if (row.status !== 'active' && row.status !== 'inactive')
@@ -91,22 +30,23 @@ export function readPlan(value: unknown): Plan {
     id: number(row.id),
     code: text(row.code),
     name: text(row.name),
-    status: row.status,
+    status: row.status as Plan['status'],
     revision: number(row.revision),
-    module_keys: strings(row.module_keys),
-    permission_keys: strings(row.permission_keys),
+    ...(row.menu_count === undefined ? {} : { menu_count: number(row.menu_count) }),
   };
 }
-export function readPlanPage(value: unknown) {
+export function readPlanPage(value: unknown): {
+  lists: ReturnType<typeof readPlan>[];
+  count: number;
+} {
   const page = record(value);
   if (!Array.isArray(page.lists)) throw new Error('套餐分页格式异常');
   return { lists: page.lists.map(readPlan), count: number(page.count) };
 }
-export function readTenantLicense(value: unknown) {
-  const data = record(value);
-  const tenantId = number(data.tenant_id);
-  if (data.license === null) return { tenant_id: tenantId, license: null };
-  const row = record(data.license);
+
+function readLicense(value: unknown, tenantId: number): TenantLicense {
+  const row = record(value);
+  if (row.tenant_id !== tenantId) throw new Error('许可证所属租户异常');
   if (row.status !== 'active' && row.status !== 'suspended')
     throw new Error('许可证状态异常');
   if (
@@ -117,7 +57,7 @@ export function readTenantLicense(value: unknown) {
   )
     throw new Error('许可证有效状态异常');
   if (typeof row.effective !== 'boolean') throw new Error('许可证生效字段异常');
-  const license: TenantLicense = {
+  return {
     id: number(row.id),
     tenant_id: number(row.tenant_id),
     plan_id: number(row.plan_id),
@@ -130,5 +70,46 @@ export function readTenantLicense(value: unknown) {
     effective: row.effective,
     state: row.state,
   };
-  return { tenant_id: tenantId, license };
+}
+
+export function readTenantLicense(value: unknown, tenantId: number) {
+  const data = record(value);
+  if (data.tenant_id !== tenantId) throw new Error('许可证响应的租户异常');
+  if (!Array.isArray(data.licenses) || !Array.isArray(data.menus) || !Array.isArray(data.plan_menu_ids))
+    throw new Error('套餐授权明细格式异常');
+  return {
+    tenant_id: tenantId,
+    license: data.license === null ? null : readLicense(data.license, tenantId),
+    licenses: data.licenses.map((item) => readLicense(item, tenantId)),
+    menus: data.menus.map((item) => {
+      const row = record(item);
+      return {
+        id: number(row.id), key: text(row.key), name: text(row.name),
+        parent_key: row.parent_key === null ? null : text(row.parent_key),
+      };
+    }),
+    plan_menu_ids: data.plan_menu_ids.map((item) => {
+      const row = record(item);
+      if (!Array.isArray(row.menu_ids)) throw new Error('套餐菜单授权格式异常');
+      return { plan_id: number(row.plan_id), menu_ids: row.menu_ids.map(number) };
+    }),
+  };
+}
+
+export function readTenantLicensePage(value: unknown) {
+  const page = record(value);
+  if (!Array.isArray(page.lists)) throw new Error('套餐授权分页格式异常');
+  const lists = page.lists.map((item) => {
+    const row = record(item);
+    const tenant_id = number(row.tenant_id);
+    return {
+      tenant_id,
+      license: row.license === null ? null : readLicense(row.license, tenant_id),
+      license_count: number(row.license_count),
+      tenant_name: text(row.tenant_name),
+      tenant_code: text(row.tenant_code),
+      opened_at: row.opened_at === null ? null : text(row.opened_at),
+    };
+  });
+  return { lists, count: number(page.count) };
 }

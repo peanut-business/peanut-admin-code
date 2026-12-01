@@ -1,118 +1,183 @@
 <template>
-  <div class="container">
-    <Breadcrumb :items="['menu.system', 'menu.system.menu']" />
+  <PageContent class="pa-list-page">
+    <PageHeader>
+      <h1>{{ $t('menu.system.menu') }}</h1>
+      <p class="pa-page-header__description">
+        {{
+          $t(
+            readOnly
+              ? 'systemMenu.page.catalogDescription'
+              : 'systemMenu.page.description'
+          )
+        }}
+      </p>
+      <template #actions>
+        <el-button v-if="canManageMenus('create')" type="primary" @click="handleAdd()">
+          <template #icon><Plus /></template>
+          {{ $t('systemMenu.operation.create') }}
+        </el-button>
+      </template>
+    </PageHeader>
     <el-card class="general-card">
-      <template #header>{{ $t('menu.system.menu') }}</template>
-      <el-row style="margin-bottom: 16px">
-        <el-col :span="12">
-          <el-space>
-            <el-button
-              v-permission="['core.menu.manage']"
-              type="primary"
-              @click="handleAdd()"
-            >
-              <template #icon><Plus /></template>
-              {{ $t('systemMenu.operation.create') }}
+      <MenuFilterBar
+        v-model="criteria"
+        :module-keys="moduleKeys"
+        :type-labels="menuTypeLabels"
+      />
+      <div class="pa-page-results-toolbar pa-page-results-toolbar--standalone">
+        <span v-if="result.filtered" aria-live="polite">命中 {{ result.count }} 项</span>
+        <div class="pa-page-results-actions pa-page-results-actions--right">
+          <el-button @click="setExpanded(true)">展开全部</el-button>
+          <el-button @click="setExpanded(false)">收起全部</el-button>
+          <el-dropdown
+            trigger="click"
+            placement="bottom-end"
+            @command="fetchData"
+          >
+            <el-button>
+              {{ $t('page.tableActions') }}
+              <el-icon class="el-icon--right"><ArrowDown /></el-icon>
             </el-button>
-            <el-button @click="fetchData">
-              <template #icon><Refresh /></template>
-              {{ $t('systemMenu.operation.refresh') }}
-            </el-button>
-          </el-space>
-        </el-col>
-      </el-row>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="refresh" :icon="Refresh">
+                  {{ $t('systemMenu.operation.refresh') }}
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
+      </div>
+      <el-alert
+        v-if="loadFailed && !loading"
+        class="pa-page-list-error"
+        :title="$t('page.listError')"
+        type="error"
+        :closable="false"
+        show-icon
+      >
+        <el-button link type="danger" @click="fetchData">
+          {{ $t('page.retry') }}
+        </el-button>
+      </el-alert>
       <el-table
+        v-if="!loadFailed"
+        v-loading="loading"
+        class="pa-page-table"
         row-key="menu_key"
-        :loading="loading"
-        :data="renderData"
+        :data="result.rows"
+        :empty-text="result.filtered ? '没有符合条件的菜单' : undefined"
         border
-        default-expand-all
+        :key="tableKey"
+        :default-expand-all="defaultExpanded"
         :tree-props="{ children: 'children' }"
       >
-        <el-table-column prop="menu_key" label="菜单标识" min-width="180" />
-        <el-table-column label="来源 / 所属模块" min-width="180">
+        <el-table-column prop="name" :label="$t('systemMenu.columns.name')" min-width="200" show-overflow-tooltip>
           <template #default="{ row }">
-            <el-tag>{{
-              row.source === 'module'
-                ? '模块贡献'
-                : row.source === 'system'
-                ? '系统菜单'
-                : '自建菜单'
-            }}</el-tag>
-            <div>{{ row.module_key }}</div>
-            <el-tag v-if="row.status === 'retired'" type="info"
-              >模块已退出</el-tag
-            >
+            {{ row.name }}
+            <el-text v-if="result.contextKeys.has(row.menu_key)" type="info" size="small">上级路径</el-text>
           </template>
         </el-table-column>
-        <el-table-column prop="name" :label="$t('systemMenu.columns.name')" />
-        <el-table-column :label="$t('systemMenu.columns.type')" width="90">
+        <el-table-column prop="menu_key" label="菜单标识" min-width="160" show-overflow-tooltip />
+        <el-table-column label="来源" width="104">
+          <template #default="{ row }">
+            <el-tag>{{ menuSourceLabel(row.source, row.module_key) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="module_key" label="所属模块" min-width="135" show-overflow-tooltip />
+        <el-table-column :label="$t('systemMenu.columns.type')" width="84">
           <template #default="{ row }">
             <el-tag :type="typeColor[row.type as MenuType]">{{
-              $t(`systemMenu.type.${row.type}`)
+              menuTypeLabels[menuMetadata(row).type]
             }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column
+          :label="$t('systemMenu.field.navigationMode')"
+          width="112"
+          show-overflow-tooltip
+        >
+          <template #default="{ row }">
+            <span v-if="row.type === 'C'">
+              {{ $t(`systemMenu.navigation.${row.navigation_mode ?? 'route'}`) }}
+            </span>
           </template>
         </el-table-column>
         <el-table-column
           prop="icon"
           :label="$t('systemMenu.columns.icon')"
-          width="140"
+          width="110"
+          show-overflow-tooltip
         />
-        <el-table-column prop="perms" :label="$t('systemMenu.columns.perms')" />
+        <el-table-column
+          v-if="!directAuthorization"
+          prop="perms"
+          :label="$t('systemMenu.columns.perms')"
+          min-width="140"
+          show-overflow-tooltip
+        />
         <el-table-column
           prop="sort"
           :label="$t('systemMenu.columns.sort')"
-          width="80"
+          width="72"
         />
-        <el-table-column :label="$t('systemMenu.columns.status')" width="90">
+        <el-table-column :label="$t('systemMenu.columns.status')" width="84" fixed="right">
           <template #default="{ row }">
             <el-switch
-              v-if="canManageMenus()"
+              v-if="canManageMenus('status') && row.status === 'active'"
               :model-value="row.status === 'active' && row.is_disable === 0"
-              :disabled="row.status !== 'active'"
-              @change="(v: string | number | boolean) => handleStatus(row, v as boolean)"
+              @change="
+                (v: string | number | boolean) =>
+                  handleStatus(row, v as boolean)
+              "
             />
             <el-tag
               v-else
-              :type="row.status !== 'active' ? 'info' : row.is_disable === 0 ? 'success' : 'danger'"
-            >{{
-              row.status !== 'active'
-                ? $t('systemMenu.status.retired')
-                : row.is_disable === 0
+              :type="
+                row.status !== 'active'
+                  ? 'info'
+                  : row.is_disable === 0
+                  ? 'success'
+                  : 'danger'
+              "
+              >{{
+                row.status !== 'active'
+                  ? $t('systemMenu.status.retired')
+                  : row.is_disable === 0
                   ? $t('systemMenu.status.enabled')
                   : $t('systemMenu.status.disabled')
-            }}</el-tag>
+              }}</el-tag
+            >
           </template>
         </el-table-column>
         <el-table-column
+          v-if="canManageMenus('create') || canManageMenus('update') || canManageMenus('delete')"
           :label="$t('systemMenu.columns.operations')"
-          width="220"
+          width="280"
         >
           <template #default="{ row }">
             <el-space>
               <el-button
-                v-permission="['core.menu.manage']"
-                v-if="row.type !== 'A'"
+                v-if="canManageMenus('create') && row.type !== 'A' && row.node_type !== 'link' && row.status === 'active'"
                 link
                 size="small"
                 @click="handleAdd(row)"
                 >{{ $t('systemMenu.operation.addChild') }}</el-button
               >
               <el-button
-                v-permission="['core.menu.manage']"
+                v-if="canManageMenus('update') && row.status === 'active'"
                 link
                 size="small"
                 @click="handleEdit(row)"
                 >{{ $t('systemMenu.operation.edit') }}</el-button
               >
               <el-popconfirm
-                v-if="!row.managed"
+                v-if="canManageMenus('delete') && !row.managed"
                 :title="$t('systemMenu.delete.confirm')"
                 @confirm="handleDelete(row)"
               >
                 <template #reference>
                   <el-button
-                    v-permission="['core.menu.manage']"
                     link
                     type="danger"
                     size="small"
@@ -123,11 +188,14 @@
             </el-space>
           </template>
         </el-table-column>
+        <template #empty><el-empty :image-size="64" /></template>
       </el-table>
     </el-card>
 
     <el-dialog
+      v-if="!readOnly"
       v-model="modalVisible"
+      class="pa-page-form-dialog"
       :title="
         isEdit
           ? $t('systemMenu.modal.editTitle')
@@ -156,6 +224,7 @@
             :props="{ value: 'menu_key', label: 'name', children: 'children' }"
             :placeholder="$t('systemMenu.field.pid.placeholder')"
             clearable
+            check-strictly
           />
         </el-form-item>
         <el-form-item prop="name" :label="$t('systemMenu.field.name')">
@@ -175,13 +244,27 @@
           />
         </el-form-item>
         <el-form-item
+          v-if="form.type === 'C'"
+          prop="navigation_mode"
+          :label="$t('systemMenu.field.navigationMode')"
+        >
+          <el-select v-model="form.navigation_mode" :disabled="form.managed">
+            <el-option
+              v-for="mode in navigationModes"
+              :key="mode"
+              :value="mode"
+              :label="$t(`systemMenu.navigation.${mode}`)"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item
           v-if="form.type !== 'M'"
           prop="paths"
           :label="
             $t(
               form.type === 'A'
                 ? 'systemMenu.field.action'
-                : 'systemMenu.field.paths'
+                : destinationField
             )
           "
         >
@@ -192,7 +275,7 @@
               $t(
                 form.type === 'A'
                   ? 'systemMenu.field.action.placeholder'
-                  : 'systemMenu.field.paths.placeholder'
+                  : `${destinationField}.placeholder`
               )
             "
           />
@@ -201,7 +284,7 @@
           }}</p>
         </el-form-item>
         <el-form-item
-          v-if="form.type === 'C'"
+          v-if="form.type === 'C' && form.navigation_mode === 'route'"
           prop="component"
           :label="$t('systemMenu.field.component')"
         >
@@ -211,7 +294,11 @@
             :placeholder="$t('systemMenu.field.component.placeholder')"
           />
         </el-form-item>
-        <el-form-item prop="perms" :label="$t('systemMenu.field.perms')">
+        <el-form-item
+          v-if="!directAuthorization"
+          prop="perms"
+          :label="$t('systemMenu.field.perms')"
+        >
           <el-select
             v-model="form.perms"
             :disabled="permissionLoading || !!permissionError"
@@ -266,7 +353,10 @@
             <el-checkbox v-model="showChecked">
               {{ $t('systemMenu.field.isShow') }}
             </el-checkbox>
-            <el-checkbox v-model="cacheChecked">
+            <el-checkbox
+              v-if="form.type === 'C' && form.navigation_mode === 'route'"
+              v-model="cacheChecked"
+            >
               {{ $t('systemMenu.field.isCache') }}
             </el-checkbox>
           </el-space>
@@ -275,32 +365,43 @@
       <template #footer>
         <el-button @click="modalVisible = false">取消</el-button>
         <el-button
-          v-permission="['core.menu.manage']"
+          v-if="canManageMenus(isEdit ? 'update' : 'create')"
           type="primary"
           :loading="submitLoading"
-          :disabled="permissionLoading || !!permissionError"
+          :disabled="!directAuthorization && (permissionLoading || !!permissionError)"
           @click="handleSubmit"
           >保存</el-button
         >
       </template>
     </el-dialog>
-  </div>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
-  import { computed, ref, reactive, onBeforeUnmount } from 'vue';
+  import { computed, ref, reactive, onBeforeUnmount, watch } from 'vue';
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { useRoute } from 'vue-router';
-  import { hasPermission } from '@/hooks/permission';
+  import { hasMenuAction } from '@/hooks/permission';
+  import { useAppStore, useUserStore } from '@/store';
   import { useI18n } from 'vue-i18n';
   import { ElMessage } from 'element-plus';
   import type { FormInstance, TagProps } from 'element-plus';
-  import { Plus, Refresh } from '@element-plus/icons-vue';
+  import { ArrowDown, Plus, Refresh } from '@element-plus/icons-vue';
   import useLoading from '@/hooks/loading';
+  import useTreeExpansion from '@/services/tree-expansion';
+  import menuSourceLabel from '@/services/menu-source';
+  import {
+    emptyMenuFilterCriteria,
+    filterMenus,
+    menuFilterModuleKeys,
+  } from '@/services/menu-filters';
+  import MenuFilterBar from '@/components/menu/MenuFilterBar.vue';
   import {
     getRolePermissionCatalog,
     type RolePermissionOption,
   } from '@/api/system/role';
   import {
+    getMenuAll,
     getMenuList,
     addMenu,
     editMenu,
@@ -311,11 +412,41 @@
     type MenuType,
   } from '@/api/system/menu';
 
+  const props = defineProps<{ readOnly?: boolean }>();
   const { t } = useI18n();
   const route = useRoute();
-  const canManageMenus = () => hasPermission('core.menu.manage', route.path);
+  const appStore = useAppStore();
+  const userStore = useUserStore();
+  const directAuthorization = computed(() => userStore.authorization_source === 'direct');
+  const canManageMenus = (action: 'create' | 'update' | 'delete' | 'status') =>
+    !props.readOnly &&
+    hasMenuAction(
+      `core.menu.management.${action}`,
+      directAuthorization.value ? '' : route.path,
+      'core.menu.manage'
+    );
   const { loading, setLoading } = useLoading(true);
   const renderData = ref<MenuRecord[]>([]);
+  const legacyNodeTypes = { M: 'group', C: 'page', A: 'action' } as const;
+  const menuTypeLabels = computed(() => ({
+    group: t('systemMenu.type.M'),
+    page: t('systemMenu.type.C'),
+    action: t('systemMenu.type.A'),
+    operation: t('systemMenu.type.operation'),
+    link: t('systemMenu.type.link'),
+  }));
+  const menuMetadata = (row: MenuRecord) => ({
+    source: row.source,
+    moduleKey: row.module_key,
+    type: row.node_type ?? legacyNodeTypes[row.type],
+  });
+  const criteria = ref(emptyMenuFilterCriteria());
+  const moduleKeys = computed(() =>
+    menuFilterModuleKeys(renderData.value, menuMetadata)
+  );
+  const result = computed(() =>
+    filterMenus(renderData.value, menuMetadata, criteria.value)
+  );
 
   const typeColor: Record<MenuType, TagProps['type']> = {
     M: 'primary',
@@ -323,16 +454,24 @@
     A: 'info',
   };
 
+  const loadFailed = ref(false);
+  let listRequest = 0;
   const fetchData = async () => {
+    listRequest += 1;
+    const request = listRequest;
+    renderData.value = [];
     setLoading(true);
+    loadFailed.value = false;
     try {
-      const { data } = await getMenuList();
-      renderData.value = data;
+      const { data } = await (props.readOnly ? getMenuAll() : getMenuList());
+      if (request === listRequest) renderData.value = data;
+    } catch {
+      if (request === listRequest) loadFailed.value = true;
     } finally {
-      setLoading(false);
+      if (request === listRequest) setLoading(false);
     }
   };
-  fetchData();
+  watch(() => props.readOnly, fetchData, { immediate: true });
 
   // ---- 上级菜单选择树：只允许挂在 M/C 下，按钮(A)不能当父级 ----
   interface MenuParentOption {
@@ -344,8 +483,8 @@
   const parentTree = computed<MenuParentOption[]>(() => {
     if (form.type === 'A') {
       const pages = (nodes: MenuRecord[]): MenuParentOption[] =>
-        nodes.flatMap((node) => [
-          ...(node.type === 'C'
+        nodes.filter((node) => node.menu_key !== form.menu_key).flatMap((node) => [
+          ...(node.type === 'C' && node.node_type !== 'link' && node.status === 'active'
             ? [{ menu_key: node.menu_key, name: node.name, children: [] }]
             : []),
           ...pages(node.children || []),
@@ -356,7 +495,8 @@
       nodes
         .filter(
           (n) =>
-            n.type !== 'A' &&
+            n.menu_key !== form.menu_key &&
+            n.type !== 'A' && n.node_type !== 'link' && n.status === 'active' &&
             (!form.managed ||
               form.source !== 'module' ||
               (n.source === 'module' && n.type === 'M') ||
@@ -424,7 +564,8 @@
           Array.from({ length: Math.min(4, pages - 1) }, () => worker())
         );
       }
-      if (request === permissionRequest) permissionOptions.value = buckets.flat();
+      if (request === permissionRequest)
+        permissionOptions.value = buckets.flat();
     } catch (error) {
       if (request === permissionRequest)
         permissionError.value =
@@ -436,6 +577,14 @@
     }
   };
 
+  const navigationModes = [
+    'route',
+    'internal',
+    'external',
+    'external-new-window',
+    'iframe',
+  ] as const satisfies readonly NonNullable<MenuForm['navigation_mode']>[];
+
   const defaultForm = (): MenuForm => ({
     id: undefined,
     parent_key: null,
@@ -446,12 +595,20 @@
     sort: 0,
     perms: '',
     paths: '',
+    navigation_mode: 'route',
     component: '',
     is_cache: 0,
     is_show: 1,
     is_disable: 0,
   });
   const form = reactive<MenuForm>(defaultForm());
+  const destinationField = computed(() => {
+    if (form.navigation_mode === 'internal')
+      return 'systemMenu.field.internalUrl';
+    if (form.navigation_mode === 'iframe') return 'systemMenu.field.iframeUrl';
+    if (form.navigation_mode !== 'route') return 'systemMenu.field.externalUrl';
+    return 'systemMenu.field.paths';
+  });
 
   // 布尔勾选 ↔ 后端 0/1 映射
   const showChecked = computed({
@@ -472,6 +629,9 @@
     type: [{ required: true, message: t('systemMenu.field.type.required') }],
   };
 
+  const { defaultExpanded, tableKey, setExpanded } = useTreeExpansion();
+  watch(criteria, () => setExpanded(true));
+
   const resetForm = (patch: Partial<MenuForm> = {}) => {
     permissionRequest += 1;
     permissionError.value = '';
@@ -481,48 +641,75 @@
   };
 
   const handleAdd = (parent?: MenuRecord) => {
+    if (!canManageMenus('create')) return;
     isEdit.value = false;
     resetForm({ parent_key: parent?.menu_key ?? null });
     modalVisible.value = true;
-    loadPermissions();
+    if (!directAuthorization.value) loadPermissions();
   };
 
   const handleEdit = (record: MenuRecord) => {
+    if (!canManageMenus('update')) return;
     isEdit.value = true;
     resetForm({ ...record, children: undefined });
     modalVisible.value = true;
-    loadPermissions();
+    if (!directAuthorization.value) loadPermissions();
   };
 
   const handleSubmit = async () => {
-    if (permissionLoading.value || permissionError.value) return;
+    if (!canManageMenus(isEdit.value ? 'update' : 'create')) return;
+    if (!directAuthorization.value && (permissionLoading.value || permissionError.value)) return;
     const valid = await formRef.value?.validate().catch(() => false);
-    if (!valid) return;
+    if (!valid || !form.type || !form.name) return;
     submitLoading.value = true;
     try {
+      const navigationMode = form.type === 'C' ? form.navigation_mode : 'route';
+      const payload = {
+        name: form.name,
+        type: form.type,
+        icon: form.icon,
+        sort: form.sort,
+        is_show: form.is_show,
+        parent_key: form.parent_key || null,
+        ...(!directAuthorization.value ? { perms: form.perms || '' } : {}),
+        paths: form.type === 'M' ? '' : form.paths,
+        navigation_mode: navigationMode,
+        component: navigationMode === 'route' ? form.component : '',
+        is_cache: form.type === 'C' && navigationMode === 'route' ? form.is_cache : 0,
+        is_disable: form.is_disable,
+      };
       if (isEdit.value) {
-        await editMenu({ ...form, perms: form.perms || '' });
+        await editMenu({ menu_key: form.menu_key, ...payload });
       } else {
-        await addMenu(form);
+        await addMenu(payload);
       }
       ElMessage.success(t('systemMenu.tip.success'));
       modalVisible.value = false;
-      await fetchData();
+      await Promise.all([
+        fetchData(),
+        appStore.menuFromServer ? appStore.fetchServerMenuConfig() : undefined,
+      ]);
     } finally {
       submitLoading.value = false;
     }
   };
 
   const handleDelete = async (record: MenuRecord) => {
+    if (!canManageMenus('delete')) return;
     await deleteMenu(record.menu_key);
     ElMessage.success(t('systemMenu.tip.success'));
-    await fetchData();
+    await Promise.all([
+      fetchData(),
+      appStore.menuFromServer ? appStore.fetchServerMenuConfig() : undefined,
+    ]);
   };
 
   const handleStatus = async (record: MenuRecord, enabled: boolean) => {
+    if (!canManageMenus('status')) return;
     await updateMenuStatus(record.menu_key, enabled ? 0 : 1);
     record.is_disable = enabled ? 0 : 1;
     ElMessage.success(t('systemMenu.tip.success'));
+    if (appStore.menuFromServer) await appStore.fetchServerMenuConfig();
   };
 </script>
 
@@ -531,9 +718,3 @@
     name: 'SystemMenu',
   };
 </script>
-
-<style scoped lang="less">
-  .container {
-    padding: 0 20px 20px 20px;
-  }
-</style>

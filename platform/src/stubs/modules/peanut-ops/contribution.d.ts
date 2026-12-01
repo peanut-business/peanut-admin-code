@@ -50,6 +50,12 @@ export interface OpsConsoleTransport {
 }
 
 export interface OpsConsoleRuntimeStub {
+  canReadMaintenance: () => boolean;
+  readonly state: {
+    readonly loading: boolean;
+    readonly maintenanceLoaded: boolean;
+    readonly maintenance: { state: string; startsAt: string; endsAt: string } | null;
+  };
   dispose: () => void;
   load: (section: 'all' | 'overview' | 'maintenance') => Promise<void>;
   loadLogs: () => Promise<void>;

@@ -6,7 +6,7 @@ import { compileTemplate, parse } from 'vue/compiler-sfc';
 
 for (const [name, expected] of [
   ['DeveloperCenterPage.vue', ['moduleLabel(row.key)', 'moduleLabel(row.module_key, row.name)']],
-  ['PlansPanel.vue', ['moduleLabel(item.module_key, item.name)', 'moduleLabel(key)']],
+  ['PlanMenuEntitlementsDialog.vue', ['menu.name', 'menu.module_key', 'menu.key']],
 ]) {
   test(name + ' compiles real Module name and key display slots', () => {
     const filename = fileURLToPath(new URL('../src/components/' + name, import.meta.url));
@@ -24,14 +24,13 @@ for (const [name, expected] of [
   });
 }
 
-test('Platform package selector keeps stable keys and does not authorize with display names', () => {
-  const filename = fileURLToPath(new URL('../src/components/PlansPanel.vue', import.meta.url));
+test('platform plan configuration submits selected menu identities', () => {
+  const filename = fileURLToPath(new URL('../src/components/PlanMenuEntitlementsDialog.vue', import.meta.url));
   const source = readFileSync(filename, 'utf8');
-  assert.match(source, /:value="item\.module_key"/);
-  assert.match(source, /module_keys:\s*\[\.\.\.form\.module_keys\]/);
-  assert.match(source, /props\.canApi\(\.\.\.platformDeveloperRuntimeRead\.endpoints\[0\]\)/);
+  assert.match(source, /node-key="id"/);
+  assert.match(source, /menu_ids: \[\.\.\.selected\.value\]/);
+  assert.doesNotMatch(source, /module_keys/);
 });
-
 
 test('developer navigation declares five independently guarded routes and a legacy redirect', () => {
   const app = readFileSync(fileURLToPath(new URL('../src/App.vue', import.meta.url)), 'utf8');
@@ -43,6 +42,6 @@ test('developer navigation declares five independently guarded routes and a lega
   assert.match(app, /redirectLegacyDeveloper\(name: string\)/);
   assert.match(app, /authorizedDeveloperEntrance\(\)/);
   assert.match(app, /window\.history\.replaceState/);
-  assert.match(app, /if \(!canView\(next\)\)/);
+  assert.match(app, /if \(!canView\(allowedView\)\)/);
   assert.match(app, /:section="developerSection\(view\)"/);
 });

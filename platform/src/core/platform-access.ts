@@ -74,7 +74,7 @@ const actionEndpoints: Record<string, readonly [string, string]> = {
   'platform.ops.maintenance.manage': platformOpsMaintenanceSchedule.endpoints[0],
   [platformOpsLogs.key]: platformOpsLogs.endpoints[0],
   'platform.ops.upgrade.manage': platformOpsUpgradeExecute.endpoints[0],
-  'platform.ops.module.manage': ['POST', '/platformapi/v1/ops/tasks/module'],
+  'platform.ops.module.manage': ['POST', '/platformapi/v1/platform-ops/module-operation'],
 };
 
 export function allowsPlatformAction(

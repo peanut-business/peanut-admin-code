@@ -24,7 +24,7 @@
   const { data, pending, error } = await useFetch<{
     code: number;
     data: { title: string; content: string };
-  }>(() => `${apiBase}/api/index/policy?type=${type.value}`);
+  }>(() => `${apiBase}/api/v1/index/policy?type=${type.value}`);
   const policy = computed(() => data.value?.data || null);
   const safePolicyContent = computed(() =>
     sanitizeRichText(policy.value?.content)

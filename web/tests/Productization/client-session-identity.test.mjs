@@ -272,7 +272,7 @@ test('Web profile read failures abort navigation without remote logout or local 
 
 test('Web API expiry clears and navigates immediately without a confirmation or remote logout', async () => {
   const h = tenantHost();
-  await assert.rejects(h.client.get('/adminapi/customer/lists'));
+  await assert.rejects(h.client.get('/adminapi/v1/customer/lists'));
   assert.equal(h.auth.getToken(), null);
   assert.deepEqual(h.counts(), { cleanups: 1, redirects: 1 });
 });
@@ -280,9 +280,9 @@ test('Web API expiry clears and navigates immediately without a confirmation or 
 test('Axios and fetch share one local invalidation for the same failed session', async () => {
   const h = tenantHost();
   await Promise.allSettled([
-    h.client.get('/adminapi/customer/lists'),
+    h.client.get('/adminapi/v1/customer/lists'),
     h.fetched.tenantSessionFetch(
-      new Request('https://example.test/adminapi/api/v1/items')
+      new Request('https://example.test/adminapi/v1/items')
     ),
   ]);
   assert.deepEqual(h.counts(), { cleanups: 1, redirects: 1 });
@@ -296,13 +296,13 @@ test('Web refresh network failure and forbidden API response do not log out', as
     },
   });
   await assert.rejects(
-    h.client.get('/adminapi/customer/lists'),
+    h.client.get('/adminapi/v1/customer/lists'),
     /network offline/
   );
   assert.equal(h.auth.getToken(), 'pa_tat_old');
   assert.deepEqual(h.counts(), { cleanups: 0, redirects: 0 });
   const forbidden = tenantHost({ status: 403, code: 40300 });
-  await assert.rejects(forbidden.client.get('/adminapi/customer/lists'));
+  await assert.rejects(forbidden.client.get('/adminapi/v1/customer/lists'));
   assert.equal(forbidden.auth.getToken(), 'pa_tat_old');
   assert.deepEqual(forbidden.counts(), { cleanups: 0, redirects: 0 });
 });
@@ -340,7 +340,7 @@ test('Platform rejects a late refresh token after another tab logs in', async ()
   const refresh = deferred();
   const started = deferred();
   const h = platform(async (config) => {
-    if (config.url === '/platformapi/session/refresh') {
+    if (config.url === '/platformapi/v1/session/refresh') {
       started.resolve();
       return refresh.promise;
     }
@@ -375,7 +375,7 @@ test('Platform refresh updates only its own token and replays the actual request
   const calls = [];
   const h = platform(async (config) => {
     calls.push(config.url);
-    if (config.url === '/platformapi/session/refresh')
+    if (config.url === '/platformapi/v1/session/refresh')
       return envelope({ access_token: 'rotated-token' });
     return config.headers.Authorization === 'Bearer rotated-token'
       ? envelope({ lists: ['current'] })
@@ -388,9 +388,9 @@ test('Platform refresh updates only its own token and replays the actual request
     token: 'rotated-token',
   });
   assert.deepEqual(calls, [
-    '/platformapi/tenants',
-    '/platformapi/session/refresh',
-    '/platformapi/tenants',
+    '/platformapi/v1/platform-tenant/lists',
+    '/platformapi/v1/session/refresh',
+    '/platformapi/v1/platform-tenant/lists',
   ]);
 });
 

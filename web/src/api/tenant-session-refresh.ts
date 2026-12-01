@@ -14,7 +14,12 @@ export type TenantSessionSnapshot = SessionSnapshot;
 /** The host owns its protocol, business cleanup and login destination. */
 const recovery = createSessionRecovery({
   current: getSessionSnapshot,
-  isRefreshable: isTenantAccessToken,
+  // Rotation requires cross-tab exclusion. On HTTP LAN origins, an expired
+  // credential must take the existing sign-in path instead of blocking navigation.
+  isRefreshable: (token) =>
+    typeof navigator !== 'undefined' &&
+    !!navigator.locks &&
+    isTenantAccessToken(token),
   refresh: (snapshot) => {
     if (snapshot.token === null)
       throw new Error('The request session has changed.');

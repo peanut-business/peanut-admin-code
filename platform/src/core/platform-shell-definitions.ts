@@ -12,8 +12,8 @@ export const platformTenantsPage = {
   parentKey: platformTenancyNavigation.key,
   type: 'page',
   view: 'tenants',
-  label: '租户与生命周期',
-  endpoints: [['GET', '/platformapi/tenants']],
+  label: '租户管理',
+  endpoints: [['GET', '/platformapi/v1/platform-tenant/lists']],
 } as const;
 
 export const platformTenantCreate = {
@@ -21,7 +21,7 @@ export const platformTenantCreate = {
   parentKey: platformTenantsPage.key,
   type: 'action',
   label: '新建租户',
-  endpoints: [['POST', '/platformapi/tenants/provision']],
+  endpoints: [['POST', '/platformapi/v1/platform-tenant-invitation/provision']],
 } as const;
 
 export const platformTenantDetail = {
@@ -29,28 +29,15 @@ export const platformTenantDetail = {
   parentKey: platformTenantsPage.key,
   type: 'action',
   label: '详情',
-  endpoints: [['GET', '/platformapi/tenants/detail']],
+  endpoints: [['GET', '/platformapi/v1/platform-tenant/detail']],
 } as const;
 
-// Platform-owned read used by the tenant detail and permission-aware capability contract.
-export const platformTenantCapabilitiesRead = {
-  key: 'platform.tenant.capabilities.read',
+export const platformTenantProfileUpdate = {
+  key: 'platform.tenant.profile.update',
   parentKey: platformTenantsPage.key,
-  type: 'operation',
-  label: '读取租户能力',
-  source: '租户与生命周期 · 正式平台能力接口',
-  endpoints: [['GET', '/platformapi/tenants/capabilities']],
-} as const;
-
-// Optional ReferenceCodes-owned Platform endpoint: no synthetic Host permission or menu.
-export const platformReferenceCodesDictionaryRead = {
-  key: 'platform.tenant.dictionary-catalog.read',
-  parentKey: platformTenantsPage.key,
-  type: 'operation',
-  label: '读取平台字典目录',
-  source: 'ReferenceCodes · 平台字典目录',
-  apiOwner: 'peanut.reference-codes',
-  endpoints: [['GET', '/platformapi/api/v1/dictionary-catalog']],
+  type: 'action',
+  label: '编辑租户资料',
+  endpoints: [['PUT', '/platformapi/v1/platform-tenant/update-profile']],
 } as const;
 
 export const platformTenantTransitions = {
@@ -59,21 +46,21 @@ export const platformTenantTransitions = {
     parentKey: platformTenantsPage.key,
     type: 'action',
     label: '启用',
-    endpoints: [['POST', '/platformapi/tenants/activate']],
+    endpoints: [['POST', '/platformapi/v1/platform-tenant/activate']],
   },
   suspend: {
     key: 'platform.tenant.suspend',
     parentKey: platformTenantsPage.key,
     type: 'action',
     label: '暂停',
-    endpoints: [['POST', '/platformapi/tenants/suspend']],
+    endpoints: [['POST', '/platformapi/v1/platform-tenant/suspend']],
   },
   close: {
     key: 'platform.tenant.close',
     parentKey: platformTenantsPage.key,
     type: 'action',
     label: '关闭',
-    endpoints: [['POST', '/platformapi/tenants/close']],
+    endpoints: [['POST', '/platformapi/v1/platform-tenant/close']],
   },
 } as const;
 
@@ -83,7 +70,7 @@ export const platformTenantOwnerInvitationsPage = {
   type: 'page',
   view: 'owners',
   label: '租户所有者邀请管理',
-  endpoints: [platformTenantsPage.endpoints[0], ['GET', '/platformapi/tenants/invitations']],
+  endpoints: [platformTenantsPage.endpoints[0], ['GET', '/platformapi/v1/platform-tenant-invitation/lists']],
 } as const;
 
 export const platformTenantOwnerRead = {
@@ -91,7 +78,7 @@ export const platformTenantOwnerRead = {
   parentKey: platformTenantOwnerInvitationsPage.key,
   type: 'operation',
   label: '读取目标租户所有者',
-  endpoints: [['GET', '/platformapi/tenants/owner']],
+  endpoints: [['GET', '/platformapi/v1/platform-control-plane-query/owner']],
 } as const;
 
 export const platformTenantOwnerInvitationActions = {
@@ -100,21 +87,21 @@ export const platformTenantOwnerInvitationActions = {
     parentKey: platformTenantOwnerInvitationsPage.key,
     type: 'action',
     label: '发送邀请',
-    endpoints: [['POST', '/platformapi/tenants/invitations']],
+    endpoints: [['POST', '/platformapi/v1/platform-tenant-invitation/invite']],
   },
   resend: {
     key: 'platform.tenant.owner-invitation.resend',
     parentKey: platformTenantOwnerInvitationsPage.key,
     type: 'action',
     label: '重发',
-    endpoints: [['POST', '/platformapi/tenants/invitations/resend']],
+    endpoints: [['POST', '/platformapi/v1/platform-tenant-invitation/resend']],
   },
   revoke: {
     key: 'platform.tenant.owner-invitation.revoke',
     parentKey: platformTenantOwnerInvitationsPage.key,
     type: 'action',
     label: '撤销',
-    endpoints: [['POST', '/platformapi/tenants/invitations/revoke']],
+    endpoints: [['POST', '/platformapi/v1/platform-tenant-invitation/revoke']],
   },
 } as const;
 
@@ -123,8 +110,8 @@ export const platformTenantEntryBindingsPage = {
   parentKey: platformTenancyNavigation.key,
   type: 'page',
   view: 'endpoints',
-  label: '入口域名与客户端',
-  endpoints: [platformTenantsPage.endpoints[0], ['GET', '/platformapi/tenant-entry-bindings']],
+  label: '域名绑定',
+  endpoints: [platformTenantsPage.endpoints[0], ['GET', '/platformapi/v1/platform-tenant-entry-binding/lists']],
 } as const;
 
 export const platformTenantEntryBindingActions = {
@@ -133,24 +120,15 @@ export const platformTenantEntryBindingActions = {
     parentKey: platformTenantEntryBindingsPage.key,
     type: 'action',
     label: '启用绑定',
-    endpoints: [['POST', '/platformapi/tenant-entry-bindings/enable']],
+    endpoints: [['POST', '/platformapi/v1/platform-tenant-entry-binding/enable']],
   },
   disable: {
     key: 'platform.tenant.entry-binding.disable',
     parentKey: platformTenantEntryBindingsPage.key,
     type: 'action',
     label: '停用',
-    endpoints: [['POST', '/platformapi/tenant-entry-bindings/disable']],
+    endpoints: [['POST', '/platformapi/v1/platform-tenant-entry-binding/disable']],
   },
-} as const;
-
-export const platformTenantEntitlementsPage = {
-  key: 'platform.tenant.entitlements',
-  parentKey: platformTenancyNavigation.key,
-  type: 'page',
-  view: 'modules',
-  label: '租户许可证与模块权益',
-  endpoints: [platformTenantsPage.endpoints[0], ['GET', '/platformapi/tenants/license'], ['GET', '/platformapi/tenants/modules']],
 } as const;
 
 export const platformPlansPage = {
@@ -159,15 +137,24 @@ export const platformPlansPage = {
   type: 'page',
   view: 'plans',
   label: '套餐管理',
-  endpoints: [['GET', '/platformapi/plans']],
+  endpoints: [['GET', '/platformapi/v1/plan-license/lists']],
+} as const;
+
+export const platformTenantEntitlementsPage = {
+  key: 'platform.tenant.entitlements',
+  parentKey: platformTenancyNavigation.key,
+  type: 'page',
+  view: 'modules',
+  label: '租户套餐授权',
+  endpoints: [platformTenantsPage.endpoints[0], ['GET', '/platformapi/v1/plan-license/license']],
 } as const;
 
 export const platformTenantLicenseUpdate = {
   key: 'platform.tenant.license.update',
   parentKey: platformTenantEntitlementsPage.key,
   type: 'action',
-  label: '维护当前许可证',
-  endpoints: [['PUT', '/platformapi/tenants/license'], platformPlansPage.endpoints[0]],
+  label: '维护套餐授权',
+  endpoints: [['PUT', '/platformapi/v1/plan-license/update-license'], platformPlansPage.endpoints[0]],
 } as const;
 
 export const organizationAccessNavigation = {
@@ -184,8 +171,8 @@ export const platformOperatorsPage = {
   parentKey: organizationAccessNavigation.key,
   type: 'page',
   view: 'operators',
-  label: '实例平台操作员',
-  endpoints: [['GET', '/platformapi/operators']],
+  label: '平台账号管理',
+  endpoints: [['GET', '/platformapi/v1/platform-control-plane-query/operators']],
 } as const;
 
 export const platformOperatorCreate = {
@@ -193,7 +180,7 @@ export const platformOperatorCreate = {
   parentKey: platformOperatorsPage.key,
   type: 'action',
   label: '创建操作员',
-  endpoints: [['POST', '/platformapi/operators/create']],
+  endpoints: [['POST', '/platformapi/v1/platform-access/create-operator']],
 } as const;
 
 export const platformRolesPage = {
@@ -201,8 +188,8 @@ export const platformRolesPage = {
   parentKey: organizationAccessNavigation.key,
   type: 'page',
   view: 'roles',
-  label: '平台角色',
-  endpoints: [['GET', '/platformapi/roles']],
+  label: '平台角色管理',
+  endpoints: [['GET', '/platformapi/v1/platform-control-plane-query/roles']],
 } as const;
 
 export const platformRoleCreate = {
@@ -210,7 +197,7 @@ export const platformRoleCreate = {
   parentKey: platformRolesPage.key,
   type: 'action',
   label: '创建角色',
-  endpoints: [['POST', '/platformapi/roles/create']],
+  endpoints: [['POST', '/platformapi/v1/platform-access/create-role']],
 } as const;
 
 export const platformRoleUpdate = {
@@ -218,7 +205,7 @@ export const platformRoleUpdate = {
   parentKey: platformRolesPage.key,
   type: 'action',
   label: '编辑',
-  endpoints: [['POST', '/platformapi/roles/update']],
+  endpoints: [['POST', '/platformapi/v1/platform-access/update-role']],
 } as const;
 
 export const platformRoleArchive = {
@@ -226,7 +213,7 @@ export const platformRoleArchive = {
   parentKey: platformRolesPage.key,
   type: 'action',
   label: '归档',
-  endpoints: [['POST', '/platformapi/roles/archive']],
+  endpoints: [['POST', '/platformapi/v1/platform-access/archive-role']],
 } as const;
 
 export const platformOperatorUpdate = {
@@ -234,12 +221,12 @@ export const platformOperatorUpdate = {
   parentKey: platformOperatorsPage.key,
   type: 'action',
   label: '编辑',
-  endpoints: [['POST', '/platformapi/operators/update']],
+  endpoints: [['POST', '/platformapi/v1/platform-access/update-operator']],
 } as const;
 
 export const platformOperatorRolesReplace = [
   'POST',
-  '/platformapi/operators/roles/replace',
+  '/platformapi/v1/platform-access/replace-operator-roles',
 ] as const;
 
 export const platformOperatorRolesAssign = {
@@ -256,27 +243,27 @@ export const platformOperatorTransitions = {
     parentKey: platformOperatorsPage.key,
     type: 'action',
     label: '启用',
-    endpoints: [['POST', '/platformapi/operators/activate']],
+    endpoints: [['POST', '/platformapi/v1/platform-access/activate-operator']],
   },
   suspend: {
     key: 'platform.operator.suspend',
     parentKey: platformOperatorsPage.key,
     type: 'action',
     label: '暂停',
-    endpoints: [['POST', '/platformapi/operators/suspend']],
+    endpoints: [['POST', '/platformapi/v1/platform-access/suspend-operator']],
   },
   close: {
     key: 'platform.operator.close',
     parentKey: platformOperatorsPage.key,
     type: 'action',
     label: '关闭',
-    endpoints: [['POST', '/platformapi/operators/close']],
+    endpoints: [['POST', '/platformapi/v1/platform-access/close-operator']],
   },
 } as const;
 
 export const platformPermissionCatalogRead = [
   'GET',
-  '/platformapi/permissions',
+  '/platformapi/v1/platform-control-plane-query/permissions',
 ] as const;
 
 export const platformRoleAuthorizationPage = {
@@ -284,8 +271,8 @@ export const platformRoleAuthorizationPage = {
   parentKey: organizationAccessNavigation.key,
   type: 'page',
   view: 'role-permissions',
-  label: '角色授权',
-  endpoints: [platformRolesPage.endpoints[0], platformPermissionCatalogRead],
+  label: '全站角色管理',
+  endpoints: [['GET', '/platformapi/v1/platform-role-authorization/rows']],
 } as const;
 
 export const platformRoleNodePrepare = {
@@ -293,7 +280,7 @@ export const platformRoleNodePrepare = {
   parentKey: platformRoleAuthorizationPage.key,
   type: 'operation',
   label: '准备角色直接节点',
-  endpoints: [['POST', '/platformapi/roles/nodes/prepare']],
+  endpoints: [['POST', '/platformapi/v1/platform-role-node-write/prepare']],
 } as const;
 
 export const platformRoleNodeSave = {
@@ -301,7 +288,39 @@ export const platformRoleNodeSave = {
   parentKey: platformRoleAuthorizationPage.key,
   type: 'action',
   label: '保存角色直接节点',
-  endpoints: [['POST', '/platformapi/roles/nodes/save']],
+  endpoints: [['POST', '/platformapi/v1/platform-role-node-write/save']],
+} as const;
+
+export const platformRoleNodesRead = {
+  key: 'platform.role.nodes.read',
+  parentKey: platformRoleAuthorizationPage.key,
+  type: 'action',
+  label: '查看角色菜单与接口授权',
+  endpoints: [['GET', '/platformapi/v1/platform-role-node-write/role-nodes']],
+} as const;
+
+export const platformTenantRoleNodesRead = {
+  key: 'platform.tenant.role.nodes.read',
+  parentKey: platformRoleAuthorizationPage.key,
+  type: 'action',
+  label: '查看租户角色授权',
+  endpoints: [['GET', '/platformapi/v1/platform-role-authorization/tenant-nodes']],
+} as const;
+
+export const platformTenantPublicRoleNodesRead = {
+  key: 'platform.tenant.public-role.nodes.read',
+  parentKey: platformRoleAuthorizationPage.key,
+  type: 'action',
+  label: '查看租户公共角色授权',
+  endpoints: [['GET', '/platformapi/v1/platform-role-authorization/public-member-nodes']],
+} as const;
+
+export const platformTenantPublicRoleNodesSave = {
+  key: 'platform.tenant.public-role.nodes.save',
+  parentKey: platformRoleAuthorizationPage.key,
+  type: 'action',
+  label: '保存租户公共角色授权',
+  endpoints: [['PUT', '/platformapi/v1/platform-role-authorization/replace-public-member-nodes']],
 } as const;
 
 export const platformRolePermissionAssign = {
@@ -309,7 +328,7 @@ export const platformRolePermissionAssign = {
   parentKey: platformRoleAuthorizationPage.key,
   type: 'action',
   label: '保存角色授权',
-  endpoints: [['POST', '/platformapi/roles/permissions/replace'], platformPermissionCatalogRead],
+  endpoints: [['POST', '/platformapi/v1/platform-access/replace-role-permissions'], platformPermissionCatalogRead],
 } as const;
 
 export const platformPermissionBundlesPage = {
@@ -318,7 +337,7 @@ export const platformPermissionBundlesPage = {
   type: 'page',
   view: 'permission-bundles',
   label: '权限包管理',
-  endpoints: [['GET', '/platformapi/permission/bundles']],
+  endpoints: [['GET', '/platformapi/v1/permission-api/bundles']],
 } as const;
 
 export const platformPermissionBundleCreate = {
@@ -326,7 +345,7 @@ export const platformPermissionBundleCreate = {
   parentKey: platformPermissionBundlesPage.key,
   type: 'action',
   label: '创建权限包',
-  endpoints: [['POST', '/platformapi/permission/bundles']],
+  endpoints: [['POST', '/platformapi/v1/permission-api/create']],
 } as const;
 
 export const platformPermissionBundleUpdate = {
@@ -334,7 +353,7 @@ export const platformPermissionBundleUpdate = {
   parentKey: platformPermissionBundlesPage.key,
   type: 'action',
   label: '编辑',
-  endpoints: [['PUT', '/platformapi/permission/bundles']],
+  endpoints: [['PUT', '/platformapi/v1/permission-api/update']],
 } as const;
 
 export const platformPermissionApisPage = {
@@ -342,24 +361,24 @@ export const platformPermissionApisPage = {
   parentKey: organizationAccessNavigation.key,
   type: 'page',
   view: 'permission-apis',
-  label: 'API 目录与关联',
-  endpoints: [['GET', '/platformapi/permission/apis']],
+  label: 'API 接口管理',
+  endpoints: [['GET', '/platformapi/v1/permission-api/apis']],
 } as const;
 
 export const platformPermissionApiBindingRead = {
   key: 'platform.permission.api.binding.read',
-  parentKey: platformPermissionApisPage.key,
+  parentKey: platformPermissionBundlesPage.key,
   type: 'operation',
   label: '查看权限包 API 关联',
-  endpoints: [['GET', '/platformapi/permission/apis/bindings'], platformPermissionBundlesPage.endpoints[0]],
+  endpoints: [['GET', '/platformapi/v1/permission-api/detail'], platformPermissionBundlesPage.endpoints[0]],
 } as const;
 
 export const platformPermissionApiBindingUpdate = {
   key: 'platform.permission.api.binding.update',
-  parentKey: platformPermissionApisPage.key,
+  parentKey: platformPermissionBundlesPage.key,
   type: 'action',
   label: '保存 API 关联',
-  endpoints: [['PUT', '/platformapi/permission/apis/bindings'], ...platformPermissionApiBindingRead.endpoints],
+  endpoints: [['PUT', '/platformapi/v1/permission-api/replace'], ...platformPermissionApiBindingRead.endpoints],
 } as const;
 
 export const platformPermissionMenusPage = {
@@ -367,26 +386,81 @@ export const platformPermissionMenusPage = {
   parentKey: organizationAccessNavigation.key,
   type: 'page',
   view: 'permission-menus',
-  label: '菜单与按钮权限',
-  endpoints: [['GET', '/platformapi/permission/menus']],
+  label: '平台后台菜单',
+  endpoints: [['GET', '/platformapi/v1/platform-menu-api-binding/tree']],
+} as const;
+
+export const platformTenantMenusPage = {
+  key: 'platform.tenant.menu.list',
+  parentKey: organizationAccessNavigation.key,
+  type: 'page',
+  view: 'tenant-menus',
+  label: '租户后台菜单',
+  endpoints: [['GET', '/platformapi/v1/platform-menu-api-binding/tenant-tree']],
+} as const;
+
+export const platformTenantMenuNavigationUpdate = {
+  key: 'platform.tenant.menu.navigation.update',
+  parentKey: platformTenantMenusPage.key,
+  type: 'action',
+  label: '编辑租户默认菜单',
+  endpoints: [['PUT', '/platformapi/v1/platform-menu-api-binding/save-tenant-navigation']],
+} as const;
+
+export const platformTenantMenuBindingRead = {
+  key: 'platform.tenant.menu.binding.read',
+  parentKey: platformTenantMenusPage.key,
+  type: 'action',
+  label: '查看租户菜单默认 API',
+  endpoints: [
+    ['GET', '/platformapi/v1/platform-menu-api-binding/tenant-detail'],
+    ['GET', '/platformapi/v1/platform-menu-api-binding/tenant-catalog'],
+    platformTenantMenusPage.endpoints[0],
+  ],
+} as const;
+
+export const platformTenantMenuBindingWrite = {
+  key: 'platform.tenant.menu.binding.update',
+  parentKey: platformTenantMenusPage.key,
+  type: 'action',
+  label: '绑定租户菜单默认 API',
+  endpoints: [['PUT', '/platformapi/v1/platform-menu-api-binding/replace-tenant-defaults']],
 } as const;
 
 export const platformPermissionMenuBindingUpdate = {
   key: 'platform.permission.menu.binding.update',
-  parentKey: platformPermissionMenusPage.key,
+  parentKey: platformTenantMenusPage.key,
   type: 'action',
   label: '编辑菜单与按钮引用',
-  endpoints: [['PUT', '/platformapi/permission/menus/binding'], platformPermissionBundlesPage.endpoints[0]],
+  endpoints: [['PUT', '/platformapi/v1/permission-api/replace-menu-binding'], platformPermissionBundlesPage.endpoints[0]],
 } as const;
 
-export const platformPermissionMenuApiBindingUpdate = {
-  key: 'platform.permission.menu.apis.update',
+export const platformMenuNavigationUpdate = {
+  key: 'platform.permission.menu.navigation.update',
   parentKey: platformPermissionMenusPage.key,
   type: 'action',
-  label: '为独占原生权限的菜单或按钮关联正式 API',
-  endpoints: [['PUT', '/platformapi/permission/menus/apis'],
-    platformPermissionMenusPage.endpoints[0], platformPermissionApisPage.endpoints[0],
-    ...platformPermissionApiBindingRead.endpoints],
+  label: '编辑平台菜单',
+  endpoints: [['PUT', '/platformapi/v1/platform-menu-api-binding/save-navigation']],
+} as const;
+
+export const platformMenuDirectApiBindingRead = {
+  key: 'platform.permission.menu.direct-api.read',
+  parentKey: platformPermissionMenusPage.key,
+  type: 'action',
+  label: '查看菜单 API 绑定',
+  endpoints: [
+    ['GET', '/platformapi/v1/platform-menu-api-binding/detail'],
+    ['GET', '/platformapi/v1/platform-menu-api-binding/catalog'],
+    platformPermissionMenusPage.endpoints[0],
+  ],
+} as const;
+
+export const platformMenuDirectApiBindingWrite = {
+  key: 'platform.menu.direct-api.update',
+  parentKey: platformPermissionMenusPage.key,
+  type: 'action',
+  label: '保存菜单 API 绑定',
+  endpoints: [['PUT', '/platformapi/v1/platform-menu-api-binding/replace']],
 } as const;
 
 export const platformRoleAuthorizationPreview = {
@@ -395,7 +469,7 @@ export const platformRoleAuthorizationPreview = {
   type: 'operation',
   label: '只读候选预览',
   source: '平台角色与角色授权 · 只读候选预览',
-  endpoints: [['POST', '/platformapi/roles/permissions/preview'], platformOperatorsPage.endpoints[0], platformRolesPage.endpoints[0], platformPermissionApisPage.endpoints[0]],
+  endpoints: [['POST', '/platformapi/v1/platform-control-plane-query/preview-role-permissions'], platformOperatorsPage.endpoints[0], platformRolesPage.endpoints[0], platformPermissionApisPage.endpoints[0]],
 } as const;
 
 export const platformRoleAuthorizationCatalogAudit = {
@@ -404,7 +478,7 @@ export const platformRoleAuthorizationCatalogAudit = {
   type: 'operation',
   label: '全角色目录只读审计',
   source: '平台角色与角色授权 · 包含无成员角色的原生目录审计',
-  endpoints: [['POST', '/platformapi/roles/permissions/catalog-audit'], platformOperatorsPage.endpoints[0], platformRolesPage.endpoints[0], platformPermissionApisPage.endpoints[0]],
+  endpoints: [['POST', '/platformapi/v1/platform-control-plane-query/audit-role-catalog'], platformOperatorsPage.endpoints[0], platformRolesPage.endpoints[0], platformPermissionApisPage.endpoints[0]],
 } as const;
 
 export const platformStorageCatalogOwner = 'peanut.file';
@@ -414,7 +488,7 @@ export const platformStorageNavigation = {
   key: 'platform.storage',
   parentKey: null,
   type: 'group',
-  label: '存储管理',
+  label: '基础设施',
   endpoints: [],
 } as const;
 
@@ -425,7 +499,7 @@ export const platformStoragePages = {
     type: 'page',
     view: 'storage-accounts',
     label: '存储账号',
-    endpoints: [['GET', '/platformapi/infrastructure/storage/accounts']],
+    endpoints: [['GET', '/platformapi/v1/file/platform-storage/accounts']],
   },
   spaces: {
     key: 'platform.storage.space.list',
@@ -433,7 +507,7 @@ export const platformStoragePages = {
     type: 'page',
     view: 'storage-spaces',
     label: '存储空间',
-    endpoints: [['GET', '/platformapi/infrastructure/storage/spaces']],
+    endpoints: [['GET', '/platformapi/v1/file/platform-storage/spaces']],
   },
   routes: {
     key: 'platform.storage.route.list',
@@ -441,13 +515,13 @@ export const platformStoragePages = {
     type: 'page',
     view: 'storage-routes',
     label: '上传路由',
-    endpoints: [['GET', '/platformapi/infrastructure/storage/routes']],
+    endpoints: [['GET', '/platformapi/v1/file/platform-storage/routes']],
   },
 } as const;
 
 export const platformStorageLegacyRead = [
   'GET',
-  '/platformapi/infrastructure/storage',
+  '/platformapi/v1/file/platform-storage/snapshot',
 ] as const;
 
 export const platformStorageReadAlternatives = {
@@ -470,11 +544,11 @@ export const platformStorageAccountCreate = {
   parentKey: platformStoragePages.accounts.key,
   type: 'action',
   label: '新增存储账号',
-  endpoints: [['POST', '/platformapi/infrastructure/storage/account']],
+  endpoints: [['POST', '/platformapi/v1/file/platform-storage/create-account']],
 } as const;
 
-const platformStorageSpaceCreateEndpoint = ['POST', '/platformapi/infrastructure/storage/space'] as const;
-const platformStorageRouteUpdateEndpoint = ['POST', '/platformapi/infrastructure/storage/route'] as const;
+const platformStorageSpaceCreateEndpoint = ['POST', '/platformapi/v1/file/platform-storage/create-space'] as const;
+const platformStorageRouteUpdateEndpoint = ['POST', '/platformapi/v1/file/platform-storage/set-route'] as const;
 
 export const platformStorageSpaceCreateActions = {
   fine: {
@@ -519,13 +593,21 @@ export const platformOperationsNavigation = {
   endpoints: [],
 } as const;
 
+export const platformRefreshCache = {
+  key: 'platform.system.cache.clear',
+  parentKey: platformOperationsNavigation.key,
+  type: 'operation',
+  label: '更新缓存',
+  endpoints: [['POST', '/platformapi/v1/platform-system/clear-cache']],
+} as const;
+
 export const platformOpsOverviewPage = {
   key: 'platform.ops.console',
   parentKey: platformOperationsNavigation.key,
   type: 'page',
   view: 'ops',
-  label: '运维概览',
-  endpoints: [['GET', '/platformapi/v1/ops/status']],
+  label: '运行状态与维护',
+  endpoints: [['GET', '/platformapi/v1/platform-ops/status']],
 } as const;
 
 export const platformOpsMaintenancePage = {
@@ -534,7 +616,7 @@ export const platformOpsMaintenancePage = {
   type: 'page',
   view: 'maintenance',
   label: '维护窗口',
-  endpoints: [['GET', '/platformapi/v1/ops/maintenance']],
+  endpoints: [['GET', '/platformapi/v1/platform-ops/maintenance']],
 } as const;
 
 export const platformOpsMaintenanceSchedule = {
@@ -542,7 +624,7 @@ export const platformOpsMaintenanceSchedule = {
   parentKey: platformOpsMaintenancePage.key,
   type: 'action',
   label: '安排或替换维护窗口',
-  endpoints: [['PUT', '/platformapi/v1/ops/maintenance'], platformOpsMaintenancePage.endpoints[0]],
+  endpoints: [['PUT', '/platformapi/v1/platform-ops/schedule-maintenance'], platformOpsMaintenancePage.endpoints[0]],
 } as const;
 
 export const platformOpsMaintenanceClose = {
@@ -550,7 +632,7 @@ export const platformOpsMaintenanceClose = {
   parentKey: platformOpsMaintenancePage.key,
   type: 'action',
   label: '关闭维护窗口',
-  endpoints: [['POST', '/platformapi/v1/ops/maintenance/{maintenance_key}/close'], platformOpsMaintenancePage.endpoints[0]],
+  endpoints: [['POST', '/platformapi/v1/platform-ops/close-maintenance/{maintenance_key}'], platformOpsMaintenancePage.endpoints[0]],
 } as const;
 
 export const platformOpsBackupsPage = {
@@ -559,7 +641,7 @@ export const platformOpsBackupsPage = {
   type: 'page',
   view: 'backups',
   label: '备份与恢复',
-  endpoints: [['GET', '/platformapi/v1/ops/backups']],
+  endpoints: [['GET', '/platformapi/v1/platform-ops/backups']],
 } as const;
 
 export const platformOpsBackupCreate = {
@@ -567,7 +649,7 @@ export const platformOpsBackupCreate = {
   parentKey: platformOpsBackupsPage.key,
   type: 'action',
   label: '创建备份',
-  endpoints: [['POST', '/platformapi/v1/ops/tasks/backup']],
+  endpoints: [['POST', '/platformapi/v1/platform-ops/backup']],
 } as const;
 
 export const platformOpsRestoreVerify = {
@@ -575,7 +657,7 @@ export const platformOpsRestoreVerify = {
   parentKey: platformOpsBackupsPage.key,
   type: 'action',
   label: '恢复并验证',
-  endpoints: [['POST', '/platformapi/v1/ops/tasks/restore']],
+  endpoints: [['POST', '/platformapi/v1/platform-ops/restore']],
 } as const;
 
 export const platformOpsTaskRead = {
@@ -583,7 +665,7 @@ export const platformOpsTaskRead = {
   parentKey: platformOpsBackupsPage.key,
   type: 'operation',
   label: '刷新运维任务状态',
-  endpoints: [['GET', '/platformapi/v1/ops/tasks/{task_key}']],
+  endpoints: [['GET', '/platformapi/v1/platform-ops/task/{task_key}']],
 } as const;
 
 const opsUpgradesPageKey = 'platform.upgrade.status';
@@ -593,7 +675,7 @@ export const platformOpsUpgradeReadiness = {
   parentKey: opsUpgradesPageKey,
   type: 'operation',
   label: '读取升级就绪状态',
-  endpoints: [['GET', '/platformapi/v1/ops/upgrade-readiness']],
+  endpoints: [['GET', '/platformapi/v1/platform-ops/upgrade-readiness']],
 } as const;
 
 export const platformOpsUpgradeHistory = {
@@ -601,7 +683,7 @@ export const platformOpsUpgradeHistory = {
   parentKey: opsUpgradesPageKey,
   type: 'operation',
   label: '读取升级任务',
-  endpoints: [['GET', '/platformapi/v1/ops/upgrades']],
+  endpoints: [['GET', '/platformapi/v1/platform-ops/upgrades']],
 } as const;
 
 export const platformOpsUpgradesPage = {
@@ -609,7 +691,7 @@ export const platformOpsUpgradesPage = {
   parentKey: platformOperationsNavigation.key,
   type: 'page',
   view: 'upgrades',
-  label: '应用升级',
+  label: '应用版本升级',
   endpoints: [],
   readAlternatives: [platformOpsUpgradeReadiness, platformOpsUpgradeHistory],
 } as const;
@@ -619,7 +701,7 @@ export const platformOpsUpgradeExecute = {
   parentKey: platformOpsUpgradesPage.key,
   type: 'action',
   label: '执行固定升级',
-  endpoints: [['POST', '/platformapi/v1/ops/tasks/upgrade'], platformOpsUpgradeReadiness.endpoints[0], platformOpsUpgradeHistory.endpoints[0]],
+  endpoints: [['POST', '/platformapi/v1/platform-ops/upgrade'], platformOpsUpgradeReadiness.endpoints[0], platformOpsUpgradeHistory.endpoints[0]],
 } as const;
 
 const opsDiagnosticsPageKey = 'platform.ops.diagnostics';
@@ -629,7 +711,7 @@ export const platformOpsLogs = {
   parentKey: opsDiagnosticsPageKey,
   type: 'operation',
   label: '读取运行日志',
-  endpoints: [['GET', '/platformapi/v1/ops/logs']],
+  endpoints: [['GET', '/platformapi/v1/platform-ops/logs']],
 } as const;
 
 export const platformOpsDiagnosticsDownload = {
@@ -637,7 +719,7 @@ export const platformOpsDiagnosticsDownload = {
   parentKey: opsDiagnosticsPageKey,
   type: 'operation',
   label: '下载脱敏诊断包',
-  endpoints: [['GET', '/platformapi/v1/ops/diagnostics']],
+  endpoints: [['GET', '/platformapi/v1/platform-ops/diagnostics']],
 } as const;
 
 export const platformOpsDiagnosticsPage = {
@@ -645,18 +727,18 @@ export const platformOpsDiagnosticsPage = {
   parentKey: platformOperationsNavigation.key,
   type: 'page',
   view: 'diagnostics',
-  label: '运行诊断',
+  label: '运行日志与诊断',
   endpoints: [],
   readAlternatives: [platformOpsLogs, platformOpsDiagnosticsDownload],
 } as const;
 
 export const platformOpsProvidersPage = {
   key: 'platform.ops.providers',
-  parentKey: platformOperationsNavigation.key,
+  parentKey: platformStorageNavigation.key,
   type: 'page',
   view: 'providers',
-  label: '服务提供者',
-  endpoints: [['GET', '/platformapi/v1/ops/providers']],
+  label: '外部服务资格',
+  endpoints: [['GET', '/platformapi/v1/platform-ops/providers']],
 } as const;
 
 export const platformAuditPage = {
@@ -664,8 +746,8 @@ export const platformAuditPage = {
   parentKey: platformOperationsNavigation.key,
   type: 'page',
   view: 'audit',
-  label: '平台审计',
-  endpoints: [['GET', '/platformapi/audit']],
+  label: '平台操作审计',
+  endpoints: [['GET', '/platformapi/v1/platform-control-plane-query/audit']],
 } as const;
 
 // Instance-level developer capabilities belong to the Platform control plane.
@@ -675,7 +757,7 @@ export const platformDeveloperNavigation = {
   key: 'platform.developer.tools',
   parentKey: null,
   type: 'group',
-  label: '开发者工具',
+  label: '模块与研发',
   endpoints: [],
 } as const;
 
@@ -686,8 +768,8 @@ export const platformDeveloperPage = {
   parentKey: platformDeveloperNavigation.key,
   type: 'page',
   view: 'developer/modules',
-  label: '本机模块',
-  endpoints: [['GET', '/platformapi/developer-center/catalog']],
+  label: '模块源码与注册检查',
+  endpoints: [['GET', '/platformapi/v1/platform-developer-center/catalog']],
 } as const;
 
 export const platformDeveloperPages = {
@@ -696,36 +778,42 @@ export const platformDeveloperPages = {
     parentKey: platformDeveloperNavigation.key,
     type: 'page',
     view: 'developer/installations',
-    label: '安装与依赖',
-    endpoints: [['GET', '/platformapi/instance-tools/modules']],
+    label: '已装模块与依赖',
+    endpoints: [['GET', '/platformapi/v1/platform-module-lifecycle/lists']],
   },
   official: {
     key: 'platform.developer.official',
     parentKey: platformDeveloperNavigation.key,
     type: 'page',
     view: 'developer/official',
-    label: '官方模块目录',
-    endpoints: [['GET', '/platformapi/instance-tools/modules/updates']],
+    label: '模块安装与更新',
+    endpoints: [['GET', '/platformapi/v1/platform-module-lifecycle/updates']],
   },
   operations: {
     key: 'platform.developer.operations',
     parentKey: platformDeveloperNavigation.key,
     type: 'page',
     view: 'developer/operations',
-    label: '安装与升级',
+    label: '离线包与模块任务',
     // Reuses the existing task read contract for the formal role directory.
     // The client may also display this page with any authorized module write;
     // opening it never fetches a task or grants that read capability.
-    endpoints: [['GET', '/platformapi/instance-tools/modules/tasks/{task_key}']],
+    endpoints: [['GET', '/platformapi/v1/platform-module-lifecycle/task/{task_key}']],
   },
   diagnostics: {
     key: 'platform.developer.diagnostics',
     parentKey: platformDeveloperNavigation.key,
     type: 'page',
     view: 'developer/diagnostics',
-    label: '运行诊断',
-    endpoints: [['GET', '/platformapi/developer-center/catalog']],
+    label: '编译与注册诊断',
+    endpoints: [['GET', '/platformapi/v1/platform-developer-center/catalog']],
   },
+} as const;
+
+export const platformDeveloperCachePage = {
+  view: 'developer/cache',
+  label: '缓存定义目录',
+  endpoints: platformDeveloperPage.endpoints,
 } as const;
 
 export const platformDeveloperRuntimeRead = {
@@ -733,7 +821,7 @@ export const platformDeveloperRuntimeRead = {
   parentKey: platformDeveloperPages.installations.key,
   type: 'operation',
   label: '读取安装与依赖状态',
-  endpoints: [['GET', '/platformapi/instance-tools/modules']],
+  endpoints: [['GET', '/platformapi/v1/platform-module-lifecycle/lists']],
 } as const;
 
 export const platformDeveloperOfficialUpdatesRead = {
@@ -741,7 +829,7 @@ export const platformDeveloperOfficialUpdatesRead = {
   parentKey: platformDeveloperPages.official.key,
   type: 'operation',
   label: '刷新官方目录',
-  endpoints: [['GET', '/platformapi/instance-tools/modules/updates']],
+  endpoints: [['GET', '/platformapi/v1/platform-module-lifecycle/updates']],
 } as const;
 
 export const platformDeveloperUploadActions = {
@@ -750,14 +838,14 @@ export const platformDeveloperUploadActions = {
     parentKey: platformDeveloperPages.operations.key,
     type: 'action',
     label: '上传包安装',
-    endpoints: [['POST', '/platformapi/instance-tools/modules/install']],
+    endpoints: [['POST', '/platformapi/v1/platform-module-lifecycle/install']],
   },
   update: {
     key: 'platform.developer.module.upload-update',
     parentKey: platformDeveloperPages.operations.key,
     type: 'action',
     label: '上传包升级',
-    endpoints: [['POST', '/platformapi/instance-tools/modules/update']],
+    endpoints: [['POST', '/platformapi/v1/platform-module-lifecycle/update']],
   },
 } as const;
 
@@ -767,21 +855,16 @@ export const platformDeveloperOfficialActions = {
     parentKey: platformDeveloperPages.operations.key,
     type: 'action',
     label: '官方安装',
-    endpoints: [['POST', '/platformapi/instance-tools/modules/official-install']],
+    endpoints: [['POST', '/platformapi/v1/platform-module-lifecycle/official-install']],
   },
   update: {
     key: 'platform.developer.module.official-update',
     parentKey: platformDeveloperPages.operations.key,
     type: 'action',
     label: '官方升级',
-    endpoints: [['POST', '/platformapi/instance-tools/modules/official-update']],
+    endpoints: [['POST', '/platformapi/v1/platform-module-lifecycle/official-update']],
   },
 } as const;
-
-export const platformPlanCatalogReads = [
-  platformDeveloperRuntimeRead.endpoints[0],
-  platformPermissionBundlesPage.endpoints[0],
-] as const;
 
 export const platformPlanActions = {
   create: {
@@ -789,14 +872,14 @@ export const platformPlanActions = {
     parentKey: platformPlansPage.key,
     type: 'action',
     label: '新建套餐',
-    endpoints: [['POST', '/platformapi/plans'], ...platformPlanCatalogReads],
+    endpoints: [['POST', '/platformapi/v1/plan-license/create']],
   },
   update: {
     key: 'platform.plan.update',
     parentKey: platformPlansPage.key,
     type: 'action',
     label: '编辑',
-    endpoints: [['PUT', '/platformapi/plans'], ...platformPlanCatalogReads],
+    endpoints: [['PUT', '/platformapi/v1/plan-license/update']],
   },
 } as const;
 
@@ -806,7 +889,7 @@ export const platformModuleTaskRead = {
   type: 'operation',
   label: '读取模块操作任务',
   source: '开发者工具 · 安装与升级 · 模块任务回执',
-  endpoints: [['GET', '/platformapi/instance-tools/modules/tasks/{task_key}']],
+  endpoints: [['GET', '/platformapi/v1/platform-module-lifecycle/task/{task_key}']],
 } as const;
 
 export function platformViewHash(view: string): string {
@@ -818,18 +901,17 @@ export const platformShellPreviewDefinitions = [
   platformTenantsPage,
   platformTenantCreate,
   platformTenantDetail,
-  platformTenantCapabilitiesRead,
-  platformReferenceCodesDictionaryRead,
+  platformTenantProfileUpdate,
   ...Object.values(platformTenantTransitions),
   platformTenantOwnerInvitationsPage,
   platformTenantOwnerRead,
   ...Object.values(platformTenantOwnerInvitationActions),
   platformTenantEntryBindingsPage,
   ...Object.values(platformTenantEntryBindingActions),
-  platformTenantEntitlementsPage,
-  platformTenantLicenseUpdate,
   platformPlansPage,
   ...Object.values(platformPlanActions),
+  platformTenantEntitlementsPage,
+  platformTenantLicenseUpdate,
   organizationAccessNavigation,
   platformOperatorsPage,
   platformOperatorCreate,
@@ -843,6 +925,10 @@ export const platformShellPreviewDefinitions = [
   platformRoleAuthorizationPage,
   platformRoleNodePrepare,
   platformRoleNodeSave,
+  platformRoleNodesRead,
+  platformTenantRoleNodesRead,
+  platformTenantPublicRoleNodesRead,
+  platformTenantPublicRoleNodesSave,
   platformRolePermissionAssign,
   platformPermissionBundlesPage,
   platformPermissionBundleCreate,
@@ -851,8 +937,14 @@ export const platformShellPreviewDefinitions = [
   platformPermissionApiBindingRead,
   platformPermissionApiBindingUpdate,
   platformPermissionMenusPage,
+  platformTenantMenusPage,
+  platformTenantMenuNavigationUpdate,
+  platformTenantMenuBindingRead,
+  platformTenantMenuBindingWrite,
   platformPermissionMenuBindingUpdate,
-  platformPermissionMenuApiBindingUpdate,
+  platformMenuDirectApiBindingRead,
+  platformMenuDirectApiBindingWrite,
+  platformMenuNavigationUpdate,
   platformRoleAuthorizationPreview,
   platformRoleAuthorizationCatalogAudit,
   platformStorageNavigation,
@@ -861,11 +953,15 @@ export const platformShellPreviewDefinitions = [
   ...Object.values(platformStorageSpaceCreateActions),
   ...Object.values(platformStorageRouteUpdateActions),
   platformStorageLegacyOperation,
+  platformOpsProvidersPage,
   platformOperationsNavigation,
+  platformRefreshCache,
   platformOpsOverviewPage,
   platformOpsMaintenancePage,
   platformOpsMaintenanceSchedule,
   platformOpsMaintenanceClose,
+  platformOpsDiagnosticsPage,
+  ...platformOpsDiagnosticsPage.readAlternatives,
   platformOpsBackupsPage,
   platformOpsBackupCreate,
   platformOpsRestoreVerify,
@@ -873,16 +969,16 @@ export const platformShellPreviewDefinitions = [
   platformOpsUpgradesPage,
   ...platformOpsUpgradesPage.readAlternatives,
   platformOpsUpgradeExecute,
-  platformOpsDiagnosticsPage,
-  ...platformOpsDiagnosticsPage.readAlternatives,
-  platformOpsProvidersPage,
+  platformAuditPage,
   platformDeveloperNavigation,
-  platformDeveloperPage,
-  ...Object.values(platformDeveloperPages),
+  platformDeveloperPages.installations,
   platformDeveloperRuntimeRead,
+  platformDeveloperPages.official,
   platformDeveloperOfficialUpdatesRead,
+  platformDeveloperPages.operations,
   ...Object.values(platformDeveloperUploadActions),
   ...Object.values(platformDeveloperOfficialActions),
-  platformAuditPage,
   platformModuleTaskRead,
+  platformDeveloperPage,
+  platformDeveloperPages.diagnostics,
 ] as const;

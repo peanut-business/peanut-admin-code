@@ -7,7 +7,7 @@ server {
     ssl_certificate_key /etc/nginx/peanut-collaboration-tls/private-key.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
     client_max_body_size 32m;
-    location ~ ^/adminapi/internal/collaboration/v1/(?:authorize|check|load|store|receipt|references|target(?:/prepare)?|recovery|revoke)$ {
+    location ~ ^/adminapi/v1/internal/collaboration/v1/(?:authorize|check|load|store|receipt|references|target(?:/prepare)?|recovery|revoke)$ {
         proxy_pass http://host.docker.internal:${SOURCE_PHP_PORT};
         proxy_set_header Host $host;
         proxy_set_header Cookie "";

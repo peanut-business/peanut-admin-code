@@ -43,17 +43,17 @@ export interface PolicyData {
   content: string;
 }
 
-/** GET api/index/config — app global config */
+/** GET api/v1/index/config — app global config */
 export function getConfig() {
-  return http.get<ConfigData>('api/index/config', undefined, false);
+  return http.get<ConfigData>('api/v1/index/config', undefined, false);
 }
 
-/** GET api/index/policy?type=privacy|service */
+/** GET api/v1/index/policy?type=privacy|service */
 export function getPolicy(type: 'privacy' | 'service') {
-  return http.get<PolicyData>('api/index/policy', { type }, false);
+  return http.get<PolicyData>('api/v1/index/policy', { type }, false);
 }
 
-/** GET api/decoration/tabbar — public visible tabbar configuration */
+/** GET api/v1/decoration/tabbar — public visible tabbar configuration */
 export function getDecorationTabbar() {
-  return http.get<DecorationTabbar>('api/decoration/tabbar', undefined, false);
+  return http.get<DecorationTabbar>('api/v1/decoration/tabbar', undefined, false);
 }

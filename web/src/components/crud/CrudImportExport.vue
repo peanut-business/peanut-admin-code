@@ -42,6 +42,7 @@
         <el-table v-if="issues.length" :data="issues" max-height="260">
           <el-table-column prop="row" label="行号" width="80" />
           <el-table-column prop="message" label="错误" />
+          <template #empty><el-empty :image-size="64" /></template>
         </el-table>
       </div>
       <template #footer>

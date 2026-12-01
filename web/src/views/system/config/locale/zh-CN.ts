@@ -1,4 +1,6 @@
 export default {
+  'systemConfig.page.description': '设置网站名称、品牌标识和后台侧栏底部入口。',
+  'systemConfig.identity.title': '网站标识与展示',
   'menu.system.config': '网站设置',
 
   'systemConfig.operation.save': '保存',

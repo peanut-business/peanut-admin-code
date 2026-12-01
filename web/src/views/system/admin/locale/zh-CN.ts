@@ -65,8 +65,10 @@ export default {
   'systemAdmin.field.jobs.placeholder': '请选择岗位',
   'systemAdmin.field.roles': '角色',
   'systemAdmin.field.roles.placeholder': '请选择角色',
+  'systemAdmin.field.roles.defaultMember': '不选时默认为普通成员',
   'systemAdmin.field.roles.required': '请选择角色',
-  'systemAdmin.field.roles.ownerDemotionHint': '只有具备相应权限的其他有效租户所有者可以取消此角色；必须保留至少一名有效所有者。取消角色不会停用成员。',
+  'systemAdmin.field.roles.ownerDemotionHint':
+    '只有具备相应权限的其他有效租户所有者可以取消此角色；必须保留至少一名有效所有者。取消角色不会停用成员。',
   'systemAdmin.field.password': '密码',
   'systemAdmin.field.password.addPlaceholder': '请输入密码',
   'systemAdmin.field.password.editPlaceholder': '留空表示不修改密码',

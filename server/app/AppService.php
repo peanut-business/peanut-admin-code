@@ -17,6 +17,10 @@ use app\common\composition\ModuleComposition;
 use app\common\composition\ModuleConsoleCommands;
 use app\common\contract\AdminPermissionPolicy;
 use app\common\contract\authorization\AdminAuthorizationQuery;
+use app\common\contract\authorization\ConsumerTenantAccessPolicy;
+use app\common\contract\authorization\ConsumerMemberAccessPolicy;
+use app\common\services\authorization\AllowActiveTenantConsumerPolicy;
+use app\common\services\authorization\AllowAuthenticatedMemberPolicy;
 use app\common\contract\idempotency\IdempotentCommandExecutor;
 use app\common\contract\module\ModuleQualificationQuery;
 use app\common\services\audit\AuditContractHost;
@@ -157,6 +161,13 @@ class AppService extends Service
         $this->registerApplicationServices();
         $this->registerConfiguredBindings();
         $this->registerModules();
+        // A selected Module provider can supply either policy.
+        if (!$this->app->bound(ConsumerTenantAccessPolicy::class)) {
+            $this->app->bind(ConsumerTenantAccessPolicy::class, AllowActiveTenantConsumerPolicy::class);
+        }
+        if (!$this->app->bound(ConsumerMemberAccessPolicy::class)) {
+            $this->app->bind(ConsumerMemberAccessPolicy::class, AllowAuthenticatedMemberPolicy::class);
+        }
     }
 
     private function assertFirstRunModuleSource(string $serverRoot): void
@@ -662,12 +673,13 @@ class AppService extends Service
         );
         $this->app->bind(WorkbenchApplicationService::class, fn(): WorkbenchApplicationService => new WorkbenchApplicationService(
             $this->app->make(AdminAuthorizationService::class),
-            $this->app->make(FileService::class),
-            $this->app->make(\PeanutAdmin\Modules\Settings\Service\WebsiteConfigService::class),
+            fn() => $this->app->make(FileService::class),
+            fn() => $this->app->make(\PeanutAdmin\Modules\Settings\Service\WebsiteConfigService::class),
             (string) Config::get('project.version', ''),
             (string) Config::get('project.based', ''),
             (array) Config::get('project.default_image', []),
-            $this->app->make(\PeanutAdmin\Modules\Settings\Contract\TenantSettingsQuery::class),
+            fn() => $this->app->make(\PeanutAdmin\Modules\Settings\Contract\TenantSettingsQuery::class),
+            $this->app->make(\PeanutAdmin\Modules\Identity\Module\TenantEntitlementService::class),
         ));
         $this->app->bind(ConfigApplicationService::class, fn(): ConfigApplicationService => new ConfigApplicationService(
             $this->app->make(\PeanutAdmin\Modules\Settings\Contract\TenantApplicationSettings::class),

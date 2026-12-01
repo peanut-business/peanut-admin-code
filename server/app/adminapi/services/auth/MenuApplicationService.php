@@ -6,10 +6,14 @@ namespace app\adminapi\services\auth;
 
 use app\common\services\authorization\AdminAuthorizationService;
 use app\common\services\authorization\MenuPermissionUsageQuery;
+use app\common\validation\instance\InstanceToolAccessGuard;
 use app\common\exception\BusinessException;
 use think\facade\Db;
 use PeanutAdmin\Modules\Identity\Platform\InstanceControlPlanePolicy;
+use PeanutAdmin\Modules\Identity\Authorization\TenantRoleNodeGrantStore;
 use PeanutAdmin\Modules\Identity\Menu\MenuAdministrationService;
+use PeanutAdmin\Modules\Identity\Menu\MenuNavigation;
+use app\common\enum\instance\DeploymentMode;
 use PeanutAdmin\Kernel\Auth\TenantContext;
 
 class MenuApplicationService
@@ -43,6 +47,7 @@ class MenuApplicationService
                 continue;
             }
             $source = (string) ($menu['source'] ?? 'module');
+            $navigationMode = $menu['navigation_mode'] ?? 'route';
             $rows[] = [
                 'id' => (int) $menu['id'],
                 'menu_key' => $menu['key'],
@@ -52,14 +57,18 @@ class MenuApplicationService
                 'managed' => $source !== 'custom',
                 'type' => match ($menu['type']) {
                     'group' => 'M',
-                    'action' => 'A',
+                    'action', 'operation' => 'A',
                     default => 'C',
                 },
+                'node_type' => $menu['type'] === 'page' && $navigationMode !== 'route'
+                    ? 'link' : $menu['type'],
                 'name' => $menu['name'],
                 'icon' => $menu['icon'] ?? '',
                 'sort' => -(int) $menu['sort_order'],
                 'perms' => $perm,
                 'paths' => $path,
+                'navigation_mode' => $menu['type'] === 'link' && $navigationMode === 'route'
+                    ? 'external-new-window' : $navigationMode,
                 'component' => $menu['component_key'] ?? '',
                 'is_show' => (int) $menu['is_show'],
                 'is_cache' => (int) $menu['is_cache'],
@@ -72,17 +81,55 @@ class MenuApplicationService
         return $this->recordsCache = $rows;
     }
 
-    public function getAll(): array
+    public function getAll(TenantContext $context): array
     {
-        return linear_to_tree($this->records(), 'children', 'menu_key', 'parent_key');
+        $rows = $this->records();
+        $direct = $this->authorization->directRoleAuthorization($context);
+        if ($direct !== null) {
+            foreach ($rows as &$row) {
+                unset($row['perms']);
+            }
+            unset($row);
+        }
+        return linear_to_tree($rows, 'children', 'menu_key', 'parent_key');
     }
 
     public function getAllSimple(TenantContext $context): array
     {
-        $available = array_column($this->authorization->assignableMenuRecords($context), null, 'menu_key');
-        $rows = array_values(array_filter($this->records(), static fn(array $row): bool =>
-            (int) $row['is_disable'] === 0 && $row['status'] === 'active'
-            && ($row['source'] !== 'module' || isset($available[$row['menu_key']]))));
+        $direct = $this->authorization->directRoleAuthorization($context);
+        $standalone = InstanceToolAccessGuard::fromConfiguredValue(config('deployment.mode'))->allows();
+        if ($direct === null) {
+            $available = array_column($this->authorization->assignableMenuRecords($context), null, 'menu_key');
+            $rows = array_values(array_filter($this->records(), static fn(array $row): bool =>
+                (int) $row['is_disable'] === 0 && $row['status'] === 'active'
+                && ($row['source'] !== 'custom' || $standalone)
+                && ($row['source'] !== 'module' || isset($available[$row['menu_key']]))));
+        } else {
+            $nodes = $direct->assignableNodes($standalone ? $context : $context->tenantId);
+            $rows = [];
+            foreach ($this->records() as $row) {
+                $node = $nodes[$row['menu_key']] ?? null;
+                if ($node === null || ($row['source'] === 'custom' && !$standalone)) {
+                    continue;
+                }
+                unset($row['perms']);
+                $rows[] = $row;
+            }
+        }
+        if (DeploymentMode::fromConfiguredValue(config('deployment.mode')) === DeploymentMode::MultiTenant) {
+            $rows = $this->catalog->applyTenantPresentation($context->tenantId, $rows);
+            usort($rows, static fn(array $a, array $b): int => [-$a['sort'], $a['menu_key']] <=> [-$b['sort'], $b['menu_key']]);
+        }
+        if ($direct !== null) {
+            $keys = array_fill_keys(array_column($rows, 'menu_key'), true);
+            foreach ($rows as &$row) {
+                if ($row['parent_key'] !== null && !isset($keys[$row['parent_key']])) {
+                    $row['parent_key'] = null;
+                }
+            }
+            unset($row);
+            return linear_to_tree($rows, 'children', 'menu_key', 'parent_key');
+        }
         do {
             $keys = array_fill_keys(array_column($rows, 'menu_key'), true);
             $before = count($rows);
@@ -92,57 +139,101 @@ class MenuApplicationService
         return linear_to_tree($rows, 'children', 'menu_key', 'parent_key');
     }
 
-    public function detail(string $key): array
+    public function detail(string $key, ?TenantContext $context = null): array
     {
-        return array_column($this->records(), null, 'menu_key')[$key] ?? [];
+        $record = array_column($this->records(), null, 'menu_key')[$key] ?? [];
+        if ($context !== null && $this->authorization->directRoleAuthorization($context) !== null) {
+            unset($record['perms']);
+        }
+        return $record;
     }
 
-    public function add(array $params): bool
+    public function add(TenantContext $actor, array $params): bool
     {
-        return (bool) Db::transaction(function () use ($params): bool {
+        return (bool) Db::transaction(function () use ($actor, $params): bool {
+            $legacy = $this->legacyBindingWritable($actor, $params);
             $this->recordsCache = null;
             $this->assertParent($params['parent_key'] ?? null);
-            $permissionId = $this->validateBinding($params);
-            $this->validateActionIdentities($params);
+            $permissionId = $legacy ? $this->validateBinding($params) : null;
+            if ($legacy) {
+                $this->validateActionIdentities($params);
+            }
+            $navigation = $this->navigation($params);
             $this->catalog->createCustom([
                 'parent_key' => $params['parent_key'] ?? null,
                 ...$this->presentation($params),
                 'type' => $params['type'],
-                'paths' => $params['paths'] ?? '',
-                'component' => $params['component'] ?? '',
+                ...$navigation,
                 'instance_permission_id' => $permissionId,
             ]);
             return true;
         });
     }
 
-    public function edit(array $params): bool
+    public function edit(TenantContext $actor, array $params): bool
     {
-        return (bool) Db::transaction(function () use ($params): bool {
+        return (bool) Db::transaction(function () use ($actor, $params): bool {
+            $legacy = $this->legacyBindingWritable($actor, $params);
             $key = $params['menu_key'];
             $record = $this->detail($key);
             if ($record === []) {
                 throw BusinessException::notFound('ADMIN_MENU_NOT_FOUND', '菜单不存在');
             }
-            $this->assertParent($params['parent_key'] ?? null, $key);
-            $permissionId = $this->validateBinding($params);
-            $this->validateActionIdentities($record['managed'] ? [...$params, 'type' => $record['type'], 'paths' => $record['paths']] : $params, $key);
-            $native = array_column($this->catalog->records('tenant', true), null, 'key')[$key] ?? null;
-            if ($native !== null && ($params['perms'] ?? '') === ($native['required_permission'] ?? null)) {
-                $permissionId = null;
+            if (($params['parent_key'] ?? null) !== $record['parent_key']) {
+                $this->assertParent($params['parent_key'] ?? null, $key);
             }
-            $presentation = [...$this->presentation($params), 'parent_key' => $params['parent_key'] ?? null, 'instance_permission_id' => $permissionId];
+            if (!$record['managed'] && ($params['type'] === 'A' || ($params['navigation_mode'] ?? $record['navigation_mode']) !== 'route')) {
+                foreach ($this->records() as $child) {
+                    if ($child['parent_key'] === $key) {
+                        throw BusinessException::conflict('ADMIN_MENU_HAS_CHILDREN', '请先处理下级菜单');
+                    }
+                }
+            }
+            $presentation = [...$this->presentation($params), 'parent_key' => $params['parent_key'] ?? null];
+            if ($legacy) {
+                $permissionId = $this->validateBinding($params);
+                $this->validateActionIdentities($record['managed'] ? [...$params, 'type' => $record['type'], 'paths' => $record['paths']] : $params, $key);
+                $native = array_column($this->catalog->records('tenant', true), null, 'key')[$key] ?? null;
+                $presentation['instance_permission_id'] = $native !== null && ($params['perms'] ?? '') === ($native['required_permission'] ?? null)
+                    ? null : $permissionId;
+            }
             if (!$record['managed']) {
-                $presentation += [
-                    'type' => $params['type'],
-                    'paths' => $params['paths'] ?? '',
-                    'component' => $params['component'] ?? '',
-                ];
+                $presentation += ['type' => $params['type'], ...$this->navigation($params, $record['navigation_mode'])];
             }
             $this->catalog->updatePresentation($key, $presentation);
             $this->recordsCache = null;
             return true;
         });
+    }
+
+    /** @return array{paths: string, navigation_mode: string, component: string} */
+    private function navigation(array $params, string $existingMode = 'route'): array
+    {
+        $mode = $params['navigation_mode'] ?? $existingMode;
+        $path = $params['paths'] ?? '';
+        if ($params['type'] !== 'C') {
+            return ['paths' => $path, 'navigation_mode' => 'route', 'component' => ''];
+        }
+        if ($mode === 'route') {
+            return ['paths' => $path, 'navigation_mode' => $mode, 'component' => $params['component'] ?? ''];
+        }
+
+        if (!is_string($path) || !MenuNavigation::validLinkTarget($mode, $path)) {
+            throw BusinessException::invalid('ADMIN_MENU_DESTINATION_INVALID', '请填写与打开方式匹配的有效地址');
+        }
+        return ['paths' => $path, 'navigation_mode' => $mode, 'component' => ''];
+    }
+
+    private function legacyBindingWritable(TenantContext $actor, array $params): bool
+    {
+        if (!class_exists(TenantRoleNodeGrantStore::class)
+            || app(TenantRoleNodeGrantStore::class)->source($actor->tenantId, true) === 'legacy') {
+            return true;
+        }
+        if (array_key_exists('perms', $params)) {
+            throw BusinessException::conflict('TENANT_LEGACY_AUTHORIZATION_CLOSED', '请在菜单 API 绑定中设置接口。');
+        }
+        return false;
     }
 
     private function validateBinding(array $params): ?int
@@ -197,9 +288,9 @@ class MenuApplicationService
         }
     }
 
-    public function delete(string $key): bool
+    public function delete(string $key, ?TenantContext $actor = null): bool
     {
-        return (bool) Db::transaction(function () use ($key): bool {
+        return (bool) Db::transaction(function () use ($key, $actor): bool {
             $record = $this->detail($key);
             if ($record === []) {
                 throw BusinessException::notFound('ADMIN_MENU_NOT_FOUND', '菜单不存在');
@@ -215,7 +306,7 @@ class MenuApplicationService
             if ($record['perms'] !== '' && $this->permissionUsage->assigned($record['perms'])) {
                 throw BusinessException::conflict('ADMIN_MENU_IN_USE', '菜单权限已被角色使用');
             }
-            $this->catalog->deleteCustom($key);
+            $this->catalog->deleteCustom($key, $actor);
             $this->recordsCache = null;
             return true;
         });
@@ -256,8 +347,8 @@ class MenuApplicationService
             }
             $seen[$key] = true;
             $parent = $rows[$key] ?? null;
-            if ($parent === null || $parent['type'] === 'A') {
-                throw BusinessException::invalid('ADMIN_MENU_PARENT_INVALID', '上级菜单不存在或为按钮');
+            if ($parent === null || in_array($parent['node_type'], ['action', 'operation', 'link'], true)) {
+                throw BusinessException::invalid('ADMIN_MENU_PARENT_INVALID', '上级菜单必须是有效的分组或页面');
             }
             $key = $parent['parent_key'];
         }

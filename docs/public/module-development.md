@@ -1,5 +1,7 @@
 # 模块开发与交付
 
+模块 HTTP 地址按[控制器目录、作者与模块前缀规则](../development/controller-access-and-namespaces.md#http-路由与控制器对应关系)登记。
+
 可选 CLI 由模块自己的 `backend.provider` 承担：Provider 在实现 `ModuleProvider` 的同时继承 `think\Service`，在原生 `register()` 中调用 `ModuleConsoleCommands::register($this->app, $this->moduleKey(), ['vendor:action' => Command::class])`。宿主仅为已选模块执行该生命周期；登记拒绝命令类型和名称不符，控制台完成原生装配后再拒绝与框架、宿主或 Service 的重名；装配不执行业务。命令实现放在模块自己的 `src/Console`，支持无参数构造以供控制台读取元数据，运行时身份和依赖仍由正常入口建立。CLI 登记不授予租户调度权限；当前仅 `peanut.payment` 的 `refund:reconcile` 获准，Workflow 安装仍要求当前人工会话，导入导出清理仍要求顶层平台维护 CLI。
 
 使用新版宿主装配（模块命令及自有绑定迁移）的模块，在自己的 Composer require 中声明 `peanut-admin/module-composition-host`。具备该装配的宿主提供 `1.0.0`；模板计划按实际采用的宿主 Composer 声明校验，运行编译在加载 Provider 前拒绝缺失或不兼容的能力。采用新版模块前先更新宿主，或在同一源码计划中更新两者；旧计划工具须先更新，不能依据相同的产品版本推断兼容。
@@ -46,6 +48,14 @@
 | 显式 Core 源码联调 | 用既有 `core-dev` 选择并链接实际修改的 Core，仅用于同批定位；跨层交付恢复固定发行包，不把源码链接结果作为包验收 |
 | 本地模板供其他应用升级 | 汇总通用修改后一次 `peanut release`；其内部已准备锁、依赖、API、inventory 和双 Edition，不先手工重跑相同步骤 |
 | 已有应用采用模板 | 完整保全已有 WIP；当前模块源码与锁有差异时，先用 `module lock --write` 固定实际源码，再 `peanut upgrade --plan` 审阅精确写集并决定真实冲突，最后 `--apply-plan`；CLI 已执行 verify。仅按采用后的实际变化补依赖、模块或客户端准备 |
+
+模块作者在原有 `resources/menus.json` 中登记租户按钮（`action`）或操作（`operation`），指定稳定 `key`、`parent_key` 和 `api_bindings`。每条关联写为 `["方法", "/adminapi/v1/路径模板"]`，引用同一模块已登记的受控租户 API。设置 `api_bindings: []` 可清除作者默认。同步保留各租户的显式关联及显式清空。按钮和操作进入菜单管理目录，侧栏仅展示可导航节点。
+
+开发实例已采用对应 Core 和 Identity 菜单迁移后，可先执行 `peanut module sync --module=<key> --menu-step=menus` 登记菜单。核实菜单并确认 API 已登记后，执行 `peanut module sync --module=<key> --menu-step=api-defaults` 采用作者默认关联。两个步骤都沿用已安装包身份校验，角色授权由角色管理处理。普通 `peanut module sync` 及安装、升级继续完整同步。
+
+模块作者在原有 `resources/menus.json` 中登记租户按钮（`action`）或操作（`operation`），指定稳定 `key`、`parent_key` 和 `api_bindings`。每条关联写为 `["方法", "/adminapi/路径模板"]`，引用同一模块已登记的受控租户 API。设置 `api_bindings: []` 可清除作者默认。同步保留各租户的显式关联及显式清空。按钮和操作进入菜单管理目录，侧栏仅展示可导航节点。
+
+开发实例已采用对应 Core 和 Identity 菜单迁移后，可先执行 `peanut module sync --module=<key> --menu-step=menus` 登记菜单。核实菜单并确认 API 已登记后，执行 `peanut module sync --module=<key> --menu-step=api-defaults` 采用作者默认关联。两个步骤都沿用已安装包身份校验，角色授权由角色管理处理。普通 `peanut module sync` 及安装、升级继续完整同步。
 
 **仅在 Scaffold 底座或兼容合同实际变化时**，模块作者应用才先按原生计划升级脚手架；共用 Module 功能/组件的日常增量直接在 `peanut-module-code` 作者源维护、收敛受影响模块版本/依赖/派生结果，按授权通过 `peanut module pack <module-key>` 独立交付。消费业务 APP 只有在需采用新版 Scaffold 时先走模板三方升级，之后按业务实际需要安装或升级其选择的 Module 与依赖闭包，在自身业务模块实现行业需求，最后按真实变化执行迁移、客户端构建和业务验收。仅 Module 变化不得强制重发 Core/Scaffold 或升级所有应用；脚手架升级与模块升级、实例激活与租户授权各自独立。非业务能力优先引用 Core／脚手架标准实现及既有扩展点，保留应用真实业务定制；三方 baseline 冲突沿原计划审阅，不覆盖定制或伪造摘要。
 
@@ -109,7 +119,7 @@ php think module:install-package /absolute/module.tar --sha256=<trusted-64-hex> 
 
 `source-preflight-ready` 只证明源码预检：`runtime.status=not-checked` 明确保留安装表、依赖 active/disabled 状态、迁移账本和备份的执行期检查。已锁源码不等于已安装或 active；需要替换旧源码的安装恢复返回 `runtime-recovery-check-required`，仅既有 failed/installing 恢复规则可在执行时批准。普通已安装模块应使用原生升级入口。首次应用建库、准备依赖/前端/API、执行迁移、激活和租户授权仍由各原生入口分别承担。CLI 对该新预检参数的转发与线上模块选择需由相应 CLI 版本提供，不能用旧版 CLI 的升级失败替代安装计划。
 
-租户开通使用套餐与许可证：套餐包含已安装模块及明确权限组合，租户的唯一当前许可证引用套餐并记录期限和状态。平台通过 plans 和 tenants/license 管理，逐租户模块 enable/disable 接口与命令已退出。安装包不会自动改已有套餐或授予成员权限；升级许可证只改变可用上限。成员权限沿应用的角色、成员管理入口办理，并核对实际权限键及租户 Scope；平台 operators/roles/replace 是平台操作员角色入口，不等同租户成员授权。
+平台在套餐中勾选租户菜单，通过许可证为租户开通套餐。每张许可证有独立的生效时间、到期时间和状态，同一租户可同时持有多个套餐或同一套餐的多张许可证。普通成员可以使用的商业菜单取其角色菜单与租户所有有效许可证菜单并集的交集，同时受模块安装状态、菜单启用状态和接口绑定约束。平台可在租户套餐授权抽屉查看每张许可证的菜单树和合并结果。
 
 Standalone 实例的部署 owner（应用 server 目录的本地系统 owner 或 root）通过 Identity 包内原生 CLI 维护其唯一 default 租户现有 application-default 套餐：
 
@@ -117,7 +127,7 @@ Standalone 实例的部署 owner（应用 server 目录的本地系统 owner 或
 php server/app/modules/peanut/identity/bin/standalone-entitlements --application=<native-app-slug> --selection-file=/absolute/selection.json
 ```
 
-selection.json 显式提供 `expected_plan_revision`、`expected_license_revision`、`module_keys`、`permission_keys` 和 `change_reason`。模块必须已安装且 active，选择继续执行套餐的依赖和权限校验。命令校验当前原生应用身份为 standalone，只替换该默认套餐的选择并推进授权 revision，保留现有许可证的 status、effective_at 和 expires_at，不创建或激活许可、不授予成员角色。多租户实例、其他租户、共享给其他租户的套餐和嵌套任务调用均拒绝。系统审计使用已有 nullable operator/account 投影，记录真实 local CLI uid、username、host、原因及前后值，不构造平台操作员身份。
+selection.json 显式提供 `expected_plan_revision`、`expected_license_revision`、`api_ids`、`capability_keys` 和 `change_reason`。所选后台接口与独立操作须属于已部署并启用的模块，接口所需的独立操作也须在选择中。命令校验当前原生应用身份为 standalone，只替换该默认套餐的选择并推进授权 revision，保留现有许可证的 status、effective_at 和 expires_at，不创建或激活许可、不授予成员角色。多租户实例、其他租户、共享给其他租户的套餐和嵌套任务调用均拒绝。系统审计使用已有 nullable operator/account 投影，记录真实 local CLI uid、username、host、原因及前后值，不构造平台操作员身份。
 
 以下动作彼此独立：
 

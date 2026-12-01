@@ -75,10 +75,10 @@ final class ModuleReconcile extends ModuleContextualCommand
                 }
                 // Prepared adoption must not turn an absent/disabled selection into an installation.
                 $states = array_column(Db::name('module_installation')->whereIn('module_key', $ordered)
-                    ->field('module_key,status,activated_at')->select()->toArray(), null, 'module_key');
+                    ->field('module_key,status,activated_at,last_error_code')->select()->toArray(), null, 'module_key');
                 foreach ($ordered as $key) {
                     $state = $states[$key] ?? [];
-                    if (($state['status'] ?? null) !== 'active' && !$this->isPreparedUpgradeRecovery($state)) {
+                    if (($state['status'] ?? null) !== 'active' && !$this->isPreparedUpgradeRecovery($state, includeInterrupted: true)) {
                         throw new ModuleLifecycleException('PLUGIN_STATE_INVALID', 'Prepared selected adoption requires an active installation or a previously activated failed upgrade.');
                     }
                 }
@@ -321,8 +321,11 @@ final class ModuleReconcile extends ModuleContextualCommand
         return ['reconcile' => array_keys($keys), 'preserved_disabled' => $preserved, 'preserved_uninstalled' => $retired];
     }
 
-    private function isPreparedUpgradeRecovery(array $state): bool
+    private function isPreparedUpgradeRecovery(array $state, bool $includeInterrupted = false): bool
     {
-        return ($state['status'] ?? null) === 'failed' && ($state['activated_at'] ?? null) !== null;
+        return ($state['activated_at'] ?? null) !== null && (
+            ($state['status'] ?? null) === 'failed'
+            || ($includeInterrupted && ($state['status'] ?? null) === 'upgrading' && ($state['last_error_code'] ?? null) === null)
+        );
     }
 }

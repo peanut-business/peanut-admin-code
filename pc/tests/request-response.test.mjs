@@ -125,7 +125,7 @@ for (const [name, value] of [
   test(`rejects ${name} instead of accepting or changing the session`, async () => {
     const h = request(async () => value);
     await assert.rejects(
-      h.api.get('api/read', undefined, false),
+      h.api.get('api/v1/read', undefined, false),
       (error) => error.code === 'API_RESPONSE_INVALID'
     );
     assert.equal(h.calls.cleared, 0);
@@ -138,13 +138,13 @@ for (const data of [null, [], {}, { id: 7 }]) {
     data
   )} without inventing endpoint validation`, async () => {
     const h = request(async () => ({ code: 20000, msg: '', data }));
-    assert.equal(await h.api.get('api/read', undefined, false), data);
+    assert.equal(await h.api.get('api/v1/read', undefined, false), data);
   });
 }
 
 test('preserves the established optional-message success envelope', async () => {
   const h = request(async () => ({ code: 20000, data: null }));
-  assert.equal(await h.api.get('api/read', undefined, false), null);
+  assert.equal(await h.api.get('api/v1/read', undefined, false), null);
 });
 
 test('valid authorization failure clears the client session and redirects once', async () => {
@@ -154,7 +154,7 @@ test('valid authorization failure clears the client session and redirects once',
     data: null,
   }));
   await assert.rejects(
-    h.api.get('api/read'),
+    h.api.get('api/v1/read'),
     (error) => error.kind === 'unauthorized' && error.code === '40100'
   );
   assert.equal(h.calls.cleared, 1);
@@ -172,7 +172,7 @@ test('optional personal extensions clear an expired session without redirecting 
     { redirectOnUnauthorized: false }
   );
   await assert.rejects(
-    h.api.get('api/article/detail', { id: 1 }),
+    h.api.get('api/v1/article/consumer-article/detail', { id: 1 }),
     (error) => error.kind === 'unauthorized'
   );
   assert.equal(h.calls.cleared, 1);
@@ -186,7 +186,7 @@ test('valid HTTP business failures are decoded without converting them into tran
     });
   });
   await assert.rejects(
-    h.api.get('api/read', undefined, false),
+    h.api.get('api/v1/read', undefined, false),
     (error) => error.kind === 'business' && error.code === '40300'
   );
 });
@@ -198,17 +198,17 @@ test('malformed HTTP payloads stay transport failures and cannot fake success', 
     });
   });
   await assert.rejects(
-    h.api.get('api/read', undefined, false),
+    h.api.get('api/v1/read', undefined, false),
     (error) => error.kind === 'transport'
   );
 });
 
 test('SSR public requests keep trusted host context but never forward user credentials', async () => {
   const h = request(async () => ({ code: 20000, msg: '', data: null }), true);
-  await h.api.get('api/read', { page: 2 });
+  await h.api.get('api/v1/read', { page: 2 });
   const { url, options } = h.calls.network[0];
   const headers = new Headers(options.headers);
-  assert.equal(url, 'https://upstream.test/api/read');
+  assert.equal(url, 'https://upstream.test/api/v1/read');
   assert.deepEqual(h.calls.requestedHeaders, ['host']);
   assert.equal(headers.get('host'), 'site.test');
   assert.equal(headers.get('x-forwarded-host'), 'site.test');
@@ -231,7 +231,7 @@ test('disposing the Vue effect scope aborts a pending request without session si
   const scope = vue.effectScope();
   const h = scope.run(() => request(() => new Promise(() => {})));
   try {
-    const pending = h.api.get('api/read');
+    const pending = h.api.get('api/v1/read');
     const aborted = assert.rejects(pending, { name: 'AbortError' });
     const signal = h.calls.network[0].options.signal;
     assert.equal(signal.aborted, false);
@@ -251,7 +251,7 @@ test('ordinary network errors remain transport errors', async () => {
     throw new Error('network failure');
   });
   await assert.rejects(
-    h.api.get('api/read', undefined, false),
+    h.api.get('api/v1/read', undefined, false),
     (error) => error.kind === 'transport'
   );
 });

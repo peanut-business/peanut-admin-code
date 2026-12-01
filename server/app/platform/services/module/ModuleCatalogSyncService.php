@@ -20,7 +20,7 @@ final readonly class ModuleCatalogSyncService
     ) {}
 
     /** @return array<string,mixed> */
-    public function sync(?string $moduleKey = null): array
+    public function sync(?string $moduleKey = null, ?string $menuStep = null): array
     {
         $factory = new ModuleDefinitionRegistryFactory($this->serverRoot);
         $compiled = $factory->fromCompiled($this->moduleConfig);
@@ -34,7 +34,7 @@ final readonly class ModuleCatalogSyncService
         }
         $selected = $moduleKey === null ? array_keys($registered) : [$moduleKey];
         $plugins = $factory->pluginsFromCompiled($this->moduleConfig);
-        return Db::transaction(function () use ($compiled, $selected, $plugins, $moduleKey): array {
+        return Db::transaction(function () use ($compiled, $selected, $plugins, $moduleKey, $menuStep): array {
             $matchedPlugins = [];
             $matchedKeys = [];
             foreach ($plugins as $plugin) {
@@ -67,7 +67,9 @@ final readonly class ModuleCatalogSyncService
             if (array_diff($selected, $owned) !== []) {
                 throw new ModuleLifecycleException('PLUGIN_MODULE_MISMATCH', 'Selected catalog modules have no installed package owner.');
             }
-            return $this->catalogs->apply($compiled, $moduleKey === null ? null : $selected, refreshActiveIdentities: true);
+            return $this->catalogs->apply(
+                $compiled, $moduleKey === null ? null : $selected, refreshActiveIdentities: true, menuStep: $menuStep,
+            );
         });
     }
 

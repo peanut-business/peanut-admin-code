@@ -1,35 +1,32 @@
 <template>
-  <div class="content">
-    <el-result
-      class="result"
-      icon="warning"
-      title="404"
-      sub-title="not found"
-    />
-    <div class="operation-row">
-      <el-button key="back" type="primary" @click="back"> back </el-button>
-    </div>
-  </div>
+  <main class="not-found pa-blank-layout pa-blank-layout--centered">
+    <el-result icon="warning" :sub-title="$t('page.notFound.description')">
+      <template #title>
+        <h1>{{ $t('page.notFound.title') }}</h1>
+      </template>
+      <template #extra>
+        <el-button type="primary" @click="back">
+          {{ $t('page.notFound.back') }}
+        </el-button>
+      </template>
+    </el-result>
+  </main>
 </template>
 
 <script lang="ts" setup>
   import { useRouter } from 'vue-router';
 
   const router = useRouter();
-  const back = () => {
-    // warning： Go to the node that has the permission
-    router.push({ name: 'Workplace' });
-  };
+  const back = () => router.push({ name: 'Workplace' });
 </script>
 
 <style scoped lang="less">
-  .content {
-    // padding-top: 100px;
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    margin-left: -95px;
-    margin-top: -121px;
-    text-align: center;
+  .not-found {
+    h1 {
+      margin: 0;
+      color: var(--el-text-color-primary);
+      font-size: 24px;
+      line-height: 32px;
+    }
   }
 </style>

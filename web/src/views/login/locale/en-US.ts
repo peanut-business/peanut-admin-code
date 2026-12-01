@@ -8,6 +8,7 @@ export default {
   'login.form.userName.placeholder': 'Account email',
   'login.form.password.placeholder': 'Password',
   'login.form.login': 'login',
+  'login.form.tenant.label': 'Tenant',
   'login.form.tenant.placeholder': 'Select a Tenant',
   'login.form.disabled': 'Login is not enabled',
 };

@@ -9,8 +9,6 @@ use think\App;
 use app\adminapi\controller\BaseAdminController;
 use app\adminapi\services\system\SystemApplicationService;
 use app\common\validation\instance\InstanceToolAccessGuard;
-use app\common\http\JsonResponseFactory;
-use think\response\Json;
 
 /**
  * 系统维护控制器
@@ -30,13 +28,11 @@ class SystemController extends BaseAdminController
         return $this->data($this->system->getInfo((string) $this->request->server('SERVER_SOFTWARE', '')));
     }
 
-    /** 清除系统缓存 */
+    /** 更新当前租户可重建的应用缓存。 */
     public function clearCache()
     {
-        $this->assertInstanceToolAccess();
-
-        $this->system->clearCache();
-        return $this->success('清除成功');
+        $this->system->clearCache($this->tenantAdminContext()->tenantId);
+        return $this->success('缓存已更新');
     }
 
     private function assertInstanceToolAccess(): void

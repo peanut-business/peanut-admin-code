@@ -1,59 +1,76 @@
 <template>
-  <div class="container">
-    <Breadcrumb :items="['menu.devTools', 'menu.devTools.code']" />
+  <PageContent class="pa-list-page">
+    <PageHeader>
+      <h1>{{ $t('menu.devTools.code') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('codeGenerator.description') }}
+      </p>
+      <template #actions>
+        <el-button
+          v-if="canImport"
+          type="primary"
+          @click="openSourceTables"
+        >
+          <template #icon><Plus /></template>
+          导入数据表
+        </el-button>
+      </template>
+    </PageHeader>
     <el-card class="general-card">
-      <template #header>代码生成器</template>
-      <el-row
-        align="middle"
-        justify="space-between"
-        style="margin-bottom: 16px"
-      >
-        <el-col :span="12">
-          <el-space>
+      <PageToolbar class="pa-page-query" label="查询数据表">
+        <el-form class="pa-page-filters" @submit.prevent="fetchData(1)">
+          <el-form-item label="关键字">
             <el-input
               v-model="keyword"
               clearable
               placeholder="按表名、说明或实体筛选"
-              style="width: 300px"
-              @keyup.enter="fetchData(1)"
             />
-            <el-button @click="fetchData(1)">查询</el-button>
-          </el-space>
-        </el-col>
-        <el-col>
-          <el-space>
-            <el-button
-              v-permission="['core.generator.manage']"
-              type="primary"
-              @click="openSourceTables"
-            >
-              <template #icon><Plus /></template>
-              导入数据表
+          </el-form-item>
+          <div class="pa-page-filters__actions">
+            <el-button type="primary" native-type="submit">查询</el-button>
+          </div>
+        </el-form>
+      </PageToolbar>
+      <div class="pa-page-results-toolbar pa-page-results-toolbar--standalone">
+        <div class="pa-page-results-actions pa-page-results-actions--right">
+          <el-dropdown
+            v-if="canGenerate"
+            :disabled="generateLoading"
+            trigger="click"
+            placement="bottom-end"
+            @command="generateSelected"
+          >
+            <el-button :loading="generateLoading">
+              {{ $t('page.tableActions') }}
+              <el-icon class="el-icon--right"><ArrowDown /></el-icon>
             </el-button>
-            <el-button
-              v-permission="['core.generator.generate']"
-              :disabled="selectedKeys.length === 0"
-              :loading="generateLoading"
-              @click="generateSelected"
-            >
-              <template #icon><icon-code /></template>
-              生成并下载
-            </el-button>
-          </el-space>
-        </el-col>
-      </el-row>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item
+                  command="generate"
+                  :icon="Download"
+                  :disabled="selectedKeys.length === 0"
+                >
+                  生成并下载
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
+      </div>
 
       <el-table
         ref="generatorTable"
+        v-loading="loading"
         row-key="id"
-        :loading="loading"
+        class="pa-page-table"
         :data="renderData"
         border
         @selection-change="onSelectionChange"
       >
         <el-table-column type="selection" width="55" reserve-selection />
         <el-table-column prop="id" label="编号" width="70" />
-        <el-table-column prop="table_name" label="数据表" width="180" />
+        <el-table-column prop="table_name" label="数据表" min-width="180" />
         <el-table-column prop="table_comment" label="表说明" width="220" />
         <el-table-column prop="module_name" label="模块" width="140" />
         <el-table-column prop="entity_name" label="实体" width="160" />
@@ -68,29 +85,29 @@
           ><template #default="{ row }"
             ><el-space
               ><el-button
-                v-permission="['core.generator.read']"
+                v-if="canDetail"
                 link
                 size="small"
                 @click="openEdit(row)"
                 >配置</el-button
               ><el-button
-                v-permission="['core.generator.manage']"
+                v-if="canSync"
                 link
                 size="small"
                 @click="handleSync(row)"
                 >同步字段</el-button
               ><el-button
-                v-permission="['core.generator.read']"
+                v-if="canPreview"
                 link
                 size="small"
                 @click="openPreview(row)"
                 >预览</el-button
               ><el-popconfirm
+                v-if="canDelete"
                 title="确定删除该生成配置吗？"
                 @confirm="handleDelete(row)"
                 ><template #reference
                   ><el-button
-                    v-permission="['core.generator.manage']"
                     link
                     type="danger"
                     size="small"
@@ -101,18 +118,28 @@
             ></template
           ></el-table-column
         >
+        <template #empty><el-empty :image-size="64" /></template>
       </el-table>
-      <el-pagination
-        v-model:current-page="pagination.current"
-        v-model:page-size="pagination.pageSize"
-        :total="pagination.total"
-        layout="total, prev, pager, next"
-        style="margin-top: 16px; justify-content: flex-end"
-        @current-change="onPageChange"
-      />
+      <nav class="pa-page-pagination" :aria-label="$t('page.pagination')">
+        <el-pagination
+          v-model:current-page="pagination.current"
+          v-model:page-size="pagination.pageSize"
+          :total="pagination.total"
+          layout="total, prev, pager, next"
+          :pager-count="5"
+          @current-change="onPageChange"
+        />
+      </nav>
     </el-card>
 
-    <el-dialog v-model="sourceVisible" title="导入数据表" width="760px" @close="closeSourceTables">
+    <el-dialog
+      v-if="canImport"
+      v-model="sourceVisible"
+      class="pa-page-form-dialog"
+      title="导入数据表"
+      width="760px"
+      @close="closeSourceTables"
+    >
       <el-input
         v-model="sourceKeyword"
         clearable
@@ -121,8 +148,9 @@
         @keyup.enter="fetchSourceTables(1)"
       />
       <el-table
+        v-loading="sourceLoading"
         row-key="table_name"
-        :loading="sourceLoading"
+        class="pa-page-table"
         :data="sourceTables"
         border
         @selection-change="onSourceSelectionChange"
@@ -143,19 +171,23 @@
           prop="create_time"
           label="创建时间"
           width="180"
-      /></el-table>
-      <el-pagination
-        v-model:current-page="sourcePagination.current"
-        v-model:page-size="sourcePagination.pageSize"
-        :total="sourcePagination.total"
-        layout="total, prev, pager, next"
-        style="margin-top: 16px; justify-content: flex-end"
-        @current-change="fetchSourceTables"
       />
+        <template #empty><el-empty :image-size="64" /></template>
+      </el-table>
+      <nav class="pa-page-pagination" :aria-label="$t('page.pagination')">
+        <el-pagination
+          v-model:current-page="sourcePagination.current"
+          v-model:page-size="sourcePagination.pageSize"
+          :total="sourcePagination.total"
+          layout="total, prev, pager, next"
+          :pager-count="5"
+          @current-change="fetchSourceTables"
+        />
+      </nav>
       <template #footer
         ><el-button @click="closeSourceTables">取消</el-button
         ><el-button
-          v-permission="['core.generator.manage']"
+          v-if="canImport"
           type="primary"
           :loading="importLoading"
           @click="handleImport"
@@ -165,13 +197,16 @@
     </el-dialog>
 
     <el-dialog
+      v-if="canDetail"
       v-model="editVisible"
+      class="pa-page-form-dialog"
       title="配置生成规则"
       width="1120px"
       :close-on-click-modal="false"
     >
       <el-form
         ref="formRef"
+        :disabled="!canUpdate"
         :model="editForm"
         :rules="formRules"
         label-position="top"
@@ -253,7 +288,7 @@
 
         <el-divider content-position="left">字段配置</el-divider>
         <el-table row-key="id" :data="editForm.columns" border>
-          <el-table-column label="字段" prop="column_name" :width="130" />
+          <el-table-column label="字段" prop="column_name" :min-width="130" />
           <el-table-column label="类型" prop="column_type" :width="130" />
           <el-table-column label="说明" :width="220">
             <template #default="{ row: record }">
@@ -325,6 +360,7 @@
               <el-input v-model="record.dict_type" />
             </template>
           </el-table-column>
+          <template #empty><el-empty :image-size="64" /></template>
         </el-table>
 
         <template v-if="editForm.template_type === 'tree'">
@@ -409,17 +445,17 @@
               placeholder="目标字段"
               style="width: 130px"
             />
-            <el-button link type="danger" @click="removeRelation(index)"
+            <el-button v-if="canUpdate" link type="danger" @click="removeRelation(index)"
               >删除</el-button
             >
           </el-space>
-          <el-button plain @click="addRelation">新增关系</el-button>
+          <el-button v-if="canUpdate" plain @click="addRelation">新增关系</el-button>
         </el-space>
       </el-form>
       <template #footer
         ><el-button @click="editVisible = false">取消</el-button
         ><el-button
-          v-permission="['core.generator.manage']"
+          v-if="canUpdate"
           type="primary"
           :loading="saveLoading"
           @click="handleSave"
@@ -428,7 +464,14 @@
       >
     </el-dialog>
 
-    <el-dialog v-model="previewVisible" title="代码预览" width="1080px" @close="closePreview">
+    <el-dialog
+      v-if="canPreview"
+      v-model="previewVisible"
+      class="pa-page-form-dialog"
+      title="代码预览"
+      width="1080px"
+      @close="closePreview"
+    >
       <el-skeleton v-if="previewLoading" :rows="6" animated />
       <el-alert
         v-else-if="previewError"
@@ -438,7 +481,9 @@
         show-icon
       >
         <template #default>
-          <el-button type="primary" @click="retryPreview">重试本次预览</el-button>
+          <el-button type="primary" @click="retryPreview"
+            >重试本次预览</el-button
+          >
         </template>
       </el-alert>
       <el-tabs
@@ -489,15 +534,18 @@
       </el-tabs>
       <el-empty v-else description="暂无预览" />
     </el-dialog>
-  </div>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
-  import { computed, onBeforeUnmount, reactive, ref } from 'vue';
+  import { PageContent, PageHeader, PageToolbar } from '@peanut-admin/ui-vue';
+  import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+  import { useRoute } from 'vue-router';
   import { ElMessage } from 'element-plus';
   import type { FormInstance } from 'element-plus';
-  import { Plus } from '@element-plus/icons-vue';
+  import { ArrowDown, Download, Plus } from '@element-plus/icons-vue';
   import useLoading from '@/hooks/loading';
+  import { hasApiAccess } from '@/hooks/permission';
   import {
     deleteGenerator,
     downloadGenerator,
@@ -520,7 +568,27 @@
     type GeneratorUpdateForm,
   } from '@/api/system/generator';
 
-  const { loading, setLoading } = useLoading(true);
+  const route = useRoute();
+  const canEndpoint = (method: string, action: string, legacy: string) =>
+    hasApiAccess(method, `/adminapi/v1/generator/generator/${action}`, legacy, route.path);
+  const canList = computed(() => canEndpoint('GET', 'lists', 'core.generator.read'));
+  const canSourceTables = computed(() => canEndpoint('GET', 'source-tables', 'core.generator.read'));
+  const canImport = computed(
+    () => canSourceTables.value && canEndpoint('POST', 'import', 'core.generator.manage')
+  );
+  const canSync = computed(() => canEndpoint('POST', 'sync', 'core.generator.manage'));
+  const canDetail = computed(() => canEndpoint('GET', 'detail', 'core.generator.read'));
+  const canModels = computed(() => canEndpoint('GET', 'models', 'core.generator.read'));
+  const canUpdate = computed(() => canEndpoint('POST', 'update', 'core.generator.manage'));
+  const canDelete = computed(() => canEndpoint('POST', 'delete', 'core.generator.manage'));
+  const canPreview = computed(() => canEndpoint('POST', 'preview', 'core.generator.read'));
+  const canGenerate = computed(
+    () =>
+      canEndpoint('POST', 'generate', 'core.generator.generate') &&
+      canEndpoint('GET', 'download', 'core.generator.generate')
+  );
+
+  const { loading, setLoading } = useLoading(false);
   const renderData = ref<GeneratorRecord[]>([]);
   const keyword = ref('');
   const selectedKeys = ref<number[]>([]);
@@ -534,7 +602,14 @@
 
   let listRequestEpoch = 0;
   const fetchData = async (page = 1) => {
-    const request = ++listRequestEpoch;
+    if (!canList.value) {
+      renderData.value = [];
+      pagination.total = 0;
+      selectedKeys.value = [];
+      return;
+    }
+    listRequestEpoch += 1;
+    const request = listRequestEpoch;
     setLoading(true);
     try {
       const { data } = await getGeneratorList({
@@ -575,7 +650,9 @@
   });
   let sourceRequestEpoch = 0;
   const fetchSourceTables = async (page = 1) => {
-    const request = ++sourceRequestEpoch;
+    if (!canImport.value) return;
+    sourceRequestEpoch += 1;
+    const request = sourceRequestEpoch;
     sourceLoading.value = true;
     try {
       const { data } = await getGeneratorSourceTables({
@@ -594,7 +671,7 @@
     }
   };
   const closeSourceTables = () => {
-    ++sourceRequestEpoch;
+    sourceRequestEpoch += 1;
     sourceVisible.value = false;
     sourceLoading.value = false;
     sourceTables.value = [];
@@ -603,18 +680,20 @@
     sourcePagination.total = 0;
   };
   onBeforeUnmount(() => {
-    ++listRequestEpoch;
-    ++sourceRequestEpoch;
+    listRequestEpoch += 1;
+    sourceRequestEpoch += 1;
   });
   const onSourceSelectionChange = (rows: GeneratorSourceTable[]) => {
     sourceSelectedKeys.value = rows.map((row) => row.table_name);
   };
   const openSourceTables = async () => {
+    if (!canImport.value) return;
     sourceVisible.value = true;
     sourceSelectedKeys.value = [];
     await fetchSourceTables(1);
   };
   const handleImport = async () => {
+    if (!canImport.value) return false;
     if (!sourceSelectedKeys.value.length) {
       ElMessage.warning('请选择至少一张数据表');
       return false;
@@ -637,13 +716,11 @@
   const saveLoading = ref(false);
   const formRef = ref<FormInstance>();
   const models = ref<GeneratorModel[]>([]);
-  const editForm = reactive<
-    GeneratorUpdateForm & {
+  const emptyEditForm = (): GeneratorUpdateForm & {
       columns: GeneratorColumn[];
       relations: GeneratorRelation[];
       tree_config: Record<string, string>;
-    }
-  >({
+    } => ({
     id: 0,
     table_comment: '',
     module_name: '',
@@ -657,6 +734,16 @@
     soft_delete: { enabled: false, field: '' },
     columns: [],
   });
+  const editForm = reactive(emptyEditForm());
+  let editEpoch = 0;
+  watch(canDetail, (allowed) => {
+    if (allowed) return;
+    editEpoch += 1;
+    editVisible.value = false;
+    models.value = [];
+    Object.assign(editForm, emptyEditForm());
+  }, { flush: 'sync' });
+  onBeforeUnmount(() => { editEpoch += 1; });
   const formRules = {
     table_comment: [{ required: true, message: '表说明不能为空' }],
     module_name: [{ required: true, message: '模块名称不能为空' }],
@@ -666,11 +753,15 @@
     target_edition: [{ required: true, message: '请选择目标 Edition' }],
   };
   const openEdit = async (record: GeneratorRecord) => {
+    if (!canDetail.value) return;
+    editEpoch += 1;
+    const request = editEpoch;
     try {
       const [{ data }, modelResult] = await Promise.all([
         getGeneratorDetail(record.id),
-        getGeneratorModels(),
+        canModels.value ? getGeneratorModels() : Promise.resolve({ data: [] as GeneratorModel[] }),
       ]);
+      if (request !== editEpoch || !canDetail.value) return;
       Object.assign(editForm, {
         id: data.id,
         table_comment: data.table_comment,
@@ -702,8 +793,10 @@
     }
   };
   const handleSave = async () => {
+    if (!canDetail.value || !canUpdate.value) return false;
+    const request = editEpoch;
     const valid = await formRef.value?.validate().catch(() => false);
-    if (!valid) return false;
+    if (!valid || request !== editEpoch || !canUpdate.value) return false;
     saveLoading.value = true;
     try {
       await updateGenerator({
@@ -755,6 +848,7 @@
   );
 
   const handleSync = async (record: GeneratorRecord) => {
+    if (!canSync.value) return;
     try {
       await syncGenerator(record.id);
       ElMessage.success('同步成功');
@@ -764,6 +858,7 @@
     }
   };
   const handleDelete = async (record: GeneratorRecord) => {
+    if (!canDelete.value) return;
     try {
       await deleteGenerator([record.id]);
       ElMessage.success('删除成功');
@@ -797,10 +892,20 @@
     previewEpoch += 1;
     previewLoading.value = false;
     previewRecord.value = null;
+    previewFiles.value = [];
+    previewActiveKey.value = '';
+    previewError.value = '';
   };
+  watch(canPreview, (allowed) => {
+    if (allowed) return;
+    previewVisible.value = false;
+    closePreview();
+  }, { flush: 'sync' });
   onBeforeUnmount(closePreview);
   const openPreview = async (record: GeneratorRecord) => {
-    const request = ++previewEpoch;
+    if (!canPreview.value) return;
+    previewEpoch += 1;
+    const request = previewEpoch;
     previewRecord.value = record;
     previewVisible.value = true;
     previewLoading.value = true;
@@ -814,7 +919,8 @@
       previewActiveKey.value = data[0]?.path || '';
     } catch {
       if (request !== previewEpoch || !previewVisible.value) return;
-      previewError.value = '代码预览读取失败；未生成任何文件。请检查权限或请求回执后重试。';
+      previewError.value =
+        '代码预览读取失败；未生成任何文件。请检查权限或请求回执后重试。';
     } finally {
       if (request === previewEpoch && previewVisible.value)
         previewLoading.value = false;
@@ -822,7 +928,7 @@
   };
   const retryPreview = () => {
     if (previewRecord.value && !previewLoading.value)
-      void openPreview(previewRecord.value);
+      openPreview(previewRecord.value);
   };
   const copyPreview = async (content: string) => {
     await navigator.clipboard.writeText(content);
@@ -831,7 +937,7 @@
 
   const generateLoading = ref(false);
   const generateSelected = async () => {
-    if (!selectedKeys.value.length) return;
+    if (!canGenerate.value || !selectedKeys.value.length) return;
     generateLoading.value = true;
     try {
       const { data } = await generateGenerator(selectedKeys.value);
@@ -875,17 +981,13 @@
 </script>
 
 <style scoped lang="less">
-  .container {
-    padding: 0 20px 20px;
-  }
-
   .code-preview {
     max-height: 62vh;
     margin: 0;
     padding: 16px;
     overflow: auto;
-    color: var(--color-text-1);
-    background: var(--color-fill-2);
+    color: var(--el-text-color-primary);
+    background: var(--el-fill-color-light);
     border-radius: 4px;
     white-space: pre;
   }

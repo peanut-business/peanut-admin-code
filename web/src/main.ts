@@ -8,6 +8,7 @@ import store from './store';
 import i18n from './locale';
 import directive from './directive';
 import App from './App.vue';
+import '@/assets/style/admin-foundation.css';
 import '@/assets/style/global.less';
 import '@/api/interceptor';
 

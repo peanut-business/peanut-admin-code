@@ -106,7 +106,7 @@ final class GeneratorDeclaredCrudTemplateTest extends TestCase
             $byPath[$backend . '/api/metadata/generated/generated-note.php']['content'],
         );
         self::assertIsArray($openApi);
-        $detailOperation = $openApi['paths']['/adminapi/fixture.delivery-record.generated-note.detail']['get'];
+        $detailOperation = $openApi['paths']['/adminapi/v1/fixture/delivery-record/generated-note/detail']['get'];
         self::assertArrayHasKey(422, $detailOperation['responses']);
         self::assertSame(
             '#/components/schemas/GeneratedNotePrimaryKey',
@@ -114,7 +114,7 @@ final class GeneratorDeclaredCrudTemplateTest extends TestCase
         );
         self::assertSame(
             '#/components/schemas/GeneratedNoteCreateRequest',
-            $openApi['paths']['/adminapi/fixture.delivery-record.generated-note.add']['post']['requestBody']['content']['application/json']['schema']['$ref'],
+            $openApi['paths']['/adminapi/v1/fixture/delivery-record/generated-note/add']['post']['requestBody']['content']['application/json']['schema']['$ref'],
         );
         self::assertArrayNotHasKey('tenant_id', $openApi['components']['schemas']['GeneratedNoteDetail']['properties']);
         self::assertArrayNotHasKey('api_secret', $openApi['components']['schemas']['GeneratedNoteDetail']['properties']);
@@ -243,11 +243,11 @@ final class GeneratorDeclaredCrudTemplateTest extends TestCase
         $permissions = json_decode($files[$base . '/resources/permissions.json'], true, 64, JSON_THROW_ON_ERROR);
         $openApi = self::evaluatePhp($files[$base . '/api/metadata/generated/batch-generated-note.php']);
         $view = $files['web/src/modules/fixture-delivery-record/generated/batch-generated-note/index.vue'];
-        foreach (['batchDelete', 'batchUpdateStatus'] as $action) {
+        foreach (['batchDelete' => 'batch-delete', 'batchUpdateStatus' => 'batch-update-status'] as $action => $urlAction) {
             self::assertStringContainsString("'$action' => true", $controller);
             self::assertStringContainsString("batch-generated-note.$action", $route);
             self::assertContains('fixture.delivery-record.batch-generated-note.' . $action, array_column($permissions, 'key'));
-            self::assertArrayHasKey('/adminapi/fixture.delivery-record.batch-generated-note.' . $action, $openApi['paths']);
+            self::assertArrayHasKey('/adminapi/v1/fixture/delivery-record/batch-generated-note/' . $urlAction, $openApi['paths']);
             self::assertStringContainsString("batch-generated-note.$action", $view);
         }
         self::assertStringContainsString("statusField(): ?string { return 'state'; }", $files[$base . '/src/Service/BatchGeneratedNoteService.php']);
@@ -344,7 +344,7 @@ final class GeneratorDeclaredCrudTemplateTest extends TestCase
 
         $contract = require $metadata . '/openapi.php';
         foreach (['generated-note', 'second-note', 'third-note'] as $resource) {
-            self::assertArrayHasKey('/adminapi/fixture.delivery-record.' . $resource . '.list', $contract['paths']);
+            self::assertArrayHasKey('/adminapi/v1/fixture/delivery-record/' . $resource . '/lists', $contract['paths']);
         }
     }
 
@@ -370,7 +370,7 @@ PHP);
             }
         }
         $contract = require $root . '/' . $directory . '/openapi.php';
-        foreach (['/authored', '/consumer', '/adminapi/fixture.delivery-record.generated-note.list'] as $path) {
+        foreach (['/authored', '/consumer', '/adminapi/v1/fixture/delivery-record/generated-note/lists'] as $path) {
             self::assertArrayHasKey($path, $contract['paths']);
         }
     }

@@ -1,3 +1,5 @@
+// @vitest-environment happy-dom
+
 import { describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { ref } from 'vue';
@@ -5,6 +7,7 @@ import {
   ElAlert,
   ElButton,
   ElInput,
+  ElOption,
   ElPagination,
   ElSelect,
   ElTable,
@@ -23,6 +26,7 @@ const components = {
   ElAlert,
   ElButton,
   ElInput,
+  ElOption,
   ElPagination,
   ElSelect,
   ElTable,

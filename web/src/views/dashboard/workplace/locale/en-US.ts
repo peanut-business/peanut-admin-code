@@ -1,4 +1,6 @@
 export default {
+  'workplace.page.description':
+    'View the tenant overview, version details, and shortcuts.',
   'workplace.demoData.date': 'Demo date',
   'workplace.demoData.visitor': 'Demo visits',
   'workplace.demoData.sale': 'Demo sales',
@@ -8,6 +10,7 @@ export default {
     'Business statistics are not connected yet',
   'workplace.demoData.notice':
     'Demo data only. Business statistics are not connected; values and trends do not represent actual operations.',
+  'workplace.license.title': 'Subscription plan',
   'workplace.version.title': 'Application version',
   'workplace.version.platform': 'Platform',
   'workplace.version.current': 'Current version',

@@ -17,6 +17,7 @@ class MenuValidate extends Validate
         'sort'       => 'integer',
         'perms'      => 'max:100',
         'paths'      => 'max:200',
+        'navigation_mode' => 'in:route,internal,external,external-new-window,iframe',
         'component'  => 'max:200',
         'is_cache'   => 'in:0,1',
         'is_show'    => 'in:0,1',
@@ -32,8 +33,8 @@ class MenuValidate extends Validate
     ];
 
     protected $scene = [
-        'add'    => ['name', 'type', 'parent_key', 'icon', 'sort', 'perms', 'paths', 'component', 'is_cache', 'is_show', 'is_disable'],
-        'edit'   => ['menu_key', 'name', 'type', 'parent_key', 'icon', 'sort', 'perms', 'paths', 'component', 'is_cache', 'is_show', 'is_disable'],
+        'add'    => ['name', 'type', 'parent_key', 'icon', 'sort', 'perms', 'paths', 'navigation_mode', 'component', 'is_cache', 'is_show', 'is_disable'],
+        'edit'   => ['menu_key', 'name', 'type', 'parent_key', 'icon', 'sort', 'perms', 'paths', 'navigation_mode', 'component', 'is_cache', 'is_show', 'is_disable'],
         'detail' => ['menu_key'],
         'delete' => ['menu_key'],
         'status' => ['menu_key', 'is_disable' => 'require|in:0,1'],

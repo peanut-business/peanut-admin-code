@@ -1,4 +1,5 @@
 import 'vue-router';
+import type { MenuTarget } from './menu-link';
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -9,6 +10,8 @@ declare module 'vue-router' {
     hideInMenu?: boolean; // If true, it is not displayed in the side menu
     hideChildrenInMenu?: boolean; // if set true, the children are not displayed in the side menu
     activeMenu?: string; // if set name, the menu will be highlighted according to the name you set
+    target?: '_self' | '_blank';
+    menuTarget?: MenuTarget;
     order?: number; // Sort routing menu items. If set key, the higher the value, the more forward it is
     noAffix?: boolean; // if set true, the tag will not affix in the tab-bar
     ignoreCache?: boolean; // if set true, the page will not be cached

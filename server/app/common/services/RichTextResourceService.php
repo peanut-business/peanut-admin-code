@@ -42,7 +42,7 @@ final readonly class RichTextResourceService
                 && filter_var($value, FILTER_VALIDATE_URL) !== false
                 && in_array(strtolower((string) parse_url($value, PHP_URL_SCHEME)), ['http', 'https'], true)
                 && !str_contains((string) parse_url($value, PHP_URL_PATH), '/storage/')
-                && !str_contains((string) parse_url($value, PHP_URL_PATH), '/api/storage/delivery');
+                && !str_contains((string) parse_url($value, PHP_URL_PATH), '/api/v1/file/storage/delivery');
         };
 
         $toResolve = [];

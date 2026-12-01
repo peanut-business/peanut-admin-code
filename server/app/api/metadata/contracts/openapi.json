@@ -41,7 +41,7 @@
     }
   ],
   "paths": {
-    "/adminapi/user/login": {
+    "/adminapi/v1/auth/login/login": {
       "post": {
         "tags": [
           "Auth"
@@ -64,7 +64,7 @@
         }
       }
     },
-    "/adminapi/tenant/session/select": {
+    "/adminapi/v1/auth/tenant-session/select": {
       "post": {
         "tags": [
           "Tenant"
@@ -97,7 +97,7 @@
         }
       }
     },
-    "/adminapi/peanut.file.upload.file": {
+    "/adminapi/v1/file/upload/file": {
       "x-peanut-required-modules": ["peanut.file"],
       "post": {
         "tags": [
@@ -160,7 +160,7 @@
         ]
       }
     },
-    "/api/storage/delivery": {
+    "/api/v1/file/storage/delivery": {
       "x-peanut-required-modules": ["peanut.file"],
       "get": {
         "tags": [
@@ -229,7 +229,7 @@
         }
       }
     },
-    "/adminapi/peanut.file.list": {
+    "/adminapi/v1/file/file/lists": {
       "x-peanut-required-modules": ["peanut.file"],
       "get": {
         "tags": [
@@ -313,7 +313,7 @@
         }
       }
     },
-    "/adminapi/readiness/checklist": {
+    "/adminapi/v1/config/readiness/checklist": {
       "get": {
         "tags": [
           "Readiness"
@@ -347,7 +347,7 @@
         }
       }
     },
-    "/adminapi/peanut.import-export.configuration.export": {
+    "/adminapi/v1/import-export/configuration-transfer/export": {
       "x-peanut-required-modules": ["peanut.import-export"],
       "get": {
         "tags": [
@@ -382,7 +382,7 @@
         }
       }
     },
-    "/adminapi/peanut.import-export.configuration.dry-run": {
+    "/adminapi/v1/import-export/configuration-transfer/dry-run": {
       "x-peanut-required-modules": ["peanut.import-export"],
       "post": {
         "tags": [
@@ -433,7 +433,7 @@
         ]
       }
     },
-    "/adminapi/peanut.import-export.configuration.apply": {
+    "/adminapi/v1/import-export/configuration-transfer/apply": {
       "x-peanut-required-modules": ["peanut.import-export"],
       "post": {
         "tags": [
@@ -487,7 +487,7 @@
         ]
       }
     },
-    "/platformapi/v1/ops/backups": {
+    "/platformapi/v1/platform-ops/backups": {
       "get": {
         "tags": [
           "PlatformOps"
@@ -514,7 +514,7 @@
         }
       }
     },
-    "/platformapi/v1/ops/upgrade-readiness": {
+    "/platformapi/v1/platform-ops/upgrade-readiness": {
       "get": {
         "tags": [
           "PlatformOps"
@@ -541,7 +541,7 @@
         }
       }
     },
-    "/platformapi/v1/ops/upgrades": {
+    "/platformapi/v1/platform-ops/upgrades": {
       "get": {
         "tags": [
           "PlatformOps"
@@ -568,7 +568,7 @@
         }
       }
     },
-    "/platformapi/v1/ops/modules": {
+    "/platformapi/v1/platform-ops/module-operations": {
       "get": {
         "tags": [
           "PlatformOps"
@@ -595,7 +595,7 @@
         }
       }
     },
-    "/platformapi/v1/ops/providers": {
+    "/platformapi/v1/platform-ops/providers": {
       "get": {
         "tags": [
           "PlatformOps"
@@ -629,7 +629,7 @@
         }
       }
     },
-    "/platformapi/v1/ops/maintenance": {
+    "/platformapi/v1/platform-ops/maintenance": {
       "get": {
         "tags": [
           "PlatformOps"
@@ -654,7 +654,9 @@
             "$ref": "#/components/responses/ApiResponse"
           }
         }
-      },
+      }
+    },
+    "/platformapi/v1/platform-ops/schedule-maintenance": {
       "put": {
         "tags": [
           "PlatformOps"
@@ -718,7 +720,7 @@
         }
       }
     },
-    "/platformapi/v1/ops/maintenance/{maintenance_key}/close": {
+    "/platformapi/v1/platform-ops/close-maintenance/{maintenance_key}": {
       "post": {
         "tags": [
           "PlatformOps"
@@ -781,7 +783,7 @@
         }
       }
     },
-    "/platformapi/v1/ops/tasks/backup": {
+    "/platformapi/v1/platform-ops/backup": {
       "post": {
         "tags": [
           "PlatformOps"
@@ -836,7 +838,7 @@
         }
       }
     },
-    "/platformapi/v1/ops/tasks/restore": {
+    "/platformapi/v1/platform-ops/restore": {
       "post": {
         "tags": [
           "PlatformOps"
@@ -891,7 +893,7 @@
         }
       }
     },
-    "/platformapi/v1/ops/tasks/upgrade": {
+    "/platformapi/v1/platform-ops/upgrade": {
       "post": {
         "tags": [
           "PlatformOps"
@@ -948,7 +950,7 @@
         }
       }
     },
-    "/platformapi/v1/ops/tasks/module": {
+    "/platformapi/v1/platform-ops/module-operation": {
       "post": {
         "tags": [
           "PlatformOps"
@@ -1003,7 +1005,7 @@
         }
       }
     },
-    "/platformapi/v1/ops/tasks/{task_key}": {
+    "/platformapi/v1/platform-ops/task/{task_key}": {
       "get": {
         "tags": [
           "PlatformOps"

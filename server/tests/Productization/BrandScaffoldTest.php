@@ -57,12 +57,6 @@ foreach (['admin_avatar', 'user_avatar', 'menu', 'project_docs', 'technical_supp
     );
 }
 
-$seed = file_get_contents(((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server') . '/database/schema/baseline-data.sql');
-brandExpect(
-    is_string($seed) && str_contains($seed, "'{$defaultImages['user_avatar']}'"),
-    'initial user avatar default must match the manifest',
-);
-
 $producer = <<<'PHP'
 use app\common\infrastructure\scaffold\ApplicationCreator;
 require $argv[1] . '/server/vendor/autoload.php';

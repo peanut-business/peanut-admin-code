@@ -10,6 +10,13 @@ return [
         'module:compile' => \app\command\ModuleCompile::class,
         'identity:credential-recover' => \app\command\IdentityCredentialRecovery::class,
         'identity:revocations' => \PeanutAdmin\Modules\Identity\Console\RevocationFactsCommand::class,
+        ...(class_exists(\PeanutAdmin\Modules\Identity\Console\TenantDirectAccessSourceCommand::class) ? [
+            'identity:tenant-access-source' => \PeanutAdmin\Modules\Identity\Console\TenantDirectAccessSourceCommand::class,
+        ] : []),
+        ...(method_exists(\PeanutAdmin\Modules\Identity\Platform\Authorization\PlatformRoleDirectGrantStore::class,
+            'liveRoleGrantsBatch') ? [
+            'identity:platform-access-source' => \app\command\PlatformDirectAccessSource::class,
+        ] : []),
         // 平台系统维护仅允许顶层CLI执行，不登记为租户调度命令。
         'integration:purge-expired' => \PeanutAdmin\Modules\Integration\Console\PurgeExpiredDeliveriesCommand::class,
         'integration:webhook:dispatch' => \PeanutAdmin\Modules\Integration\Console\DispatchWebhooksCommand::class,

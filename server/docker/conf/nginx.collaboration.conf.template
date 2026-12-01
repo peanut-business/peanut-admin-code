@@ -6,7 +6,7 @@ server {
     ssl_certificate_key /run/peanut-collaboration-tls/private-key.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
     client_max_body_size 32m;
-    location ~ ^/adminapi/internal/collaboration/v1/(?:authorize|check|load|store|receipt|references|target(?:/prepare)?|recovery|revoke)$ {
+    location ~ ^/adminapi/v1/internal/collaboration/v1/(?:authorize|check|load|store|receipt|references|target(?:/prepare)?|recovery|revoke)$ {
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME /server/public/index.php;
         fastcgi_param QUERY_STRING s=$uri;

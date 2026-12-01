@@ -1,3 +1,5 @@
+import type { components } from '../../../web/src/generated/openapi';
+
 export type PermissionAudience = 'tenant' | 'platform';
 
 export interface PermissionBundle {
@@ -12,17 +14,9 @@ export interface PermissionBundle {
   source: 'system' | 'module' | 'custom';
 }
 
-export interface PermissionApi {
-  id: string;
-  method: string;
-  path: string;
+export type PermissionApi = Omit<components['schemas']['RegisteredPermissionApi'], 'audience'> & {
   audience: PermissionAudience;
-  module_key: string;
-  access_mode: string;
-  status: string;
-  default_permission_keys: string[];
-  prerequisite_permission_keys: string[];
-}
+};
 
 export interface PermissionMenuBinding {
   menu_key: string;
@@ -79,28 +73,22 @@ export function readPermissionBundle(value: unknown): PermissionBundle {
 
 export function readPermissionApi(value: unknown): PermissionApi {
   const row = record(value);
+  if (row.status !== 'active' && row.status !== 'retired')
+    throw new Error('API 目录状态异常');
   return {
     id: string(row.id),
     method: string(row.method),
     path: string(row.path),
+    controller: row.controller == null ? null : string(row.controller),
+    action: row.action == null ? null : string(row.action),
+    summary: row.summary == null ? null : string(row.summary),
+    description: row.description == null ? null : string(row.description),
     audience: audience(row.audience),
     module_key: string(row.module_key),
     access_mode: string(row.access_mode),
-    status: string(row.status),
+    status: row.status,
     default_permission_keys: strings(row.default_permission_keys),
     prerequisite_permission_keys: strings(row.prerequisite_permission_keys),
-  };
-}
-
-/** Existing native grant is the same source consumed by HTTP authorization. */
-export function readNativeMenuApiBindingResult(value: unknown): {
-  menu_key: string;
-  permission: PermissionBundle;
-} {
-  const row = record(value);
-  return {
-    menu_key: string(row.menu_key),
-    permission: readPermissionBundle(row.permission),
   };
 }
 

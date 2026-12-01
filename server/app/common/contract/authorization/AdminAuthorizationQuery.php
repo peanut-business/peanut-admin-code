@@ -15,6 +15,8 @@ interface AdminAuthorizationQuery
 
     public function accessData(TenantContext $tenantContext, AdminPrincipal $admin): AdminAccessData;
 
+    public function allowsEndpoint(TenantContext $context, AdminPrincipal $admin, string $method, string $path, string $legacyPermission): bool;
+
     public function decide(
         ?TenantContext $tenantContext,
         AdminPrincipal $admin,

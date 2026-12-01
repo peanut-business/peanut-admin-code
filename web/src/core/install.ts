@@ -83,9 +83,13 @@ export function shouldShowInstallation(status: InstallationEntryStatus | null) {
 export function markInstallationInstalled() {
   entryStatus.value = {
     installed: true,
-    deployment_mode: entryStatus.value?.deployment_mode || configuredDeploymentMode(),
+    deployment_mode:
+      entryStatus.value?.deployment_mode || configuredDeploymentMode(),
   };
   if (installationStatus.value) {
-    installationStatus.value = { ...installationStatus.value, state: 'installed' };
+    installationStatus.value = {
+      ...installationStatus.value,
+      state: 'installed',
+    };
   }
 }

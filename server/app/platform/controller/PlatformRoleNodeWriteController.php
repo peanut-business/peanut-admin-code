@@ -9,7 +9,7 @@ use PeanutAdmin\Modules\Identity\Contract\PlatformRoleNodeWriteContract;
 use think\App;
 
 /**
- * Task-isolated native HTTP adapter. Identity owns validation, permissions,
+ * Native Platform role authorization adapter. Identity owns validation, permissions,
  * trusted node re-resolution, transaction, revision CAS and audit.
  */
 final class PlatformRoleNodeWriteController extends BasePlatformController
@@ -20,6 +20,18 @@ final class PlatformRoleNodeWriteController extends BasePlatformController
         private readonly PlatformRoleNodeSource $source,
     ) {
         parent::__construct($app);
+    }
+
+    public function roleNodes()
+    {
+        if ($this->platformContext === null) {
+            throw \app\common\http\ApiProblem::fromEnvelope('Platform authentication is required.', null, 40100);
+        }
+        return $this->data($this->writes->read(
+            $this->platformContext->core,
+            $this->request->get(),
+            $this->source->authoritativeCandidate(...),
+        ));
     }
 
     public function prepare()
@@ -42,7 +54,8 @@ final class PlatformRoleNodeWriteController extends BasePlatformController
         return $this->data($this->writes->save(
             $this->platformContext->core,
             $this->request->post(),
-            fn(array $candidate): array => $this->source->authoritativeCandidate($candidate),
+            $this->source->authoritativeCandidate(...),
+            requireDirect: true,
         ));
     }
 }

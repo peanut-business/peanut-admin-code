@@ -69,7 +69,17 @@ try {
         throw new RuntimeException();
     }
 
-    $identity = ModuleLockResolver::forRuntime($server, '../modules.lock')->require('peanut.identity');
+    $resolver = ModuleLockResolver::forRuntime($server, '../modules.lock');
+    if ($resolver->all() === []) {
+        require $server . '/database/seeds/InitialSeeder.php';
+        if (!is_subclass_of(InitialSeeder::class, \think\migration\Seeder::class)) {
+            throw new RuntimeException();
+        }
+        echo 'INITIAL-INSTALL-SEED-CONTRACT passed' . PHP_EOL;
+        exit(0);
+    }
+
+    $identity = $resolver->require('peanut.identity');
     $identityRoot = realpath($identity->moduleRoots['peanut.identity'] ?? '');
     $source = $identityRoot === false ? '' : $identityRoot . '/src';
     if ($source === '' || !is_dir($source) || realpath($source) !== $source) {

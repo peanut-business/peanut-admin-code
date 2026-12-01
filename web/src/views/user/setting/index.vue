@@ -1,139 +1,123 @@
 <template>
-  <div class="container">
-    <Breadcrumb :items="['menu.user', 'menu.user.setting']" />
-    <el-card class="general-card">
-      <template #header>{{ $t('menu.user.setting') }}</template>
-      <el-tabs model-value="1">
-        <el-tab-pane name="1" :label="$t('userSetting.tab.basicInformation')">
-          <div v-loading="loading" class="form-loading">
-            <el-form
-              ref="basicRef"
-              :model="basicForm"
-              :rules="basicRules"
-              label-position="top"
-              style="max-width: 480px; margin-top: 8px"
-            >
-              <el-form-item
-                prop="avatar"
-                :label="$t('userSetting.label.avatar')"
-              >
-                <el-upload
-                  v-if="fileProvider"
-                  :http-request="handleAvatarUpload"
-                  :show-file-list="false"
-                  accept="image/*"
-                  :on-success="onAvatarSuccess"
-                >
-                  <el-avatar :size="88" shape="square" :src="avatarUrl">
-                    <el-icon><Plus /></el-icon>
-                  </el-avatar>
-                </el-upload>
-                <el-avatar v-else :size="88" shape="square" :src="avatarUrl">
-                  <el-icon><Plus /></el-icon>
-                </el-avatar>
-              </el-form-item>
-              <el-form-item
-                prop="username"
-                :label="$t('userSetting.label.name')"
-              >
-                <el-input v-model="username" disabled />
-              </el-form-item>
-              <el-form-item
-                prop="nickname"
-                :label="$t('userSetting.basicInfo.form.label.nickname')"
-              >
-                <el-input
-                  v-model="basicForm.nickname"
-                  :placeholder="
-                    $t('userSetting.basicInfo.placeholder.nickname')
-                  "
-                />
-              </el-form-item>
-              <el-form-item>
-                <el-button
-                  type="primary"
-                  :loading="basicLoading"
-                  @click="saveBasic"
-                >
-                  {{ $t('userSetting.save') }}
-                </el-button>
-              </el-form-item>
-            </el-form>
-          </div>
-        </el-tab-pane>
-        <el-tab-pane name="2" :label="$t('userSetting.tab.securitySettings')">
-          <el-alert
-            v-if="userStore.demoMode"
-            class="demo-password-alert"
-            type="info"
-            :closable="false"
-            :title="$t('userSetting.security.demoDisabled')"
-          />
+  <PageContent class="pa-page-stack">
+    <PageHeader>
+      <h1>{{ $t('menu.user.setting') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('userSetting.page.description') }}
+      </p>
+      <template #actions>
+        <el-button
+          type="primary"
+          :loading="activeTab === '1' ? basicLoading : pwdLoading"
+          :disabled="activeTab === '1' ? loading : userStore.demoMode"
+          @click="activeTab === '1' ? saveBasic() : savePassword()"
+        >
+          {{ $t('userSetting.save') }}
+        </el-button>
+      </template>
+    </PageHeader>
+    <el-tabs v-model="activeTab" class="pa-page-tabs">
+      <el-tab-pane name="1" :label="$t('userSetting.tab.basicInformation')">
+        <div v-loading="loading" class="form-loading">
           <el-form
-            ref="pwdRef"
-            :model="pwdForm"
-            :rules="pwdRules"
+            ref="basicRef"
+            :model="basicForm"
+            :rules="basicRules"
             label-position="top"
             style="max-width: 480px; margin-top: 8px"
           >
-            <el-form-item
-              prop="password_old"
-              :label="$t('userSetting.security.oldPassword')"
-            >
-              <el-input
-                v-model="pwdForm.password_old"
-                :disabled="userStore.demoMode"
-                type="password"
-                show-password
-                :placeholder="
-                  $t('userSetting.security.oldPassword.placeholder')
-                "
-              />
-            </el-form-item>
-            <el-form-item
-              prop="password"
-              :label="$t('userSetting.security.newPassword')"
-            >
-              <el-input
-                v-model="pwdForm.password"
-                :disabled="userStore.demoMode"
-                type="password"
-                show-password
-                :placeholder="passwordHint"
-              />
-            </el-form-item>
-            <el-form-item
-              prop="password_confirm"
-              :label="$t('userSetting.security.confirmPassword')"
-            >
-              <el-input
-                v-model="pwdForm.password_confirm"
-                :disabled="userStore.demoMode"
-                type="password"
-                show-password
-                :placeholder="
-                  $t('userSetting.security.confirmPassword.placeholder')
-                "
-              />
-            </el-form-item>
-            <el-form-item>
-              <el-button
-                type="primary"
-                :loading="pwdLoading"
-                :disabled="userStore.demoMode"
-                @click="savePassword"
+            <el-form-item prop="avatar" :label="$t('userSetting.label.avatar')">
+              <el-upload
+                v-if="canUploadAvatar"
+                :http-request="handleAvatarUpload"
+                :show-file-list="false"
+                accept="image/*"
+                :on-success="onAvatarSuccess"
               >
-                {{ $t('userSetting.save') }}
-              </el-button>
+                <el-avatar :size="88" shape="square" :src="avatarUrl">
+                  <el-icon><Plus /></el-icon>
+                </el-avatar>
+              </el-upload>
+              <el-avatar v-else :size="88" shape="square" :src="avatarUrl">
+                {{ basicForm.nickname.slice(0, 1) }}
+              </el-avatar>
+            </el-form-item>
+            <el-form-item prop="username" :label="$t('userSetting.label.name')">
+              <el-input v-model="username" disabled />
+            </el-form-item>
+            <el-form-item
+              prop="nickname"
+              :label="$t('userSetting.basicInfo.form.label.nickname')"
+            >
+              <el-input
+                v-model="basicForm.nickname"
+                :placeholder="$t('userSetting.basicInfo.placeholder.nickname')"
+              />
             </el-form-item>
           </el-form>
-        </el-tab-pane>
-      </el-tabs>
-    </el-card>
-  </div>
+        </div>
+      </el-tab-pane>
+      <el-tab-pane name="2" :label="$t('userSetting.tab.securitySettings')">
+        <el-alert
+          v-if="userStore.demoMode"
+          class="demo-password-alert"
+          type="info"
+          :closable="false"
+          :title="$t('userSetting.security.demoDisabled')"
+        />
+        <el-form
+          ref="pwdRef"
+          :model="pwdForm"
+          :rules="pwdRules"
+          label-position="top"
+          style="max-width: 480px; margin-top: 8px"
+        >
+          <el-form-item
+            prop="password_old"
+            :label="$t('userSetting.security.oldPassword')"
+          >
+            <el-input
+              v-model="pwdForm.password_old"
+              :disabled="userStore.demoMode"
+              type="password"
+              show-password
+              :placeholder="$t('userSetting.security.oldPassword.placeholder')"
+            />
+          </el-form-item>
+          <el-form-item
+            prop="password"
+            :label="$t('userSetting.security.newPassword')"
+          >
+            <el-input
+              v-model="pwdForm.password"
+              :disabled="userStore.demoMode"
+              type="password"
+              show-password
+              :placeholder="passwordHint"
+            />
+          </el-form-item>
+          <el-form-item
+            prop="password_confirm"
+            :label="$t('userSetting.security.confirmPassword')"
+          >
+            <el-input
+              v-model="pwdForm.password_confirm"
+              :disabled="userStore.demoMode"
+              type="password"
+              show-password
+              :placeholder="
+                $t('userSetting.security.confirmPassword.placeholder')
+              "
+            />
+          </el-form-item>
+        </el-form>
+      </el-tab-pane>
+    </el-tabs>
+  </PageContent>
 </template>
 
 <script lang="ts" setup>
+  import { PageContent, PageHeader } from '@peanut-admin/ui-vue';
   import { computed, reactive, ref } from 'vue';
   import { useI18n } from 'vue-i18n';
   import {
@@ -144,6 +128,7 @@
   } from 'element-plus';
   import { Plus } from '@element-plus/icons-vue';
   import useLoading from '@/hooks/loading';
+  import { hasApiAccess } from '@/hooks/permission';
   import { useUserStore } from '@/store';
   import {
     getPasswordPolicy,
@@ -159,6 +144,7 @@
   } from '@/api/system/admin';
 
   const { t, locale } = useI18n();
+  const activeTab = ref('1');
   const fileProvider = resolveFileProvider();
   const handleAvatarUpload = (options: UploadRequestOptions) => {
     if (!fileProvider)
@@ -166,6 +152,15 @@
     return fileProvider.uploadFile(10, options);
   };
   const userStore = useUserStore();
+  const canUploadAvatar = computed(
+    () =>
+      !!fileProvider &&
+      hasApiAccess(
+        'POST',
+        '/adminapi/v1/file/upload/image',
+        'peanut.file.upload.image'
+      )
+  );
   const { loading, setLoading } = useLoading(true);
 
   const username = ref('');
@@ -340,10 +335,6 @@
 </script>
 
 <style scoped lang="less">
-  .container {
-    padding: 0 20px 20px 20px;
-  }
-
   .form-loading {
     min-height: 240px;
   }

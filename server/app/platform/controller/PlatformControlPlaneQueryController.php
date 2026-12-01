@@ -69,7 +69,33 @@ final class PlatformControlPlaneQueryController extends BasePlatformController
 
     public function audit()
     {
-        return $this->listQuery('audit');
+        $keyword = $this->request->get('keyword', '');
+        $outcome = $this->request->get('outcome', '');
+        if (!is_string($keyword) || mb_strlen($keyword) > 160 || !in_array($outcome, ['', 'success', 'non-success'], true)) {
+            throw AdminAccessException::invalid('AUDIT_FILTER_INVALID', 'Invalid audit keyword or outcome.');
+        }
+        $from = $this->auditTime('from');
+        $until = $this->auditTime('until');
+        if ($from !== null && $until !== null && $from > $until) {
+            throw AdminAccessException::invalid('AUDIT_FILTER_INVALID', 'The start must precede the end.');
+        }
+        return $this->listQuery('audit', [trim($keyword), $outcome, $from, $until]);
+    }
+
+    private function auditTime(string $key): ?string
+    {
+        $value = $this->request->get($key);
+        if ($value === null) {
+            return null;
+        }
+        if (!is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/D', $value) !== 1) {
+            throw AdminAccessException::invalid('AUDIT_FILTER_INVALID', 'Expected a timestamp with timezone.');
+        }
+        $parts = date_parse($value);
+        if ($parts['warning_count'] || $parts['error_count']) {
+            throw AdminAccessException::invalid('AUDIT_FILTER_INVALID', 'Invalid audit timestamp.');
+        }
+        return (new \DateTimeImmutable($value))->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s.u');
     }
 
     public function moduleStates()
@@ -88,7 +114,7 @@ final class PlatformControlPlaneQueryController extends BasePlatformController
         ));
     }
 
-    private function listQuery(string $method)
+    private function listQuery(string $method, array $arguments = [])
     {
         if ($this->platformContext === null) {
             throw \app\common\http\ApiProblem::fromEnvelope('Platform authentication is required.', null, 40100);
@@ -102,7 +128,7 @@ final class PlatformControlPlaneQueryController extends BasePlatformController
         $query = $this->queries;
         $result = $method === 'moduleStates'
             ? $query->moduleStates($this->platformContext, $this->positiveInteger($this->request->get('tenant_id')), $request)
-            : $query->{$method}($this->platformContext, $request);
+            : $query->{$method}($this->platformContext, $request, ...$arguments);
         return $this->dataLists(new PageResult($result['items'], $result['total'], $page, $pageSize));
     }
 

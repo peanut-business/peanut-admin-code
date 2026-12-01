@@ -2,11 +2,7 @@
   <div class="tab-bar-container">
     <div class="tab-bar-box">
       <div v-if="tagList[0]" class="tab-bar-pinned">
-        <tab-item
-          :index="0"
-          :item-data="tagList[0]"
-          :icon="tagList[0].icon"
-        />
+        <tab-item :index="0" :item-data="tagList[0]" :icon="tagList[0].icon" />
       </div>
       <el-button
         v-if="canScrollLeft || canScrollRight"
@@ -97,7 +93,9 @@
         title: String(
           item?.meta?.title ||
             resolved.meta.title ||
-            (locale && (te(locale) || te(locale, 'en-US')) ? t(locale) : locale) ||
+            (locale && (te(locale) || te(locale, 'en-US'))
+              ? t(locale)
+              : locale) ||
             tag.name
         ),
         icon: item?.meta?.icon || resolved.meta.icon || 'icon-menu',

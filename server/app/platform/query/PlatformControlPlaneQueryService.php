@@ -39,9 +39,9 @@ final readonly class PlatformControlPlaneQueryService
     }
 
     /** @return array{items:list<array<string,mixed>>,total:int} */
-    public function audit(PlatformOperatorContext $context, PageRequest $page): array
+    public function audit(PlatformOperatorContext $context, PageRequest $page, string $keyword = '', string $outcome = '', ?string $from = null, ?string $until = null): array
     {
-        return $this->directory->audit($context->core, $page);
+        return $this->directory->audit($context->core, $page, $keyword, $outcome, $from, $until);
     }
 
     /** @return array{items:list<array<string,mixed>>,total:int} */

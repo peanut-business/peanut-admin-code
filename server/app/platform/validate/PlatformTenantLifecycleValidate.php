@@ -18,7 +18,11 @@ final class PlatformTenantLifecycleValidate extends Validate
         'owner_display_name' => 'require|max:190',
         'tenant_id' => 'require|positiveInteger',
         'expected_revision' => 'require|positiveInteger',
-        'change_reason' => 'require|max:500',
+        'change_reason' => 'require|string|max:500',
+        'name' => 'require|string',
+        'display_name' => 'require|string',
+        'locale' => 'require|string',
+        'timezone' => 'require|string',
     ];
 
     protected $scene = [
@@ -29,6 +33,7 @@ final class PlatformTenantLifecycleValidate extends Validate
             'initial_password',
             'owner_display_name',
         ],
+        'profile' => ['tenant_id', 'expected_revision', 'name', 'display_name', 'locale', 'timezone', 'change_reason'],
         'activate' => ['tenant_id', 'expected_revision', 'change_reason'],
         'suspend' => ['tenant_id', 'expected_revision', 'change_reason'],
         'close' => ['tenant_id', 'expected_revision', 'change_reason'],

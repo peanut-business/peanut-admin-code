@@ -1,24 +1,25 @@
 <template>
-  <el-card v-loading="loading" class="backup-center-card">
-    <template #header>外部服务配置与资格</template>
+  <el-card v-loading="loading">
+    <template #header><h2 class="ops-card-heading">外部服务配置与资格</h2></template>
+    <div class="pa-page-stack">
     <el-alert
       title="这里显示当前配置与已有验证结果。刷新只读取记录，不会连接外部平台、发送消息或发起资金动作。"
       type="info"
       :closable="false"
     />
-    <p v-if="snapshot" class="table-scroll-hint"
+    <p v-if="snapshot" class="pa-page-results-toolbar"
       >表格可左右滚动；键盘可聚焦表格后使用方向键查看全部列。</p
     >
-    <el-table
+    <el-table class="pa-page-table"
       v-if="snapshot"
       :data="snapshot.providers"
       empty-text="暂无 Provider"
       scrollbar-tabindex="0"
       aria-label="服务提供者资格表；可水平滚动查看全部列"
     >
-      <el-table-column prop="provider_key" label="Provider" min-width="190" />
-      <el-table-column prop="category" label="类别" width="110" />
-      <el-table-column label="范围" min-width="150">
+      <el-table-column prop="provider_key" label="Provider" min-width="210" show-overflow-tooltip />
+      <el-table-column prop="category" label="类别" width="124" />
+      <el-table-column label="范围" min-width="180" show-overflow-tooltip>
         <template #default="{ row }">
           {{ row.scope.type }} · {{ row.scope.key.slice(0, 18) }}…
         </template>
@@ -75,6 +76,7 @@
           row.expires_at || '无有效证据'
         }}</template>
       </el-table-column>
+      <template #empty><el-empty :image-size="64" description="暂无 Provider" /></template>
     </el-table>
     <el-pagination
       v-if="snapshot"
@@ -85,6 +87,7 @@
       @current-change="emit('pageChange', $event)"
     />
     <el-empty v-else description="Provider 资格投影尚未加载" />
+  </div>
   </el-card>
 </template>
 
@@ -116,3 +119,7 @@
     snapshot: ProviderQualificationSnapshot | null;
   }>();
 </script>
+
+<style scoped>
+  .ops-card-heading { margin: 0; font-size: var(--el-font-size-medium); }
+</style>

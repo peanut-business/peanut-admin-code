@@ -29,19 +29,19 @@ const nodes = [];
 const keys = new Set();
 let links = 0;
 for (const definition of definitions) {
-  const { key, parentKey, type, endpoints, apiOwner } = definition;
+  const { key, parentKey, type, endpoints, apiOwner, label } = definition;
   if (typeof key !== 'string' || !keyPattern.test(key) || key.length > 160 ||
       keys.has(key) || (parentKey !== null && !keyPattern.test(parentKey)) ||
       !['group', 'page', 'action', 'operation'].includes(type) ||
-      !Array.isArray(endpoints) || (type === 'group' && endpoints.length) ||
-      (type === 'page' && typeof definition.view !== 'string') ||
-      (apiOwner !== undefined && (type !== 'operation' ||
+      !Array.isArray(endpoints) ||
+      (type === 'page' && (typeof definition.view !== 'string' || definition.view.length === 0)) ||
+      (apiOwner !== undefined && (!['group', 'operation'].includes(type) ||
         typeof apiOwner !== 'string' || !/^peanut\.[a-z][a-z0-9-]*$/.test(apiOwner))))
     throw new Error('PLATFORM_ROLE_SOURCE_INVALID: ' + String(key));
   const refs = endpoints.map((ref) => {
     if (!Array.isArray(ref) || ref.length !== 2 ||
         !['GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS'].includes(ref[0]) ||
-        typeof ref[1] !== 'string' || !ref[1].startsWith('/platformapi/'))
+        typeof ref[1] !== 'string' || !ref[1].startsWith('/platformapi/v1/'))
       throw new Error('PLATFORM_ROLE_SOURCE_INVALID: endpoint ' + String(key));
     return [ref[0], ref[1]];
   });
@@ -52,6 +52,7 @@ for (const definition of definitions) {
     key,
     parent_key: parentKey,
     type,
+    label: typeof label === 'string' && label.trim() !== '' ? label : key,
     route_path: type === 'page' ? '/platform/#/' + definition.view : null,
     api_endpoints: refs,
     api_owner: apiOwner ?? (key.startsWith('platform.storage.') && type !== 'group' ? 'peanut.file' : 'platform'),

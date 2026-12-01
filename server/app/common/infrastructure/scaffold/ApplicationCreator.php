@@ -220,7 +220,7 @@ final class ApplicationCreator
                 $files = $this->projectEdition($stage, $inventory, $files, $editionProfile);
             }
             $projector = new EditionProjector();
-            $files = $projector->modules($stage, $files, $this->sourceRoot . '/server');
+            $files = $projector->modules($stage, $files);
             $files = $projector->workflow($stage, $files, $workflow);
             $files = $this->materializeUniappPages($stage, $files);
             $files = $this->materializeApiCatalog($stage, $files);

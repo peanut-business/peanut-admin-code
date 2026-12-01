@@ -1,12 +1,13 @@
 {
     "schema_version": 1,
     "source_path": "platform/src/core/platform-shell-definitions.ts",
-    "source_sha256": "47a50b775ba118bb32bae1f62ad02504127550ad4725897cf6e8c1f713e87e65",
+    "source_sha256": "53e4e74512dbc0cc274c33b5a5f0ebb949d8e131047cfb939b151b305c31bc3a",
     "nodes": [
         {
             "key": "platform.tenancy",
             "parent_key": null,
             "type": "group",
+            "label": "租户运营",
             "route_path": null,
             "api_endpoints": [],
             "api_owner": "platform"
@@ -15,11 +16,12 @@
             "key": "platform.tenant.list",
             "parent_key": "platform.tenancy",
             "type": "page",
+            "label": "租户管理",
             "route_path": "/platform/#/tenants",
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/tenants"
+                    "/platformapi/v1/platform-tenant/lists"
                 ]
             ],
             "api_owner": "platform"
@@ -28,11 +30,12 @@
             "key": "platform.tenant.create",
             "parent_key": "platform.tenant.list",
             "type": "action",
+            "label": "新建租户",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/tenants/provision"
+                    "/platformapi/v1/platform-tenant-invitation/provision"
                 ]
             ],
             "api_owner": "platform"
@@ -41,50 +44,40 @@
             "key": "platform.tenant.detail",
             "parent_key": "platform.tenant.list",
             "type": "action",
+            "label": "详情",
             "route_path": null,
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/tenants/detail"
+                    "/platformapi/v1/platform-tenant/detail"
                 ]
             ],
             "api_owner": "platform"
         },
         {
-            "key": "platform.tenant.capabilities.read",
+            "key": "platform.tenant.profile.update",
             "parent_key": "platform.tenant.list",
-            "type": "operation",
+            "type": "action",
+            "label": "编辑租户资料",
             "route_path": null,
             "api_endpoints": [
                 [
-                    "GET",
-                    "/platformapi/tenants/capabilities"
+                    "PUT",
+                    "/platformapi/v1/platform-tenant/update-profile"
                 ]
             ],
             "api_owner": "platform"
-        },
-        {
-            "key": "platform.tenant.dictionary-catalog.read",
-            "parent_key": "platform.tenant.list",
-            "type": "operation",
-            "route_path": null,
-            "api_endpoints": [
-                [
-                    "GET",
-                    "/platformapi/api/v1/dictionary-catalog"
-                ]
-            ],
-            "api_owner": "peanut.reference-codes"
         },
         {
             "key": "platform.tenant.activate",
             "parent_key": "platform.tenant.list",
             "type": "action",
+            "label": "启用",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/tenants/activate"
+                    "/platformapi/v1/platform-tenant/activate"
                 ]
             ],
             "api_owner": "platform"
@@ -93,11 +86,12 @@
             "key": "platform.tenant.suspend",
             "parent_key": "platform.tenant.list",
             "type": "action",
+            "label": "暂停",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/tenants/suspend"
+                    "/platformapi/v1/platform-tenant/suspend"
                 ]
             ],
             "api_owner": "platform"
@@ -106,11 +100,12 @@
             "key": "platform.tenant.close",
             "parent_key": "platform.tenant.list",
             "type": "action",
+            "label": "关闭",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/tenants/close"
+                    "/platformapi/v1/platform-tenant/close"
                 ]
             ],
             "api_owner": "platform"
@@ -119,15 +114,16 @@
             "key": "platform.tenant.owner-invitation.list",
             "parent_key": "platform.tenancy",
             "type": "page",
+            "label": "租户所有者邀请管理",
             "route_path": "/platform/#/owners",
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/tenants"
+                    "/platformapi/v1/platform-tenant/lists"
                 ],
                 [
                     "GET",
-                    "/platformapi/tenants/invitations"
+                    "/platformapi/v1/platform-tenant-invitation/lists"
                 ]
             ],
             "api_owner": "platform"
@@ -136,11 +132,12 @@
             "key": "platform.tenant.owner.read",
             "parent_key": "platform.tenant.owner-invitation.list",
             "type": "operation",
+            "label": "读取目标租户所有者",
             "route_path": null,
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/tenants/owner"
+                    "/platformapi/v1/platform-control-plane-query/owner"
                 ]
             ],
             "api_owner": "platform"
@@ -149,11 +146,12 @@
             "key": "platform.tenant.owner-invitation.create",
             "parent_key": "platform.tenant.owner-invitation.list",
             "type": "action",
+            "label": "发送邀请",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/tenants/invitations"
+                    "/platformapi/v1/platform-tenant-invitation/invite"
                 ]
             ],
             "api_owner": "platform"
@@ -162,11 +160,12 @@
             "key": "platform.tenant.owner-invitation.resend",
             "parent_key": "platform.tenant.owner-invitation.list",
             "type": "action",
+            "label": "重发",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/tenants/invitations/resend"
+                    "/platformapi/v1/platform-tenant-invitation/resend"
                 ]
             ],
             "api_owner": "platform"
@@ -175,11 +174,12 @@
             "key": "platform.tenant.owner-invitation.revoke",
             "parent_key": "platform.tenant.owner-invitation.list",
             "type": "action",
+            "label": "撤销",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/tenants/invitations/revoke"
+                    "/platformapi/v1/platform-tenant-invitation/revoke"
                 ]
             ],
             "api_owner": "platform"
@@ -188,15 +188,16 @@
             "key": "platform.tenant.entry-binding.list",
             "parent_key": "platform.tenancy",
             "type": "page",
+            "label": "域名绑定",
             "route_path": "/platform/#/endpoints",
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/tenants"
+                    "/platformapi/v1/platform-tenant/lists"
                 ],
                 [
                     "GET",
-                    "/platformapi/tenant-entry-bindings"
+                    "/platformapi/v1/platform-tenant-entry-binding/lists"
                 ]
             ],
             "api_owner": "platform"
@@ -205,11 +206,12 @@
             "key": "platform.tenant.entry-binding.enable",
             "parent_key": "platform.tenant.entry-binding.list",
             "type": "action",
+            "label": "启用绑定",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/tenant-entry-bindings/enable"
+                    "/platformapi/v1/platform-tenant-entry-binding/enable"
                 ]
             ],
             "api_owner": "platform"
@@ -218,49 +220,12 @@
             "key": "platform.tenant.entry-binding.disable",
             "parent_key": "platform.tenant.entry-binding.list",
             "type": "action",
+            "label": "停用",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/tenant-entry-bindings/disable"
-                ]
-            ],
-            "api_owner": "platform"
-        },
-        {
-            "key": "platform.tenant.entitlements",
-            "parent_key": "platform.tenancy",
-            "type": "page",
-            "route_path": "/platform/#/modules",
-            "api_endpoints": [
-                [
-                    "GET",
-                    "/platformapi/tenants"
-                ],
-                [
-                    "GET",
-                    "/platformapi/tenants/license"
-                ],
-                [
-                    "GET",
-                    "/platformapi/tenants/modules"
-                ]
-            ],
-            "api_owner": "platform"
-        },
-        {
-            "key": "platform.tenant.license.update",
-            "parent_key": "platform.tenant.entitlements",
-            "type": "action",
-            "route_path": null,
-            "api_endpoints": [
-                [
-                    "PUT",
-                    "/platformapi/tenants/license"
-                ],
-                [
-                    "GET",
-                    "/platformapi/plans"
+                    "/platformapi/v1/platform-tenant-entry-binding/disable"
                 ]
             ],
             "api_owner": "platform"
@@ -269,11 +234,12 @@
             "key": "platform.plan.list",
             "parent_key": "platform.tenancy",
             "type": "page",
+            "label": "套餐管理",
             "route_path": "/platform/#/plans",
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/plans"
+                    "/platformapi/v1/plan-license/lists"
                 ]
             ],
             "api_owner": "platform"
@@ -282,19 +248,12 @@
             "key": "platform.plan.create",
             "parent_key": "platform.plan.list",
             "type": "action",
+            "label": "新建套餐",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/plans"
-                ],
-                [
-                    "GET",
-                    "/platformapi/instance-tools/modules"
-                ],
-                [
-                    "GET",
-                    "/platformapi/permission/bundles"
+                    "/platformapi/v1/plan-license/create"
                 ]
             ],
             "api_owner": "platform"
@@ -303,19 +262,48 @@
             "key": "platform.plan.update",
             "parent_key": "platform.plan.list",
             "type": "action",
+            "label": "编辑",
             "route_path": null,
             "api_endpoints": [
                 [
                     "PUT",
-                    "/platformapi/plans"
+                    "/platformapi/v1/plan-license/update"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.tenant.entitlements",
+            "parent_key": "platform.tenancy",
+            "type": "page",
+            "label": "租户套餐授权",
+            "route_path": "/platform/#/modules",
+            "api_endpoints": [
+                [
+                    "GET",
+                    "/platformapi/v1/platform-tenant/lists"
                 ],
                 [
                     "GET",
-                    "/platformapi/instance-tools/modules"
+                    "/platformapi/v1/plan-license/license"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.tenant.license.update",
+            "parent_key": "platform.tenant.entitlements",
+            "type": "action",
+            "label": "维护套餐授权",
+            "route_path": null,
+            "api_endpoints": [
+                [
+                    "PUT",
+                    "/platformapi/v1/plan-license/update-license"
                 ],
                 [
                     "GET",
-                    "/platformapi/permission/bundles"
+                    "/platformapi/v1/plan-license/lists"
                 ]
             ],
             "api_owner": "platform"
@@ -324,6 +312,7 @@
             "key": "platform.governance",
             "parent_key": null,
             "type": "group",
+            "label": "组织与权限",
             "route_path": null,
             "api_endpoints": [],
             "api_owner": "platform"
@@ -332,11 +321,12 @@
             "key": "platform.operator.list",
             "parent_key": "platform.governance",
             "type": "page",
+            "label": "平台账号管理",
             "route_path": "/platform/#/operators",
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/operators"
+                    "/platformapi/v1/platform-control-plane-query/operators"
                 ]
             ],
             "api_owner": "platform"
@@ -345,11 +335,12 @@
             "key": "platform.operator.create",
             "parent_key": "platform.operator.list",
             "type": "action",
+            "label": "创建操作员",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/operators/create"
+                    "/platformapi/v1/platform-access/create-operator"
                 ]
             ],
             "api_owner": "platform"
@@ -358,11 +349,12 @@
             "key": "platform.operator.update",
             "parent_key": "platform.operator.list",
             "type": "action",
+            "label": "编辑",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/operators/update"
+                    "/platformapi/v1/platform-access/update-operator"
                 ]
             ],
             "api_owner": "platform"
@@ -371,15 +363,16 @@
             "key": "platform.operator.role.assign",
             "parent_key": "platform.operator.list",
             "type": "action",
+            "label": "分配角色",
             "route_path": null,
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/roles"
+                    "/platformapi/v1/platform-control-plane-query/roles"
                 ],
                 [
                     "POST",
-                    "/platformapi/operators/roles/replace"
+                    "/platformapi/v1/platform-access/replace-operator-roles"
                 ]
             ],
             "api_owner": "platform"
@@ -388,11 +381,12 @@
             "key": "platform.operator.activate",
             "parent_key": "platform.operator.list",
             "type": "action",
+            "label": "启用",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/operators/activate"
+                    "/platformapi/v1/platform-access/activate-operator"
                 ]
             ],
             "api_owner": "platform"
@@ -401,11 +395,12 @@
             "key": "platform.operator.suspend",
             "parent_key": "platform.operator.list",
             "type": "action",
+            "label": "暂停",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/operators/suspend"
+                    "/platformapi/v1/platform-access/suspend-operator"
                 ]
             ],
             "api_owner": "platform"
@@ -414,11 +409,12 @@
             "key": "platform.operator.close",
             "parent_key": "platform.operator.list",
             "type": "action",
+            "label": "关闭",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/operators/close"
+                    "/platformapi/v1/platform-access/close-operator"
                 ]
             ],
             "api_owner": "platform"
@@ -427,11 +423,12 @@
             "key": "platform.role.list",
             "parent_key": "platform.governance",
             "type": "page",
+            "label": "平台角色管理",
             "route_path": "/platform/#/roles",
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/roles"
+                    "/platformapi/v1/platform-control-plane-query/roles"
                 ]
             ],
             "api_owner": "platform"
@@ -440,11 +437,12 @@
             "key": "platform.role.create",
             "parent_key": "platform.role.list",
             "type": "action",
+            "label": "创建角色",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/roles/create"
+                    "/platformapi/v1/platform-access/create-role"
                 ]
             ],
             "api_owner": "platform"
@@ -453,11 +451,12 @@
             "key": "platform.role.update",
             "parent_key": "platform.role.list",
             "type": "action",
+            "label": "编辑",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/roles/update"
+                    "/platformapi/v1/platform-access/update-role"
                 ]
             ],
             "api_owner": "platform"
@@ -466,11 +465,12 @@
             "key": "platform.role.archive",
             "parent_key": "platform.role.list",
             "type": "action",
+            "label": "归档",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/roles/archive"
+                    "/platformapi/v1/platform-access/archive-role"
                 ]
             ],
             "api_owner": "platform"
@@ -479,15 +479,12 @@
             "key": "platform.governance.workbench",
             "parent_key": "platform.governance",
             "type": "page",
+            "label": "全站角色管理",
             "route_path": "/platform/#/role-permissions",
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/roles"
-                ],
-                [
-                    "GET",
-                    "/platformapi/permissions"
+                    "/platformapi/v1/platform-role-authorization/rows"
                 ]
             ],
             "api_owner": "platform"
@@ -496,11 +493,12 @@
             "key": "platform.role.nodes.prepare",
             "parent_key": "platform.governance.workbench",
             "type": "operation",
+            "label": "准备角色直接节点",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/roles/nodes/prepare"
+                    "/platformapi/v1/platform-role-node-write/prepare"
                 ]
             ],
             "api_owner": "platform"
@@ -509,11 +507,68 @@
             "key": "platform.role.nodes.save",
             "parent_key": "platform.governance.workbench",
             "type": "action",
+            "label": "保存角色直接节点",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/roles/nodes/save"
+                    "/platformapi/v1/platform-role-node-write/save"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.role.nodes.read",
+            "parent_key": "platform.governance.workbench",
+            "type": "action",
+            "label": "查看角色菜单与接口授权",
+            "route_path": null,
+            "api_endpoints": [
+                [
+                    "GET",
+                    "/platformapi/v1/platform-role-node-write/role-nodes"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.tenant.role.nodes.read",
+            "parent_key": "platform.governance.workbench",
+            "type": "action",
+            "label": "查看租户角色授权",
+            "route_path": null,
+            "api_endpoints": [
+                [
+                    "GET",
+                    "/platformapi/v1/platform-role-authorization/tenant-nodes"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.tenant.public-role.nodes.read",
+            "parent_key": "platform.governance.workbench",
+            "type": "action",
+            "label": "查看租户公共角色授权",
+            "route_path": null,
+            "api_endpoints": [
+                [
+                    "GET",
+                    "/platformapi/v1/platform-role-authorization/public-member-nodes"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.tenant.public-role.nodes.save",
+            "parent_key": "platform.governance.workbench",
+            "type": "action",
+            "label": "保存租户公共角色授权",
+            "route_path": null,
+            "api_endpoints": [
+                [
+                    "PUT",
+                    "/platformapi/v1/platform-role-authorization/replace-public-member-nodes"
                 ]
             ],
             "api_owner": "platform"
@@ -522,15 +577,16 @@
             "key": "platform.role.permission.assign",
             "parent_key": "platform.governance.workbench",
             "type": "action",
+            "label": "保存角色授权",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/roles/permissions/replace"
+                    "/platformapi/v1/platform-access/replace-role-permissions"
                 ],
                 [
                     "GET",
-                    "/platformapi/permissions"
+                    "/platformapi/v1/platform-control-plane-query/permissions"
                 ]
             ],
             "api_owner": "platform"
@@ -539,11 +595,12 @@
             "key": "platform.permission.bundle.list",
             "parent_key": "platform.governance",
             "type": "page",
+            "label": "权限包管理",
             "route_path": "/platform/#/permission-bundles",
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/permission/bundles"
+                    "/platformapi/v1/permission-api/bundles"
                 ]
             ],
             "api_owner": "platform"
@@ -552,11 +609,12 @@
             "key": "platform.permission.bundle.create",
             "parent_key": "platform.permission.bundle.list",
             "type": "action",
+            "label": "创建权限包",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/permission/bundles"
+                    "/platformapi/v1/permission-api/create"
                 ]
             ],
             "api_owner": "platform"
@@ -565,11 +623,12 @@
             "key": "platform.permission.bundle.update",
             "parent_key": "platform.permission.bundle.list",
             "type": "action",
+            "label": "编辑",
             "route_path": null,
             "api_endpoints": [
                 [
                     "PUT",
-                    "/platformapi/permission/bundles"
+                    "/platformapi/v1/permission-api/update"
                 ]
             ],
             "api_owner": "platform"
@@ -578,49 +637,52 @@
             "key": "platform.permission.api.list",
             "parent_key": "platform.governance",
             "type": "page",
+            "label": "API 接口管理",
             "route_path": "/platform/#/permission-apis",
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/permission/apis"
+                    "/platformapi/v1/permission-api/apis"
                 ]
             ],
             "api_owner": "platform"
         },
         {
             "key": "platform.permission.api.binding.read",
-            "parent_key": "platform.permission.api.list",
+            "parent_key": "platform.permission.bundle.list",
             "type": "operation",
+            "label": "查看权限包 API 关联",
             "route_path": null,
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/permission/apis/bindings"
+                    "/platformapi/v1/permission-api/detail"
                 ],
                 [
                     "GET",
-                    "/platformapi/permission/bundles"
+                    "/platformapi/v1/permission-api/bundles"
                 ]
             ],
             "api_owner": "platform"
         },
         {
             "key": "platform.permission.api.binding.update",
-            "parent_key": "platform.permission.api.list",
+            "parent_key": "platform.permission.bundle.list",
             "type": "action",
+            "label": "保存 API 关联",
             "route_path": null,
             "api_endpoints": [
                 [
                     "PUT",
-                    "/platformapi/permission/apis/bindings"
+                    "/platformapi/v1/permission-api/replace"
                 ],
                 [
                     "GET",
-                    "/platformapi/permission/apis/bindings"
+                    "/platformapi/v1/permission-api/detail"
                 ],
                 [
                     "GET",
-                    "/platformapi/permission/bundles"
+                    "/platformapi/v1/permission-api/bundles"
                 ]
             ],
             "api_owner": "platform"
@@ -629,57 +691,144 @@
             "key": "platform.permission.menu.list",
             "parent_key": "platform.governance",
             "type": "page",
+            "label": "平台后台菜单",
             "route_path": "/platform/#/permission-menus",
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/permission/menus"
+                    "/platformapi/v1/platform-menu-api-binding/tree"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.tenant.menu.list",
+            "parent_key": "platform.governance",
+            "type": "page",
+            "label": "租户后台菜单",
+            "route_path": "/platform/#/tenant-menus",
+            "api_endpoints": [
+                [
+                    "GET",
+                    "/platformapi/v1/platform-menu-api-binding/tenant-tree"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.tenant.menu.navigation.update",
+            "parent_key": "platform.tenant.menu.list",
+            "type": "action",
+            "label": "编辑租户默认菜单",
+            "route_path": null,
+            "api_endpoints": [
+                [
+                    "PUT",
+                    "/platformapi/v1/platform-menu-api-binding/save-tenant-navigation"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.tenant.menu.binding.read",
+            "parent_key": "platform.tenant.menu.list",
+            "type": "action",
+            "label": "查看租户菜单默认 API",
+            "route_path": null,
+            "api_endpoints": [
+                [
+                    "GET",
+                    "/platformapi/v1/platform-menu-api-binding/tenant-detail"
+                ],
+                [
+                    "GET",
+                    "/platformapi/v1/platform-menu-api-binding/tenant-catalog"
+                ],
+                [
+                    "GET",
+                    "/platformapi/v1/platform-menu-api-binding/tenant-tree"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.tenant.menu.binding.update",
+            "parent_key": "platform.tenant.menu.list",
+            "type": "action",
+            "label": "绑定租户菜单默认 API",
+            "route_path": null,
+            "api_endpoints": [
+                [
+                    "PUT",
+                    "/platformapi/v1/platform-menu-api-binding/replace-tenant-defaults"
                 ]
             ],
             "api_owner": "platform"
         },
         {
             "key": "platform.permission.menu.binding.update",
-            "parent_key": "platform.permission.menu.list",
+            "parent_key": "platform.tenant.menu.list",
             "type": "action",
+            "label": "编辑菜单与按钮引用",
             "route_path": null,
             "api_endpoints": [
                 [
                     "PUT",
-                    "/platformapi/permission/menus/binding"
+                    "/platformapi/v1/permission-api/replace-menu-binding"
                 ],
                 [
                     "GET",
-                    "/platformapi/permission/bundles"
+                    "/platformapi/v1/permission-api/bundles"
                 ]
             ],
             "api_owner": "platform"
         },
         {
-            "key": "platform.permission.menu.apis.update",
+            "key": "platform.permission.menu.direct-api.read",
             "parent_key": "platform.permission.menu.list",
             "type": "action",
+            "label": "查看菜单 API 绑定",
+            "route_path": null,
+            "api_endpoints": [
+                [
+                    "GET",
+                    "/platformapi/v1/platform-menu-api-binding/detail"
+                ],
+                [
+                    "GET",
+                    "/platformapi/v1/platform-menu-api-binding/catalog"
+                ],
+                [
+                    "GET",
+                    "/platformapi/v1/platform-menu-api-binding/tree"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.menu.direct-api.update",
+            "parent_key": "platform.permission.menu.list",
+            "type": "action",
+            "label": "保存菜单 API 绑定",
             "route_path": null,
             "api_endpoints": [
                 [
                     "PUT",
-                    "/platformapi/permission/menus/apis"
-                ],
+                    "/platformapi/v1/platform-menu-api-binding/replace"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.permission.menu.navigation.update",
+            "parent_key": "platform.permission.menu.list",
+            "type": "action",
+            "label": "编辑平台菜单",
+            "route_path": null,
+            "api_endpoints": [
                 [
-                    "GET",
-                    "/platformapi/permission/menus"
-                ],
-                [
-                    "GET",
-                    "/platformapi/permission/apis"
-                ],
-                [
-                    "GET",
-                    "/platformapi/permission/apis/bindings"
-                ],
-                [
-                    "GET",
-                    "/platformapi/permission/bundles"
+                    "PUT",
+                    "/platformapi/v1/platform-menu-api-binding/save-navigation"
                 ]
             ],
             "api_owner": "platform"
@@ -688,23 +837,24 @@
             "key": "platform.role.authorization.preview",
             "parent_key": null,
             "type": "operation",
+            "label": "只读候选预览",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/roles/permissions/preview"
+                    "/platformapi/v1/platform-control-plane-query/preview-role-permissions"
                 ],
                 [
                     "GET",
-                    "/platformapi/operators"
+                    "/platformapi/v1/platform-control-plane-query/operators"
                 ],
                 [
                     "GET",
-                    "/platformapi/roles"
+                    "/platformapi/v1/platform-control-plane-query/roles"
                 ],
                 [
                     "GET",
-                    "/platformapi/permission/apis"
+                    "/platformapi/v1/permission-api/apis"
                 ]
             ],
             "api_owner": "platform"
@@ -713,23 +863,24 @@
             "key": "platform.role.authorization.catalog-audit",
             "parent_key": null,
             "type": "operation",
+            "label": "全角色目录只读审计",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/roles/permissions/catalog-audit"
+                    "/platformapi/v1/platform-control-plane-query/audit-role-catalog"
                 ],
                 [
                     "GET",
-                    "/platformapi/operators"
+                    "/platformapi/v1/platform-control-plane-query/operators"
                 ],
                 [
                     "GET",
-                    "/platformapi/roles"
+                    "/platformapi/v1/platform-control-plane-query/roles"
                 ],
                 [
                     "GET",
-                    "/platformapi/permission/apis"
+                    "/platformapi/v1/permission-api/apis"
                 ]
             ],
             "api_owner": "platform"
@@ -738,6 +889,7 @@
             "key": "platform.storage",
             "parent_key": null,
             "type": "group",
+            "label": "基础设施",
             "route_path": null,
             "api_endpoints": [],
             "api_owner": "platform"
@@ -746,11 +898,12 @@
             "key": "platform.storage.account.list",
             "parent_key": "platform.storage",
             "type": "page",
+            "label": "存储账号",
             "route_path": "/platform/#/storage-accounts",
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/infrastructure/storage/accounts"
+                    "/platformapi/v1/file/platform-storage/accounts"
                 ]
             ],
             "api_owner": "peanut.file"
@@ -759,11 +912,12 @@
             "key": "platform.storage.space.list",
             "parent_key": "platform.storage",
             "type": "page",
+            "label": "存储空间",
             "route_path": "/platform/#/storage-spaces",
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/infrastructure/storage/spaces"
+                    "/platformapi/v1/file/platform-storage/spaces"
                 ]
             ],
             "api_owner": "peanut.file"
@@ -772,11 +926,12 @@
             "key": "platform.storage.route.list",
             "parent_key": "platform.storage",
             "type": "page",
+            "label": "上传路由",
             "route_path": "/platform/#/storage-routes",
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/infrastructure/storage/routes"
+                    "/platformapi/v1/file/platform-storage/routes"
                 ]
             ],
             "api_owner": "peanut.file"
@@ -785,11 +940,12 @@
             "key": "platform.storage.account.create",
             "parent_key": "platform.storage.account.list",
             "type": "action",
+            "label": "新增存储账号",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/infrastructure/storage/account"
+                    "/platformapi/v1/file/platform-storage/create-account"
                 ]
             ],
             "api_owner": "peanut.file"
@@ -798,15 +954,16 @@
             "key": "platform.storage.space.create.fine",
             "parent_key": "platform.storage.space.list",
             "type": "action",
+            "label": "新增存储空间（分项读取账号）",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/infrastructure/storage/space"
+                    "/platformapi/v1/file/platform-storage/create-space"
                 ],
                 [
                     "GET",
-                    "/platformapi/infrastructure/storage/accounts"
+                    "/platformapi/v1/file/platform-storage/accounts"
                 ]
             ],
             "api_owner": "peanut.file"
@@ -815,15 +972,16 @@
             "key": "platform.storage.space.create.legacy",
             "parent_key": "platform.storage.space.list",
             "type": "action",
+            "label": "新增存储空间（旧聚合读取）",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/infrastructure/storage/space"
+                    "/platformapi/v1/file/platform-storage/create-space"
                 ],
                 [
                     "GET",
-                    "/platformapi/infrastructure/storage"
+                    "/platformapi/v1/file/platform-storage/snapshot"
                 ]
             ],
             "api_owner": "peanut.file"
@@ -832,15 +990,16 @@
             "key": "platform.storage.route.update.fine",
             "parent_key": "platform.storage.route.list",
             "type": "action",
+            "label": "调整上传路由（分项读取空间）",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/infrastructure/storage/route"
+                    "/platformapi/v1/file/platform-storage/set-route"
                 ],
                 [
                     "GET",
-                    "/platformapi/infrastructure/storage/spaces"
+                    "/platformapi/v1/file/platform-storage/spaces"
                 ]
             ],
             "api_owner": "peanut.file"
@@ -849,15 +1008,16 @@
             "key": "platform.storage.route.update.legacy",
             "parent_key": "platform.storage.route.list",
             "type": "action",
+            "label": "调整上传路由（旧聚合读取）",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/infrastructure/storage/route"
+                    "/platformapi/v1/file/platform-storage/set-route"
                 ],
                 [
                     "GET",
-                    "/platformapi/infrastructure/storage"
+                    "/platformapi/v1/file/platform-storage/snapshot"
                 ]
             ],
             "api_owner": "peanut.file"
@@ -866,32 +1026,63 @@
             "key": "platform.storage.legacy.read",
             "parent_key": "platform.storage",
             "type": "operation",
+            "label": "读取旧聚合存储目录",
             "route_path": null,
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/infrastructure/storage"
+                    "/platformapi/v1/file/platform-storage/snapshot"
                 ]
             ],
             "api_owner": "peanut.file"
         },
         {
+            "key": "platform.ops.providers",
+            "parent_key": "platform.storage",
+            "type": "page",
+            "label": "外部服务资格",
+            "route_path": "/platform/#/providers",
+            "api_endpoints": [
+                [
+                    "GET",
+                    "/platformapi/v1/platform-ops/providers"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
             "key": "platform.operations",
             "parent_key": null,
             "type": "group",
+            "label": "运维与审计",
             "route_path": null,
             "api_endpoints": [],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.system.cache.clear",
+            "parent_key": "platform.operations",
+            "type": "operation",
+            "label": "更新缓存",
+            "route_path": null,
+            "api_endpoints": [
+                [
+                    "POST",
+                    "/platformapi/v1/platform-system/clear-cache"
+                ]
+            ],
             "api_owner": "platform"
         },
         {
             "key": "platform.ops.console",
             "parent_key": "platform.operations",
             "type": "page",
+            "label": "运行状态与维护",
             "route_path": "/platform/#/ops",
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/v1/ops/status"
+                    "/platformapi/v1/platform-ops/status"
                 ]
             ],
             "api_owner": "platform"
@@ -900,11 +1091,12 @@
             "key": "platform.ops.maintenance",
             "parent_key": "platform.operations",
             "type": "page",
+            "label": "维护窗口",
             "route_path": "/platform/#/maintenance",
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/v1/ops/maintenance"
+                    "/platformapi/v1/platform-ops/maintenance"
                 ]
             ],
             "api_owner": "platform"
@@ -913,15 +1105,16 @@
             "key": "platform.ops.maintenance.schedule",
             "parent_key": "platform.ops.maintenance",
             "type": "action",
+            "label": "安排或替换维护窗口",
             "route_path": null,
             "api_endpoints": [
                 [
                     "PUT",
-                    "/platformapi/v1/ops/maintenance"
+                    "/platformapi/v1/platform-ops/schedule-maintenance"
                 ],
                 [
                     "GET",
-                    "/platformapi/v1/ops/maintenance"
+                    "/platformapi/v1/platform-ops/maintenance"
                 ]
             ],
             "api_owner": "platform"
@@ -930,122 +1123,16 @@
             "key": "platform.ops.maintenance.close",
             "parent_key": "platform.ops.maintenance",
             "type": "action",
+            "label": "关闭维护窗口",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/v1/ops/maintenance/{maintenance_key}/close"
+                    "/platformapi/v1/platform-ops/close-maintenance/{maintenance_key}"
                 ],
                 [
                     "GET",
-                    "/platformapi/v1/ops/maintenance"
-                ]
-            ],
-            "api_owner": "platform"
-        },
-        {
-            "key": "platform.ops.backups",
-            "parent_key": "platform.operations",
-            "type": "page",
-            "route_path": "/platform/#/backups",
-            "api_endpoints": [
-                [
-                    "GET",
-                    "/platformapi/v1/ops/backups"
-                ]
-            ],
-            "api_owner": "platform"
-        },
-        {
-            "key": "platform.ops.backup.create",
-            "parent_key": "platform.ops.backups",
-            "type": "action",
-            "route_path": null,
-            "api_endpoints": [
-                [
-                    "POST",
-                    "/platformapi/v1/ops/tasks/backup"
-                ]
-            ],
-            "api_owner": "platform"
-        },
-        {
-            "key": "platform.ops.restore.verify",
-            "parent_key": "platform.ops.backups",
-            "type": "action",
-            "route_path": null,
-            "api_endpoints": [
-                [
-                    "POST",
-                    "/platformapi/v1/ops/tasks/restore"
-                ]
-            ],
-            "api_owner": "platform"
-        },
-        {
-            "key": "platform.ops.task.read",
-            "parent_key": "platform.ops.backups",
-            "type": "operation",
-            "route_path": null,
-            "api_endpoints": [
-                [
-                    "GET",
-                    "/platformapi/v1/ops/tasks/{task_key}"
-                ]
-            ],
-            "api_owner": "platform"
-        },
-        {
-            "key": "platform.upgrade.status",
-            "parent_key": "platform.operations",
-            "type": "page",
-            "route_path": "/platform/#/upgrades",
-            "api_endpoints": [],
-            "api_owner": "platform"
-        },
-        {
-            "key": "platform.upgrade.readiness.read",
-            "parent_key": "platform.upgrade.status",
-            "type": "operation",
-            "route_path": null,
-            "api_endpoints": [
-                [
-                    "GET",
-                    "/platformapi/v1/ops/upgrade-readiness"
-                ]
-            ],
-            "api_owner": "platform"
-        },
-        {
-            "key": "platform.upgrade.history.read",
-            "parent_key": "platform.upgrade.status",
-            "type": "operation",
-            "route_path": null,
-            "api_endpoints": [
-                [
-                    "GET",
-                    "/platformapi/v1/ops/upgrades"
-                ]
-            ],
-            "api_owner": "platform"
-        },
-        {
-            "key": "platform.ops.upgrade.execute",
-            "parent_key": "platform.upgrade.status",
-            "type": "action",
-            "route_path": null,
-            "api_endpoints": [
-                [
-                    "POST",
-                    "/platformapi/v1/ops/tasks/upgrade"
-                ],
-                [
-                    "GET",
-                    "/platformapi/v1/ops/upgrade-readiness"
-                ],
-                [
-                    "GET",
-                    "/platformapi/v1/ops/upgrades"
+                    "/platformapi/v1/platform-ops/maintenance"
                 ]
             ],
             "api_owner": "platform"
@@ -1054,6 +1141,7 @@
             "key": "platform.ops.diagnostics",
             "parent_key": "platform.operations",
             "type": "page",
+            "label": "运行日志与诊断",
             "route_path": "/platform/#/diagnostics",
             "api_endpoints": [],
             "api_owner": "platform"
@@ -1062,11 +1150,12 @@
             "key": "platform.ops.logs.read",
             "parent_key": "platform.ops.diagnostics",
             "type": "operation",
+            "label": "读取运行日志",
             "route_path": null,
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/v1/ops/logs"
+                    "/platformapi/v1/platform-ops/logs"
                 ]
             ],
             "api_owner": "platform"
@@ -1075,175 +1164,127 @@
             "key": "platform.ops.diagnostics.download",
             "parent_key": "platform.ops.diagnostics",
             "type": "operation",
+            "label": "下载脱敏诊断包",
             "route_path": null,
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/v1/ops/diagnostics"
+                    "/platformapi/v1/platform-ops/diagnostics"
                 ]
             ],
             "api_owner": "platform"
         },
         {
-            "key": "platform.ops.providers",
+            "key": "platform.ops.backups",
             "parent_key": "platform.operations",
             "type": "page",
-            "route_path": "/platform/#/providers",
+            "label": "备份与恢复",
+            "route_path": "/platform/#/backups",
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/v1/ops/providers"
+                    "/platformapi/v1/platform-ops/backups"
                 ]
             ],
             "api_owner": "platform"
         },
         {
-            "key": "platform.developer.tools",
-            "parent_key": null,
-            "type": "group",
+            "key": "platform.ops.backup.create",
+            "parent_key": "platform.ops.backups",
+            "type": "action",
+            "label": "创建备份",
             "route_path": null,
+            "api_endpoints": [
+                [
+                    "POST",
+                    "/platformapi/v1/platform-ops/backup"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.ops.restore.verify",
+            "parent_key": "platform.ops.backups",
+            "type": "action",
+            "label": "恢复并验证",
+            "route_path": null,
+            "api_endpoints": [
+                [
+                    "POST",
+                    "/platformapi/v1/platform-ops/restore"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.ops.task.read",
+            "parent_key": "platform.ops.backups",
+            "type": "operation",
+            "label": "刷新运维任务状态",
+            "route_path": null,
+            "api_endpoints": [
+                [
+                    "GET",
+                    "/platformapi/v1/platform-ops/task/{task_key}"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.upgrade.status",
+            "parent_key": "platform.operations",
+            "type": "page",
+            "label": "应用版本升级",
+            "route_path": "/platform/#/upgrades",
             "api_endpoints": [],
             "api_owner": "platform"
         },
         {
-            "key": "platform.developer.catalog",
-            "parent_key": "platform.developer.tools",
-            "type": "page",
-            "route_path": "/platform/#/developer/modules",
-            "api_endpoints": [
-                [
-                    "GET",
-                    "/platformapi/developer-center/catalog"
-                ]
-            ],
-            "api_owner": "platform"
-        },
-        {
-            "key": "platform.developer.installations",
-            "parent_key": "platform.developer.tools",
-            "type": "page",
-            "route_path": "/platform/#/developer/installations",
-            "api_endpoints": [
-                [
-                    "GET",
-                    "/platformapi/instance-tools/modules"
-                ]
-            ],
-            "api_owner": "platform"
-        },
-        {
-            "key": "platform.developer.official",
-            "parent_key": "platform.developer.tools",
-            "type": "page",
-            "route_path": "/platform/#/developer/official",
-            "api_endpoints": [
-                [
-                    "GET",
-                    "/platformapi/instance-tools/modules/updates"
-                ]
-            ],
-            "api_owner": "platform"
-        },
-        {
-            "key": "platform.developer.operations",
-            "parent_key": "platform.developer.tools",
-            "type": "page",
-            "route_path": "/platform/#/developer/operations",
-            "api_endpoints": [
-                [
-                    "GET",
-                    "/platformapi/instance-tools/modules/tasks/{task_key}"
-                ]
-            ],
-            "api_owner": "platform"
-        },
-        {
-            "key": "platform.developer.diagnostics",
-            "parent_key": "platform.developer.tools",
-            "type": "page",
-            "route_path": "/platform/#/developer/diagnostics",
-            "api_endpoints": [
-                [
-                    "GET",
-                    "/platformapi/developer-center/catalog"
-                ]
-            ],
-            "api_owner": "platform"
-        },
-        {
-            "key": "platform.developer.runtime.read",
-            "parent_key": "platform.developer.installations",
+            "key": "platform.upgrade.readiness.read",
+            "parent_key": "platform.upgrade.status",
             "type": "operation",
+            "label": "读取升级就绪状态",
             "route_path": null,
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/instance-tools/modules"
+                    "/platformapi/v1/platform-ops/upgrade-readiness"
                 ]
             ],
             "api_owner": "platform"
         },
         {
-            "key": "platform.developer.official-updates.read",
-            "parent_key": "platform.developer.official",
+            "key": "platform.upgrade.history.read",
+            "parent_key": "platform.upgrade.status",
             "type": "operation",
+            "label": "读取升级任务",
             "route_path": null,
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/instance-tools/modules/updates"
+                    "/platformapi/v1/platform-ops/upgrades"
                 ]
             ],
             "api_owner": "platform"
         },
         {
-            "key": "platform.developer.module.upload-install",
-            "parent_key": "platform.developer.operations",
+            "key": "platform.ops.upgrade.execute",
+            "parent_key": "platform.upgrade.status",
             "type": "action",
+            "label": "执行固定升级",
             "route_path": null,
             "api_endpoints": [
                 [
                     "POST",
-                    "/platformapi/instance-tools/modules/install"
-                ]
-            ],
-            "api_owner": "platform"
-        },
-        {
-            "key": "platform.developer.module.upload-update",
-            "parent_key": "platform.developer.operations",
-            "type": "action",
-            "route_path": null,
-            "api_endpoints": [
+                    "/platformapi/v1/platform-ops/upgrade"
+                ],
                 [
-                    "POST",
-                    "/platformapi/instance-tools/modules/update"
-                ]
-            ],
-            "api_owner": "platform"
-        },
-        {
-            "key": "platform.developer.module.official-install",
-            "parent_key": "platform.developer.operations",
-            "type": "action",
-            "route_path": null,
-            "api_endpoints": [
+                    "GET",
+                    "/platformapi/v1/platform-ops/upgrade-readiness"
+                ],
                 [
-                    "POST",
-                    "/platformapi/instance-tools/modules/official-install"
-                ]
-            ],
-            "api_owner": "platform"
-        },
-        {
-            "key": "platform.developer.module.official-update",
-            "parent_key": "platform.developer.operations",
-            "type": "action",
-            "route_path": null,
-            "api_endpoints": [
-                [
-                    "POST",
-                    "/platformapi/instance-tools/modules/official-update"
+                    "GET",
+                    "/platformapi/v1/platform-ops/upgrades"
                 ]
             ],
             "api_owner": "platform"
@@ -1252,11 +1293,147 @@
             "key": "platform.audit.list",
             "parent_key": "platform.operations",
             "type": "page",
+            "label": "平台操作审计",
             "route_path": "/platform/#/audit",
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/audit"
+                    "/platformapi/v1/platform-control-plane-query/audit"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.developer.tools",
+            "parent_key": null,
+            "type": "group",
+            "label": "模块与研发",
+            "route_path": null,
+            "api_endpoints": [],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.developer.installations",
+            "parent_key": "platform.developer.tools",
+            "type": "page",
+            "label": "已装模块与依赖",
+            "route_path": "/platform/#/developer/installations",
+            "api_endpoints": [
+                [
+                    "GET",
+                    "/platformapi/v1/platform-module-lifecycle/lists"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.developer.runtime.read",
+            "parent_key": "platform.developer.installations",
+            "type": "operation",
+            "label": "读取安装与依赖状态",
+            "route_path": null,
+            "api_endpoints": [
+                [
+                    "GET",
+                    "/platformapi/v1/platform-module-lifecycle/lists"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.developer.official",
+            "parent_key": "platform.developer.tools",
+            "type": "page",
+            "label": "模块安装与更新",
+            "route_path": "/platform/#/developer/official",
+            "api_endpoints": [
+                [
+                    "GET",
+                    "/platformapi/v1/platform-module-lifecycle/updates"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.developer.official-updates.read",
+            "parent_key": "platform.developer.official",
+            "type": "operation",
+            "label": "刷新官方目录",
+            "route_path": null,
+            "api_endpoints": [
+                [
+                    "GET",
+                    "/platformapi/v1/platform-module-lifecycle/updates"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.developer.operations",
+            "parent_key": "platform.developer.tools",
+            "type": "page",
+            "label": "离线包与模块任务",
+            "route_path": "/platform/#/developer/operations",
+            "api_endpoints": [
+                [
+                    "GET",
+                    "/platformapi/v1/platform-module-lifecycle/task/{task_key}"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.developer.module.upload-install",
+            "parent_key": "platform.developer.operations",
+            "type": "action",
+            "label": "上传包安装",
+            "route_path": null,
+            "api_endpoints": [
+                [
+                    "POST",
+                    "/platformapi/v1/platform-module-lifecycle/install"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.developer.module.upload-update",
+            "parent_key": "platform.developer.operations",
+            "type": "action",
+            "label": "上传包升级",
+            "route_path": null,
+            "api_endpoints": [
+                [
+                    "POST",
+                    "/platformapi/v1/platform-module-lifecycle/update"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.developer.module.official-install",
+            "parent_key": "platform.developer.operations",
+            "type": "action",
+            "label": "官方安装",
+            "route_path": null,
+            "api_endpoints": [
+                [
+                    "POST",
+                    "/platformapi/v1/platform-module-lifecycle/official-install"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.developer.module.official-update",
+            "parent_key": "platform.developer.operations",
+            "type": "action",
+            "label": "官方升级",
+            "route_path": null,
+            "api_endpoints": [
+                [
+                    "POST",
+                    "/platformapi/v1/platform-module-lifecycle/official-update"
                 ]
             ],
             "api_owner": "platform"
@@ -1265,11 +1442,40 @@
             "key": "platform.module.operation-task.read",
             "parent_key": "platform.developer.operations",
             "type": "operation",
+            "label": "读取模块操作任务",
             "route_path": null,
             "api_endpoints": [
                 [
                     "GET",
-                    "/platformapi/instance-tools/modules/tasks/{task_key}"
+                    "/platformapi/v1/platform-module-lifecycle/task/{task_key}"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.developer.catalog",
+            "parent_key": "platform.developer.tools",
+            "type": "page",
+            "label": "模块源码与注册检查",
+            "route_path": "/platform/#/developer/modules",
+            "api_endpoints": [
+                [
+                    "GET",
+                    "/platformapi/v1/platform-developer-center/catalog"
+                ]
+            ],
+            "api_owner": "platform"
+        },
+        {
+            "key": "platform.developer.diagnostics",
+            "parent_key": "platform.developer.tools",
+            "type": "page",
+            "label": "编译与注册诊断",
+            "route_path": "/platform/#/developer/diagnostics",
+            "api_endpoints": [
+                [
+                    "GET",
+                    "/platformapi/v1/platform-developer-center/catalog"
                 ]
             ],
             "api_owner": "platform"

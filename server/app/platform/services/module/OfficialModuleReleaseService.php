@@ -8,7 +8,11 @@ use app\common\execution\CurrentExecutionContext;
 use app\common\value\http\OutboundHttpAttemptObservation;
 use Composer\Semver\Comparator;
 use GuzzleHttp\ClientInterface;
+use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\Exception\RequestException;
+use GuzzleHttp\Promise\PromiseInterface;
+use GuzzleHttp\Psr7\FnStream;
+use GuzzleHttp\Psr7\Utils as StreamUtils;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\UriInterface;
@@ -20,12 +24,16 @@ final class OfficialModuleReleaseService
     private const MODULE_REPO = 'peanut-opensource/peanut-module-code';
     private const SCAFFOLD_REPO = 'peanut-business/peanut-admin-code';
     private const INDEX = 'module-release-index.json';
+    private const CATALOG_BUDGET_NS = 12_000_000_000;
     private const TAG = '/^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-rc\.(0|[1-9][0-9]*))?$/D';
     private const KEY = '/^peanut\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/D';
     private const SHA = '/^[a-f0-9]{64}$/D';
     private const SEMVER = '/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-((?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/D';
     private array $catalogs = [];
     private array $releases = [];
+    private ?int $catalogDeadline = null;
+    /** @var array<string, PromiseInterface> */
+    private array $catalogDownloads = [];
 
     public function __construct(
         private readonly string $projectRoot,
@@ -35,6 +43,23 @@ final class OfficialModuleReleaseService
 
     /** Source lock versions are not misrepresented as successful runtime installation. */
     public function updates(string $channel = 'stable'): array
+    {
+        $this->catalogDeadline = hrtime(true) + self::CATALOG_BUDGET_NS;
+        try {
+            return $this->discoverUpdates($channel);
+        } catch (GuzzleException $exception) {
+            $this->catalogTimeRemaining();
+            throw new ModulePackageException('MODULE_RELEASE_CATALOG_UNAVAILABLE', 'Official catalog transport is unavailable.');
+        } finally {
+            foreach ($this->catalogDownloads as $download) {
+                $download->cancel();
+            }
+            $this->catalogDownloads = [];
+            $this->catalogDeadline = null;
+        }
+    }
+
+    private function discoverUpdates(string $channel): array
     {
         $this->channel($channel);
         $application = $this->local('.peanut/application-manifest.json');
@@ -53,6 +78,7 @@ final class OfficialModuleReleaseService
             $current[$key] = $row['version'];
         }
         $releases = $this->moduleReleases();
+        $this->prefetchCatalogInputs($releases);
         $currentIndex = $releases === [] ? null : $this->catalog($releases[0]);
         $withdrawn = $currentIndex['withdrawn_by_identity'] ?? [];
         $hasPolicy = ($currentIndex['schema_version'] ?? null) === 3;
@@ -310,7 +336,7 @@ final class OfficialModuleReleaseService
     {
         $all = [];
         for ($page = 1; $page <= 20; $page++) {
-            $rows = json_decode($this->request('https://api.github.com/repos/' . $repository . '/releases?per_page=100&page=' . $page, 8388608), true, 512, JSON_THROW_ON_ERROR);
+            $rows = json_decode($this->request($this->releaseListUrl($repository, $page), 8388608), true, 512, JSON_THROW_ON_ERROR);
             $this->ensure(is_array($rows) && array_is_list($rows) && count($rows) <= 100
                 && count(array_filter($rows, 'is_array')) === count($rows), 'RELEASE_LIST_INVALID');
             array_push($all, ...$rows);
@@ -332,30 +358,129 @@ final class OfficialModuleReleaseService
             && is_array($release['assets'] ?? null), 'RELEASE_IDENTITY_INVALID');
     }
 
+    private function releaseListUrl(string $repository, int $page): string
+    {
+        return 'https://api.github.com/repos/' . $repository . '/releases?per_page=100&page=' . $page;
+    }
+
     private function asset(array $release, string $repository, string $name, int $limit): string
+    {
+        [$url, $digest] = $this->assetIdentity($release, $repository, $name);
+        $data = $this->request($url, $limit);
+        $this->ensure(hash_equals($digest, 'sha256:' . hash('sha256', $data)), 'ASSET_DIGEST_MISMATCH');
+        return $data;
+    }
+
+    private function assetIdentity(array $release, string $repository, string $name): array
     {
         $this->releaseIdentity($release, $repository);
         $matches = array_values(array_filter($release['assets'], static fn($asset): bool => is_array($asset) && ($asset['name'] ?? null) === $name));
         $url = 'https://github.com/' . $repository . '/releases/download/' . rawurlencode($release['tag_name']) . '/' . rawurlencode($name);
         $this->ensure(count($matches) === 1 && ($matches[0]['browser_download_url'] ?? null) === $url
             && is_string($matches[0]['digest'] ?? null) && preg_match('/^sha256:[a-f0-9]{64}$/D', $matches[0]['digest']) === 1, 'ASSET_IDENTITY_INVALID');
-        $data = $this->request($url, $limit);
-        $this->ensure(hash_equals($matches[0]['digest'], 'sha256:' . hash('sha256', $data)), 'ASSET_DIGEST_MISMATCH');
-        return $data;
+        return [$url, $matches[0]['digest']];
+    }
+
+    private function prefetchCatalogInputs(array $releases): void
+    {
+        $scaffoldUrl = $this->releaseListUrl(self::SCAFFOLD_REPO, 1);
+        $this->catalogDownloads[$scaffoldUrl] = $this->downloadCatalog($scaffoldUrl, 8388608);
+        foreach (array_slice($releases, 0, 3) as $release) {
+            // Speculative reads must not change which releases are admitted by the policy below.
+            try {
+                [$url] = $this->assetIdentity($release, self::MODULE_REPO, self::INDEX);
+            } catch (ModulePackageException) {
+                continue;
+            }
+            $this->catalogDownloads[$url] ??= $this->downloadCatalog($url, 4194304);
+        }
+    }
+
+    private function downloadCatalog(string $url, int $limit): PromiseInterface
+    {
+        $startedAt = hrtime(true);
+        $sink = StreamUtils::streamFor();
+        $written = 0;
+        $boundedSink = FnStream::decorate($sink, [
+            'write' => function (string $bytes) use ($sink, $limit, &$written): int {
+                if ($written + strlen($bytes) > $limit) {
+                    return 0;
+                }
+                $count = $sink->write($bytes);
+                $written += $count;
+                return $count;
+            },
+        ]);
+        $options = $this->downloadOptions($url) + ['sink' => $boundedSink];
+        $deadline = $this->catalogDeadline;
+        if ($deadline !== null && defined('CURLOPT_XFERINFOFUNCTION')) {
+            $options['curl'] = [
+                CURLOPT_NOPROGRESS => false,
+                CURLOPT_XFERINFOFUNCTION => static fn(): int => hrtime(true) >= $deadline ? 1 : 0,
+            ];
+        }
+        return $this->http->requestAsync('GET', $url, $options)
+            ->then(
+                function (ResponseInterface $response) use ($url, $startedAt): string {
+                    if ($this->executionContext !== null) {
+                        OutboundHttpAttemptObservation::response(
+                            $this->executionContext, 'GET', $url, 1, $startedAt, $response->getStatusCode(), 'body',
+                        );
+                    }
+                    $this->catalogTimeRemaining();
+                    $this->ensure($response->getStatusCode() === 200, 'DOWNLOAD_FAILED');
+                    return (string) $response->getBody();
+                },
+                function (\Throwable $error) use ($url, $startedAt): never {
+                    if ($this->executionContext !== null) {
+                        OutboundHttpAttemptObservation::failure($this->executionContext, 'GET', $url, 1, $startedAt, $error, 'body');
+                    }
+                    throw $error;
+                },
+            );
+    }
+
+    private function catalogTimeRemaining(): float
+    {
+        if ($this->catalogDeadline === null) {
+            return 35.0;
+        }
+        $remaining = ($this->catalogDeadline - hrtime(true)) / 1_000_000_000;
+        $this->ensure($remaining >= 0.01, 'CATALOG_TIMEOUT');
+        return $remaining;
+    }
+
+    private function downloadOptions(string $url): array
+    {
+        $remaining = $this->catalogTimeRemaining();
+        return [
+            'connect_timeout' => min(10.0, $remaining),
+            'timeout' => $remaining,
+            'headers' => [
+                'Accept' => str_starts_with($url, 'https://api.github.com/') ? 'application/vnd.github+json' : 'application/octet-stream',
+                'User-Agent' => 'Peanut-Developer-Updates',
+            ],
+            'allow_redirects' => [
+                'max' => 5, 'protocols' => ['https'], 'strict' => true,
+                'on_redirect' => function (RequestInterface $request, ResponseInterface $response, UriInterface $uri): void {
+                    $this->catalogTimeRemaining();
+                    if (!in_array($uri->getHost(), ['github.com', 'api.github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com'], true)) {
+                        throw new ModulePackageException('MODULE_RELEASE_REDIRECT_DENIED', 'Release redirect left the official distribution hosts.');
+                    }
+                },
+            ],
+        ];
     }
 
     private function request(string $url, int $limit): string
     {
+        if ($this->catalogDeadline !== null) {
+            return ($this->catalogDownloads[$url] ?? $this->downloadCatalog($url, $limit))->wait();
+        }
+
         $startedAt = hrtime(true);
         try {
-            $response = $this->http->request('GET', $url, ['connect_timeout' => 10, 'timeout' => 35, 'read_timeout' => 35, 'stream' => true,
-            'headers' => ['Accept' => str_starts_with($url, 'https://api.github.com/') ? 'application/vnd.github+json' : 'application/octet-stream', 'User-Agent' => 'Peanut-Developer-Updates'],
-            'allow_redirects' => ['max' => 5, 'protocols' => ['https'], 'strict' => true,
-                'on_redirect' => static function (RequestInterface $request, ResponseInterface $response, UriInterface $uri): void {
-                    if (!in_array($uri->getHost(), ['github.com', 'api.github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com'], true)) {
-                        throw new ModulePackageException('MODULE_RELEASE_REDIRECT_DENIED', 'Release redirect left the official distribution hosts.');
-                    }
-                }]]);
+            $response = $this->http->request('GET', $url, $this->downloadOptions($url) + ['read_timeout' => 35, 'stream' => true]);
         } catch (\Throwable $exception) {
             if ($this->executionContext !== null) {
                 if ($exception instanceof RequestException && $exception->hasResponse()) {

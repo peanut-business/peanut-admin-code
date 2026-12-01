@@ -12,14 +12,14 @@ importers:
         specifier: 2.3.2
         version: 2.3.2(vue@3.5.41(typescript@5.9.3))
       '@peanut-admin/client':
-        specifier: file:../packages/core-web/peanut-admin-client-5.1.3-rc.24.tgz
-        version: file:../packages/core-web/peanut-admin-client-5.1.3-rc.24.tgz
+        specifier: 5.1.3
+        version: 5.1.3
       '@peanut-admin/ui-vue':
-        specifier: file:../packages/core-web/peanut-admin-ui-vue-5.1.3-rc.24.tgz
-        version: file:../packages/core-web/peanut-admin-ui-vue-5.1.3-rc.24.tgz(@peanut-admin/vue@file:../packages/core-web/peanut-admin-vue-5.1.3-rc.24.tgz(@peanut-admin/client@file:../packages/core-web/peanut-admin-client-5.1.3-rc.24.tgz)(pinia@2.0.23(typescript@5.9.3)(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3)))(element-plus@2.14.3(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3))
+        specifier: 5.1.3
+        version: 5.1.3(@peanut-admin/vue@5.1.3(@peanut-admin/client@5.1.3)(pinia@2.0.23(typescript@5.9.3)(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3)))(element-plus@2.14.3(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3))
       '@peanut-admin/vue':
-        specifier: file:../packages/core-web/peanut-admin-vue-5.1.3-rc.24.tgz
-        version: file:../packages/core-web/peanut-admin-vue-5.1.3-rc.24.tgz(@peanut-admin/client@file:../packages/core-web/peanut-admin-client-5.1.3-rc.24.tgz)(pinia@2.0.23(typescript@5.9.3)(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3))
+        specifier: 5.1.3
+        version: 5.1.3(@peanut-admin/client@5.1.3)(pinia@2.0.23(typescript@5.9.3)(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3))
       axios:
         specifier: 0.34.0
         version: 0.34.0
@@ -254,26 +254,23 @@ packages:
     cpu: [x64]
     os: [linux]
 
-  '@peanut-admin/client@file:../packages/core-web/peanut-admin-client-5.1.3-rc.24.tgz':
-    resolution: {integrity: sha512-Vd8DS4xqmuKoqym9F42Ww1QWaftx6/QGf0DMEAVY3/pZOJj4OlZiTTnzP0h8wplFVHQoko7LUjIXDvJi97x23A==, tarball: file:../packages/core-web/peanut-admin-client-5.1.3-rc.24.tgz}
-    version: 5.1.3-rc.24
+  '@peanut-admin/client@5.1.3':
+    resolution: {integrity: sha512-GRlV2xfHMx4ybjO9riI5lcDrrk831hHo5tS/Z64CBWJXWNbO+XiYpz3QSGQIPzLyPfZK3+yNimG13kkQ5/GiRQ==}
     engines: {node: '>=22.12.0 <23'}
 
-  '@peanut-admin/ui-vue@file:../packages/core-web/peanut-admin-ui-vue-5.1.3-rc.24.tgz':
-    resolution: {integrity: sha512-TgjLXtR1nTdLEnsGdf3FcTbbh/3ixuWhEtXmLW4UJEjQWKlt0+PNk4Wc5EZuo+hIOfyynL0lSl98htzGm23SiQ==, tarball: file:../packages/core-web/peanut-admin-ui-vue-5.1.3-rc.24.tgz}
-    version: 5.1.3-rc.24
+  '@peanut-admin/ui-vue@5.1.3':
+    resolution: {integrity: sha512-2TkT8PCu92D2Hm+ZqtdaETQCq8Bz6h8GED2mCErW6EKhHtQ6YU45qPkLoEc1RRbRpWcNe2I2KVLbMAqJlc4GEQ==}
     engines: {node: '>=22.12.0 <23'}
     peerDependencies:
-      '@peanut-admin/vue': 5.1.3-rc.24
+      '@peanut-admin/vue': 5.1.3
       element-plus: ^2.14.3
       vue: ^3.4.21
 
-  '@peanut-admin/vue@file:../packages/core-web/peanut-admin-vue-5.1.3-rc.24.tgz':
-    resolution: {integrity: sha512-hVr3QCGJ2E0M74KVVNfwqCmHuyCymizUUIBfzyGn48GvJC5+VBjPit/EhfF/1u4XAYrQErdIgEtxBNSjRZZabA==, tarball: file:../packages/core-web/peanut-admin-vue-5.1.3-rc.24.tgz}
-    version: 5.1.3-rc.24
+  '@peanut-admin/vue@5.1.3':
+    resolution: {integrity: sha512-7RwWtno+EFfrcL8XBPTS74666TJJDwcnqg+DfUzCv0w+FKS4KP5NtscQmqor0qGpCzdKd4TeglPT4pdRQEWKOg==}
     engines: {node: '>=22.12.0 <23'}
     peerDependencies:
-      '@peanut-admin/client': 5.1.3-rc.24
+      '@peanut-admin/client': 5.1.3
       pinia: '>=2.0.23 <5'
       vue: ^3.4.21
 
@@ -886,17 +883,17 @@ snapshots:
   '@napi-rs/lzma-linux-x64-gnu@1.5.1':
     optional: true
 
-  '@peanut-admin/client@file:../packages/core-web/peanut-admin-client-5.1.3-rc.24.tgz': {}
+  '@peanut-admin/client@5.1.3': {}
 
-  '@peanut-admin/ui-vue@file:../packages/core-web/peanut-admin-ui-vue-5.1.3-rc.24.tgz(@peanut-admin/vue@file:../packages/core-web/peanut-admin-vue-5.1.3-rc.24.tgz(@peanut-admin/client@file:../packages/core-web/peanut-admin-client-5.1.3-rc.24.tgz)(pinia@2.0.23(typescript@5.9.3)(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3)))(element-plus@2.14.3(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3))':
+  '@peanut-admin/ui-vue@5.1.3(@peanut-admin/vue@5.1.3(@peanut-admin/client@5.1.3)(pinia@2.0.23(typescript@5.9.3)(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3)))(element-plus@2.14.3(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3))':
     dependencies:
-      '@peanut-admin/vue': file:../packages/core-web/peanut-admin-vue-5.1.3-rc.24.tgz(@peanut-admin/client@file:../packages/core-web/peanut-admin-client-5.1.3-rc.24.tgz)(pinia@2.0.23(typescript@5.9.3)(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3))
+      '@peanut-admin/vue': 5.1.3(@peanut-admin/client@5.1.3)(pinia@2.0.23(typescript@5.9.3)(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3))
       element-plus: 2.14.3(vue@3.5.41(typescript@5.9.3))
       vue: 3.5.41(typescript@5.9.3)
 
-  '@peanut-admin/vue@file:../packages/core-web/peanut-admin-vue-5.1.3-rc.24.tgz(@peanut-admin/client@file:../packages/core-web/peanut-admin-client-5.1.3-rc.24.tgz)(pinia@2.0.23(typescript@5.9.3)(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3))':
+  '@peanut-admin/vue@5.1.3(@peanut-admin/client@5.1.3)(pinia@2.0.23(typescript@5.9.3)(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3))':
     dependencies:
-      '@peanut-admin/client': file:../packages/core-web/peanut-admin-client-5.1.3-rc.24.tgz
+      '@peanut-admin/client': 5.1.3
       pinia: 2.0.23(typescript@5.9.3)(vue@3.5.41(typescript@5.9.3))
       vue: 3.5.41(typescript@5.9.3)
 

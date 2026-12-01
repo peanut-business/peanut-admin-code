@@ -1,4 +1,5 @@
 export default {
+  'systemDict.page.description': '管理各业务使用的字典类型及其选项。',
   'menu.system.dict': '字典管理',
 
   'systemDict.operation.create': '新增字典',

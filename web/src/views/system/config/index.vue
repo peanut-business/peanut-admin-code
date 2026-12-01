@@ -1,10 +1,23 @@
 <template>
-  <PageContent class="container">
+  <PageContent class="pa-page-stack">
     <PageHeader>
       <h1>{{ $t('menu.appSetting.website') }}</h1>
+      <p class="pa-page-header__description">
+        {{ $t('systemConfig.page.description') }}
+      </p>
+      <template #actions>
+        <el-button
+          v-if="canSave()"
+          type="primary"
+          :disabled="loading"
+          :loading="submitLoading"
+          @click="handleSubmit"
+        >
+          {{ $t('systemConfig.operation.save') }}
+        </el-button>
+      </template>
     </PageHeader>
     <el-card class="general-card">
-      <template #header>{{ $t('menu.appSetting.website') }}</template>
       <div v-loading="loading" style="width: 100%">
         <el-form
           ref="formRef"
@@ -13,48 +26,41 @@
           label-position="top"
           style="max-width: 560px"
         >
-          <el-form-item
-            v-for="field in fields"
-            :key="field.key"
-            :prop="field.key"
-            :label="$t(`systemConfig.field.${field.key}`)"
-          >
-            <el-input
-              v-model="form[field.key]"
-              :type="field.multiline ? 'textarea' : 'text'"
-              :rows="field.multiline ? 3 : undefined"
-              :placeholder="$t('systemConfig.field.placeholder')"
-            />
-          </el-form-item>
-          <el-divider content-position="left">
-            {{ $t('systemConfig.footer.title') }}
-          </el-divider>
-          <el-form-item :label="$t('systemConfig.footer.groupTitle')">
-            <el-input v-model="form.sidebar_footer_title" :maxlength="60" />
-          </el-form-item>
-          <p class="footer-note">
-            {{ $t('systemConfig.footer.permissionNote') }}
-          </p>
-          <el-form-item
-            v-for="field in footerFlags"
-            :key="field"
-            :label="$t(`systemConfig.footer.${field}`)"
-          >
-            <el-switch
-              v-model="form[field]"
-              :aria-label="$t(`systemConfig.footer.${field}`)"
-            />
-          </el-form-item>
-          <el-form-item>
-            <el-button
-              v-permission="['peanut.settings.manage']"
-              type="primary"
-              :loading="submitLoading"
-              @click="handleSubmit"
+          <fieldset class="pa-page-form-section">
+            <legend>{{ $t('systemConfig.identity.title') }}</legend>
+            <el-form-item
+              v-for="field in fields"
+              :key="field.key"
+              :prop="field.key"
+              :label="$t(`systemConfig.field.${field.key}`)"
             >
-              {{ $t('systemConfig.operation.save') }}
-            </el-button>
-          </el-form-item>
+              <el-input
+                v-model="form[field.key]"
+                :type="field.multiline ? 'textarea' : 'text'"
+                :rows="field.multiline ? 3 : undefined"
+                :placeholder="$t('systemConfig.field.placeholder')"
+              />
+            </el-form-item>
+          </fieldset>
+          <fieldset class="pa-page-form-section">
+            <legend>{{ $t('systemConfig.footer.title') }}</legend>
+            <el-form-item :label="$t('systemConfig.footer.groupTitle')">
+              <el-input v-model="form.sidebar_footer_title" :maxlength="60" />
+            </el-form-item>
+            <p class="pa-page-form-help">
+              {{ $t('systemConfig.footer.permissionNote') }}
+            </p>
+            <el-form-item
+              v-for="field in footerFlags"
+              :key="field"
+              :label="$t(`systemConfig.footer.${field}`)"
+            >
+              <el-switch
+                v-model="form[field]"
+                :aria-label="$t(`systemConfig.footer.${field}`)"
+              />
+            </el-form-item>
+          </fieldset>
         </el-form>
       </div>
     </el-card>
@@ -62,6 +68,8 @@
 </template>
 
 <script lang="ts" setup>
+  import { useRoute } from 'vue-router';
+  import { hasMenuAction } from '@/hooks/permission';
   import { reactive, ref } from 'vue';
   import { useI18n } from 'vue-i18n';
   import { ElMessage } from 'element-plus';
@@ -75,6 +83,9 @@
     type WebsiteConfig,
   } from '@/api/system/config';
 
+  const route = useRoute();
+  const canSave = () =>
+    hasMenuAction('peanut.settings.website.save', route.path, 'peanut.settings.manage');
   const { t } = useI18n();
   const { loading, setLoading } = useLoading(true);
   const submitLoading = ref(false);
@@ -128,6 +139,7 @@
   fetchData();
 
   const handleSubmit = async () => {
+    if (!canSave()) return;
     const valid = await formRef.value?.validate().catch(() => false);
     if (!valid) return;
     submitLoading.value = true;
@@ -146,15 +158,3 @@
     name: 'SystemConfig',
   };
 </script>
-
-<style scoped lang="less">
-  .container {
-    padding: 0 20px 20px 20px;
-  }
-
-  .footer-note {
-    margin: 0 0 16px;
-    color: var(--el-text-color-secondary);
-    font-size: 13px;
-  }
-</style>

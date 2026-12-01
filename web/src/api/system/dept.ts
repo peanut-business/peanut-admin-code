@@ -52,21 +52,21 @@ export interface DepartmentPage {
 
 /** One bounded directory page. Ancestors are structural context, not matches. */
 export function getDeptList(params: DeptListParams, signal?: AbortSignal) {
-  return axios.get<DepartmentPage>('/adminapi/dept/lists', { params, signal });
+  return axios.get<DepartmentPage>('/adminapi/v1/dept/dept/lists', { params, signal });
 }
 
 /** Active selections with expandable disabled structural containers. */
 export function getDeptAll(params: DeptListParams, signal?: AbortSignal) {
-  return axios.get<DepartmentPage>('/adminapi/dept/all', { params, signal });
+  return axios.get<DepartmentPage>('/adminapi/v1/dept/dept/all', { params, signal });
 }
 
 /** Bounded active flat page; mode is search or resolve. */
 export function getLeaderDept(params: DeptListParams) {
-  return axios.get<DepartmentPage>('/adminapi/dept/leaderDept', { params });
+  return axios.get<DepartmentPage>('/adminapi/v1/dept/dept/leader-dept', { params });
 }
 
 export function getDeptDetail(id: number) {
-  return axios.get<DeptRecord>('/adminapi/dept/detail', { params: { id } });
+  return axios.get<DeptRecord>('/adminapi/v1/dept/dept/detail', { params: { id } });
 }
 
 export interface DepartmentLeaderCandidate {
@@ -85,21 +85,21 @@ export function getDepartmentLeaderCandidates(params: {
     total: number;
     page_no: number;
     page_size: number;
-  }>('/adminapi/dept/leader-candidates', { params });
+  }>('/adminapi/v1/dept/dept/leader-candidates', { params });
 }
 
 export function addDept(data: DeptForm) {
-  return axios.post('/adminapi/dept/add', data);
+  return axios.post('/adminapi/v1/dept/dept/add', data);
 }
 
 export function editDept(data: DeptForm) {
-  return axios.post('/adminapi/dept/edit', data);
+  return axios.post('/adminapi/v1/dept/dept/edit', data);
 }
 
 export function deleteDept(id: number) {
-  return axios.post('/adminapi/dept/delete', { id });
+  return axios.post('/adminapi/v1/dept/dept/delete', { id });
 }
 
 export function updateDeptStatus(id: number, status: number) {
-  return axios.post('/adminapi/dept/status', { id, status });
+  return axios.post('/adminapi/v1/dept/dept/update-status', { id, status });
 }

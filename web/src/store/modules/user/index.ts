@@ -20,6 +20,7 @@ import useBrandStore from '../brand';
 
 const useUserStore = defineStore('user', {
   state: (): UserState => ({
+    username: undefined,
     name: undefined,
     avatar: undefined,
     job: undefined,
@@ -35,10 +36,13 @@ const useUserStore = defineStore('user', {
     registrationDate: undefined,
     accountId: undefined,
     tenantId: undefined,
+    authorization_source: undefined,
     certification: undefined,
     role: '',
+    root: 0,
     permissions: [],
     action_bindings: [],
+    api_access: [],
     menu: [],
     canSwitchTenant: false,
     tenantName: '',

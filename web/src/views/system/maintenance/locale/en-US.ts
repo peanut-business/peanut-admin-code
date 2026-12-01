@@ -1,4 +1,6 @@
 export default {
+  'systemMaintenance.page.description':
+    'Check the server environment and directory permissions, and clear the system cache when needed.',
   'menu.system.maintenance': 'Maintenance',
   'systemMaintenance.server.title': 'Server Info',
   'systemMaintenance.env.title': 'Environment Check',

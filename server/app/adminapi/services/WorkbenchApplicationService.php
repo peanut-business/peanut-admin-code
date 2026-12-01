@@ -7,29 +7,52 @@ namespace app\adminapi\services;
 use app\common\services\authorization\AdminAuthorizationService;
 use app\common\validation\instance\InstanceToolAccessGuard;
 use PeanutAdmin\Modules\File\Contract\FileReferences;
+use PeanutAdmin\Modules\Identity\Module\TenantEntitlementService;
 use PeanutAdmin\Modules\Settings\Service\WebsiteConfigService;
 use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Modules\Settings\Contract\TenantSettingsQuery;
 
 class WorkbenchApplicationService
 {
+    /**
+     * Resolve optional module services only when the tenant can use the commercial workbench.
+     * @param \Closure(): FileReferences $fileReferences
+     * @param \Closure(): WebsiteConfigService $websiteConfig
+     * @param \Closure(): TenantSettingsQuery $tenantSettings
+     */
     public function __construct(
         private readonly AdminAuthorizationService $authorization,
-        private readonly FileReferences $files,
-        private readonly WebsiteConfigService $website,
+        private readonly \Closure $fileReferences,
+        private readonly \Closure $websiteConfig,
         private readonly string $projectVersion,
         private readonly string $projectBased,
         private readonly array $defaultImages,
-        private readonly TenantSettingsQuery $settings,
+        private readonly \Closure $tenantSettings,
+        private readonly TenantEntitlementService $entitlements,
     ) {}
 
     public function index(TenantContext $context): array
     {
-        $website = $this->website->get($context);
-        $demo = $this->settings->get($context, 'application.workbench-demo')->document;
+        $commercial = TenantEntitlementService::effectivePlanIds($this->entitlements->licenses($context->tenantId, fresh: true)) !== [];
+        if (!$commercial || !$this->entitlements->moduleDeployed('peanut.settings')) {
+            return [
+                'version' => $this->versionInfo($context, ['name' => '', 'official_url' => '', 'github_url' => '']),
+                'commercial_components_available' => $commercial,
+                'statistics_state' => 'unavailable',
+                'today' => $this->today(),
+                'menu' => [],
+                'visitor' => ['date' => [], 'list' => []],
+                'support' => [],
+                'sale' => ['date' => [], 'list' => []],
+            ];
+        }
+
+        $website = ($this->websiteConfig)()->get($context);
+        $demo = ($this->tenantSettings)()->get($context, 'application.workbench-demo')->document;
         $available = ($demo['preset'] ?? null) === 'workbench';
         return [
             'version' => $this->versionInfo($context, $website),
+            'commercial_components_available' => true,
             'statistics_state' => $available ? 'demo' : 'unavailable',
             'today'   => $available ? $demo['today'] : self::today(),
             'menu'    => self::menu($context),
@@ -41,7 +64,7 @@ class WorkbenchApplicationService
 
     public function versionInfo(TenantContext $context, ?array $website = null): array
     {
-        $website ??= $this->website->get($context);
+        $website ??= ($this->websiteConfig)()->get($context);
         return [
             'version' => $this->projectVersion,
             'website' => $website['official_url'],
@@ -102,7 +125,7 @@ class WorkbenchApplicationService
                 $imageRefs[] = $ref;
             }
         }
-        $resolvedUrls = $imageRefs === [] ? [] : $this->files->getFileUrls($imageRefs);
+        $resolvedUrls = $imageRefs === [] ? [] : ($this->fileReferences)()->getFileUrls($imageRefs);
 
         return array_map(function (array $item) use ($resolvedUrls): array {
             $ref = trim((string) ($this->defaultImages[$item['image']] ?? ''));
@@ -113,10 +136,10 @@ class WorkbenchApplicationService
 
     public function support(TenantContext $context, ?array $website = null): array
     {
-        $website ??= $this->website->get($context);
+        $website ??= ($this->websiteConfig)()->get($context);
         return [
             [
-                'image' => $this->files->getFileUrl(
+                'image' => ($this->fileReferences)()->getFileUrl(
                     (string) ($this->defaultImages['project_docs'] ?? ''),
                 ),
                 'title' => '项目文档',
@@ -124,7 +147,7 @@ class WorkbenchApplicationService
                 'url'   => (string) $website['official_url'],
             ],
             [
-                'image' => $this->files->getFileUrl(
+                'image' => ($this->fileReferences)()->getFileUrl(
                     (string) ($this->defaultImages['technical_support'] ?? ''),
                 ),
                 'title' => '技术支持',

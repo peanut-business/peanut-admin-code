@@ -1,4 +1,7 @@
 export default {
+  'systemMenu.page.catalogDescription': 'View the shared menu catalog for this tenant. Each member’s sidebar follows their role permissions.',
+  'systemMenu.page.description':
+    'Manage the admin menu hierarchy, navigation entries, and permission keys.',
   'systemMenu.field.perms.default': 'Source default permission bundle',
   'systemMenu.field.perms.managed.placeholder':
     'Select an existing bundle, or clear to restore the source default',
@@ -36,6 +39,8 @@ export default {
   'systemMenu.type.M': 'Directory',
   'systemMenu.type.C': 'Menu',
   'systemMenu.type.A': 'Button',
+  'systemMenu.type.operation': 'Operation',
+  'systemMenu.type.link': 'Link',
 
   'systemMenu.field.type': 'Menu Type',
   'systemMenu.field.type.required': 'Please select a menu type',
@@ -47,6 +52,18 @@ export default {
   'systemMenu.field.name.required': 'Name is required',
   'systemMenu.field.icon': 'Icon',
   'systemMenu.field.icon.placeholder': 'e.g. icon-settings',
+  'systemMenu.field.navigationMode': 'Open As',
+  'systemMenu.navigation.route': 'Page Route',
+  'systemMenu.navigation.internal': 'Internal Link',
+  'systemMenu.navigation.external': 'External Link (Same Tab)',
+  'systemMenu.navigation.external-new-window': 'External Link (New Tab)',
+  'systemMenu.navigation.iframe': 'Embedded Page (iframe)',
+  'systemMenu.field.internalUrl': 'Internal Address',
+  'systemMenu.field.internalUrl.placeholder': 'e.g. /app/members?tab=enabled',
+  'systemMenu.field.externalUrl': 'External URL',
+  'systemMenu.field.externalUrl.placeholder': 'e.g. https://example.com',
+  'systemMenu.field.iframeUrl': 'Same-origin path or HTTPS URL',
+  'systemMenu.field.iframeUrl.placeholder': 'e.g. /help/embed or https://example.com/embed',
   'systemMenu.field.paths': 'Route Path',
   'systemMenu.field.paths.placeholder': 'e.g. /system/menu',
   'systemMenu.field.component': 'Component',

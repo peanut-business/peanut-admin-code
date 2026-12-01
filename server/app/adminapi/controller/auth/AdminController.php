@@ -56,6 +56,34 @@ class AdminController extends BaseAdminController
         return $this->success('操作成功');
     }
 
+    public function superAdminRecoveryCandidates()
+    {
+        $params = $this->request->get();
+        if (array_diff(array_keys($params), ['page_no', 'page_size', 'search']) !== []
+            || (array_key_exists('search', $params) && !is_string($params['search']))) {
+            throw \PeanutAdmin\Kernel\Authorization\Application\AdminAccessException::invalid(
+                'MEMBER_RECOVERY_INPUT_INVALID', 'Invalid recovery search fields.');
+        }
+        $this->validate($params, ['page_no' => 'integer|between:1,100000', 'page_size' => 'integer|between:1,100',
+            'search' => 'max:120']);
+        return $this->data($this->admins->superAdminRecoveryCandidates($this->tenantAdminContext(),
+            (int) ($params['page_no'] ?? 1), (int) ($params['page_size'] ?? 25), trim((string) ($params['search'] ?? ''))));
+    }
+
+    public function recoverSuperAdmin()
+    {
+        $params = $this->request->post();
+        if (array_diff(array_keys($params), ['id', 'expected_revision', 'change_reason']) !== []
+            || !is_string($params['change_reason'] ?? null)) {
+            throw \PeanutAdmin\Kernel\Authorization\Application\AdminAccessException::invalid(
+                'MEMBER_RECOVERY_INPUT_INVALID', 'Invalid recovery request fields.');
+        }
+        $this->validate($params, ['id' => 'require', 'expected_revision' => 'require', 'change_reason' => 'require|max:500']);
+        $this->admins->recoverSuperAdmin($this->tenantAdminContext(), $this->memberId($params['id']),
+            $this->memberId($params['expected_revision']), (string) $params['change_reason']);
+        return $this->success('操作成功');
+    }
+
     public function edit()
     {
         $params = $this->admins->normalizeInput($this->request->post());

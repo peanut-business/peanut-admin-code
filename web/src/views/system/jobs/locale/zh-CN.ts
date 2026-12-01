@@ -1,4 +1,5 @@
 export default {
+  'systemJobs.page.description': '管理组织内的岗位名称、编码和启用状态。',
   'menu.system.jobs': '岗位管理',
 
   'systemJobs.operation.create': '新增岗位',

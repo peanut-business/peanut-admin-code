@@ -1,4 +1,6 @@
 export default {
+  'hotSearch.page.description':
+    'Configure the popular keywords shown on the search page and their order.',
   'menu.appSetting': 'App Settings',
   'menu.appSetting.hotSearch': 'Hot Search',
 
@@ -10,6 +12,7 @@ export default {
   'hotSearch.field.sort': 'Sort',
 
   'hotSearch.operation.addWord': 'Add Word',
+  'hotSearch.operation.removeWord': 'Remove search word {index}',
   'hotSearch.operation.save': 'Save',
 
   'hotSearch.tip.success': 'Success',

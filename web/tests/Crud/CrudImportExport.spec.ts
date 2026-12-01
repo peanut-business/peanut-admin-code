@@ -1,3 +1,5 @@
+// @vitest-environment happy-dom
+
 import { describe, expect, it, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { ref } from 'vue';
@@ -12,6 +14,10 @@ const stubs = {
   ElSelect: { name: 'ElSelect', template: '<div><slot /></div>' },
   ElOption: true,
   ElAlert: { props: ['title'], template: '<div>{{ title }}</div>' },
+  ElSteps: true,
+  ElStep: true,
+  ElTable: true,
+  ElTableColumn: true,
   ElDialog: { template: '<div v-if="false"><slot /></div>' },
 };
 

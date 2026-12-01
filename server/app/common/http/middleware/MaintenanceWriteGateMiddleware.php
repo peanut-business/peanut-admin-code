@@ -70,8 +70,8 @@ final class MaintenanceWriteGateMiddleware
     {
         $method = strtoupper((string) $request->method());
         $path = trim((string) $request->pathinfo(), '/');
-        return ($method === 'PUT' && $path === 'v1/ops/maintenance')
+        return ($method === 'PUT' && $path === 'v1/platform-ops/schedule-maintenance')
             || ($method === 'POST'
-                && preg_match('#^v1/ops/maintenance/maintenance_[a-f0-9]{32}/close$#D', $path) === 1);
+                && preg_match('#^v1/platform-ops/close-maintenance/maintenance_[a-f0-9]{32}$#D', $path) === 1);
     }
 }

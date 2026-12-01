@@ -44,34 +44,33 @@ const transpiled = await Promise.all(
   })
 );
 
-const previewPath = '/platformapi/roles/permissions/preview';
-const catalogAuditPath = '/platformapi/roles/permissions/catalog-audit';
-const legacyPath = '/platformapi/roles/permissions/replace';
-const operatorsPath = '/platformapi/operators';
-const createOperatorPath = '/platformapi/operators/create';
-const rolesPath = '/platformapi/roles';
-const createRolePath = '/platformapi/roles/create';
-const moduleTaskPath = '/platformapi/instance-tools/modules/tasks/{task_key}';
-const tenantsPath = '/platformapi/tenants';
-const tenantProvisionPath = '/platformapi/tenants/provision';
-const tenantDetailPath = '/platformapi/tenants/detail';
-const auditPath = '/platformapi/audit';
-const invitationsPath = tenantsPath + '/invitations';
-const tenantOwnerPath = tenantsPath + '/owner';
-const tenantLicensePath = tenantsPath + '/license';
-const tenantModulesPath = tenantsPath + '/modules';
-const entryBindingsPath = '/platformapi/tenant-entry-bindings';
-const plansPath = '/platformapi/plans';
-const developerCatalogPath = '/platformapi/developer-center/catalog';
-const instanceModulesPath = '/platformapi/instance-tools/modules';
-const storagePath = '/platformapi/infrastructure/storage';
+const previewPath = '/platformapi/v1/platform-control-plane-query/preview-role-permissions';
+const catalogAuditPath = '/platformapi/v1/platform-control-plane-query/audit-role-catalog';
+const legacyPath = '/platformapi/v1/platform-access/replace-role-permissions';
+const operatorsPath = '/platformapi/v1/platform-control-plane-query/operators';
+const createOperatorPath = '/platformapi/v1/platform-access/create-operator';
+const rolesPath = '/platformapi/v1/platform-control-plane-query/roles';
+const createRolePath = '/platformapi/v1/platform-access/create-role';
+const moduleTaskPath = '/platformapi/v1/platform-module-lifecycle/task/{task_key}';
+const tenantsPath = '/platformapi/v1/platform-tenant/lists';
+const tenantProvisionPath = '/platformapi/v1/platform-tenant-invitation/provision';
+const tenantDetailPath = '/platformapi/v1/platform-tenant/detail';
+const auditPath = '/platformapi/v1/platform-control-plane-query/audit';
+const invitationsPath = '/platformapi/v1/platform-tenant-invitation/lists';
+const tenantOwnerPath = '/platformapi/v1/platform-control-plane-query/owner';
+const tenantLicensePath = '/platformapi/v1/plan-license/license';
+const entryBindingsPath = '/platformapi/v1/platform-tenant-entry-binding/lists';
+const plansPath = '/platformapi/v1/plan-license/lists';
+const developerCatalogPath = '/platformapi/v1/platform-developer-center/catalog';
+const instanceModulesPath = '/platformapi/v1/platform-module-lifecycle/lists';
+const storagePath = '/platformapi/v1/file/platform-storage/snapshot';
 const fileOwner = 'peanut.file';
 const storageReads = [
   ['platform.storage.account.list', 'accounts'],
   ['platform.storage.space.list', 'spaces'],
   ['platform.storage.route.list', 'routes'],
 ];
-const opsPath = '/platformapi/v1/ops';
+const opsPath = '/platformapi/v1/platform-ops';
 const opsReadPages = [
   ['platform.ops.console', 'ops', 'status'],
   ['platform.ops.maintenance', 'maintenance', 'maintenance'],
@@ -88,71 +87,22 @@ const opsAlternatePages = [
     ['platform.ops.diagnostics.download', 'diagnostics'],
   ]],
 ];
-const permissionCatalogPath = '/platformapi/permissions';
-const permissionBundlesPath = '/platformapi/permission/bundles';
-const permissionApisPath = '/platformapi/permission/apis';
-const permissionMenusPath = '/platformapi/permission/menus';
-const permissionApiBindingsPath = permissionApisPath + '/bindings';
-const permissionMenuBindingPath = permissionMenusPath + '/binding';
-const roleDirectNodes = [
-  ['platform.role.nodes.prepare', 'platform.governance.workbench', 'operation',
-    [['POST', '/platformapi/roles/nodes/prepare']]],
-  ['platform.role.nodes.save', 'platform.governance.workbench', 'action',
-    [['POST', '/platformapi/roles/nodes/save']]],
-];
-const rolePermissionAssignNode = [
-  'platform.role.permission.assign', 'platform.governance.workbench', 'action',
-  [['POST', legacyPath], ['GET', permissionCatalogPath]],
-];
-const permissionApiBindingNodes = [
-  ['platform.permission.api.binding.read', 'platform.permission.api.list', 'operation',
-    [['GET', permissionApiBindingsPath], ['GET', permissionBundlesPath]]],
-  ['platform.permission.api.binding.update', 'platform.permission.api.list', 'action',
-    [['PUT', permissionApiBindingsPath], ['GET', permissionApiBindingsPath], ['GET', permissionBundlesPath]]],
-];
-const permissionMenuApiBindingNode = [
-  'platform.permission.menu.apis.update', 'platform.permission.menu.list', 'action',
-  [['PUT', permissionMenusPath + '/apis'], ['GET', permissionMenusPath],
-    ['GET', permissionApisPath], ['GET', permissionApiBindingsPath],
-    ['GET', permissionBundlesPath]],
-];
-const permissionMenuBindingNode = [
-  'platform.permission.menu.binding.update', 'platform.permission.menu.list', 'action',
-  [['PUT', permissionMenuBindingPath], ['GET', permissionBundlesPath]],
-];
-const sharedPreviewNode = [
-  'platform.role.authorization.preview', null, 'operation',
-  [['POST', previewPath], ['GET', operatorsPath], ['GET', rolesPath], ['GET', permissionApisPath]],
-];
-const sharedCatalogNode = [
-  'platform.role.authorization.catalog-audit', null, 'operation',
-  [['POST', catalogAuditPath], ['GET', operatorsPath], ['GET', rolesPath], ['GET', permissionApisPath]],
-];
-const opsMaintenanceActions = [
-  ['platform.ops.maintenance.schedule', 'platform.ops.maintenance', 'action',
-    [['PUT', opsPath + '/maintenance'], ['GET', opsPath + '/maintenance']]],
-  ['platform.ops.maintenance.close', 'platform.ops.maintenance', 'action',
-    [['POST', opsPath + '/maintenance/{maintenance_key}/close'], ['GET', opsPath + '/maintenance']]],
-];
-const opsBackupActions = [
-  ['platform.ops.backup.create', 'platform.ops.backups', 'action', [['POST', opsPath + '/tasks/backup']]],
-  ['platform.ops.restore.verify', 'platform.ops.backups', 'action', [['POST', opsPath + '/tasks/restore']]],
-  ['platform.ops.task.read', 'platform.ops.backups', 'operation', [['GET', opsPath + '/tasks/{task_key}']]],
-];
-const opsUpgradeExecuteNode = [
-  'platform.ops.upgrade.execute', 'platform.upgrade.status', 'action',
-  [['POST', opsPath + '/tasks/upgrade'], ['GET', opsPath + '/upgrade-readiness'], ['GET', opsPath + '/upgrades']],
-];
+const permissionCatalogPath = '/platformapi/v1/platform-control-plane-query/permissions';
+const permissionBundlesPath = '/platformapi/v1/permission-api/bundles';
+const permissionApisPath = '/platformapi/v1/permission-api/apis';
+const permissionMenusPath = '/platformapi/v1/permission-api/menus';
+const permissionApiBindingsPath = '/platformapi/v1/permission-api/detail';
+const permissionMenuBindingPath = '/platformapi/v1/permission-api/replace-menu-binding';
 const storageActionNodes = [
   ['platform.storage.account.create', 'platform.storage.account.list', 'action',
-    [['POST', storagePath + '/account']]],
+    [['POST', '/platformapi/v1/file/platform-storage/create-account']]],
   ...['fine', 'legacy'].map((variant) => [
     'platform.storage.space.create.' + variant, 'platform.storage.space.list', 'action',
-    [['POST', storagePath + '/space'], ['GET', variant === 'fine' ? storagePath + '/accounts' : storagePath]],
+    [['POST', '/platformapi/v1/file/platform-storage/create-space'], ['GET', variant === 'fine' ? '/platformapi/v1/file/platform-storage/accounts' : storagePath]],
   ]),
   ...['fine', 'legacy'].map((variant) => [
     'platform.storage.route.update.' + variant, 'platform.storage.route.list', 'action',
-    [['POST', storagePath + '/route'], ['GET', variant === 'fine' ? storagePath + '/spaces' : storagePath]],
+    [['POST', '/platformapi/v1/file/platform-storage/set-route'], ['GET', variant === 'fine' ? '/platformapi/v1/file/platform-storage/spaces' : storagePath]],
   ]),
   ['platform.storage.legacy.read', 'platform.storage', 'operation', [['GET', storagePath]]],
 ];
@@ -161,45 +111,24 @@ const entryBindingsPage = 'platform.tenant.entry-binding.list';
 const entitlementsPage = 'platform.tenant.entitlements';
 const plansPage = 'platform.plan.list';
 const developerPage = 'platform.developer.catalog';
-const tenancyNodes = [
-  [ownerInvitationsPage, 'platform.tenancy', 'page', [['GET', tenantsPath], ['GET', invitationsPath]]],
-  ['platform.tenant.owner.read', ownerInvitationsPage, 'operation', [['GET', tenantOwnerPath]]],
-  ...['create', 'resend', 'revoke'].map((action) => [
-    'platform.tenant.owner-invitation.' + action, ownerInvitationsPage, 'action',
-    [['POST', action === 'create' ? invitationsPath : invitationsPath + '/' + action]],
-  ]),
-  [entryBindingsPage, 'platform.tenancy', 'page', [['GET', tenantsPath], ['GET', entryBindingsPath]]],
-  ...['enable', 'disable'].map((action) => [
-    'platform.tenant.entry-binding.' + action, entryBindingsPage, 'action',
-    [['POST', entryBindingsPath + '/' + action]],
-  ]),
-  [entitlementsPage, 'platform.tenancy', 'page',
-    [['GET', tenantsPath], ['GET', tenantLicensePath], ['GET', tenantModulesPath]]],
-  ['platform.tenant.license.update', entitlementsPage, 'action', [['PUT', tenantLicensePath], ['GET', plansPath]]],
-  [plansPage, 'platform.tenancy', 'page', [['GET', plansPath]]],
-  ...[['create', 'POST'], ['update', 'PUT']].map(([action, method]) => [
-    'platform.plan.' + action, plansPage, 'action',
-    [[method, plansPath], ['GET', instanceModulesPath], ['GET', permissionBundlesPath]],
-  ]),
-];
 const developerNodes = [
   ['platform.developer.tools', null, 'group', []],
   [developerPage, 'platform.developer.tools', 'page', [['GET', developerCatalogPath]]],
   ['platform.developer.installations', 'platform.developer.tools', 'page', [['GET', instanceModulesPath]]],
-  ['platform.developer.official', 'platform.developer.tools', 'page', [['GET', instanceModulesPath + '/updates']]],
+  ['platform.developer.official', 'platform.developer.tools', 'page', [['GET', '/platformapi/v1/platform-module-lifecycle/updates']]],
   ['platform.developer.operations', 'platform.developer.tools', 'page', [['GET', moduleTaskPath]]],
   ['platform.developer.diagnostics', 'platform.developer.tools', 'page', [['GET', developerCatalogPath]]],
   ['platform.developer.runtime.read', 'platform.developer.installations', 'operation', [['GET', instanceModulesPath]]],
-  ['platform.developer.official-updates.read', 'platform.developer.official', 'operation', [['GET', instanceModulesPath + '/updates']]],
+  ['platform.developer.official-updates.read', 'platform.developer.official', 'operation', [['GET', '/platformapi/v1/platform-module-lifecycle/updates']]],
   ...[['upload-install', 'install'], ['upload-update', 'update'],
     ['official-install', 'official-install'], ['official-update', 'official-update']].map(([key, path]) => [
-    'platform.developer.module.' + key, 'platform.developer.operations', 'action', [['POST', instanceModulesPath + '/' + path]],
+    'platform.developer.module.' + key, 'platform.developer.operations', 'action', [['POST', '/platformapi/v1/platform-module-lifecycle/' + path]],
   ]),
 ];
-const updateOperatorPath = '/platformapi/operators/update';
-const replaceOperatorRolesPath = '/platformapi/operators/roles/replace';
-const updateRolePath = '/platformapi/roles/update';
-const archiveRolePath = '/platformapi/roles/archive';
+const updateOperatorPath = '/platformapi/v1/platform-access/update-operator';
+const replaceOperatorRolesPath = '/platformapi/v1/platform-access/replace-operator-roles';
+const updateRolePath = '/platformapi/v1/platform-access/update-role';
+const archiveRolePath = '/platformapi/v1/platform-access/archive-role';
 const operatorTransitions = ['activate', 'suspend', 'close'];
 const apiId = 'a'.repeat(64);
 const group = {
@@ -251,40 +180,21 @@ function registeredPlatformApi(row) {
   };
 }
 
+function hostRoleSource() {
+  const manifest = JSON.parse(readFileSync(
+    new URL('../../server/generated/platform-role-source.json', import.meta.url), 'utf8'
+  ));
+  return manifest.nodes.filter((node) => node.api_owner !== fileOwner);
+}
+
 function nativePlatformApis() {
   const source = process.env.PEANUT_PLATFORM_PREVIEW_API_CATALOG ||
     new URL('../../server/generated/api-catalog.json', import.meta.url);
   const { endpoints } = JSON.parse(readFileSync(source, 'utf8'));
   const references = [
     ['GET', rolesPath],
-    ['POST', createRolePath],
-    ['GET', moduleTaskPath],
-    ['GET', operatorsPath],
-    ['POST', createOperatorPath],
-    ['GET', permissionCatalogPath],
-    ['GET', permissionBundlesPath],
-    ['POST', permissionBundlesPath],
-    ['PUT', permissionBundlesPath],
-    ['GET', permissionApisPath],
-    ['GET', permissionMenusPath],
-    ['POST', updateOperatorPath],
-    ['POST', replaceOperatorRolesPath],
-    ...operatorTransitions.map((action) => ['POST', operatorsPath + '/' + action]),
-    ['POST', updateRolePath],
-    ['POST', archiveRolePath],
-    ['GET', tenantsPath],
-    ['GET', tenantDetailPath],
-    ['GET', tenantsPath + '/capabilities'],
-    ['POST', tenantProvisionPath],
-    ...['activate', 'suspend', 'close'].map((action) => ['POST', tenantsPath + '/' + action]),
-    ['GET', auditPath],
-    ...opsReadPages.map(([, , endpoint]) => ['GET', opsPath + '/' + endpoint]),
-    ...opsAlternatePages.flatMap(([, , alternatives]) =>
-      alternatives.map(([, endpoint]) => ['GET', opsPath + '/' + endpoint])
-    ),
-    ...[...tenancyNodes, ...developerNodes].flatMap((node) => node[3]),
-    ...[rolePermissionAssignNode, ...roleDirectNodes, ...permissionApiBindingNodes, permissionMenuBindingNode, permissionMenuApiBindingNode, sharedPreviewNode, sharedCatalogNode,
-      ...opsMaintenanceActions, ...opsBackupActions, opsUpgradeExecuteNode].flatMap((node) => node[3]),
+    ...hostRoleSource()
+      .flatMap((node) => node.api_endpoints),
   ];
   return [...new Map(references.map(([method, path]) => [method + ' ' + path, [method, path]])).values()]
     .map(([method, path]) => {
@@ -308,11 +218,11 @@ function fileCatalogApis() {
 
   // A standalone Code checkout can run the behavior checks without an assembled Module catalog.
   return [
-    ...storageReads.map(([, section]) => ['GET', storagePath + '/' + section]),
+    ...storageReads.map(([, section]) => ['GET', '/platformapi/v1/file/platform-storage/' + section]),
     ['GET', storagePath],
-    ['POST', storagePath + '/account'],
-    ['POST', storagePath + '/space'],
-    ['POST', storagePath + '/route'],
+    ['POST', '/platformapi/v1/file/platform-storage/create-account'],
+    ['POST', '/platformapi/v1/file/platform-storage/create-space'],
+    ['POST', '/platformapi/v1/file/platform-storage/set-route'],
   ].map(([method, path], index) => ({
     id: (index + 1).toString(16).padStart(64, '0'),
     method,
@@ -333,7 +243,7 @@ const reply = (config, data, code = 20000, status = 200, msg = '') => ({
   data: { code, msg, data },
 });
 
-function fixture(t, adapter) {
+function fixture(t, adapter, { withWebLocks = true } = {}) {
   const storage = new Map();
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
@@ -345,7 +255,7 @@ function fixture(t, adapter) {
   });
   Object.defineProperty(navigator, 'locks', {
     configurable: true,
-    value: { request: (_name, operation) => operation() },
+    value: withWebLocks ? { request: (_name, operation) => operation() } : undefined,
   });
   t.after(() => {
     delete globalThis.localStorage;
@@ -356,12 +266,9 @@ function fixture(t, adapter) {
   const dependencies = {
     axios: { ...axios, create: (config) => axios.create({ ...config, adapter }) },
     vue: { ...vue, onMounted: (callback) => { start = callback; } },
+    'element-plus': { ElDialog: {} },
     '@peanut-admin/client': peanutClient,
     '@peanut-admin/vue': peanutVue,
-    'element-plus': {
-      ElMessage: { success: () => {} },
-      ElMessageBox: { prompt: async () => ({ value: 'Synthetic direct-role change' }) },
-    },
   };
   for (const [name, code, filename] of transpiled) {
     const module = { exports: {} };
@@ -372,6 +279,7 @@ function fixture(t, adapter) {
       TextDecoder,
       URLSearchParams,
       crypto,
+      navigator,
       require(dependency) {
         if (dependency === '../api/platform') return dependencies['./platform'];
         if (dependency === '../core/platform-shell-definitions')
@@ -402,8 +310,6 @@ function fixture(t, adapter) {
         dependencies['./preview-panel'].default.setup({
           canPreview,
           canCatalogAudit: () => allowed,
-          canDirectPrepare: () => allowed,
-          canDirectSave: () => allowed,
           loadDirectory: useOfficialDirectory
             ? (signal) => contract.readRoleAuthorizationPreviewDirectory(platform.api, canPreview, signal)
             : async () => ({
@@ -495,7 +401,7 @@ test('the default preview projects the real Platform Shell branches and a no-men
       assert.equal(config.params.audience, 'platform');
       return reply(config, { items: apis, total: apis.length });
     }
-    if (config.url === permissionBundlesPath) {
+    if (['/platformapi/v1/permission-api/create', '/platformapi/v1/permission-api/update'].includes(config.url)) {
       assert.ok(config.method === 'post' || config.method === 'put');
       assert.deepEqual(JSON.parse(config.data), config.method === 'post' ? bundleInput : bundleUpdate);
       return reply(config, bundle);
@@ -514,14 +420,16 @@ test('the default preview projects the real Platform Shell branches and a no-men
     return reply(config, result);
   });
   const panel = await mount(true, 'shell');
+  assert.equal(panel.candidate.value.error, '');
   assert.equal(panel.candidateMode.value, 'shell');
   assert.equal(panel.candidateText.value, '');
   assert.match(panel.candidate.value.notice, /当前 Platform API 目录未见 File 存储来源/);
-  const [tenancy, groupNode, previewOperation, catalogAuditOperation, operations, developerTools] =
+  const [tenancy, groupNode, previewOperation, catalogAuditOperation, infrastructure, operations, developerTools] =
     panel.candidate.value.data.tree;
   const [tenantsPage] = tenancy.children;
   for (const [key, view] of opsReadPages) {
-    const opsPage = operations.children.find((child) => child.key === key);
+    const parent = key === 'platform.ops.providers' ? infrastructure : operations;
+    const opsPage = parent.children.find((child) => child.key === key);
     assert.ok(opsPage, key);
     assert.ok(opsPage.source.endsWith('#/' + view));
   }
@@ -541,21 +449,19 @@ test('the default preview projects the real Platform Shell branches and a no-men
   assert.match(tenantsPage.source, /#\/tenants$/);
   assert.deepEqual(
     plain(tenantsPage.children.map((child) => child.label)),
-    ['新建租户', '详情', '读取租户能力', '启用', '暂停', '关闭']
+    ['新建租户', '详情', '编辑租户资料', '启用', '暂停', '关闭']
   );
-  assert.ok(tenantsPage.children.filter((child) => child.type === 'action')
-    .every((child) => child.source.endsWith(tenantsPage.label)));
-  assert.equal(tenantsPage.children.find((child) => child.key === 'platform.tenant.capabilities.read')?.type, 'operation');
+  assert.ok(tenantsPage.children.every((child) => child.source.endsWith(tenantsPage.label)));
   assert.deepEqual(plain(tenancy.children.map((child) => child.key)), [
-    'platform.tenant.list', ownerInvitationsPage, entryBindingsPage, entitlementsPage, plansPage,
+    'platform.tenant.list', ownerInvitationsPage, entryBindingsPage, plansPage, entitlementsPage,
   ]);
   assert.equal(operations.label, '运维与审计');
   assert.match(auditPage.source, /#\/audit$/);
   assert.equal(developerTools.key, 'platform.developer.tools');
-  assert.equal(developerTools.label, '开发者工具');
+  assert.equal(developerTools.label, '模块与研发');
   assert.deepEqual(plain(developerTools.children.map((child) => child.key)), [
-    developerPage, 'platform.developer.installations', 'platform.developer.official',
-    'platform.developer.operations', 'platform.developer.diagnostics',
+    'platform.developer.installations', 'platform.developer.official',
+    'platform.developer.operations', developerPage, 'platform.developer.diagnostics',
   ]);
   const developer = developerTools.children.find((child) => child.key === developerPage);
   assert.match(developer.source, /#\/developer\/modules$/);
@@ -584,20 +490,20 @@ test('the default preview projects the real Platform Shell branches and a no-men
   assert.equal(groupNode.label, '组织与权限');
   assert.match(groupNode.source, /侧栏分组/);
   assert.equal(groupNode.disabled, true);
-  assert.equal(operatorsNode.label, '实例平台操作员');
+  assert.equal(operatorsNode.label, '平台账号管理');
   assert.match(operatorsNode.source, /#\/operators$/);
   assert.equal(operatorAction.label, '创建操作员');
-  assert.match(operatorAction.source, /实例平台操作员$/);
-  assert.equal(pageNode.label, '平台角色');
+  assert.match(operatorAction.source, /平台账号管理$/);
+  assert.equal(pageNode.label, '平台角色管理');
   assert.match(pageNode.source, /#\/roles$/);
   assert.equal(action.label, '创建角色');
-  assert.match(action.source, /平台角色$/);
+  assert.match(action.source, /平台角色管理$/);
   assert.match(workbench.source, /#\/role-permissions$/);
-  assert.equal(workbench.api_ids.length, 2);
-  assert.deepEqual(plain(bundlesPage.children.map((child) => child.label)), ['创建权限包', '编辑']);
+  assert.equal(workbench.api_ids.length, 1);
+  assert.deepEqual(plain(bundlesPage.children.map((child) => child.label)), ['创建权限包', '编辑', '查看权限包 API 关联', '保存 API 关联']);
   assert.match(apisPage.source, /#\/permission-apis$/);
   assert.match(menusPage.source, /#\/permission-menus$/);
-  assert.deepEqual(plain(menusPage.children.map((child) => child.key)), [permissionMenuBindingNode[0], permissionMenuApiBindingNode[0]]);
+  assert.deepEqual(plain(menusPage.children.map((child) => child.key)), ['platform.permission.menu.direct-api.read', 'platform.menu.direct-api.update', 'platform.permission.menu.navigation.update']);
   assert.equal(previewOperation.label, '只读候选预览');
   assert.equal(previewOperation.api_ids.length, 4);
   assert.equal(catalogAuditOperation.label, '全角色目录只读审计');
@@ -614,68 +520,9 @@ test('the default preview projects the real Platform Shell branches and a no-men
   await panel.runPreview();
   assert.deepEqual(previewCalls, [{
     operator_id: '1',
-    nodes: [
-      node('platform.tenancy', null, 'group'),
-      node('platform.tenant.list', 'platform.tenancy', 'page', [['GET', tenantsPath]]),
-      node('platform.tenant.create', 'platform.tenant.list', 'action', [['POST', tenantProvisionPath]]),
-      node('platform.tenant.detail', 'platform.tenant.list', 'action', [['GET', tenantDetailPath]]),
-      node('platform.tenant.capabilities.read', 'platform.tenant.list', 'operation', [['GET', tenantsPath + '/capabilities']]),
-      ...['activate', 'suspend', 'close'].map((action) => node(
-        'platform.tenant.' + action,
-        'platform.tenant.list',
-        'action',
-        [['POST', tenantsPath + '/' + action]]
-      )),
-      ...tenancyNodes.map((definition) => node(...definition)),
-      node('platform.governance', null, 'group'),
-      node('platform.operator.list', 'platform.governance', 'page', [['GET', operatorsPath]]),
-      node('platform.operator.create', 'platform.operator.list', 'action', [['POST', createOperatorPath]]),
-      node('platform.operator.update', 'platform.operator.list', 'action', [['POST', updateOperatorPath]]),
-      node('platform.operator.role.assign', 'platform.operator.list', 'action', [['GET', rolesPath], ['POST', replaceOperatorRolesPath]]),
-      ...operatorTransitions.map((action) => node(
-        'platform.operator.' + action,
-        'platform.operator.list',
-        'action',
-        [['POST', operatorsPath + '/' + action]]
-      )),
-      node('platform.role.list', 'platform.governance', 'page', [['GET', rolesPath]]),
-      node('platform.role.create', 'platform.role.list', 'action', [['POST', createRolePath]]),
-      node('platform.role.update', 'platform.role.list', 'action', [['POST', updateRolePath]]),
-      node('platform.role.archive', 'platform.role.list', 'action', [['POST', archiveRolePath]]),
-      node('platform.governance.workbench', 'platform.governance', 'page', [['GET', rolesPath], ['GET', permissionCatalogPath]]),
-      ...roleDirectNodes.map((definition) => node(...definition)),
-      node(...rolePermissionAssignNode),
-      node('platform.permission.bundle.list', 'platform.governance', 'page', [['GET', permissionBundlesPath]]),
-      node('platform.permission.bundle.create', 'platform.permission.bundle.list', 'action', [['POST', permissionBundlesPath]]),
-      node('platform.permission.bundle.update', 'platform.permission.bundle.list', 'action', [['PUT', permissionBundlesPath]]),
-      node('platform.permission.api.list', 'platform.governance', 'page', [['GET', permissionApisPath]]),
-      ...permissionApiBindingNodes.map((definition) => node(...definition)),
-      node('platform.permission.menu.list', 'platform.governance', 'page', [['GET', permissionMenusPath]]),
-      node(...permissionMenuBindingNode),
-      node(...permissionMenuApiBindingNode),
-      node(...sharedPreviewNode),
-      node(...sharedCatalogNode),
-      node('platform.operations', null, 'group'),
-      ...opsReadPages.slice(0, 3).map(([key, , endpoint]) => node(
-        key, 'platform.operations', 'page', [['GET', opsPath + '/' + endpoint]]
-      )).flatMap((page) => [
-        page,
-        ...[...opsMaintenanceActions, ...opsBackupActions]
-          .filter((definition) => definition[1] === page.key)
-          .map((definition) => node(...definition)),
-      ]),
-      ...opsAlternatePages.flatMap(([pageKey, , alternatives]) => [
-        node(pageKey, 'platform.operations', 'page'),
-        ...alternatives.map(([key, endpoint]) => node(
-          key, pageKey, 'operation', [['GET', opsPath + '/' + endpoint]]
-        )),
-        ...(pageKey === opsUpgradeExecuteNode[1] ? [node(...opsUpgradeExecuteNode)] : []),
-      ]),
-      node('platform.ops.providers', 'platform.operations', 'page', [['GET', opsPath + '/providers']]),
-      ...developerNodes.map((definition) => node(...definition)),
-      node('platform.audit.list', 'platform.operations', 'page', [['GET', auditPath]]),
-      node('platform.module.operation-task.read', 'platform.developer.operations', 'operation', [['GET', moduleTaskPath]]),
-    ],
+    nodes: hostRoleSource().map((definition) =>
+      node(definition.key, definition.parent_key, definition.type, definition.api_endpoints)
+    ),
     role_assignments: [{ role_id: '2', node_keys: [] }],
   }]);
   assert.equal(panel.result.value.capability_equal, true);
@@ -723,7 +570,7 @@ test('existing Platform management actions retain methods, data, and revisions',
     ['post', archiveRolePath, roleChange],
     ['post', updateOperatorPath, { ...operatorChange, display_name: 'Display name' }],
     ['post', replaceOperatorRolesPath, { ...operatorChange, role_ids: [41] }],
-    ...operatorTransitions.map((action) => ['post', operatorsPath + '/' + action, operatorChange]),
+    ...operatorTransitions.map((action) => ['post', '/platformapi/v1/platform-access/' + action + '-operator', operatorChange]),
     ['get', permissionMenusPath, null],
   ]);
 });
@@ -759,9 +606,9 @@ test('the tenant lifecycle and audit consumers retain their request contracts', 
     ['get', tenantsPath, { page: 2, page_size: 30 }, null],
     ['get', tenantDetailPath, { id: 42 }, null],
     ['post', tenantProvisionPath, null, provision],
-    ['post', tenantsPath + '/activate', null, change],
-    ['post', tenantsPath + '/suspend', null, change],
-    ['post', tenantsPath + '/close', null, change],
+    ['post', '/platformapi/v1/platform-tenant/activate', null, change],
+    ['post', '/platformapi/v1/platform-tenant/suspend', null, change],
+    ['post', '/platformapi/v1/platform-tenant/close', null, change],
     ['get', auditPath, { page: 3, page_size: 20 }, null],
   ]);
 });
@@ -783,8 +630,8 @@ test('the single-read Ops pages preserve host request and response contracts', a
   const transport = createPlatformOpsTransport();
   const { signal } = new AbortController();
   for (const [read, path] of [
-    [transport.overview, opsPath + '/status'],
-    [transport.maintenance, opsPath + '/maintenance'],
+    [transport.overview, '/platformapi/v1/platform-ops/status'],
+    [transport.maintenance, '/platformapi/v1/platform-ops/maintenance'],
   ]) {
     const result = await read(signal);
     assert.equal(result.status, 200);
@@ -794,13 +641,13 @@ test('the single-read Ops pages preserve host request and response contracts', a
       meta: { request_id: 'synthetic-ops-request' },
     });
   }
-  assert.deepEqual(await api.backupCenter(3), { source: opsPath + '/backups' });
-  assert.deepEqual(await api.providerQualifications(4), { source: opsPath + '/providers' });
+  assert.deepEqual(await api.backupCenter(3), { source: '/platformapi/v1/platform-ops/backups' });
+  assert.deepEqual(await api.providerQualifications(4), { source: '/platformapi/v1/platform-ops/providers' });
   assert.deepEqual(calls, [
-    ['get', opsPath + '/status', null, signal],
-    ['get', opsPath + '/maintenance', null, signal],
-    ['get', opsPath + '/backups', { page: 3, page_size: 20 }, null],
-    ['get', opsPath + '/providers', { page: 4, page_size: 20 }, null],
+    ['get', '/platformapi/v1/platform-ops/status', null, signal],
+    ['get', '/platformapi/v1/platform-ops/maintenance', null, signal],
+    ['get', '/platformapi/v1/platform-ops/backups', { page: 3, page_size: 20 }, null],
+    ['get', '/platformapi/v1/platform-ops/providers', { page: 4, page_size: 20 }, null],
   ]);
 });
 
@@ -814,7 +661,7 @@ test('alternate Ops reads keep each route, request options, and independent tran
       config.responseType ?? null,
       config.signal ?? null,
     ]);
-    if (config.url === opsPath + '/diagnostics')
+    if (config.url === '/platformapi/v1/platform-ops/diagnostics')
       return {
         config,
         status: 200,
@@ -832,11 +679,11 @@ test('alternate Ops reads keep each route, request options, and independent tran
   const taskKey = 'synthetic/task?x=1';
   await transport.task(taskKey, signal);
   assert.deepEqual(calls, [
-    ['get', opsPath + '/upgrade-readiness', null, null, null],
-    ['get', opsPath + '/upgrades', null, null, null],
+    ['get', '/platformapi/v1/platform-ops/upgrade-readiness', null, null, null],
+    ['get', '/platformapi/v1/platform-ops/upgrades', null, null, null],
     ['get', opsPath + '/logs?source=platform.audit&severity=warn&page_size=20&cursor=progress+7', null, null, signal],
-    ['get', opsPath + '/diagnostics', { window_minutes: 360 }, 'arraybuffer', null],
-    ['get', opsPath + '/tasks/' + encodeURIComponent(taskKey), null, null, signal],
+    ['get', '/platformapi/v1/platform-ops/diagnostics', { window_minutes: 360 }, 'arraybuffer', null],
+    ['get', opsPath + '/task/' + encodeURIComponent(taskKey), null, null, signal],
   ]);
 });
 
@@ -845,16 +692,15 @@ test('tenant invitations, binding, license, and plan callers preserve their exac
   const tenantId = 5;
   const plan = {
     id: 7, code: 'synthetic', name: 'Synthetic', status: 'active', revision: 9,
-    module_keys: ['peanut.synthetic'], permission_keys: ['synthetic.read'],
   };
   const { api } = fixture(t, async (config) => {
     calls.push([
       config.method, config.url, config.params ? plain(config.params) : null,
       config.data ? JSON.parse(config.data) : null,
     ]);
-    if (config.url === tenantLicensePath)
-      return reply(config, { tenant_id: tenantId, license: null });
-    if (config.url === plansPath)
+    if ([tenantLicensePath, '/platformapi/v1/plan-license/update-license'].includes(config.url))
+      return reply(config, { tenant_id: tenantId, license: null, licenses: [], menus: [], plan_menu_ids: [] });
+    if ([plansPath, '/platformapi/v1/plan-license/create', '/platformapi/v1/plan-license/update'].includes(config.url))
       return reply(config, config.method === 'get' ? { lists: [plan], count: 1 } : plan);
     if (config.url === permissionBundlesPath)
       return reply(config, { items: [], total: 0 });
@@ -867,7 +713,7 @@ test('tenant invitations, binding, license, and plan callers preserve their exac
     expires_at: null, expected_revision: 16, change_reason: 'synthetic',
   };
   const planDetails = {
-    name: plan.name, module_keys: plan.module_keys, permission_keys: plan.permission_keys,
+    name: plan.name,
     change_reason: 'synthetic',
   };
   const create = { ...planDetails, code: plan.code };
@@ -882,31 +728,27 @@ test('tenant invitations, binding, license, and plan callers preserve their exac
   await api.enableEntryBinding(enable);
   await api.disableEntryBinding(11, 'synthetic disable');
   await api.tenantLicense(tenantId);
-  await api.moduleStates(tenantId);
   await api.saveTenantLicense(license);
-  await api.plans(2);
-  await api.planModules(3);
+  assert.deepEqual(plain(await api.plans(2)), { lists: [plan], count: 1 });
   await api.permissionBundles('tenant', 4);
   await api.createPlan(create);
   await api.updatePlan(update);
   assert.deepEqual(calls, [
     ['get', invitationsPath, { tenant_id: tenantId, page: 1, page_size: 100 }, null],
     ['get', tenantOwnerPath, { tenant_id: tenantId }, null],
-    ['post', invitationsPath, null, invite],
-    ['post', invitationsPath + '/resend', null, { invitation_id: 8, expires_in_hours: 72 }],
-    ['post', invitationsPath + '/revoke', null, { invitation_id: 8 }],
+    ['post', '/platformapi/v1/platform-tenant-invitation/invite', null, invite],
+    ['post', '/platformapi/v1/platform-tenant-invitation/resend', null, { invitation_id: 8, expires_in_hours: 72 }],
+    ['post', '/platformapi/v1/platform-tenant-invitation/revoke', null, { invitation_id: 8 }],
     ['get', entryBindingsPath, {}, null],
     ['get', entryBindingsPath, { tenant_id: tenantId }, null],
-    ['post', entryBindingsPath + '/enable', null, enable],
-    ['post', entryBindingsPath + '/disable', null, { binding_id: 11, change_reason: 'synthetic disable' }],
+    ['post', '/platformapi/v1/platform-tenant-entry-binding/enable', null, enable],
+    ['post', '/platformapi/v1/platform-tenant-entry-binding/disable', null, { binding_id: 11, change_reason: 'synthetic disable' }],
     ['get', tenantLicensePath, { tenant_id: tenantId }, null],
-    ['get', tenantModulesPath, { tenant_id: tenantId, page: 1, page_size: 100 }, null],
-    ['put', tenantLicensePath, null, license],
+    ['put', '/platformapi/v1/plan-license/update-license', null, license],
     ['get', plansPath, { page: 2, page_size: 100 }, null],
-    ['get', instanceModulesPath, { page: 3, page_size: 100 }, null],
     ['get', permissionBundlesPath, { audience: 'tenant', page_no: 4, page_size: 100 }, null],
-    ['post', plansPath, null, create],
-    ['put', plansPath, null, update],
+    ['post', '/platformapi/v1/plan-license/create', null, create],
+    ['put', '/platformapi/v1/plan-license/update', null, update],
   ]);
 });
 
@@ -914,7 +756,7 @@ test('the File catalog keeps fine and aggregate action variants independent', as
   const hostApis = nativePlatformApis();
   const fileApis = fileCatalogApis();
   const fineApis = storageReads.map(([, section]) => {
-    const matches = fileApis.filter((row) => row.method === 'GET' && row.path === storagePath + '/' + section);
+    const matches = fileApis.filter((row) => row.method === 'GET' && row.path === '/platformapi/v1/file/platform-storage/' + section);
     assert.equal(matches.length, 1, section);
     return matches[0];
   });
@@ -940,16 +782,17 @@ test('the File catalog keeps fine and aggregate action variants independent', as
       previewCalls.push(JSON.parse(config.data));
       return reply(config, result);
     }
-    assert.ok(config.url.startsWith(storagePath));
+    assert.ok(config.url.startsWith('/platformapi/v1/file/platform-storage/'));
     storageCalls.push([
       config.method, config.url, config.data ? JSON.parse(config.data) : null,
     ]);
     return reply(config, {});
   });
   const panel = await mount(true, 'shell');
+  assert.equal(panel.candidate.value.error, '');
   assert.equal(panel.candidate.value.notice, '');
   const storage = panel.candidate.value.data.tree.find((node) => node.key === 'platform.storage');
-  assert.equal(storage.label, '存储管理');
+  assert.equal(storage.label, '基础设施');
   assert.equal(storage.disabled, true);
   assert.deepEqual(plain(storage.api_ids), []);
   for (const [index, [key, section]] of storageReads.entries()) {
@@ -963,7 +806,7 @@ test('the File catalog keeps fine and aggregate action variants independent', as
   panel.changeCheckedNodes({}, { checkedKeys: [storageReads[0][0]] });
   await panel.runPreview();
   assert.deepEqual(previewCalls[0].role_assignments, [{ role_id: '2', node_keys: [storageReads[0][0]] }]);
-  assert.deepEqual(previewCalls[0].nodes.filter((node) => node.parent_key === 'platform.storage' && node.type === 'page'),
+  assert.deepEqual(previewCalls[0].nodes.filter((node) => node.parent_key === 'platform.storage' && node.type === 'page' && node.key.startsWith('platform.storage.')),
     storageReads.map(([key], index) => ({
       key, parent_key: 'platform.storage', type: 'page', api_ids: [fineApis[index].id],
     })));
@@ -993,7 +836,7 @@ test('the File catalog keeps fine and aggregate action variants independent', as
 
   const [account, space, route] = fineApis;
   const invalidSources = [
-    [[account, space], /\/storage\/routes：API 未登记/],
+    [[account, space], /\/platform-storage\/routes：API 未登记/],
     [[{ ...account, module_key: 'platform' }], /目录来源为 platform，需要 peanut.file/],
     [[account, { ...space, status: 'retired' }, route], /目录状态为 retired/],
     [[account, { ...space, audience: 'tenant' }, route], /受众不是 Platform/],
@@ -1005,7 +848,7 @@ test('the File catalog keeps fine and aggregate action variants independent', as
   fileRows = [account, space];
   await panel.loadDirectory();
   assert.equal(panel.candidate.value.data, null);
-  assert.match(panel.candidate.value.error, /\/storage\/routes：API 未登记/);
+  assert.match(panel.candidate.value.error, /\/platform-storage\/routes：API 未登记/);
   await panel.runPreview();
   assert.equal(previewCalls.length, 5);
 
@@ -1020,13 +863,13 @@ test('the File catalog keeps fine and aggregate action variants independent', as
   await api.createStorageSpace(spaceInput);
   await api.setStorageRoute(routeInput);
   assert.deepEqual(storageCalls, [
-    ['get', storagePath + '/accounts', null],
-    ['get', storagePath + '/spaces', null],
-    ['get', storagePath + '/routes', null],
+    ['get', '/platformapi/v1/file/platform-storage/accounts', null],
+    ['get', '/platformapi/v1/file/platform-storage/spaces', null],
+    ['get', '/platformapi/v1/file/platform-storage/routes', null],
     ['get', storagePath, null],
-    ['post', storagePath + '/account', accountInput],
-    ['post', storagePath + '/space', spaceInput],
-    ['post', storagePath + '/route', routeInput],
+    ['post', '/platformapi/v1/file/platform-storage/create-account', accountInput],
+    ['post', '/platformapi/v1/file/platform-storage/create-space', spaceInput],
+    ['post', '/platformapi/v1/file/platform-storage/set-route', routeInput],
   ]);
 });
 
@@ -1062,7 +905,7 @@ test('governance binding consumers preserve tenant filter, revisions and explici
   assert.deepEqual(calls, [
     ['get', permissionBundlesPath, { audience: 'tenant', page_no: 2, page_size: 100 }, null],
     ['get', permissionApiBindingsPath, { permission_key: bundle.key }, null],
-    ['put', permissionApiBindingsPath, null, {
+    ['put', '/platformapi/v1/permission-api/replace', null, {
       permission_key: bundle.key, expected_revision: bundle.revision, api_ids: [],
     }],
     ['put', permissionMenuBindingPath, null, menuChange],
@@ -1094,17 +937,17 @@ test('Ops control requests preserve their exact methods, state headers, task ide
   await transport.closeMaintenance('synthetic/window', 18, 'close-intent', signal);
   await api.submitUpgrade();
   assert.deepEqual(calls.slice(0, 5), [
-    ['post', opsPath + '/tasks/backup', { provider_key: 'synthetic' }, null, 'backup-intent', signal],
-    ['post', opsPath + '/tasks/restore', {
+    ['post', '/platformapi/v1/platform-ops/backup', { provider_key: 'synthetic' }, null, 'backup-intent', signal],
+    ['post', '/platformapi/v1/platform-ops/restore', {
       provider_key: 'synthetic', backup_reference_key: 'backup-synthetic', target_key: 'isolated',
     }, null, 'restore-intent', signal],
-    ['get', opsPath + '/tasks/synthetic%2Ftask', null, null, null, signal],
-    ['put', opsPath + '/maintenance', {
+    ['get', opsPath + '/task/synthetic%2Ftask', null, null, null, signal],
+    ['put', '/platformapi/v1/platform-ops/schedule-maintenance', {
       reason_key: 'planned-upgrade', starts_at: '2026-11-01T00:00:00Z', ends_at: '2026-11-01T01:00:00Z',
     }, '"rev-17"', 'schedule-intent', signal],
-    ['post', opsPath + '/maintenance/synthetic%2Fwindow/close', {}, '"rev-18"', 'close-intent', signal],
+    ['post', opsPath + '/close-maintenance/synthetic%2Fwindow', {}, '"rev-18"', 'close-intent', signal],
   ]);
-  assert.deepEqual(calls[5].slice(0, 4), ['post', opsPath + '/tasks/upgrade', {}, null]);
+  assert.deepEqual(calls[5].slice(0, 4), ['post', '/platformapi/v1/platform-ops/upgrade', {}, null]);
   assert.match(calls[5][4], /^platform-upgrade-/);
   assert.equal(calls[5][5], null);
 });
@@ -1114,7 +957,7 @@ test('formal candidates stop on missing, inactive, incompatible or ambiguous API
   const [roles, ...otherApis] = apis;
   const { contract, mount } = fixture(t, () => assert.fail('unexpected request'));
   const diagnostics = [
-    [otherApis, /GET \/platformapi\/roles：API 未登记/],
+    [otherApis, /GET \/platformapi\/v1\/platform-control-plane-query\/roles：API 未登记/],
     [[{ ...roles, status: 'retired' }, ...otherApis], /目录状态为 retired/],
     [[{ ...roles, audience: 'tenant' }, ...otherApis], /受众不是 Platform/],
     [[{ ...roles, access_mode: 'platform_bearer' }, ...otherApis], /授权模式为 platform_bearer/],
@@ -1134,9 +977,9 @@ test('preview access requires the exact POST and all three read endpoints', (t) 
   const { contract } = fixture(t, () => assert.fail('unexpected request'));
   const grants = new Set([
     'POST ' + previewPath,
-    'GET /platformapi/operators',
-    'GET /platformapi/roles',
-    'GET /platformapi/permission/apis',
+    'GET /platformapi/v1/platform-control-plane-query/operators',
+    'GET /platformapi/v1/platform-control-plane-query/roles',
+    'GET /platformapi/v1/permission-api/apis',
   ]);
   const canApi = (method, path) => grants.has(method + ' ' + path);
   assert.equal(contract.allowsRoleAuthorizationPreview(canApi), true);
@@ -1202,13 +1045,13 @@ test('reopening reloads all paginated directories and preserves large textual ID
   const { mount } = fixture(t, async (config) => {
     const { url, params } = config;
     if (config.method === 'get') directoryReads.push([url, params]);
-    if (url === '/platformapi/operators') {
+    if (url === '/platformapi/v1/platform-control-plane-query/operators') {
       return reply(config, {
         count: 1,
         lists: [{ id: operatorId, display_name: 'Operator', role_keys: [roleKey] }],
       });
     }
-    if (url === '/platformapi/roles') {
+    if (url === '/platformapi/v1/platform-control-plane-query/roles') {
       const filler = Array.from({ length: 99 }, (_, index) => ({
         id: index + 10, key: 'other-' + index, name: 'Other ' + index, revision: 1, status: 'active',
       }));
@@ -1219,7 +1062,7 @@ test('reopening reloads all paginated directories and preserves large textual ID
           : [{ id: reviewerId, key: 'reviewer', name: 'Reviewer', revision: 3, status: 'active' }],
       });
     }
-    if (url === '/platformapi/permission/apis')
+    if (url === '/platformapi/v1/permission-api/apis')
       return reply(config, { items: [], total: 0 });
     assert.equal(url, previewPath);
     const candidate = JSON.parse(config.data);
@@ -1255,10 +1098,10 @@ test('reopening reloads all paginated directories and preserves large textual ID
   assert.equal(second.result.value.capability_equal, true);
 
   const reads = [
-    ['/platformapi/operators', { page: 1, page_size: 100 }],
-    ['/platformapi/roles', { page: 1, page_size: 100 }],
-    ['/platformapi/permission/apis', { audience: 'platform', page_no: 1, page_size: 100 }],
-    ['/platformapi/roles', { page: 2, page_size: 100 }],
+    ['/platformapi/v1/platform-control-plane-query/operators', { page: 1, page_size: 100 }],
+    ['/platformapi/v1/platform-control-plane-query/roles', { page: 1, page_size: 100 }],
+    ['/platformapi/v1/permission-api/apis', { audience: 'platform', page_no: 1, page_size: 100 }],
+    ['/platformapi/v1/platform-control-plane-query/roles', { page: 2, page_size: 100 }],
   ];
   assert.deepEqual(plain(directoryReads), [...reads, ...reads]);
 });
@@ -1266,14 +1109,14 @@ test('reopening reloads all paginated directories and preserves large textual ID
 test('unsafe numeric directory IDs fail before a preview can be sent', async (t) => {
   const { mount } = fixture(t, async (config) => {
     assert.equal(config.method, 'get');
-    if (config.url === '/platformapi/operators')
+    if (config.url === '/platformapi/v1/platform-control-plane-query/operators')
       return reply(config, {
         count: 1,
         lists: [{ id: Number.MAX_SAFE_INTEGER + 1, display_name: 'Operator', role_keys: [] }],
       });
-    if (config.url === '/platformapi/roles')
+    if (config.url === '/platformapi/v1/platform-control-plane-query/roles')
       return reply(config, { count: 0, lists: [] });
-    assert.equal(config.url, '/platformapi/permission/apis');
+    assert.equal(config.url, '/platformapi/v1/permission-api/apis');
     return reply(config, { total: 0, items: [] });
   });
   const panel = await mount(true);
@@ -1321,7 +1164,7 @@ test('malformed responses and refusal do not show success or retry', async (t) =
   let errorCode;
   const { api, mount, revoke } = fixture(t, async (config) => {
     calls.push(config.url);
-    if (config.url === '/platformapi/session/login')
+    if (config.url === '/platformapi/v1/session/login')
       return reply(config, { access_token: 'synthetic' });
     if (!errorCode)
       return reply(config, { ...result, relation_coverage_complete: 'false' });
@@ -1342,14 +1185,14 @@ test('malformed responses and refusal do not show success or retry', async (t) =
   }
   revoke();
   await panel.runPreview();
-  assert.deepEqual(calls, ['/platformapi/session/login', previewPath, previewPath, previewPath]);
+  assert.deepEqual(calls, ['/platformapi/v1/session/login', previewPath, previewPath, previewPath]);
 });
 
 for (const status of [200, 401]) {
   test('initial preview 40100 via HTTP ' + status + ' preserves session and draft', async (t) => {
     const calls = [];
     const { api, mount, onSessionChange, session } = fixture(t, async (config) => {
-      if (config.url === '/platformapi/session/login')
+      if (config.url === '/platformapi/v1/session/login')
         return reply(config, { access_token: 'synthetic' });
       calls.push([config.method, config.url, config.headers.Authorization]);
       assert.equal(config.url, previewPath);
@@ -1382,10 +1225,10 @@ for (const status of [200, 401]) {
 
 test('ordinary Platform requests still refresh once and clear a rejected replay', async (t) => {
   const attempts = [];
-  const catalog = '/platformapi/developer-center/catalog';
-  const refresh = '/platformapi/session/refresh';
+  const catalog = '/platformapi/v1/platform-developer-center/catalog';
+  const refresh = '/platformapi/v1/session/refresh';
   const { api, onSessionChange, session } = fixture(t, async (config) => {
-    if (config.url === '/platformapi/session/login')
+    if (config.url === '/platformapi/v1/session/login')
       return reply(config, { access_token: 'expired' });
     attempts.push([config.url, config.headers.Authorization]);
     if (config.url === refresh)
@@ -1402,6 +1245,27 @@ test('ordinary Platform requests still refresh once and clear a rejected replay'
     [refresh, 'Bearer expired'],
     [catalog, 'Bearer replacement'],
   ]);
+  assert.equal(session().token, null);
+  assert.deepEqual(changes, [false]);
+});
+
+test('ordinary Platform requests clear an expired session without Web Locks', async (t) => {
+  const catalog = '/platformapi/v1/platform-developer-center/catalog';
+  const attempts = [];
+  const { api, onSessionChange, session } = fixture(t, async (config) => {
+    if (config.url === '/platformapi/v1/session/login')
+      return reply(config, { access_token: 'expired' });
+    attempts.push([config.url, config.headers.Authorization]);
+    assert.equal(config.url, catalog);
+    return reply(config, null, 40100, 200, '会话已过期');
+  }, { withWebLocks: false });
+
+  await api.login('operator@example.test', 'synthetic');
+  const changes = [];
+  t.after(onSessionChange((present) => changes.push(present)));
+
+  await assert.rejects(api.developerCatalog(), /会话已过期/);
+  assert.deepEqual(attempts, [[catalog, 'Bearer expired']]);
   assert.equal(session().token, null);
   assert.deepEqual(changes, [false]);
 });
@@ -1472,6 +1336,7 @@ test('catalog audit uses the formal graph, includes a memberless role, and disti
   ), false);
   assert.equal(contract.allowsRoleAuthorizationCatalogAudit(() => true), true);
   const panel = await mount(true, 'shell');
+  assert.equal(panel.candidate.value.error, '');
   panel.targetMode.value = 'catalog';
   assert.deepEqual(plain(panel.targetRoles.value.map((role) => role.id)), ['2', '6']);
   assert.equal(panel.selectionLabel('6'), '未提供选择');
@@ -1555,7 +1420,7 @@ test('native Platform role-node source is bound to the Shell definition and curr
   assert.equal(manifest.schema_version, 1);
   assert.equal(manifest.source_path, 'platform/src/core/platform-shell-definitions.ts');
   assert.equal(manifest.source_sha256, createHash('sha256').update(source).digest('hex'));
-  assert.equal(manifest.nodes.length, 90);
+  assert.equal(manifest.nodes.length, 100);
   const developerGroup = manifest.nodes.find((node) => node.key === 'platform.developer.tools');
   assert.equal(developerGroup?.type, 'group');
   assert.equal(developerGroup?.parent_key, null);
@@ -1577,10 +1442,9 @@ test('native Platform role-node source is bound to the Shell definition and curr
   assert.equal(new Set(manifest.nodes.map((node) => node.key)).size, manifest.nodes.length);
   const byKey = Object.fromEntries(manifest.nodes.map((node) => [node.key, node]));
   for (const [key, type, path, parent] of [
-    ['platform.role.list', 'page', '/platformapi/roles', 'platform.governance'],
-    ['platform.role.create', 'action', '/platformapi/roles/create', 'platform.role.list'],
-    ['platform.role.authorization.catalog-audit', 'operation', '/platformapi/roles/permissions/catalog-audit', null],
-    ['platform.tenant.capabilities.read', 'operation', '/platformapi/tenants/capabilities', 'platform.tenant.list'],
+    ['platform.role.list', 'page', '/platformapi/v1/platform-control-plane-query/roles', 'platform.governance'],
+    ['platform.role.create', 'action', '/platformapi/v1/platform-access/create-role', 'platform.role.list'],
+    ['platform.role.authorization.catalog-audit', 'operation', '/platformapi/v1/platform-control-plane-query/audit-role-catalog', null],
   ]) {
     const node = byKey[key];
     assert.ok(node, key);
@@ -1597,126 +1461,20 @@ test('native Platform role-node source is bound to the Shell definition and curr
   }
 });
 
-test('optional ReferenceCodes node is owner-bound and excluded when its Module is absent', (t) => {
-  const { contract } = fixture(t, () => assert.fail('unexpected request'));
-  const host = nativePlatformApis();
-  const absent = contract.buildPlatformShellCandidate(host);
-  assert.equal(absent.nodes.some((node) => node.key === 'platform.tenant.dictionary-catalog.read'), false);
-  assert.equal(absent.nodes.some((node) => node.key === 'platform.tenant.capabilities.read'), true);
-
-  // Match the official Module's platform route, not a fabricated Platform-owned API.
-  const dictionary = {
-    id: 'e'.repeat(64),
-    method: 'GET', path: '/platformapi/api/v1/dictionary-catalog',
-    audience: 'platform', module_key: 'peanut.reference-codes',
-    access_mode: 'platform_permission', status: 'active',
-    default_permission_keys: [], prerequisite_permission_keys: [],
-  };
-  const installed = contract.buildPlatformShellCandidate([...host, dictionary]);
-  const node = installed.nodes.find((row) => row.key === 'platform.tenant.dictionary-catalog.read');
-  assert.deepEqual(plain(node?.api_ids), [dictionary.id]);
-  assert.equal(node?.parent_key, 'platform.tenant.list');
-  assert.throws(
-    () => contract.buildPlatformShellCandidate([...host, { ...dictionary, module_key: 'platform' }]),
-    /需要 peanut.reference-codes/
-  );
-  const disabled = contract.buildPlatformShellCandidate([...host, { ...dictionary, status: 'retired' }]);
-  assert.equal(disabled.nodes.some((row) => row.key === node.key), false);
-});
-
-test('direct-node API uses native endpoint paths and strict prepare/save payloads', async (t) => {
-  const requests = [];
-  const { api } = fixture(t, async (config) => {
-    requests.push({ path: config.url, method: config.method, data: JSON.parse(config.data),
-      skipRecovery: config.platformSkipSessionRecovery });
-    if (config.url === '/platformapi/roles/nodes/prepare') {
-      return reply(config, {
-        role_id: '2', expected_revision: '7', node_keys: [], source_mode: 'legacy',
-        expected_catalog_sha256: 'a'.repeat(64),
-      });
-    }
-    if (config.url === '/platformapi/roles/nodes/save') {
-      return reply(config, { revision: '8', node_keys: [], catalog_sha256: 'a'.repeat(64) });
-    }
-    throw new Error('unexpected endpoint ' + config.url);
-  });
-  const prepared = await api.prepareRoleNodes('2', []);
-  await api.saveRoleNodes(prepared, 'synthetic change');
-  assert.deepEqual(plain(requests), [
-    { path: '/platformapi/roles/nodes/prepare', method: 'post', data: { role_id: '2', node_keys: [] }, skipRecovery: true },
-    { path: '/platformapi/roles/nodes/save', method: 'post', data: {
-      role_id: '2', node_keys: [], expected_revision: '7',
-      expected_catalog_sha256: 'a'.repeat(64), change_reason: 'synthetic change',
-    }, skipRecovery: true },
-  ]);
-});
-
-test('direct-node panel distinguishes omitted selection from explicit empty and invalidates stale stage', async (t) => {
-  const requests = [];
-  const { mount } = fixture(t, async (config) => {
-    requests.push([config.url, JSON.parse(config.data)]);
-    if (config.url === '/platformapi/roles/nodes/prepare') {
-      return reply(config, {
-        role_id: '2', expected_revision: '1', node_keys: [],
-        expected_catalog_sha256: 'b'.repeat(64), source_mode: 'legacy',
-      });
-    }
-    if (config.url === '/platformapi/roles/nodes/save') {
-      return reply(config, { revision: '2', node_keys: [], catalog_sha256: 'b'.repeat(64) });
-    }
-    throw new Error('unexpected endpoint: ' + config.url);
-  });
-  const panel = await mount(false, 'shell');
-  panel.targetMode.value = 'catalog';
-  panel.roleId.value = '2';
-  await panel.prepareNodes();
-  assert.equal(requests.length, 0, 'unprovided selection must not become an implicit empty mutation');
-  panel.setRoleSelection([]);
-  assert.equal(panel.selectionLabel('2'), '明确空选择');
-  await panel.prepareNodes();
-  assert.equal(requests.length, 1);
-  assert.deepEqual(plain(requests[0][1]), { role_id: '2', node_keys: [] });
-  assert.equal(panel.preparedNodes.value.expected_revision, '1');
-  panel.setRoleSelection(['platform.tenant.list']);
-  assert.equal(panel.preparedNodes.value, undefined, 'editing a staged selection must invalidate it');
-  await panel.saveNodes();
-  assert.equal(requests.length, 1, 'no stale stage may be committed');
-  panel.setRoleSelection([]);
-  await panel.prepareNodes();
-  assert.equal(requests.length, 2);
-  await panel.saveNodes();
-  assert.equal(requests.length, 3);
-  assert.equal(requests[2][0], '/platformapi/roles/nodes/save');
-  assert.deepEqual(plain(requests[2][1].node_keys), []);
-  assert.equal(panel.preparedNodes.value, undefined, 'successful save must discard prepared state');
-});
-
-test('native menu API editing uses one official PUT, distinct API IDs, CAS and reason without any role grant', async (t) => {
+test('direct role-node writes use the current catalog and revision even for an empty selection', async (t) => {
   const calls = [];
-  const native = {
-    key: 'core.role.read', name: 'Role read', module_key: 'core',
-    audience: 'tenant', status: 'active', revision: '13',
-    api_ids: ['a'.repeat(64), 'b'.repeat(64)], configured: true, source: 'system',
-  };
+  const loaded = { role_id: '2', expected_revision: '7', expected_catalog_sha256: 'a'.repeat(64) };
   const { api } = fixture(t, async (config) => {
-    calls.push({
-      method: config.method, path: config.url, body: plain(JSON.parse(config.data)),
-      skipRecovery: config.platformSkipSessionRecovery,
-    });
-    if (config.url !== '/platformapi/permission/menus/apis')
-      throw new Error('Native role/menu editing must not issue a second management endpoint');
-    return reply(config, { menu_key: 'core.role.list', permission: native });
+    calls.push([config.method, config.url, config.params ?? null, config.data ? JSON.parse(config.data) : null]);
+    return reply(config, config.method === 'get' ? loaded : { revision: '8', node_keys: [] });
   });
-  const request = {
-    menu_key: 'core.role.list', expected_menu_revision: 'c'.repeat(64),
-    expected_permission_revision: '12', api_ids: ['a'.repeat(64), 'b'.repeat(64)],
-    change_reason: 'Authorized synthetic menu API replacement',
-  };
-  const result = await api.replaceNativeMenuApiBindings(request);
-  assert.equal(result.menu_key, 'core.role.list');
-  assert.deepEqual(plain(result.permission), native);
-  assert.deepEqual(calls, [{
-    method: 'put', path: '/platformapi/permission/menus/apis',
-    body: request, skipRecovery: true,
-  }]);
+  const signal = new AbortController().signal;
+  const selection = await api.roleNodes('2', signal);
+  const change = { ...selection, node_keys: [], change_reason: 'synthetic change' };
+  const saved = await api.replaceRoleNodes(change, signal);
+  assert.equal(saved.revision, '8');
+  assert.deepEqual(plain(calls), [
+    ['get', '/platformapi/v1/platform-role-node-write/role-nodes', { role_id: '2' }, null],
+    ['post', '/platformapi/v1/platform-role-node-write/save', null, change],
+  ]);
 });

@@ -9,15 +9,38 @@ final class GeneratedApiCatalog
 {
     public static function load(string $serverRoot): array
     {
+        $document = self::read($serverRoot);
+        $freshness = self::freshness($serverRoot, $document['inputs'] ?? null);
+        if ($freshness !== null) {
+            throw new \DomainException($freshness);
+        }
+        return $document;
+    }
+
+    /** Attach display metadata to endpoints already selected by the instance's authorization catalog. */
+    public static function withDisplayMetadata(array $rows, string $audience): array
+    {
+        if ($rows === []) {
+            return [];
+        }
+        $fields = array_fill_keys(['controller', 'action', 'summary', 'description'], true);
+        $metadata = [];
+        foreach (self::read(dirname(__DIR__, 4))['endpoints'] as $endpoint) {
+            if ($endpoint['audience'] === $audience) {
+                $metadata[$endpoint['api_id']] = array_intersect_key($endpoint, $fields);
+            }
+        }
+        return array_map(static fn(array $row): array =>
+            $row + ($metadata[$row['id']] ?? []), $rows);
+    }
+
+    private static function read(string $serverRoot): array
+    {
         $path = $serverRoot . '/generated/api-catalog.json';
         if (!is_file($path) || is_link($path)) {
             throw new \DomainException('API_CATALOG_UNAVAILABLE');
         }
         $document = json_decode((string) file_get_contents($path), true, 128, JSON_THROW_ON_ERROR);
-        $freshness = self::freshness($serverRoot, $document['inputs'] ?? null);
-        if ($freshness !== null) {
-            throw new \DomainException($freshness);
-        }
         if (($document['schema_version'] ?? null) !== 1 || !is_array($document['endpoints'] ?? null) || !array_is_list($document['endpoints'])) {
             throw new \DomainException('API_CATALOG_INVALID');
         }

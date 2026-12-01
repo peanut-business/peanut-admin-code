@@ -51,7 +51,7 @@ final class LoginApplicationService
                 'token' => $outcome->tokens->access->expose(),
                 'access_token' => $outcome->tokens->access->expose(),
                 'token_type' => 'Bearer',
-                'expires_in' => 900,
+                'expires_in' => $outcome->responseData()['expires_in'],
                 'admin_id' => $principal['id'],
                 'account' => $principal['account'],
                 'username' => $principal['username'],

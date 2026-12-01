@@ -614,18 +614,6 @@ try {
             && str_contains($standaloneSchema, 'FOREIGN KEY (`tenant_id`)'),
         'Both Editions must retain one Tenant-owned fresh Schema',
     );
-    foreach ([
-        'server/database/schema/baseline-schema.sql',
-        'server/database/schema/baseline-data.sql',
-    ] as $projectedMigration) {
-        $standaloneMigration = (string) file_get_contents($standalone . '/' . $projectedMigration);
-        $multiTenantMigration = (string) file_get_contents($first . '/' . $projectedMigration);
-        createApplicationExpect(
-            $standaloneMigration === $multiTenantMigration
-                && str_contains($standaloneMigration, '`tenant_id`'),
-            'Edition migration projection changed shared Tenant persistence: ' . $projectedMigration,
-        );
-    }
     createApplicationExpect(
         (string) file_get_contents($standalone . '/server/database/installation/20261101020000_initial_scaffold_baseline.php')
             === (string) file_get_contents($first . '/server/database/installation/20261101020000_initial_scaffold_baseline.php'),
@@ -693,7 +681,6 @@ try {
         'server/app/common/infrastructure/scaffold/DeterministicEditionArchive.php' => false,
         'server/database/seeds/InitialSeeder.php' => false,
         'server/database/schema/baseline-schema.sql' => false,
-        'server/database/schema/baseline-data.sql' => false,
         'scripts/deploy-update.sh' => true,
         'scripts/scaffold-upgrade' => true,
         'scripts/scaffold-runtime/ScaffoldPathGuard.php' => false,

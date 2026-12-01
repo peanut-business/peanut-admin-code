@@ -336,7 +336,11 @@ final readonly class Dependencies
                 PackageCheck::assertComposerRequirements($requirements);
             }
             if ($verifyOnly) {
-                $this->assertPreparedPathMirrors($moduleRoots, $composer);
+                $developmentCli = PHP_SAPI === 'cli' && app()->isDebug()
+                    && app()->config->get('peanut.environment') === 'development'
+                    && !file_exists($this->serverRoot . '/.peanut/release-identity.json')
+                    && !is_link($this->serverRoot . '/.peanut/release-identity.json');
+                $this->assertPreparedPathMirrors($moduleRoots, $composer, $developmentCli ? ($localCore ?? []) : []);
             }
             $frontend = [];
             foreach (array_keys($clients) as $client) {
@@ -383,8 +387,9 @@ final readonly class Dependencies
      *
      * @param array<string,string> $moduleRoots
      * @param array<string,mixed> $composer
+     * @param array<string,?string> $localCore
      */
-    private function assertPreparedPathMirrors(array $moduleRoots, array $composer): void
+    private function assertPreparedPathMirrors(array $moduleRoots, array $composer, array $localCore): void
     {
         $repositories = $composer['repositories'] ?? [];
         if (!is_array($repositories)) {
@@ -412,6 +417,12 @@ final readonly class Dependencies
             }
             $source = $root . '/src';
             $target = $this->serverRoot . '/vendor/' . $name . '/src';
+            // The native local Core installer links the exact locked module directory.
+            $installed = dirname($target);
+            if (isset($localCore[$name]) && is_link($installed) && realpath($installed) === $root
+                && is_dir($source) && realpath($source) === $source && realpath($target) === $source) {
+                continue;
+            }
             if (is_link($root) || is_link(dirname($target)) || is_link(dirname($source))
                 || is_link($target) || !is_dir($source) || !is_dir($target)
                 || realpath($source) !== $source || realpath($target) !== $target
@@ -492,7 +503,7 @@ final readonly class Dependencies
                 'web' => ['admin-web', ['pnpm', 'run', 'build', '--mode', $edition, '--outDir', $target, '--emptyOutDir']],
                 'platform' => ['platform-web', ['pnpm', 'run', 'build', '--outDir', $target, '--emptyOutDir']],
                 'pc' => ['pc-web', ['pnpm', 'run', $publicRelease ? 'generate:release' : 'build']],
-                'uniapp' => ['uniapp', $publicRelease
+                default => ['uniapp', $publicRelease
                     ? ['pnpm', 'run', 'build:h5', '--outDir', $target]
                     : ['pnpm', 'run', 'build:h5']],
             };

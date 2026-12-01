@@ -96,7 +96,6 @@ final class AdminApplicationService
         ];
         if ($scene === 'add') {
             $rules['password'][] = 'require';
-            $rules['role_id'] .= '|require';
             unset($rules['id']);
         }
         return $rules;
@@ -143,12 +142,10 @@ final class AdminApplicationService
         $this->assertMemberPermission($context, 'create');
         $params = self::normalizeInput($params, true);
         $roles = self::normalizeIds($params['role_id'] ?? []);
-        if ($roles === []) {
-            throw BusinessException::invalid('ADMIN_ROLE_REQUIRED', '请选择角色');
+        if ($roles !== []) {
+            $this->assertMemberPermission($context, 'role.assign');
+            $this->assertOrdinaryOwnerRoleBoundary($context, $roles, false, 0);
         }
-        $this->assertMemberPermission($context, 'role.assign');
-        // Ordinary member creation must never grant the protected owner identity.
-        $this->assertOrdinaryOwnerRoleBoundary($context, $roles, false, 0);
         if ((int) $params['disable'] === 0) {
             $this->assertMemberPermission($context, 'activate');
         }
@@ -167,6 +164,17 @@ final class AdminApplicationService
         return true;
     }
 
+    public function superAdminRecoveryCandidates(TenantContext $actor, int $page, int $size, string $search): array
+    {
+        return $this->members->superAdminRecoveryCandidates($actor,
+            new \PeanutAdmin\Kernel\Authorization\Application\PageRequest($page, $size), $search);
+    }
+
+    public function recoverSuperAdmin(TenantContext $actor, int $id, int $revision, string $reason): void
+    {
+        $this->members->recoverSuperAdmin($actor, $id, $revision, $reason);
+    }
+
     /** 先验证表单，再携带成员版本提交 Core 原子编辑；禁止代改账户密码。 */
     public function edit(TenantContext $context, array $params): bool
     {
@@ -175,11 +183,11 @@ final class AdminApplicationService
         if (!empty($params['password'])) {
             throw BusinessException::forbidden('ADMIN_PASSWORD_SELF_SERVICE_REQUIRED', '密码只能由账号本人修改');
         }
-        $roles = self::normalizeIds($params['role_id'] ?? []);
         $service = $this->members;
         $member = $service->get($context->tenantId, (int) $params['id']);
         $currentlyOwner = self::isTenantOwnerMember($member);
         $currentRoles = self::normalizeIds($member['role_ids']);
+        $roles = $params['role_id'] === null ? $currentRoles : self::normalizeIds($params['role_id']);
         if ($roles !== $currentRoles) {
             $this->assertMemberPermission($context, 'role.assign');
             $this->assertOrdinaryOwnerRoleBoundary($context, $roles, $currentlyOwner, (int) $member['id']);

@@ -198,36 +198,7 @@
         </el-dropdown>
       </li>
       <li>
-        <el-dropdown trigger="click" @command="handleUserCommand">
-          <button
-            type="button"
-            class="user-menu-trigger"
-            :aria-label="$t('navbar.userMenu')"
-          >
-            <el-avatar :size="32" :src="avatar" alt="">
-              {{ avatarInitial }}
-            </el-avatar>
-          </button>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="settings">
-                <el-icon><Setting /></el-icon>
-                <span>{{ $t('navbar.userSettings') }}</span>
-              </el-dropdown-item>
-              <el-dropdown-item
-                v-if="tenantSession && userStore.canSwitchTenant"
-                command="tenant-switch"
-              >
-                <el-icon><Switch /></el-icon>
-                <span>{{ $t('navbar.tenantSwitch') }}</span>
-              </el-dropdown-item>
-              <el-dropdown-item command="logout">
-                <el-icon><SwitchButton /></el-icon>
-                <span>{{ $t('navbar.logout') }}</span>
-              </el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
+        <AccountMenu />
       </li>
     </ul>
     <el-dialog
@@ -265,37 +236,6 @@
         {{ $t('settings.search.empty') }}
       </p>
     </el-dialog>
-    <el-dialog
-      v-model="tenantSwitchVisible"
-      :title="$t('navbar.tenantSwitch')"
-      width="min(420px, calc(100vw - 32px))"
-      destroy-on-close
-    >
-      <el-select
-        v-model="selectedTenantId"
-        :placeholder="$t('navbar.tenantSelect')"
-        style="width: 100%"
-      >
-        <el-option
-          v-for="tenant in tenantChoices"
-          :key="tenant.tenant_id"
-          :label="tenant.tenant_name"
-          :value="tenant.tenant_id"
-        />
-      </el-select>
-      <template #footer>
-        <el-button @click="tenantSwitchVisible = false">
-          {{ $t('navbar.cancel') }}
-        </el-button>
-        <el-button
-          type="primary"
-          :loading="tenantSwitching"
-          @click="confirmTenantSwitch"
-        >
-          {{ $t('navbar.confirm') }}
-        </el-button>
-      </template>
-    </el-dialog>
   </div>
 </template>
 
@@ -318,42 +258,25 @@
     Search,
     Setting,
     Sunny,
-    Switch,
-    SwitchButton,
   } from '@element-plus/icons-vue';
   import { useAppStore, useBrandStore, useUserStore } from '@/store';
   import { navbarActions, shellUserOptions } from '@/core/runtime';
   import { LOCALE_OPTIONS } from '@/locale';
   import useLocale from '@/hooks/locale';
-  import useUser from '@/hooks/user';
   import MenuComponent from '@/components/menu/index.vue';
   import useMenuTree from '@/components/menu/use-menu-tree';
-  import { queueSessionCookieRequest, selectTenant, tenantSwitch } from '@/api/tenant-session';
-  import { disposeTenantState, type TenantChoice } from '@peanut-admin/vue';
-  import {
-    assertSessionGeneration,
-    getSessionSnapshot,
-    getToken,
-    setToken,
-  } from '@/utils/auth';
+  import { openMenuItem } from '@/router/menu-link';
+  import AccountMenu from './AccountMenu.vue';
 
   const appStore = useAppStore();
   const brandStore = useBrandStore();
   const userStore = useUserStore();
   const router = useRouter();
-  const { logout } = useUser();
   const { t, te } = useI18n();
   const { menuTree } = useMenuTree();
   const { changeLocale, currentLocale } = useLocale();
   const { isFullscreen, toggle: toggleFullScreen } = useFullscreen();
   const locales = [...LOCALE_OPTIONS];
-  const avatar = computed(
-    () => userStore.avatar?.trim() || '/brand/avatar-admin.svg'
-  );
-  const avatarInitial = computed(() => {
-    const identity = userStore.name?.trim() || userStore.email?.trim() || '?';
-    return Array.from(identity)[0]?.toLocaleUpperCase() || '?';
-  });
   const props = defineProps<{
     navigationMode?: 'tree' | 'grouped' | 'top';
     brand?: { name?: string; logo?: string };
@@ -399,14 +322,6 @@
   const theme = computed(() => {
     return appStore.shellAppearance.theme.mode;
   });
-  const tenantSession = computed(
-    () => getToken()?.startsWith('pa_tat_') === true
-  );
-  const tenantSwitchVisible = ref(false);
-  const tenantSwitching = ref(false);
-  const tenantChoices = ref<TenantChoice[]>([]);
-  const tenantChallenge = ref('');
-  const selectedTenantId = ref<number>();
   const menuSearchVisible = ref(false);
   const menuSearchQuery = ref('');
   const menuSearchTrigger = ref<ButtonInstance>();
@@ -441,7 +356,7 @@
   };
   const openMenuSearchResult = (item: RouteRecordRaw) => {
     menuSearchVisible.value = false;
-    router.push({ name: item.name });
+    openMenuItem(router, item);
   };
   const openFirstMenuSearchResult = () => {
     const [first] = menuSearchResults.value;
@@ -461,62 +376,6 @@
     else if (command === 'theme') handleToggleTheme();
     else if (command === 'fullscreen') toggleFullScreen();
     else if (command === 'settings') setVisible();
-  };
-  let tenantSwitchGeneration: number | undefined;
-  const beginTenantSwitch = async () => {
-    const snapshot = getSessionSnapshot();
-    const token = getToken();
-    if (!token) return;
-    const selection = await tenantSwitch(token);
-    const current = getSessionSnapshot();
-    if (
-      snapshot.generation !== current.generation ||
-      snapshot.token !== current.token
-    )
-      return;
-    tenantSwitchGeneration = snapshot.generation;
-    tenantChallenge.value = selection.challenge_token;
-    tenantChoices.value = selection.tenants;
-    selectedTenantId.value = selection.tenants[0]?.tenant_id;
-    tenantSwitchVisible.value = true;
-  };
-  const confirmTenantSwitch = async () => {
-    const challenge = tenantChallenge.value;
-    const tenantId = selectedTenantId.value;
-    const openingGeneration = tenantSwitchGeneration;
-    if (!challenge || !tenantId || openingGeneration === undefined) return;
-    tenantSwitching.value = true;
-    try {
-      const generation = await queueSessionCookieRequest(async () => {
-        await disposeTenantState();
-        assertSessionGeneration(openingGeneration);
-        const authenticated = await selectTenant(challenge, tenantId);
-        assertSessionGeneration(openingGeneration);
-        setToken(authenticated.access_token, 'tenant-switched');
-        return getSessionSnapshot().generation;
-      }, openingGeneration);
-      tenantSwitchVisible.value = false;
-      userStore.resetInfo();
-      appStore.clearServerMenu();
-      await userStore.info();
-      if (getSessionSnapshot().generation !== generation) return;
-      window.location.reload();
-    } finally {
-      tenantSwitching.value = false;
-    }
-  };
-  const handleUserCommand = (command: string) => {
-    if (command === 'settings') {
-      router.push({ name: 'Setting' });
-      return;
-    }
-    if (command === 'tenant-switch') {
-      beginTenantSwitch();
-      return;
-    }
-    if (command === 'logout') {
-      logout();
-    }
   };
   const toggleDrawerMenu = inject('toggleDrawerMenu') as () => void;
   const toggleNavigation = () => {
@@ -646,22 +505,6 @@
       border-color: var(--el-border-color);
       color: var(--el-text-color-regular);
       font-size: 16px;
-    }
-
-    .user-menu-trigger {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0;
-      border: 0;
-      border-radius: 50%;
-      background: transparent;
-      cursor: pointer;
-
-      &:focus-visible {
-        outline: 2px solid var(--el-color-primary);
-        outline-offset: 2px;
-      }
     }
 
     .dropdown-icon-placeholder {

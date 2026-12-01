@@ -129,69 +129,13 @@ final class InitialInstallationSource
         return (new \app\common\module\PackageCheck(dirname($serverRoot)))->dependencyOrder($definitions, []);
     }
 
-    // These legacy Host tables have no Module owner. Module tables come only from module.json.
+    // Module tables are declared by their respective manifests.
     private const HOST_TABLES = [
         'pa_config', 'pa_decorate_page', 'pa_decorate_tabbar',
         'pa_decorate_tabbar_setting', 'pa_generator_column', 'pa_generator_download',
         'pa_generator_table', 'pa_hot_search', 'pa_operation_log',
         'pa_tenant_idempotency_record',
     ];
-
-    /** @param list<string> $modules @return array<string,string> */
-    public static function project(string $serverRoot, array $modules): array
-    {
-        return self::projectSql($serverRoot, array_fill_keys(self::tables($serverRoot, $modules), true));
-    }
-
-    /** @return array<string,string> */
-    public static function projectTemplate(string $serverRoot): array
-    {
-        return self::projectSql($serverRoot, null);
-    }
-
-    /** @param array<string,true>|null $tables @return array<string,string> */
-    private static function projectSql(string $serverRoot, ?array $tables): array
-    {
-        $schema = self::read($serverRoot . '/database/schema/baseline-schema.sql');
-        preg_match_all('/^CREATE TABLE `([^`]+)` \(\n.*?^\) ENGINE=[^\r\n]+;$/ms', $schema, $definitions, PREG_SET_ORDER);
-        $selected = [];
-        foreach ($definitions as $definition) {
-            if (in_array($definition[1], self::HOST_TABLES, true)) {
-                preg_match_all('/\bREFERENCES\s+`([^`]+)`/i', $definition[0], $references);
-                foreach ($references[1] as $referencedTable) {
-                    if ($tables !== null && !isset($tables[$referencedTable])) {
-                        throw new RuntimeException(
-                            'INSTALL_INITIAL_DEPENDENCY_MISSING: ' . $definition[1] . ' requires ' . $referencedTable,
-                        );
-                    }
-                }
-                $selected[] = $definition[0];
-            }
-        }
-        if ($selected === []) {
-            throw new RuntimeException('INSTALL_INITIAL_SCHEMA_MISSING');
-        }
-
-        $data = self::read($serverRoot . '/database/schema/baseline-data.sql');
-        // Current defaults are projected to the selected Modules; their owners
-        // synchronize permission and menu catalogs after dynamic identity setup.
-        preg_match_all('/^INSERT\b.*?;(?=\r?\n|$)/ms', $data, $statements);
-        $defaults = [];
-        foreach ($statements[0] as $statement) {
-            if (preg_match('/^INSERT(?: IGNORE)? INTO `([^`]+)`/', $statement, $target) === 1
-                && ($tables === null || isset($tables[$target[1]]))
-                && in_array($target[1], ['pa_system_dict_type', 'pa_system_dict_data', 'pa_tenant_setting'], true)) {
-                $defaults[] = $statement;
-            }
-        }
-        return [
-            'schema/baseline-schema.sql' => implode("\n\n", $selected) . "\n",
-            'schema/baseline-data.sql' => implode("\n\n", $defaults) . "\n",
-            'migrations/20261101020000_initial_scaffold_baseline.php' => self::read(
-                $serverRoot . '/database/installation/20261101020000_initial_scaffold_baseline.php',
-            ),
-        ];
-    }
 
     /** @param list<string> $modules @return list<string> */
     public static function tables(string $serverRoot, array $modules): array
@@ -220,6 +164,27 @@ final class InitialInstallationSource
             }
         }
         return self::modules($serverRoot);
+    }
+
+    /** @return array<string, string> */
+    public static function brandWebsiteDefaults(string $serverDir): array
+    {
+        $path = $serverDir . '/config/brand.json';
+        $json = file_get_contents($path);
+        $manifest = is_string($json) ? json_decode($json, true) : null;
+        if (!is_array($manifest)
+            || ($manifest['schema_version'] ?? null) !== 1
+            || !is_array($manifest['website'] ?? null)) {
+            throw new RuntimeException('品牌默认配置格式错误');
+        }
+        $website = [];
+        foreach ($manifest['website'] as $field => $value) {
+            if (!is_string($field) || !is_string($value)) {
+                throw new RuntimeException('品牌默认字段必须是字符串');
+            }
+            $website[$field] = $value;
+        }
+        return $website;
     }
 
     private static function read(string $path): string

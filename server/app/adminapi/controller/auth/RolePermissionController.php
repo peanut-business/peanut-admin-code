@@ -7,6 +7,8 @@ namespace app\adminapi\controller\auth;
 use think\App;
 
 use app\adminapi\controller\BaseAdminController;
+use app\common\services\authorization\AdminAuthorizationService;
+use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Kernel\Authorization\Application\AdminAccessException;
 use PeanutAdmin\Kernel\Authorization\Application\PageRequest;
 use PeanutAdmin\Modules\Identity\Authorization\Application\RoleAdminService;
@@ -20,14 +22,23 @@ final class RolePermissionController extends BaseAdminController
     public function detail()
     {
         $input = $this->fields($this->request->get(), ['role_id']);
+        $actor = $this->tenantAdminContext();
+        $roleId = $this->positive($input['role_id'] ?? null);
+        if (app(AdminAuthorizationService::class)->directRoleAuthorization($actor) !== null) {
+            return $this->data($this->roles->nodes($actor, $roleId));
+        }
         return $this->data($this->project($this->roles->get(
-            $this->tenantAdminContext()->tenantId,
-            $this->positive($input['role_id'] ?? null),
+            $actor->tenantId,
+            $roleId,
         )));
     }
 
     public function replace()
     {
+        $actor = $this->tenantAdminContext();
+        if (app(AdminAuthorizationService::class)->directRoleAuthorization($actor) !== null) {
+            return $this->replaceNodes($actor);
+        }
         $input = $this->fields($this->request->put(), ['role_id', 'expected_revision', 'permission_keys']);
         if (!isset($input['expected_revision'])) {
             throw AdminAccessException::preconditionRequired();
@@ -38,15 +49,41 @@ final class RolePermissionController extends BaseAdminController
             throw AdminAccessException::invalid('ROLE_PERMISSION_INPUT_INVALID', 'A list of registered permission keys is required.');
         }
         return $this->data($this->project($this->roles->replacePermissions(
-            $this->tenantAdminContext(),
+            $actor,
             $this->positive($input['role_id'] ?? null),
             $keys,
             $this->positive($input['expected_revision']),
         )));
     }
 
+    private function replaceNodes(TenantContext $actor)
+    {
+        $input = $this->fields($this->request->put(), ['role_id', 'expected_revision', 'node_keys', 'change_reason', 'api_ids']);
+        if (!isset($input['expected_revision'])) {
+            throw AdminAccessException::preconditionRequired();
+        }
+        $keys = $input['node_keys'] ?? null;
+        $reason = $input['change_reason'] ?? null;
+        $apis = $input['api_ids'] ?? null;
+        if (!is_array($keys) || !array_is_list($keys) || !is_string($reason)
+            || (array_key_exists('api_ids', $input) && !is_array($apis))) {
+            throw AdminAccessException::invalid('ROLE_NODE_INPUT_INVALID', 'Node keys and a change reason are required.');
+        }
+        return $this->data($this->roles->replaceNodes(
+            $actor,
+            $this->positive($input['role_id'] ?? null),
+            $keys,
+            $this->positive($input['expected_revision']),
+            $reason,
+            $apis,
+        ));
+    }
+
     public function catalog()
     {
+        if (app(AdminAuthorizationService::class)->directRoleAuthorization($this->tenantAdminContext()) !== null) {
+            throw AdminAccessException::notFound();
+        }
         $input = $this->fields($this->request->get(), ['page_no', 'page_size', 'search']);
         $search = $input['search'] ?? '';
         if (!is_string($search) || mb_strlen($search) > 120) {
@@ -59,6 +96,9 @@ final class RolePermissionController extends BaseAdminController
 
     public function apis()
     {
+        if (app(AdminAuthorizationService::class)->directRoleAuthorization($this->tenantAdminContext()) !== null) {
+            throw AdminAccessException::notFound();
+        }
         $input = $this->fields($this->request->get(), ['permission_key']);
         $key = $input['permission_key'] ?? null;
         if (!is_string($key) || $key === '' || strlen($key) > 160

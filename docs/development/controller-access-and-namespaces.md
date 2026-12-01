@@ -4,7 +4,7 @@
 
 ## 1. 不变项
 
-保留四仓、身份/Scope、模块编号、表/迁移身份、权限、HTTP地址和业务规则。真正Core/第三方类型不为好看改名；不改历史发布、许可证、生产或客户数据。
+保留四仓、身份/Scope、模块编号、表/迁移身份、权限和业务规则。真正Core/第三方类型不为好看改名；不改历史发布、许可证、生产或客户数据。
 
 ## 2. Controller 的唯一访问规则
 
@@ -55,9 +55,20 @@ Module key 和 vendor 是小写标识，PHP 厂商/类型前缀与测试目录�
 
 可执行的映射来源是 Code 的 `ModuleHostLayoutFactory`、`ModulePhpNamespace`、`ModuleScaffoldGenerator` 和 Core 的 `ModuleHostLayout`；已有模块前缀以其 `composer.json` 为准。本节只解释边界，不另建与代码竞争的配置表。
 
+### HTTP 路由与控制器对应关系
+
+业务接口在 ThinkPHP 子应用内显式登记，公共地址为 `/<应用入口>/v1/<模块前缀（如有）>/<Controller 下实际子目录（如有）>/<控制器>/<动作>`。平台、租户、会员和安装入口分别使用 `platformapi`、`adminapi`、`api` 和 `installapi`。
+
+- 宿主直接从 `controller/` 算起。真实子目录逐段保留。控制器类去掉末尾的 `Controller`，其余类名作为一个段。动作使用实际公开方法名；复合名转换为小写连字符形式。例如 `auth/TenantSessionController::switchChallenge` 对应 `/adminapi/v1/auth/tenant-session/switch-challenge`，`decoration/DecorationPageController::pcDetail` 对应 `/adminapi/v1/decoration/decoration-page/pc-detail`。
+- 模块路由根据注册归属及清单键加前缀。官方 `peanut.article` 使用 `article/`；第三方 `custom.ai-assistant` 使用 `custom/ai-assistant/`。模块内从 `src/Controller/` 算起，后续规则与宿主一致。例如文章模块 `DocumentController::ensure` 对应 `/adminapi/v1/article/document/ensure`。模块与控制器恰好同名时各自占一段。
+- 路径参数按声明顺序放在动作之后，保留参数名和路由约束。显式路由继续绑定 HTTP 方法、中间件和权限；模块键、权限键、菜单键保持各自的身份，不由 URL 反推。
+- 租户登录前的品牌接口有两种模块组合。已安装 Identity 时，`/config/config/brand` 对应 `config/ConfigController::brand`；未安装 Identity 的宿主用 `HostBrandController::brand` 提供同一地址的静态品牌信息。两种组合各自只注册一次。
+- 外部协议登记地址保留实际协议格式，包括微信 OAuth 回调、公众号回调、支付通知和协作服务签名端点。以模块的显式路由和 OpenAPI 为准。
+- 改名应同时更新路由、元数据、调用方、精确路径授权及已登记的 API 关联；使用原生契约生成器更新客户端，以方法和完整路径核对冲突及数据库授权。
+
 ## 6. 同步迁移
 
-按逐符号映射同步namespace/use/全名/同namespace隐式引用、Composer/Provider/路由/监听/任务/公开合同、调用者/生成器/测试/构建/接口元数据/模块路径及正式摘要。旧Kernel业务和技术同前缀，禁止整前缀替换。持久化类名、序列化与任务消费者须同步核验；当前不合规公开 Model、Repository 和持久化实现直接撤回并迁移消费者，不增加兼容别名，不将私有类型改名后重新公开。迁移不重命名表/ID/权限/URL，不重跑已应用SQL。
+按逐符号映射同步namespace/use/全名/同namespace隐式引用、Composer/Provider/路由/监听/任务/公开合同、调用者/生成器/测试/构建/接口元数据/模块路径及正式摘要。旧Kernel业务和技术同前缀，禁止整前缀替换。持久化类名、序列化与任务消费者须同步核验；当前不合规公开 Model、Repository 和持久化实现直接撤回并迁移消费者，不增加兼容别名，不将私有类型改名后重新公开。命名空间迁移保留表、权限键和业务对象 ID，不重跑已应用SQL。
 
 ## 7. 必要验证
 

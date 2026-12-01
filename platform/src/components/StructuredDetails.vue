@@ -74,7 +74,7 @@
     namespace: '命名空间',
     interface: '接口',
     implementation: '实现',
-    tenant_enabled_count: '开通租户数',
+    plan_reference_count: '引用套餐数',
     pending_actions: '待办',
   };
   const states: Record<string, string> = {

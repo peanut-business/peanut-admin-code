@@ -1,12 +1,12 @@
 import type { PermissionApi } from './permission-bundles';
+import type { components as GeneratedPlatformSchemas } from '../../../web/src/generated/openapi';
+
+type PlatformMenuApiNode = GeneratedPlatformSchemas['schemas']['PlatformMenuApiNode'];
 import {
   platformRoleAuthorizationPreview,
   platformRoleAuthorizationCatalogAudit,
   platformShellPreviewDefinitions,
-  platformReferenceCodesDictionaryRead,
   platformStorageCatalogOwner,
-  platformStorageNavigation,
-  platformStoragePages,
   platformViewHash,
 } from '../core/platform-shell-definitions';
 
@@ -124,6 +124,7 @@ export interface RoleAuthorizationPreviewDirectory {
   operators: (DirectoryOperator & { id: string })[];
   roles: (DirectoryRole & { id: string })[];
   apis: PermissionApi[];
+  links?: PlatformMenuApiNode[];
 }
 
 interface PreviewPage<T> {
@@ -172,25 +173,28 @@ async function readPreviewPages<T>(
 export async function readRoleAuthorizationPreviewDirectory(
   api: RoleAuthorizationDirectoryReader,
   canPreview: () => boolean,
-  signal: AbortSignal
+  signal: AbortSignal,
+  readLinks?: () => Promise<PlatformMenuApiNode[]>
 ): Promise<RoleAuthorizationPreviewDirectory> {
   function requireAccess() {
     signal.throwIfAborted();
     if (!canPreview()) throw new Error('当前无法读取候选预览目录。');
   }
-  const [operators, roles, apis] = await Promise.all([
+  const [operators, roles, apis, links] = await Promise.all([
     readPreviewPages((page) => api.operators(page, 100, signal), requireAccess),
     readPreviewPages((page) => api.roles(page, 100, signal), requireAccess),
     readPreviewPages(async (page) => {
       const result = await api.permissionApis('platform', page, signal);
       return { lists: result.items, count: result.total };
     }, requireAccess),
+    readLinks?.(),
   ]);
   requireAccess();
   const normalized = {
     operators: operators.map((row) => ({ ...row, id: directoryId(row.id) })),
     roles: roles.map((row) => ({ ...row, id: directoryId(row.id), revision: directoryId(row.revision) })),
     apis,
+    ...(links ? { links } : {}),
   };
   for (const rows of [normalized.operators, normalized.roles, apis])
     if (new Set(rows.map((row) => row.id)).size !== rows.length)
@@ -214,15 +218,12 @@ export function readCandidateNodes(source: string) {
   return validateCandidateNodes(draft);
 }
 
-export function buildPlatformShellCandidate(apis: readonly PermissionApi[]) {
-  const storageParents = new Set<string>([
-    platformStorageNavigation.key,
-    ...Object.values(platformStoragePages).map((page) => page.key),
-  ]);
+export function buildPlatformShellCandidate(
+  apis: readonly PermissionApi[],
+  menuTree: readonly PlatformMenuApiNode[] = []
+) {
   const storageDefinitions = platformShellPreviewDefinitions.filter(
-    ({ key, parentKey }) =>
-      key === platformStorageNavigation.key ||
-      (parentKey !== null && storageParents.has(parentKey))
+    ({ key }) => key.startsWith('platform.storage.')
   );
   const storageKeys = new Set<string>(storageDefinitions.map(({ key }) => key));
   const storagePaths = new Set<string>(
@@ -231,15 +232,8 @@ export function buildPlatformShellCandidate(apis: readonly PermissionApi[]) {
   const hasFileCatalogEvidence = apis.some(
     (item) => item.module_key === platformStorageCatalogOwner || storagePaths.has(item.path)
   );
-  const dictionaryApi = platformReferenceCodesDictionaryRead.endpoints[0];
-  const hasDictionaryCatalogEvidence = apis.some(
-    (item) => item.method === dictionaryApi[0] && item.path === dictionaryApi[1] &&
-      item.status === 'active'
-  );
   const definitions = platformShellPreviewDefinitions.filter(
-    ({ key }) =>
-      (hasFileCatalogEvidence || !storageKeys.has(key)) &&
-      (hasDictionaryCatalogEvidence || key !== platformReferenceCodesDictionaryRead.key)
+    ({ key }) => hasFileCatalogEvidence || !storageKeys.has(key)
   );
 
   function resolveApi(
@@ -274,16 +268,16 @@ export function buildPlatformShellCandidate(apis: readonly PermissionApi[]) {
   const nodes: CandidateNode[] = definitions.map(
     (definition) => {
       const { key, parentKey, type, endpoints } = definition;
-      const alternateReadPage =
-        type === 'page' && 'readAlternatives' in definition;
-      if (type !== 'group' && !alternateReadPage && endpoints.length < 1)
+      if (type !== 'group' && type !== 'page' && endpoints.length < 1)
         throw new Error(`正式定义的节点 ${key} 未声明 API 关联。`);
       const expectedOwner =
-        'apiOwner' in definition
+        'apiOwner' in definition && typeof definition.apiOwner === 'string'
           ? definition.apiOwner
-          : storageKeys.has(key)
-            ? platformStorageCatalogOwner
-            : undefined;
+          : type === 'group'
+            ? 'platform'
+            : storageKeys.has(key)
+              ? platformStorageCatalogOwner
+              : undefined;
       return {
         key,
         parent_key: parentKey,
@@ -295,7 +289,7 @@ export function buildPlatformShellCandidate(apis: readonly PermissionApi[]) {
   const labels = new Map<string, string>(
     definitions.map(({ key, label }) => [key, label])
   );
-  const presentation = new Map(
+  const presentation = new Map<string, { label: string; source: string; disabled: boolean }>(
     definitions.map((definition) => {
       let source: string;
       const alternateReadPage =
@@ -308,7 +302,7 @@ export function buildPlatformShellCandidate(apis: readonly PermissionApi[]) {
           source = 'Platform Shell 页面 ' + platformViewHash(definition.view);
           if (alternateReadPage)
             source += ' · 入口择一，显式选择下方读取能力';
-          if (definition.parentKey === platformStorageNavigation.key)
+          if (storageKeys.has(definition.key))
             source += ' · File（peanut.file）分项读取';
           break;
         case 'action':
@@ -329,11 +323,27 @@ export function buildPlatformShellCandidate(apis: readonly PermissionApi[]) {
         {
           label: definition.label,
           source,
-          disabled: definition.type === 'group' || alternateReadPage,
+          disabled: alternateReadPage,
         },
       ];
     })
   );
+  const officialKeys = new Set(nodes.map(({ key }) => key));
+  const appendRegisteredLinks = (rows: readonly PlatformMenuApiNode[]) => {
+    for (const { menu_key, parent_key, name, type, children, role_link_api_ids } of rows) {
+      if (type === 'link' && role_link_api_ids !== undefined) {
+        nodes.push({
+          key: menu_key,
+          parent_key: parent_key !== null && officialKeys.has(parent_key) ? parent_key : null,
+          type: 'page',
+          api_ids: role_link_api_ids,
+        });
+        presentation.set(menu_key, { label: name, source: '平台自有链接', disabled: false });
+      }
+      if (children?.length) appendRegisteredLinks(children);
+    }
+  };
+  appendRegisteredLinks(menuTree);
   return {
     ...validateCandidateNodes(nodes, presentation),
     notice: hasFileCatalogEvidence
@@ -379,8 +389,6 @@ function validateCandidateNodes(
       throw new Error(`${location}的 key、parent_key、type 或 api_ids 无效。`);
     links += api_ids.length;
     if (links > 2000) throw new Error('候选的 API 关联总数不能超过 2,000。');
-    if (type === 'group' && api_ids.length > 0)
-      throw new Error(`分组 ${key} 只能提供空 API 关联。`);
     const node: CandidateNode = {
       key,
       parent_key,
@@ -394,15 +402,19 @@ function validateCandidateNodes(
   }
 
   const tree = new Map<string, CandidateTreeNode>(
-    [...nodes].map(([key, node]) => [
-      key,
-      {
-        ...node,
-        disabled: node.type === 'group',
-        ...presentation?.get(key),
-        children: [],
-      },
-    ])
+    [...nodes].map(([key, node]) => {
+      const display = presentation?.get(key);
+      return [
+        key,
+        {
+          ...node,
+          ...display,
+          disabled: (node.type === 'group' && node.api_ids.length === 0) ||
+            display?.disabled === true,
+          children: [],
+        },
+      ];
+    })
   );
   const roots: CandidateTreeNode[] = [];
   for (const node of tree.values()) {

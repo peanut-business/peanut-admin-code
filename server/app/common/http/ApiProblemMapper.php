@@ -148,7 +148,8 @@ final class ApiProblemMapper
     private function moduleLifecycleStatus(string $errorCode): int
     {
         return match (true) {
-            in_array($errorCode, ['MODULE_REGISTRY_UNAVAILABLE', 'PLUGIN_LOCK_INVALID', 'PLUGIN_ARTIFACT_MISMATCH'], true) => 503,
+            in_array($errorCode, ['MODULE_REGISTRY_UNAVAILABLE', 'PLUGIN_LOCK_INVALID', 'PLUGIN_ARTIFACT_MISMATCH',
+                'MODULE_RELEASE_CATALOG_TIMEOUT', 'MODULE_RELEASE_CATALOG_UNAVAILABLE'], true) => 503,
             str_contains($errorCode, 'PLAN_CHANGED'), str_contains($errorCode, 'CONFLICT'), str_contains($errorCode, 'DEPENDENT'),
             str_contains($errorCode, 'TENANT_MODULE_ACTIVE'), str_contains($errorCode, 'STATE'), str_contains($errorCode, 'IN_PROGRESS'),
             $errorCode === 'MODULE_UNINSTALL_BLOCKED', $errorCode === 'MODULE_CREATE_TARGET_EXISTS' => 409,

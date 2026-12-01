@@ -1,4 +1,5 @@
 export default {
+  'userSetting.page.description': '更新个人资料并管理账户安全设置。',
   'menu.user.setting': '用户设置',
   'userSetting.menu.title.info': '个人信息',
   'userSetting.menu.title.account': '账号设置',

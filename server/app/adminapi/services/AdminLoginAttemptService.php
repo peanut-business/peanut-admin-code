@@ -22,7 +22,7 @@ class AdminLoginAttemptService
     {
         $key   = self::cacheKey($ip);
         $count = (int) Cache::get($key, 0) + 1;
-        Cache::tag('application:v1')->set($key, $count, $this->lockSeconds());
+        Cache::set($key, $count, $this->lockSeconds());
         return $count;
     }
 
