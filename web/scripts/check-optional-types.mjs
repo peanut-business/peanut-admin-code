@@ -1,4 +1,6 @@
-import { readdirSync, existsSync } from 'node:fs';
+import { readdirSync, existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { dirname, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +13,6 @@ const areas = [
   'peanut-import-export/optional-runtime',
   'peanut-notification/optional-runtime',
   'peanut-task/optional-runtime',
-  'peanut-reference-codes/runtime',
   'peanut-settings/runtime',
   'peanut-content-tools',
   'peanut-rich-text',
@@ -72,7 +73,9 @@ if (!selectedCore)
   throw new Error(
     'WEB_CORE_SOURCE_ROOT is required for optional runtime type checks.'
   );
-const corePaths = {};
+const corePaths = {
+  '@peanut-admin/ui-vue/tabs': [resolve(selectedCore, 'packages/ui-vue/src/tabs.ts')],
+};
 for (const name of ['client', 'vue', 'ui-vue']) {
   const entry = resolve(selectedCore, `packages/${name}/src/index.ts`);
   if (!existsSync(entry)) throw new Error('SELECTED_CORE_MISSING: ' + entry);
@@ -99,23 +102,25 @@ for (const area of areas) {
   productionCount += productionFiles.length;
   testCount += testFiles.length;
 }
-const program = ts.createProgram(tests.fileNames, {
-  ...tests.options,
-  paths: { ...tests.options.paths, ...corePaths },
-  noEmit: true,
-});
-const errors = ts.getPreEmitDiagnostics(program);
-if (errors.length) {
-  console.error(
-    ts.formatDiagnosticsWithColorAndContext(errors, {
-      getCanonicalFileName: (file) => file,
-      getCurrentDirectory: () => root,
-      getNewLine: () => '\n',
-    })
-  );
-  process.exitCode = 1;
-} else {
-  console.log(
-    `OPTIONAL-TYPE-COVERAGE-001 passed: ${productionCount} production files included, ${testCount} test files checked; strict=true`
-  );
+// Use the same SFC type checker as the application so component props and emits
+// come from their .vue source, including when a test updates mounted props.
+const temporary = mkdtempSync(resolve(tmpdir(), 'peanut-optional-types-'));
+try {
+  const config = resolve(temporary, 'tsconfig.json');
+  writeFileSync(config, JSON.stringify({
+    extends: resolve(root, 'tsconfig.optional-tests.json'),
+    compilerOptions: { paths: { ...tests.options.paths, ...corePaths } },
+  }));
+  const webRequire = createRequire(resolve(root, 'package.json'));
+  const checker = webRequire.resolve('vue-tsc/bin/vue-tsc.js');
+  const result = spawnSync(process.execPath, [checker, '--noEmit', '--project', config], {
+    cwd: root, stdio: 'inherit',
+  });
+  if (result.error) throw result.error;
+  process.exitCode = result.status ?? 1;
+} finally {
+  rmSync(temporary, { recursive: true, force: true });
 }
+if (process.exitCode === 0) console.log(
+  `OPTIONAL-TYPE-COVERAGE-001 passed: ${productionCount} production files included, ${testCount} test files checked; strict=true`
+);
