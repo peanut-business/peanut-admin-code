@@ -56,6 +56,13 @@ function menuVisible(ThinkPhpMenuCatalogRepository $repository, array $permissio
     );
 }
 
+function menuByName(MenuApplicationService $management, string $name): array
+{
+    $matches = array_values(array_filter($management->records(), static fn(array $row): bool => $row['name'] === $name));
+    menuExpect(count($matches) === 1, 'custom menu is missing or duplicated: ' . $name);
+    return $matches[0];
+}
+
 $server = ((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server');
 $database = RegisteredMysqlTestResource::configuredDatabaseName();
 $results = [];
@@ -120,16 +127,19 @@ foreach (['multi_tenant_fresh', 'module_lifecycle'] as $scenario) {
                 menuExpect($record['id'] === (int) $ids[$record['menu_key']], 'projection changed real catalog ID');
             }
         }
-        $management = new MenuApplicationService(
+        // Reads in a following request use a new request-local projection.
+        $newManagement = static fn(): MenuApplicationService => new MenuApplicationService(
             (new ReflectionClass(app\common\services\authorization\AdminAuthorizationService::class))->newInstanceWithoutConstructor(),
             (new ReflectionClass(app\common\services\authorization\MenuPermissionUsageQuery::class))->newInstanceWithoutConstructor(),
             $administration,
         );
+        $management = $newManagement();
         if ($scenario === 'module_lifecycle') {
             $pdo->exec("UPDATE pa_system_menu SET name='我的文件',parent_key='core.organization',sort_order=997 WHERE `key`='peanut.file.library'");
             $pdo->exec("INSERT INTO pa_system_menu(`key`,module_key,scope,parent_key,type,name,sort_order,client_keys_json,status,manifest_digest,created_at,updated_at) VALUES('customer.category','core','tenant','core.organization','group','我的目录',999,JSON_ARRAY('admin-web'),'active',REPEAT('b',64),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))");
             $management->add($actor, ['type' => 'M', 'name' => '自建目录', 'parent_key' => 'core.content']);
-            $group = array_values(array_filter($management->records(), static fn(array $row): bool => $row['name'] === '自建目录'))[0];
+            $management = $newManagement();
+            $group = menuByName($management, '自建目录');
             $management->add($actor, ['type' => 'C', 'name' => '自建页面', 'parent_key' => $group['menu_key'], 'paths' => '/my-page']);
             $customRows = static fn(): array => array_values(array_filter(
                 menuRows($pdo, 'pa_system_menu'),
@@ -186,18 +196,21 @@ foreach (['multi_tenant_fresh', 'module_lifecycle'] as $scenario) {
             try {
                 $management->delete($key);
                 throw new RuntimeException('managed menu deletion accepted');
-            } catch (BusinessException) {
-                menuExpect(true, 'managed deletion rejected');
+            } catch (BusinessException $error) {
+                menuExpect($error->errorCode === 'MANAGED_MENU_DELETE_FORBIDDEN', 'managed deletion rejection changed');
             }
         }
-        $management->add($actor, ['type' => 'M', 'name' => '编号预留验证', 'parent_key' => 'core.content']);
-        $custom = array_values(array_filter($management->records(), static fn(array $row): bool => $row['name'] === '编号预留验证'))[0];
-        menuExpect($custom['id'] >= MenuApplicationService::CUSTOM_ID_START && str_starts_with($custom['menu_key'], 'custom.') && $custom['parent_key'] === 'core.content' && $custom['module_key'] === 'application', 'reserved custom menu identity changed');
+        $management->add($actor, ['type' => 'M', 'name' => '自建菜单标识验证', 'parent_key' => 'core.content']);
+        $management = $newManagement();
+        $custom = menuByName($management, '自建菜单标识验证');
+        menuExpect($custom['id'] > 0 && !in_array($custom['id'], array_map('intval', $ids), true)
+            && str_starts_with($custom['menu_key'], 'custom.') && $custom['source'] === 'custom'
+            && $custom['parent_key'] === 'core.content' && $custom['module_key'] === 'application', 'custom menu identity collided or changed');
         try {
             $management->edit($actor, [...$custom, 'parent_key' => $custom['menu_key']]);
             throw new RuntimeException('parent cycle accepted');
-        } catch (BusinessException) {
-            menuExpect(true, 'parent cycle rejected');
+        } catch (BusinessException $error) {
+            menuExpect($error->errorCode === 'ADMIN_MENU_PARENT_INVALID', 'parent cycle rejection changed');
         }
         $management->delete($custom['menu_key']);
         $applier->apply($registry);
