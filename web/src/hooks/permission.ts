@@ -80,6 +80,24 @@ export function hasMenuAction(
   return hasPermission(matches.length ? actionKey : legacyPermission, pagePath);
 }
 
+export function hasDirectTenantApiAccess(
+  method: string,
+  path: string,
+  generation?: number
+): boolean {
+  const user = useUserStore();
+  const normalizedMethod = method.toUpperCase();
+  return (
+    user.authorization_source === 'direct' &&
+    (generation === undefined || user.apiAccessGeneration === generation) &&
+    Array.isArray(user.api_access) &&
+    user.api_access.some(
+      (entry) =>
+        entry.method.toUpperCase() === normalizedMethod && entry.path === path
+    )
+  );
+}
+
 export function hasApiAccess(
   method: string,
   path: string,
@@ -87,16 +105,8 @@ export function hasApiAccess(
   pagePath?: string
 ): boolean {
   const user = useUserStore();
-  if (user.authorization_source === 'direct') {
-    const normalizedMethod = method.toUpperCase();
-    return (
-      Array.isArray(user.api_access) &&
-      user.api_access.some(
-        (entry) =>
-          entry.method.toUpperCase() === normalizedMethod && entry.path === path
-      )
-    );
-  }
+  if (user.authorization_source === 'direct')
+    return hasDirectTenantApiAccess(method, path);
   return pagePath !== undefined
     ? hasPermission(legacyPermission, pagePath)
     : hasPermission(legacyPermission, undefined, user.permissions);
