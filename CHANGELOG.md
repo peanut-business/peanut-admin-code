@@ -2,6 +2,10 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.21] - 2026-12-03
+
+- Fix direct visits to the PC About page when Nuxt renders tenant branding on the server.
+
 ## [5.1.20] - 2026-12-02
 
 - Accept additional same-origin tenant Admin endpoints by the current direct session’s exact registered method and path. Renew the authorization projection before replay after access-token expiry.
