@@ -3,25 +3,25 @@ import { assertSessionGeneration, getSessionSnapshot } from '@/utils/auth';
 import { formatRequestError, createSessionFetch } from '@peanut-admin/client';
 import { tenantSessionRecovery } from '@/api/tenant-session-refresh';
 
+function isTenantApiRequest(request: Request): boolean {
+  const api = new URL(
+    import.meta.env.VITE_API_BASE_URL || '/',
+    window.location.href
+  );
+  const url = new URL(request.url);
+  return (
+    url.origin === api.origin &&
+    (url.pathname.startsWith('/adminapi/v1/') ||
+      url.pathname.startsWith('/adminapi/api/v1/'))
+  );
+}
+
 /** Only module authentication middleware may authorize automatic replay. */
 const fetchWithSession = createSessionFetch({
   recovery: tenantSessionRecovery,
-  isAllowedRequest: (request) => {
-    const api = new URL(
-      import.meta.env.VITE_API_BASE_URL || '/',
-      window.location.href
-    );
-    const url = new URL(request.url);
-    return (
-      url.origin === api.origin && url.pathname.startsWith('/adminapi/v1/')
-    );
-  },
+  isAllowedRequest: isTenantApiRequest,
   isExpired: async (response, request) => {
-    if (
-      response.status !== 401 ||
-      !new URL(request.url).pathname.startsWith('/adminapi/v1/')
-    )
-      return false;
+    if (response.status !== 401 || !isTenantApiRequest(request)) return false;
     let body: unknown;
     try {
       body = await response.clone().json();
