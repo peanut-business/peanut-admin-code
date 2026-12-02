@@ -2,9 +2,9 @@
   "schema_version": 3,
   "protocol": "peanut.release-metadata.v3",
   "product": "Peanut Admin",
-  "source_product_version": "5.1.19",
+  "source_product_version": "5.1.20",
   "instance_version": null,
-  "expected_tag": "v5.1.19",
+  "expected_tag": "v5.1.20",
   "release_date": "2026-12-02",
   "repository": "https://github.com/peanut-business/peanut-admin-code",
   "license": {
@@ -84,11 +84,11 @@
   "legal_files": {
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "NOTICE": "c0680ac5f6eac2bf9106393ada2d3d54b845a50cf14d13bf8e46acb66026609f",
-    "THIRD_PARTY_NOTICES.md": "ee84fe9e689b881fb1749832599f39847bbcd5bf53bde76a8192f6d072c41a25",
-    "RELEASE_SBOM.spdx.json": "f5b25f1e4d3e265a03dd4d08a8284e1d1bc2973ddb73d3bcb7aa9413b94a175a"
+    "THIRD_PARTY_NOTICES.md": "60fff160f7fb63fd99d440818e542067df8c7a90376682a9046fdbd149a16331",
+    "RELEASE_SBOM.spdx.json": "22533c2e7fb377993b83acbc0e314fba34eef898ccf870a680f8b1a48256fff6"
   },
   "technical_qualification": {
-    "phase": "5.1.19-stable-candidate",
+    "phase": "5.1.20-stable-candidate",
     "result": "pending",
     "final_candidate_commit": null,
     "final_candidate_tree": null,
@@ -96,10 +96,10 @@
     "groups_passed": 0,
     "summary_sha256": null,
     "cleanup_residual_count": null,
-    "scaffold_version": "5.1.19",
+    "scaffold_version": "5.1.20",
     "application_initial_version": "0.1.0",
     "evidence": "Product stable candidate identity is prepared from public Core registry locks; qualification remains pending.",
-    "release_delta": "Accepts both registered tenant API path prefixes on the configured API origin, including session refresh and replay for protected business requests. Core, CLI and module versions are unchanged."
+    "release_delta": "Keeps both versioned tenant API prefixes and accepts additional same-origin Admin endpoints only when the current direct tenant session grants the exact method and path. Protected requests reload authorization before replay after an expired token."
   },
   "self_reference_policy": "This file intentionally omits its own commit SHA and archive digest. RELEASE_MANIFEST.json is generated from the immutable tag and carries those values."
 }
