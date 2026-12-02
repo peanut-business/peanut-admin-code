@@ -31,6 +31,7 @@ export interface UserState {
   permissions: string[];
   action_bindings: ActionPermissionBinding[];
   api_access?: ApiAccessEntry[];
+  apiAccessGeneration?: number;
   menu: ServerMenuRecord[];
   canSwitchTenant?: boolean;
   tenantName: string;

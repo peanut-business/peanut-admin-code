@@ -2,6 +2,10 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.20] - 2026-12-02
+
+- Accept additional same-origin tenant Admin endpoints by the current direct session’s exact registered method and path. Renew the authorization projection before replay after access-token expiry.
+
 ## [5.1.19] - 2026-12-02
 
 - Restore authenticated Web requests and session renewal for tenant-owned APIs under `/adminapi/api/v1/`, alongside the existing `/adminapi/v1/` routes.

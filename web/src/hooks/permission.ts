@@ -80,6 +80,30 @@ export function hasMenuAction(
   return hasPermission(matches.length ? actionKey : legacyPermission, pagePath);
 }
 
+const canonicalTenantApiPath = (path: string) =>
+  path.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+
+export function hasDirectTenantApiAccess(
+  method: string,
+  path: string,
+  generation?: number
+): boolean {
+  const user = useUserStore();
+  const normalizedMethod = method.toUpperCase();
+  // Match Identity's lowercase route template without changing the request URL.
+  const normalizedPath = canonicalTenantApiPath(path);
+  return (
+    user.authorization_source === 'direct' &&
+    (generation === undefined || user.apiAccessGeneration === generation) &&
+    Array.isArray(user.api_access) &&
+    user.api_access.some(
+      (entry) =>
+        entry.method.toUpperCase() === normalizedMethod &&
+        canonicalTenantApiPath(entry.path) === normalizedPath
+    )
+  );
+}
+
 export function hasApiAccess(
   method: string,
   path: string,
@@ -87,16 +111,8 @@ export function hasApiAccess(
   pagePath?: string
 ): boolean {
   const user = useUserStore();
-  if (user.authorization_source === 'direct') {
-    const normalizedMethod = method.toUpperCase();
-    return (
-      Array.isArray(user.api_access) &&
-      user.api_access.some(
-        (entry) =>
-          entry.method.toUpperCase() === normalizedMethod && entry.path === path
-      )
-    );
-  }
+  if (user.authorization_source === 'direct')
+    return hasDirectTenantApiAccess(method, path);
   return pagePath !== undefined
     ? hasPermission(legacyPermission, pagePath)
     : hasPermission(legacyPermission, undefined, user.permissions);

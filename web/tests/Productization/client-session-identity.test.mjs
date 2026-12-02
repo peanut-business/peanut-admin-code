@@ -60,6 +60,7 @@ function load(
     window: { ...window, crypto: webcrypto, localStorage },
     navigator: { locks: { request: async (_name, run) => run() } },
     URL,
+    fetch: window.fetch,
     require: (name) => {
       if (Object.hasOwn(bindings, name)) return bindings[name];
       if (name === '@peanut-admin/client') return load(clientEntry, localStorage, {}, window, modules);
@@ -131,7 +132,7 @@ test('Web tabs preserve refresh identity and invalidate a login/tenant transitio
   assert.equal(b.getToken(), null);
 });
 
-function tenantHost({ refresh, fetch, status = 401, code = 40100 } = {}) {
+function tenantHost({ refresh, fetch, profile, status = 401, code = 40100 } = {}) {
   const localStorage = storage();
   const auth = load('web/src/utils/auth.ts', localStorage);
   auth.setToken('pa_tat_old', 'tenant-switched');
@@ -200,6 +201,36 @@ function tenantHost({ refresh, fetch, status = 401, code = 40100 } = {}) {
     headers: {},
     config,
   });
+  const user = load('web/src/store/modules/user/index.ts', localStorage, {
+    pinia: {
+      defineStore: (_key, definition) => {
+        const store = {
+          ...definition.state(),
+          ...definition.actions,
+          $patch(values) { Object.assign(this, values); },
+        };
+        return () => store;
+      },
+    },
+    '@/api/user': { getUserInfo: async () => ({ data: await profile?.() ?? {} }) },
+    '@/utils/auth': auth,
+    '@/api/tenant-session': {},
+    '@peanut-admin/vue': {},
+    '@/utils/route-listener': {},
+    '../app': { default: () => ({ setServerMenu() {} }) },
+    '../brand': { default: () => ({ setTenantName() {}, replace() {} }) },
+  }).default();
+  const store = { useUserStore: () => user };
+  const permission = load('web/src/hooks/permission.ts', localStorage, {
+    '@/store': store,
+    '@/router/constants': {},
+    '@/router/menu-link': {},
+    '@/router/route-meta': {},
+    '@/core/runtime': {},
+    '@peanut-admin/vue': {},
+  });
+  const transport = fetch ?? (async () =>
+    new Response(JSON.stringify(envelope(null, code)), { status }));
   const fetched = load(
     'web/src/api/tenant-session-fetch.ts',
     localStorage,
@@ -211,19 +242,21 @@ function tenantHost({ refresh, fetch, status = 401, code = 40100 } = {}) {
         createSessionFetch: (options) =>
           createSessionFetch({
             ...options,
-            fetch: fetch ?? (async () =>
-              new Response(JSON.stringify(envelope(null, code)), { status })),
+            fetch: options.fetch ?? transport,
           }),
       },
       '@/api/tenant-session-refresh': recovery,
+      '@/hooks/permission': permission,
+      '@/store': store,
     },
-    { location: { href: 'https://example.test/admin/customer' } }
+    { location: { href: 'https://example.test/admin/customer' }, fetch: transport }
   );
   return {
     client,
     auth,
     recovery,
     fetched,
+    user,
     counts: () => ({ cleanups, redirects }),
     messages,
   };
@@ -345,6 +378,99 @@ test('Web module fetch leaves unrelated permission or authentication errors as r
     assert.equal(h.auth.getToken(), 'pa_tat_old');
   }
 });
+
+const mediaRead = '/adminapi/custom.newsroom.editorialRequest';
+const mediaWrite = '/adminapi/custom.newsroom.editorialCommand';
+const directAccess = (method, path) => ({
+  authorization_source: 'direct',
+  api_access: [{ method, path: path.toLowerCase() }],
+});
+
+test('Web module fetch accepts only exact extra-route grants from the current direct profile', async () => {
+  let profile = directAccess('GET', mediaRead);
+  const sent = [];
+  const h = tenantHost({
+    profile: async () => profile,
+    fetch: async (request) => {
+      sent.push(new URL(request.url).pathname);
+      return new Response(null, { status: 204 });
+    },
+  });
+  const get = () => h.fetched.tenantSessionFetch(new Request(`https://example.test${mediaRead}?draft=fixture`));
+  const denied = /origin or audience is invalid/;
+  await assert.rejects(get(), denied);
+  await h.user.info();
+  assert.equal((await get()).status, 204);
+  for (const [url, method] of [
+    [`https://example.test${mediaRead}`, 'POST'],
+    [`https://example.test${mediaRead}Extra`, 'GET'],
+    [`https://outside.test${mediaRead}`, 'GET'],
+    ['https://example.test/platformapi/v1/tenants', 'GET'],
+    ['https://example.test/adminapi/chengxin.directory.list', 'GET'],
+  ]) {
+    await assert.rejects(h.fetched.tenantSessionFetch(new Request(url, { method })), denied);
+  }
+  profile = { authorization_source: 'direct', api_access: [] };
+  await h.user.info();
+  await assert.rejects(get(), denied);
+  profile = { ...directAccess('GET', mediaRead), authorization_source: 'legacy' };
+  await h.user.info();
+  await assert.rejects(get(), denied);
+  profile = {};
+  await h.user.info();
+  await assert.rejects(get(), denied);
+  profile = directAccess('GET', mediaRead);
+  await h.user.info();
+  h.auth.setToken('pa_tat_other', 'tenant-switched');
+  await assert.rejects(get(), denied);
+  assert.deepEqual(sent, [mediaRead]);
+});
+
+for (const consequence of ['still granted', 'revoked', 'tenant switched', 'profile read failed']) {
+  test(`Web extra-route 40100 replay when authorization is ${consequence}`, async () => {
+    let authorization = directAccess('POST', mediaWrite);
+    const attempts = [];
+    let profiles = 0;
+    let refreshes = 0;
+    const h = tenantHost({
+      profile: async () => {
+        profiles++;
+        if (profiles > 1 && consequence === 'profile read failed') throw new Error('profile offline');
+        return authorization;
+      },
+      refresh: async () => {
+        refreshes++;
+        if (consequence === 'revoked') authorization = { authorization_source: 'direct' };
+        h.auth.setToken('pa_tat_rotated', consequence === 'tenant switched' ? 'tenant-switched' : 'session-refreshed');
+        return 'pa_tat_rotated';
+      },
+      fetch: async (request) => {
+        attempts.push([new URL(request.url).pathname, request.headers.get('Authorization'), await request.text()]);
+        return attempts.length === 1
+          ? new Response(JSON.stringify(envelope(null, 40100)), { status: 401 })
+          : new Response(null, { status: 204 });
+      },
+    });
+    await h.user.info();
+    const work = h.fetched.tenantSessionFetch(new Request(`https://example.test${mediaWrite}`, {
+      method: 'POST', body: 'fixture command',
+    }));
+    if (consequence === 'still granted') {
+      assert.equal((await work).status, 204);
+    } else {
+      await assert.rejects(work, {
+        revoked: /origin or audience is invalid/,
+        'tenant switched': /session has changed/,
+        'profile read failed': /profile offline/,
+      }[consequence]);
+    }
+    const expected = [[mediaWrite, 'Bearer pa_tat_old', 'fixture command']];
+    if (consequence === 'still granted') expected.push([mediaWrite, 'Bearer pa_tat_rotated', 'fixture command']);
+    assert.deepEqual(attempts, expected);
+    assert.equal(refreshes, 1);
+    assert.equal(profiles, consequence === 'tenant switched' ? 1 : 2);
+  });
+}
 
 test('Web refresh network failure and forbidden API response do not log out', async () => {
   const h = tenantHost({
