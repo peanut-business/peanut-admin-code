@@ -18348,7 +18348,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "4a04ff51d556672555160b7f963a4bad8316dbc92ced1e2ed99ae1fbe60874d8"
+            "source_sha256": "9d410a957db20f91f06da92ae2834f774fa522fd47a2348af0da260fd4676c18"
         },
         {
             "path": "web/src/hooks/public-image-references.ts",
@@ -20224,7 +20224,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "aae96736369f935dd6f72038f192b2349a92b96919b84867277508002911f5bd"
+            "source_sha256": "56914a6508c4a8271f0de4175f479495f0237706c6cb728b9a61ddd3d39f0424"
         },
         {
             "path": "web/tests/Productization/department-parent-options.test.ts",

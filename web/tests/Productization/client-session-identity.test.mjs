@@ -383,7 +383,7 @@ const mediaRead = '/adminapi/custom.newsroom.editorialRequest';
 const mediaWrite = '/adminapi/custom.newsroom.editorialCommand';
 const directAccess = (method, path) => ({
   authorization_source: 'direct',
-  api_access: [{ method, path }],
+  api_access: [{ method, path: path.toLowerCase() }],
 });
 
 test('Web module fetch accepts only exact extra-route grants from the current direct profile', async () => {
@@ -410,6 +410,9 @@ test('Web module fetch accepts only exact extra-route grants from the current di
   ]) {
     await assert.rejects(h.fetched.tenantSessionFetch(new Request(url, { method })), denied);
   }
+  profile = { authorization_source: 'direct', api_access: [] };
+  await h.user.info();
+  await assert.rejects(get(), denied);
   profile = { ...directAccess('GET', mediaRead), authorization_source: 'legacy' };
   await h.user.info();
   await assert.rejects(get(), denied);
@@ -442,7 +445,7 @@ for (const consequence of ['still granted', 'revoked', 'tenant switched', 'profi
         return 'pa_tat_rotated';
       },
       fetch: async (request) => {
-        attempts.push([request.headers.get('Authorization'), await request.text()]);
+        attempts.push([new URL(request.url).pathname, request.headers.get('Authorization'), await request.text()]);
         return attempts.length === 1
           ? new Response(JSON.stringify(envelope(null, 40100)), { status: 401 })
           : new Response(null, { status: 204 });
@@ -461,8 +464,8 @@ for (const consequence of ['still granted', 'revoked', 'tenant switched', 'profi
         'profile read failed': /profile offline/,
       }[consequence]);
     }
-    const expected = [['Bearer pa_tat_old', 'fixture command']];
-    if (consequence === 'still granted') expected.push(['Bearer pa_tat_rotated', 'fixture command']);
+    const expected = [[mediaWrite, 'Bearer pa_tat_old', 'fixture command']];
+    if (consequence === 'still granted') expected.push([mediaWrite, 'Bearer pa_tat_rotated', 'fixture command']);
     assert.deepEqual(attempts, expected);
     assert.equal(refreshes, 1);
     assert.equal(profiles, consequence === 'tenant switched' ? 1 : 2);
