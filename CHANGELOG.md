@@ -2,6 +2,10 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.19] - 2026-12-02
+
+- Restore authenticated Web requests and session renewal for tenant-owned APIs under `/adminapi/api/v1/`, alongside the existing `/adminapi/v1/` routes.
+
 ## [5.1.18] - 2026-12-02
 
 - Release the v1 installation and tenant authorization host for Standalone and Multi-tenant applications. New applications start from the same host baseline and select official Modules independently.

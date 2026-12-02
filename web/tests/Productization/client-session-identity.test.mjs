@@ -131,7 +131,7 @@ test('Web tabs preserve refresh identity and invalidate a login/tenant transitio
   assert.equal(b.getToken(), null);
 });
 
-function tenantHost({ refresh, status = 401, code = 40100 } = {}) {
+function tenantHost({ refresh, fetch, status = 401, code = 40100 } = {}) {
   const localStorage = storage();
   const auth = load('web/src/utils/auth.ts', localStorage);
   auth.setToken('pa_tat_old', 'tenant-switched');
@@ -211,8 +211,8 @@ function tenantHost({ refresh, status = 401, code = 40100 } = {}) {
         createSessionFetch: (options) =>
           createSessionFetch({
             ...options,
-            fetch: async () =>
-              new Response(JSON.stringify(envelope(null, code)), { status }),
+            fetch: fetch ?? (async () =>
+              new Response(JSON.stringify(envelope(null, code)), { status })),
           }),
       },
       '@/api/tenant-session-refresh': recovery,
@@ -287,6 +287,63 @@ test('Axios and fetch share one local invalidation for the same failed session',
   ]);
   assert.deepEqual(h.counts(), { cleanups: 1, redirects: 1 });
   assert.equal(typeof h.fetched.tenantSessionFetch, 'function');
+});
+
+test('Web module fetch refreshes and replays protected routes under both tenant API prefixes', async () => {
+  for (const path of ['/adminapi/v1/workflow/workflow/inbox', '/adminapi/api/v1/sales/crm/accounts']) {
+    const seen = [];
+    let refreshes = 0;
+    const h = tenantHost({
+      refresh: async () => {
+        refreshes++;
+        h.auth.setToken('pa_tat_new', 'session-refreshed');
+        return 'pa_tat_new';
+      },
+      fetch: async (request) => {
+        seen.push([new URL(request.url).pathname, request.headers.get('Authorization')]);
+        return new Response(JSON.stringify(envelope(null, seen.length === 1 ? 40100 : 20000)), {
+          status: seen.length === 1 ? 401 : 200,
+        });
+      },
+    });
+    const response = await h.fetched.tenantSessionFetch(new Request(`https://example.test${path}`));
+    assert.equal(response.status, 200);
+    assert.equal(refreshes, 1);
+    assert.deepEqual(seen, [[path, 'Bearer pa_tat_old'], [path, 'Bearer pa_tat_new']]);
+  }
+});
+
+test('Web module fetch keeps tenant credentials out of other origins, audiences and lookalike prefixes', async () => {
+  const h = tenantHost({
+    refresh: async () => assert.fail('Unexpected tenant refresh'),
+    fetch: async () => assert.fail('Unexpected credentialed transport'),
+  });
+  for (const url of [
+    'https://outside.test/adminapi/v1/workflow/workflow/inbox',
+    'https://outside.test/adminapi/api/v1/sales/crm/accounts',
+    'https://example.test/platformapi/v1/tenants',
+    'https://example.test/api/v1/account/profile',
+    'https://example.test/adminapi/v1-extra/workflow/inbox',
+    'https://example.test/adminapi/api/v10/sales/crm/accounts',
+    'https://example.test/adminapi/api/v1',
+  ]) {
+    await assert.rejects(h.fetched.tenantSessionFetch(new Request(url)), /origin or audience is invalid/);
+  }
+});
+
+test('Web module fetch leaves unrelated permission or authentication errors as received', async () => {
+  for (const [status, code] of [[403, 40300], [401, 40101]]) {
+    const original = new Response(JSON.stringify(envelope(null, code)), { status });
+    const h = tenantHost({
+      fetch: async () => original,
+      refresh: async () => assert.fail('Unexpected tenant refresh'),
+    });
+    const response = await h.fetched.tenantSessionFetch(
+      new Request('https://example.test/adminapi/api/v1/dcs/product/spu/records')
+    );
+    assert.equal(response, original);
+    assert.equal(h.auth.getToken(), 'pa_tat_old');
+  }
 });
 
 test('Web refresh network failure and forbidden API response do not log out', async () => {
