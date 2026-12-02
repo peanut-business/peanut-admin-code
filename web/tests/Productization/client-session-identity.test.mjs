@@ -290,7 +290,7 @@ test('Axios and fetch share one local invalidation for the same failed session',
 });
 
 test('Web module fetch refreshes and replays protected routes under both tenant API prefixes', async () => {
-  for (const path of ['/adminapi/v1/workflow/inbox', '/adminapi/api/v1/sales/customers']) {
+  for (const path of ['/adminapi/v1/workflow/workflow/inbox', '/adminapi/api/v1/sales/crm/accounts']) {
     const seen = [];
     let refreshes = 0;
     const h = tenantHost({
@@ -319,12 +319,12 @@ test('Web module fetch keeps tenant credentials out of other origins, audiences 
     fetch: async () => assert.fail('Unexpected credentialed transport'),
   });
   for (const url of [
-    'https://outside.test/adminapi/v1/workflow/inbox',
-    'https://outside.test/adminapi/api/v1/sales/customers',
+    'https://outside.test/adminapi/v1/workflow/workflow/inbox',
+    'https://outside.test/adminapi/api/v1/sales/crm/accounts',
     'https://example.test/platformapi/v1/tenants',
     'https://example.test/api/v1/account/profile',
     'https://example.test/adminapi/v1-extra/workflow/inbox',
-    'https://example.test/adminapi/api/v10/sales/customers',
+    'https://example.test/adminapi/api/v10/sales/crm/accounts',
     'https://example.test/adminapi/api/v1',
   ]) {
     await assert.rejects(h.fetched.tenantSessionFetch(new Request(url)), /origin or audience is invalid/);
