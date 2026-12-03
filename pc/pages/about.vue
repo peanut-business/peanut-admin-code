@@ -17,7 +17,8 @@
 
 <script setup lang="ts">
   definePageMeta({ layout: 'default' });
-  const website = computed(() => useAppStore().website);
+  const appStore = useAppStore();
+  const website = computed(() => appStore.website);
   useSeoMeta({
     title: () => `关于我们 - ${website.value.pc_title}`,
     description: () => website.value.pc_desc,
