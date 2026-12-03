@@ -475,7 +475,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "9ae64054d0d4a70a61be06332c8813ba85c1154aef229fc83f972d92539d33e4"
+            "source_sha256": "168147845d5b317860dcc4db439375112b63798e35769ca60044651a97b8b704"
         },
         {
             "path": "deploy/docker/read-backend-enum.sh",
@@ -3345,7 +3345,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "5b55e59547a5bbf88d4215c38461edc8d0dea745c2dfd89e6e0b35513fa63d0b"
+            "source_sha256": "12b2b025f166719a06981c12d1433ccd1aec1606e3c2fadde672c1af95076166"
         },
         {
             "path": "scripts/scaffold-upgrade",
@@ -16185,13 +16185,13 @@
             "target": "uniapp/manifest.json",
             "classification": "app-owned",
             "owner": "application",
-            "transform": "resources",
+            "transform": "text",
             "mode": 420,
             "profiles": [
                 "standard",
                 "full"
             ],
-            "source_sha256": "a9dd89290f9c3a6fc1c20e1400ff613fe4cbdaac80ec9d663417edb6480879fa"
+            "source_sha256": "03a1c664708c12c02e5fc7e77caf71f76dc7a5119cfbc637909e196dedbcdf1a"
         },
         {
             "path": "uniapp/network/client.ts",
@@ -16250,13 +16250,13 @@
             "target": "uniapp/pages.base.json",
             "classification": "app-owned",
             "owner": "application",
-            "transform": "resources",
+            "transform": "text",
             "mode": 420,
             "profiles": [
                 "standard",
                 "full"
             ],
-            "source_sha256": "e532bc5f29f1253bf7a2ef8c4e390d2d63729983e228c1ad37cdd5be7cacd53b"
+            "source_sha256": "d78ff9097491ecab3dc7bb90e48ffa286489513d26f7ebb4be0be029e1d1e3a0"
         },
         {
             "path": "uniapp/pages/agreement/agreement.uvue",

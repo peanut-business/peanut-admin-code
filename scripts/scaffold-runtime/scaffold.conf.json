@@ -487,9 +487,7 @@
     },
     {
       "paths": [
-        "resources/project-resources.json",
-        "uniapp/manifest.json",
-        "uniapp/pages.base.json"
+        "resources/project-resources.json"
       ],
       "transform": "resources"
     },
