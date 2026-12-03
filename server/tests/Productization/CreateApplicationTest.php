@@ -223,6 +223,7 @@ foreach (['SECURITY.md', 'AGENTS.md'] as $targetPath) {
 foreach ([
     'server/database/install.php',
     'server/app/common/services/installation/InstallationExecutionHost.php',
+    'server/config/peanut.php',
     'server/database/installation/20261101020000_initial_scaffold_baseline.php',
     'server/database/seeds/InitialSeeder.php',
     'scripts/deploy-update.sh',
@@ -237,7 +238,7 @@ foreach ([
         "shared product source must use the upgrade baseline: {$managedPath}",
     );
 }
-foreach (['server/config/peanut.php', 'web/src/peanut.overrides.ts', 'resources/project-resources.json', 'SECURITY.md', 'scripts/seed-demo-data'] as $customPath) {
+foreach (['server/config/local/peanut.php', 'web/src/peanut.overrides.ts', 'resources/project-resources.json', 'SECURITY.md', 'scripts/seed-demo-data'] as $customPath) {
     $sourcePath = $customPath === 'SECURITY.md'
         ? 'server/resources/scaffold-application/SECURITY.md.stub'
         : $customPath;
@@ -792,7 +793,7 @@ try {
     );
     createApplicationExpect(!str_contains((string) file_get_contents($first . '/server/database/schema/baseline-schema.sql'), "MD5(CONCAT(MD5('admin123456')"), 'shared default password must be absent');
     createApplicationExpect((string) json_decode((string) file_get_contents($first . '/server/config/brand.json'), true)['website']['name'] === 'Acme Console', 'generated brand identity must be used');
-    createApplicationExpect(is_file($first . '/server/config/peanut.php') && is_file($first . '/web/src/peanut.overrides.ts'), 'stable Host override entries must be preserved');
+    createApplicationExpect(is_file($first . '/server/config/local/peanut.php') && is_file($first . '/web/src/peanut.overrides.ts'), 'stable Host override entries must be preserved');
     createApplicationExpect(!file_exists($first . '/scripts/check-local-runtime-contract'), 'Code-only local runtime fixture must not be delivered to APP');
     // A fresh Host derives its runtime lock from server/composer.lock while
     // stripping repository-only packages-dev entries.

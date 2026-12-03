@@ -667,7 +667,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a1a210bcbac7c673f638a774997c1868fbfc7f74d34bf3130aca824075531031"
+            "source_sha256": "1c8c672019cfc75b67a3a1373752917a989415d1d947085b8e94b2a39d24303f"
         },
         {
             "path": "docs/architecture/default-delivery-and-ownership.md",
@@ -681,7 +681,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "89e7453c996f0463ca346bae526c1a182b65df535dcefb538a4538851428773b"
+            "source_sha256": "70babb2a3d9a661a0a8a8c70053e918ccfff5b46f78b7b5deda459b9a5290e22"
         },
         {
             "path": "docs/architecture/document-collaboration-standard.md",
@@ -807,7 +807,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "d9dd31ff9f4cf5cdd7bb1ed10f7af7ff7d10a4ce7bd8d518812c81f9927bb403"
+            "source_sha256": "84a5c0da33324e086427a79ce9fe9be5979da6bbd08b1d2959b41eefffde29f1"
         },
         {
             "path": "docs/architecture/tenant-modules-and-data-scopes.md",
@@ -1151,7 +1151,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "6df96c647f78a00e094734d931c4d1dce65c696b9cbcf4a3771d505a731a3677"
+            "source_sha256": "75c9fb02b69d83ba769465929f5398ae082e51f9aa00bf565bfac84537b00ccf"
         },
         {
             "path": "docs/public/module-development.md",
@@ -3345,7 +3345,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "12b2b025f166719a06981c12d1433ccd1aec1606e3c2fadde672c1af95076166"
+            "source_sha256": "d5c940cb6d8db6e698cbf5922508be6fb28e73859eced139f3b71c7f2f747076"
         },
         {
             "path": "scripts/scaffold-upgrade",
@@ -9979,6 +9979,20 @@
             "source_sha256": "c8e073ca69abc775245be5a2756256caa30ea8bd4d32236ba260e2511d8c6336"
         },
         {
+            "path": "server/config/local/peanut.php",
+            "target": "server/config/local/peanut.php",
+            "classification": "app-owned",
+            "owner": "application",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "0894f3b47d56927d85ea1c572a1612ccef27c8d57b46971a26d0541ffbcbb0c0"
+        },
+        {
             "path": "server/config/log.php",
             "target": "server/config/log.php",
             "classification": "managed",
@@ -10065,8 +10079,8 @@
         {
             "path": "server/config/peanut.php",
             "target": "server/config/peanut.php",
-            "classification": "app-owned",
-            "owner": "application",
+            "classification": "managed",
+            "owner": "scaffold",
             "transform": "text",
             "mode": 420,
             "profiles": [
@@ -10074,7 +10088,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "aa802b6d3ac3e7cc4a014972a96654838263a8552b40f92161a903867167eef0"
+            "source_sha256": "cbad9cc718151c4b7cb6c60a6592e7c4784937f7d81400f3dd5f7bf2fa92a50c"
         },
         {
             "path": "server/config/platform_auth.php",

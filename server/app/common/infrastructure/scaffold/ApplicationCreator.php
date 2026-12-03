@@ -186,7 +186,8 @@ final class ApplicationCreator
                     throw new RuntimeException('CREATE_APP_SOURCE_READ_FAILED: ' . $entry['path']);
                 }
                 $content = $this->transform($content, $entry, $parameters, $stage);
-                if ($entry['target'] === 'server/config/peanut.php') {
+                if ($entry['target'] === 'server/config/local/peanut.php'
+                    || ($entry['target'] === 'server/config/peanut.php' && $entry['classification'] === 'app-owned')) {
                     if (substr_count($content, "'preset' => 'none'") !== 1) {
                         throw new RuntimeException('CREATE_APP_DEMO_CONFIG_INVALID');
                     }
@@ -1204,7 +1205,7 @@ final class ApplicationCreator
     private function readme(): string
     {
         return "# {{PRODUCT_NAME}}\n\nApplication identity: `{{PACKAGE_IDENTITY}}` (`{{SLUG}}`).\n\n"
-            . "This repository was generated from a versioned application scaffold. Product backend, frontend, database, and public documentation files are managed with baseline conflict detection. Customer code is app-owned only under `server/app/modules/custom/`, `web/src/modules/custom/`, `platform/src/modules/custom/`, `pc/modules/custom/`, and `uniapp/src/modules/custom/`; the stable app-owned files are `server/config/peanut.php`, `web/src/peanut.overrides.ts`, `resources/project-resources.json`, `SECURITY.md`, and `scripts/seed-demo-data`. Customer-added paths that do not exist in the upstream inventory remain untouched. `.peanut/application-manifest.json` records the exact boundary and managed baseline.\n\n"
+            . "This repository was generated from a versioned application scaffold. Product backend, frontend, database, and public documentation files are managed with baseline conflict detection. Keep application modules under the corresponding `modules/custom/` roots. Put PHP overrides in `server/config/local/peanut.php` and environment values in the relevant private dotenv file. Use the application manifest and the scaffold inventory for the exact ownership of other paths. Customer-added paths that do not exist in the upstream inventory remain untouched.\n\n"
             . "Before connecting a database or starting a service, register the environment resources in `resources/project-resources.json`. A fresh install requires explicit `ADMIN_INITIAL_PASSWORD`; no shared default password is supplied.\n";
     }
 

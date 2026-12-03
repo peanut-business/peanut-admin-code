@@ -120,7 +120,7 @@ php think tenant:decoration-pages --tenant-id=123
 peanut create /absolute/new-app --name="Example App" --slug=example-app --package=example/app --edition=standalone --demo=workbench
 ```
 
-选择记录在 `.peanut/application-manifest.json` 的 `application.demo` 与应用自有 `server/config/peanut.php` 的 `demo.preset`。按前述正常安装入口完成首次初始化后，安装器在既有安装锁内使用真实默认租户写入租户设置 `application.workbench-demo`；工作台读取该持久记录并显示 Demo，示例数值和日期保持稳定。该preset不启用 `PEANUT_DEMO_MODE` 或弱密码演示账号策略，也不创建文章、会员、A/B租户或修改官网地址。
+选择记录在 `.peanut/application-manifest.json` 的 `application.demo` 与应用自有 `server/config/local/peanut.php` 的 `demo.preset`。按前述正常安装入口完成首次初始化后，安装器在既有安装锁内使用真实默认租户写入租户设置 `application.workbench-demo`；工作台读取该持久记录并显示 Demo，示例数值和日期保持稳定。该preset不启用 `PEANUT_DEMO_MODE` 或弱密码演示账号策略，也不创建文章、会员、A/B租户或修改官网地址。
 
 `scripts/seed-demo-data --plan` 仅查看所选preset计划，命令不提供安装后补播种的 `--apply`。已有实例升级不重放种子，不覆盖真实数据；需要不同的示例选择时应在新应用首次安装前明确确定。MT A/B账号专项入口仍是单独维护者工具，不随APP模板交付。
 

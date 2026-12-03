@@ -27,7 +27,7 @@
 
 租户服务配置不负责选择任意 PHP 类。以下实现选择来自受信应用源码和部署配置，在服务首次解析前完成；没有通用的 HTTP/UI 类名注入入口。
 
-`server/config/peanut.php` 中已有的 `overrides` 支持 `authorization.permission.service.policy`，合同为 `app\common\contract\AdminPermissionPolicy`，版本 `2.0.0`。应用可新增自己的类，例如进一步收紧某个已登记权限：
+`server/config/local/peanut.php` 中已有的 `overrides` 支持 `authorization.permission.service.policy`，合同为 `app\common\contract\AdminPermissionPolicy`，版本 `2.0.0`。应用可新增自己的类，例如进一步收紧某个已登记权限：
 
 ```php
 namespace app\security;

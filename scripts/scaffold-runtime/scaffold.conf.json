@@ -342,7 +342,7 @@
       "paths": [
         "scripts/seed-demo-data",
         "SECURITY.md",
-        "server/config/peanut.php",
+        "server/config/local/peanut.php",
         "web/src/peanut.overrides.ts",
         "web/src/assets/style/application.less",
         "platform/src/peanut.overrides.ts",
