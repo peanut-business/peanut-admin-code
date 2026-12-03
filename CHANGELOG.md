@@ -2,7 +2,7 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
-## [5.1.21] - 2026-12-03
+## [5.1.22] - 2026-12-03
 
 - Fix direct visits to the PC About page when Nuxt renders tenant branding on the server.
 
