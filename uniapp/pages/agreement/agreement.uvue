@@ -6,24 +6,60 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { policyKind } from '../../api/page-input'
 import { getSitePolicy } from '../../api/site'
 
 const content = ref('')
 const error = ref('')
 
-onLoad(async (options) => {
+let activeType: ReturnType<typeof policyKind> | undefined
+let revision = 0
+
+async function loadPolicy(input: unknown) {
+  let type
   try {
-    const policy = await getSitePolicy(policyKind(options.type))
+    type = policyKind(input)
+  } catch {
+    revision += 1
+    activeType = undefined
+    content.value = ''
+    error.value = '协议类型无效'
+    return
+  }
+  if (activeType === type) return
+
+  activeType = type
+  const request = ++revision
+  content.value = ''
+  error.value = ''
+  try {
+    const policy = await getSitePolicy(type)
+    if (revision !== request) return
     uni.setNavigationBarTitle({ title: policy.title })
     content.value = policy.content
   } catch (cause) {
-    error.value = cause instanceof Error && cause.message === 'POLICY_KIND_INVALID'
-      ? '协议类型无效'
-      : cause instanceof Error ? cause.message : '协议载入失败'
+    if (revision !== request) return
+    activeType = undefined
+    error.value = cause instanceof Error ? cause.message : '协议载入失败'
   }
-})
+}
+
+onLoad((options) => { void loadPolicy(options.type) })
+onUnload(() => { revision += 1 })
+
+// #ifdef WEB
+function syncHashPolicy() {
+  const route = globalThis.location.hash.slice(1)
+  const [path, query] = route.split('?', 2)
+  if (path === '/pages/agreement/agreement') {
+    void loadPolicy(new URLSearchParams(query).get('type') ?? undefined)
+  }
+}
+
+onMounted(() => globalThis.addEventListener('hashchange', syncHashPolicy))
+onUnmounted(() => globalThis.removeEventListener('hashchange', syncHashPolicy))
+// #endif
 </script>
 
 <style>
