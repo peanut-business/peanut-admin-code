@@ -19,6 +19,13 @@ export function validRouteMeta(route: RouteRecordRaw): boolean {
       (nonemptyString(meta.tenantModuleKey) &&
         /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(meta.tenantModuleKey))) &&
     (meta.activeMenu === undefined || nonemptyString(meta.activeMenu)) &&
+    (meta.requiredMenuActions === undefined ||
+      (meta.requiresAuth === true &&
+        meta.hideInMenu === true &&
+        nonemptyString(meta.tenantModuleKey) &&
+        nonemptyString(meta.activeMenu) &&
+        stringList(meta.requiredMenuActions) &&
+        meta.requiredMenuActions.length > 0)) &&
     (meta.requiresAuth === undefined ||
       typeof meta.requiresAuth === 'boolean') &&
     (meta.order === undefined ||

@@ -1,6 +1,6 @@
 {
     "schema_version": 2,
-    "template_version": "5.1.22",
+    "template_version": "5.1.23",
     "protocol": "peanut.create-app-inventory.v2",
     "application": {
         "version": "0.1.0"
@@ -282,7 +282,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "188fefe3e8179401ab5b37ca0911794874b00068a6e4a4eea66b460bd429fd72"
+            "source_sha256": "ad4863caaf18c2bc15c1cf8d1f49e0294a5e65307f56924e8a91cbca79a1b6b4"
         },
         {
             "path": "THIRD_PARTY_NOTICES.md",
@@ -296,7 +296,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "72ef14de1a71765f2fc952000ef302caa6488059437b02428418650ac8a0bde7"
+            "source_sha256": "b1e01a716b5d49f4c911110498057cb3a89645328a81af2ac093126966257b79"
         },
         {
             "path": "compose.yaml",
@@ -1350,7 +1350,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "c24f995c058c5ccc3f1c670b4f5fee30e6313e1de24aff5e533042e1a1a7eba0"
+            "source_sha256": "8fe12c3ea14e4f68b9a83455d0a907e62b697070bc79ce1870f59f22d80f9da9"
         },
         {
             "path": "pc/pages/about.vue",
@@ -1796,7 +1796,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "678aa914e80c9d340ddede084bd4e7f727389d679b6e9a4433faa3e67007ff22"
+            "source_sha256": "53d11efded79dbb62a4c336cd8f954cd65b618867e3c9f7ef98c5897e1ec7459"
         },
         {
             "path": "platform/pnpm-lock.yaml",
@@ -11570,7 +11570,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f616a5f8475b34233bfb50accfedbb7246e104e65ab9fa71dc2c91ec64f93d74"
+            "source_sha256": "05c4be1ef44c9084c23476f0a595fc468ae1a604ee19cb2b36babac5bdc8ce5f"
         },
         {
             "path": "server/generated/openapi.json",
@@ -11584,7 +11584,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "cd42cfa341105fb104d397362651d7a064d0dc028eb58cae5ee5a88974da537d"
+            "source_sha256": "042bb49ded7877331b1b46559d662f25c17328a055d51493ddc16d99b50b6df3"
         },
         {
             "path": "server/generated/platform-role-source.json",
@@ -16087,7 +16087,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "9d84a92fb84866eda07122b7ad65504a63340f3f2e6112bf70ec1e8993eb3872"
+            "source_sha256": "36d787b31fd37fcf4d86baf7a6e7abe6882baaa0438ea744fd6ab05dab57e694"
         },
         {
             "path": "uniapp/packages/pages/404/404.vue",
@@ -17003,7 +17003,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "01ad5a40d7e37f235e3b248386d7d1133bcc91ce8e7f1bd8005a1a76aef89a6c"
+            "source_sha256": "615299c1c86411c9b281e53c4db7330b154878fe1162afd7ed8a2d1d33ba2d43"
         },
         {
             "path": "web/pnpm-lock.yaml",
@@ -18348,7 +18348,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "9d410a957db20f91f06da92ae2834f774fa522fd47a2348af0da260fd4676c18"
+            "source_sha256": "74a76bba1747de1bdd38b8ae472f8702ddc5e9db51978b9bb9b8bf03e751662a"
         },
         {
             "path": "web/src/hooks/public-image-references.ts",
@@ -18768,7 +18768,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "8c916cd286a3ca7bc05b82c4c0e1ec6131ec6fffa921a639f920446ae2dff292"
+            "source_sha256": "fdd18db79d110ebd2f05172beaf55b54b9e90f6501ccb750cb78a3e7b0ab134f"
         },
         {
             "path": "web/src/router/routes/base.ts",
@@ -18922,7 +18922,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "7d7a637daf26b556cc320f1c1c4fc389f6a2eb8a23b056a2a899a0ef3d5a66ed"
+            "source_sha256": "033aac74661c1cdc7e9d6e111f3fea2c4f68fb30635d621b22784912a2fd951e"
         },
         {
             "path": "web/src/services/api-directory-tree.ts",
