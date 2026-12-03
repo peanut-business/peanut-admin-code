@@ -20,5 +20,6 @@ declare module 'vue-router' {
     instanceTool?: boolean; // registered only when deployment mode is explicitly Standalone
     tenantModuleKey?: string; // deployment presence is not Tenant enablement
     requiredPermissions?: string | string[]; // member authorization is checked separately
+    requiredMenuActions?: string[]; // all direct grants must belong to the active menu
   }
 }

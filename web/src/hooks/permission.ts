@@ -177,6 +177,14 @@ export default function usePermission() {
     if (!route.meta?.requiresAuth) return true;
     const routeName = String(route.name || '');
     if (appStore.menuFromServer && userStore.authorization_source === 'direct') {
+      const actions = route.meta.requiredMenuActions;
+      if (actions !== undefined) {
+        const activeMenu = route.meta.activeMenu;
+        return activeMenu !== undefined && tenant !== undefined &&
+          matchingRoutes(appStore.appAsyncMenus, activeMenu, tenant).some(
+            (menu) => actions.every((key) => hasMenuAction(key, menu.path, key))
+          );
+      }
       const selected = matchingRoutes(appStore.appAsyncMenus, routeName, tenant);
       if (selected.length > 0) return true;
       if (routeName === 'DevToolsCode') {
