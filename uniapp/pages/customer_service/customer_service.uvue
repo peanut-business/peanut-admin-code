@@ -1,0 +1,46 @@
+<template>
+  <view class="support">
+    <text v-if="error">{{ error }}</text>
+    <text v-else-if="!service">{{ loading ? '正在载入' : '暂无客服信息' }}</text>
+    <view v-else>
+      <text class="title">{{ service.name || '联系客服' }}</text>
+      <image v-if="service.qrcode" class="qrcode" :src="service.qrcode" mode="aspectFit" />
+      <text v-if="service.remark">{{ service.remark }}</text>
+      <text v-if="service.hours">服务时间 {{ service.hours }}</text>
+      <button v-if="service.phone" @click="callSupport">拨打 {{ service.phone }}</button>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { getCustomerService } from '../../api/site'
+
+const service = ref<Awaited<ReturnType<typeof getCustomerService>>>(null)
+const loading = ref(false)
+const error = ref('')
+
+onShow(async () => {
+  if (loading.value) return
+  loading.value = true
+  error.value = ''
+  try {
+    service.value = await getCustomerService()
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '客服信息载入失败'
+  } finally {
+    loading.value = false
+  }
+})
+
+function callSupport() {
+  const phone = service.value?.phone
+  if (phone) uni.makePhoneCall({ phoneNumber: phone })
+}
+</script>
+
+<style>
+.support { padding: 20px; }
+.title { margin-bottom: 12px; font-size: 24px; font-weight: 700; }
+.qrcode { width: 140px; height: 140px; }
+</style>

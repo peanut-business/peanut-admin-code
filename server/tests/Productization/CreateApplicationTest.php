@@ -781,15 +781,14 @@ try {
     }
     createApplicationExpect(
         str_contains((string) file_get_contents($first . '/server/config/project.php'), 'ApplicationReleaseVersions::runningVersion')
-            && \app\common\value\installation\ApplicationReleaseVersions::runningVersion($first . '/server') === '0.1.0'
-            && str_contains((string) file_get_contents($first . '/uniapp/src/pages/as_us/as_us.vue'), "'0.1.0'"),
+            && \app\common\value\installation\ApplicationReleaseVersions::runningVersion($first . '/server') === '0.1.0',
         'generated Runtime version surfaces must use the application version authority',
     );
-    $uniappManifest = (string) file_get_contents($first . '/uniapp/src/manifest.json');
+    $uniappManifest = (string) file_get_contents($first . '/uniapp/manifest.json');
     createApplicationExpect(
         preg_match('/"versionName"\s*:\s*"0\.1\.0"/', $uniappManifest) === 1
-            && preg_match('/"versionCode"\s*:\s*"10"/', $uniappManifest) === 1,
-        'new UniApp must use versionName 0.1.0 and versionCode 10',
+            && (json_decode($uniappManifest, true)['versionCode'] ?? null) === 100,
+        'new uni-app x must use versionName 0.1.0 and an integer versionCode',
     );
     createApplicationExpect(!str_contains((string) file_get_contents($first . '/server/database/schema/baseline-schema.sql'), "MD5(CONCAT(MD5('admin123456')"), 'shared default password must be absent');
     createApplicationExpect((string) json_decode((string) file_get_contents($first . '/server/config/brand.json'), true)['website']['name'] === 'Acme Console', 'generated brand identity must be used');

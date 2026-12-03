@@ -38,7 +38,7 @@ for (const path of [
   'web/src/main.ts',
   'platform/src/main.ts',
   'pc/nuxt.config.ts',
-  'uniapp/src/main.ts',
+  'uniapp/main.ts',
 ]) {
   test(
     'native configuration discovery finds the same policy for ' + path,

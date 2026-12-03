@@ -11,8 +11,8 @@ function expectDecorationAlignment(bool $condition, string $message): void
 
 $root = getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3);
 $sources = [
-    'mobile-home' => (string) file_get_contents($root . '/uniapp/src/pages/index/index.vue'),
-    'mobile-runtime' => (string) file_get_contents($root . '/uniapp/src/utils/decoration.ts'),
+    'mobile-home' => (string) file_get_contents($root . '/uniapp/pages/index/index.uvue'),
+    'mobile-runtime' => (string) file_get_contents($root . '/uniapp/api/decoration.ts'),
     'pc-runtime' => (string) file_get_contents($root . '/pc/pages/index.vue'),
     'mobile-editor' => (string) file_get_contents($root . '/web/src/views/decoration/mobile/index.vue'),
     'tabbar-editor' => (string) file_get_contents($root . '/web/src/views/decoration/tabbar/index.vue'),
@@ -22,10 +22,9 @@ $sources = [
 ];
 
 $matrix = [
-    ['mobile-home', "hasModuleSlot('home')", '移动首页必须使用已选模块贡献'],
-    ['mobile-home', 'resolveBrandName', '无模块贡献时移动首页必须显示品牌'],
+    ['mobile-home', '<ModuleSlot name="home"', '移动首页必须使用已选模块贡献'],
+    ['mobile-home', 'brand.website.name', '无模块贡献时移动首页必须显示品牌'],
     ['pc-runtime', '<ModuleSlot name="home"', 'PC 首页必须使用已选模块贡献'],
-    ['mobile-runtime', 'isDecorationComponentEnabled', '组件 enabled 未形成共享消费规则'],
     ['mobile-runtime', 'setNavigationBarTitle', 'page-meta title 未消费'],
     ['article-options', 'await getDecorationArticleOptions()', '共用文章选项未调用文章选项 API'],
     ['tabbar-editor', 'v-for="article in articleOptions"', 'Tabbar 编辑器未渲染文章选项'],

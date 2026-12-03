@@ -347,7 +347,9 @@
         "web/src/assets/style/application.less",
         "platform/src/peanut.overrides.ts",
         "platform/src/application.css",
-        "resources/project-resources.json"
+        "resources/project-resources.json",
+        "uniapp/manifest.json",
+        "uniapp/pages.base.json"
       ],
       "prefixes": [
         "server/app/modules/custom/",
@@ -485,7 +487,9 @@
     },
     {
       "paths": [
-        "resources/project-resources.json"
+        "resources/project-resources.json",
+        "uniapp/manifest.json",
+        "uniapp/pages.base.json"
       ],
       "transform": "resources"
     },
@@ -567,7 +571,7 @@
     },
     {
       "patterns": [
-        "\\.(?i:php|json|md|sql|stub|ts|tsx|js|mjs|cjs|sh|lock|vue|css|less|scss|html|xml|yaml|yml|toml|txt|svg|conf|ini|env|example|dockerfile)$",
+        "\\.(?i:php|json|md|sql|stub|ts|tsx|js|mjs|cjs|sh|lock|vue|uvue|uts|css|less|scss|html|xml|yaml|yml|toml|txt|svg|conf|ini|env|example|dockerfile)$",
         "(^|/)(compose\\.yaml|think|\\.gitignore|\\.dockerignore|\\.env\\.example|\\.htaccess)$",
         "(^|/)[^/]*Dockerfile[^/]*$"
       ],

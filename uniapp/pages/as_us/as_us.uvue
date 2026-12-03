@@ -1,0 +1,33 @@
+<template>
+  <view class="about">
+    <text class="title">{{ site?.website.name ?? brand.website.name }}</text>
+    <text v-if="site?.version">版本 {{ site.version }}</text>
+    <text v-if="site?.website.slogan">{{ site.website.slogan }}</text>
+    <text v-if="error">{{ error }}</text>
+    <navigator class="link" url="/pages/agreement/agreement?type=service"><text>服务协议</text></navigator>
+    <navigator class="link" url="/pages/agreement/agreement?type=privacy"><text>隐私政策</text></navigator>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import brand from '@/src/generated/brand.json'
+import { getSiteConfig } from '../../api/site'
+
+const site = ref<Awaited<ReturnType<typeof getSiteConfig>> | null>(null)
+const error = ref('')
+
+onMounted(async () => {
+  try {
+    site.value = await getSiteConfig()
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '站点介绍载入失败'
+  }
+})
+</script>
+
+<style>
+.about { padding: 20px; }
+.title { margin-bottom: 12px; font-size: 24px; font-weight: 700; }
+.link { margin-top: 16px; }
+</style>

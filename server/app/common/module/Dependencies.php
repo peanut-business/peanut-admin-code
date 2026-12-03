@@ -508,7 +508,7 @@ final readonly class Dependencies
                     : ['pnpm', 'run', 'build:h5']],
             };
             // Vite/Nuxt copy public inputs verbatim, including dotfiles and linked file contents.
-            $publicInput = $project . '/' . $client . ($client === 'uniapp' ? '/src/static' : '/public');
+            $publicInput = $project . '/' . $client . ($client === 'uniapp' ? '/static' : '/public');
             if (file_exists($publicInput) || is_link($publicInput)) {
                 $this->verifyPublicAssets($publicInput);
             }

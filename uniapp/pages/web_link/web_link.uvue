@@ -1,0 +1,19 @@
+<template>
+  <web-view v-if="url" :src="url" />
+  <view v-else><text>链接无效</text></view>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+const url = ref('')
+onLoad((options) => {
+  const target = String(options.target ?? '')
+  try {
+    const decoded = /^https?:\/\//i.test(target) ? target : decodeURIComponent(target)
+    if (/^https?:\/\//i.test(decoded)) url.value = decoded
+  } catch {
+    url.value = ''
+  }
+})
+</script>

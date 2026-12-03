@@ -1,0 +1,85 @@
+<template>
+  <scroll-view class="home" scroll-y>
+  <view class="content">
+    <text class="title">{{ websiteName }}</text>
+    <text v-if="loading" class="subtitle">正在载入站点</text>
+    <text v-if="error" class="subtitle">{{ error }}</text>
+    <button v-if="error" class="retry" @click="loadWebsite">重试</button>
+    <navigator v-if="modulePages.includes('pages/user/user')" class="member" url="/pages/user/user">
+      <text>会员中心</text>
+    </navigator>
+    <navigator v-if="modulePages.includes('pages/news/news')" class="member" url="/pages/news/news">
+      <text>资讯</text>
+    </navigator>
+    <ModuleSlot name="home" />
+    <navigator class="member" url="/pages/customer_service/customer_service"><text>联系客服</text></navigator>
+    <navigator class="member" url="/pages/as_us/as_us"><text>关于我们</text></navigator>
+  </view>
+  <DecorationTabbar :tabbar="tabbar" route="/pages/index/index" />
+  </scroll-view>
+</template>
+
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import DecorationTabbar from '@/components/DecorationTabbar.uvue'
+import ModuleSlot from '@/src/generated/ModuleSlot.uvue'
+import brand from '@/src/generated/brand.json'
+import { applyDecorationNavigation } from '@/api/decoration'
+import { getSiteConfig } from '../../api/site'
+import { modulePages } from '../../src/generated/module-pages'
+
+const websiteName = ref(brand.website.name)
+const tabbar = ref<Awaited<ReturnType<typeof getSiteConfig>>['tabbar']>()
+const loading = ref(false)
+const error = ref('')
+
+async function loadWebsite() {
+  loading.value = true
+  error.value = ''
+  try {
+    const config = await getSiteConfig()
+    websiteName.value = config.website.name
+    tabbar.value = config.tabbar
+    const theme = config.theme?.data
+    if (theme && !Array.isArray(theme)) applyDecorationNavigation(theme)
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '站点载入失败'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(loadWebsite)
+</script>
+
+<style>
+.home {
+  flex: 1;
+  background-color: #ffffff;
+}
+
+.content {
+  padding: 24px;
+  background-color: #ffffff;
+}
+
+.title {
+  color: #172033;
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.subtitle {
+  margin-top: 8px;
+  color: #526078;
+  font-size: 16px;
+}
+
+.retry {
+  margin-top: 16px;
+}
+
+.member {
+  margin-top: 24px;
+}
+</style>

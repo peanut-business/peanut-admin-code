@@ -30,6 +30,8 @@ RUN printf '%s\n' 'VITE_DEPLOYMENT_MODE=standalone' 'VITE_API_BASE_URL=' > .env.
 FROM client-base AS mobile-builder
 
 WORKDIR /build/uniapp
+COPY modules.lock /build/modules.lock
+COPY scripts/module-frontend-entries.mjs /build/scripts/
 COPY uniapp/ ./
 RUN pnpm install --frozen-lockfile
 RUN pnpm run build:h5
