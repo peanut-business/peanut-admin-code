@@ -20,6 +20,7 @@ import useBrandStore from '../brand';
 
 const useUserStore = defineStore('user', {
   state: (): UserState => ({
+    id: undefined,
     username: undefined,
     name: undefined,
     avatar: undefined,

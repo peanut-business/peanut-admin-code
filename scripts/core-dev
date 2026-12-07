@@ -31,7 +31,7 @@ reset/unlink removes .local/core-dev.json and restores fixed packages.
 Local Web exports use dist/, compiled by the existing TypeScript toolchain.
 First select the checkouts and run install/link to prepare source dependencies.
 Use the prepared Core tool scope for the existing Web Core watch (see development docs).
---client limits Web install/link/status/reset to the listed clients; default: all.
+--client limits Web install/link/status/reset to the listed clients; default: all present clients.
 Start clients separately with native pnpm run dev / pnpm run dev:h5 commands;
 they consume the prepared links and do not start Core watchers or read this choice.
 Do not re-link or rebuild for each edit.
@@ -126,7 +126,12 @@ NODE
     [[ -f vendor/autoload.php && -f vendor/composer/installed.php && -f vendor/services.php ]] || die 'PHP release metadata is incomplete'
   )
   if [[ "$CLIENT" == all ]]; then
-    selected_reset_clients=(web platform pc uniapp)
+    selected_reset_clients=()
+    for reset_client in web platform pc uniapp; do
+      if [[ -f "$ROOT_DIR/$reset_client/package.json" ]]; then
+        selected_reset_clients+=("$reset_client")
+      fi
+    done
   else
     IFS=',' read -r -a selected_reset_clients <<< "$CLIENT"
   fi

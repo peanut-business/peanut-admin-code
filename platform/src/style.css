@@ -9,6 +9,9 @@
 body {
   margin: 0;
 }
+.login-shell {
+  background: linear-gradient(135deg, #102a56, #2457e6);
+}
 .login-card .muted {
   margin-inline: 0;
 }

@@ -39,7 +39,18 @@ packages_for_client() {
         uniapp) printf '%s\n' 'client uniapp' ;;
     esac
 }
-selected_clients() { if [[ "$CLIENT" == all ]]; then printf '%s\n' web platform pc uniapp; else printf '%s\n' "$CLIENT" | tr ',' '\n' | awk '!seen[$0]++'; fi; }
+selected_clients() {
+    if [[ "$CLIENT" != all ]]; then
+        printf '%s\n' "$CLIENT" | tr ',' '\n' | awk '!seen[$0]++'
+        return
+    fi
+    local client
+    for client in web platform pc uniapp; do
+        if [[ -f "$ROOT_DIR/$client/package.json" ]]; then
+            printf '%s\n' "$client"
+        fi
+    done
+}
 # The release contract is the single source of package version, path and digest.
 candidate_mode() {
     node - "$ROOT_DIR/release-versions.json" <<'NODE'
