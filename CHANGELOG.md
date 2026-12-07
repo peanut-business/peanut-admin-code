@@ -2,6 +2,10 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.26] - 2026-12-07
+
+- Include the uni-app x manifest and base page configuration in standard and full template upgrades so the mobile client can compile after adopting the scaffold.
+
 ## [5.1.25] - 2026-12-07
 
 - Carry the registered product Git deployment identity into the Docker PHP runtime and verify it before claiming an Ops backup. Serialize Git updates with backup and retain the existing packaged-release checks.

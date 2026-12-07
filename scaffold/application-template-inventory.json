@@ -1,6 +1,6 @@
 {
     "schema_version": 2,
-    "template_version": "5.1.25",
+    "template_version": "5.1.26",
     "protocol": "peanut.create-app-inventory.v2",
     "application": {
         "version": "0.1.0"
@@ -282,7 +282,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "4d783e06648049056502cbaeb3dc8be4a4367ed60e704029fe5a81e62e9e5d56"
+            "source_sha256": "16a20e3e118ef087c89808bb89ca579c2d1e8b95d97ecaf54235288686a41e3c"
         },
         {
             "path": "THIRD_PARTY_NOTICES.md",
@@ -296,7 +296,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "2e2a72f3d99fd075fc7cf1edf78c37f7ea5654e552f675101ba6d9ff8cf25d4a"
+            "source_sha256": "6d3183e8b3e0b9cd98402b3f3babfdd4a3f5ee12e4b1524f1c3df80e09155742"
         },
         {
             "path": "compose.yaml",
@@ -1350,7 +1350,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "d5bc27f4848243943a984908cbeda4e278c0081a8ceabec077f37505a33cb3ab"
+            "source_sha256": "4c704ebbe617d10900e04d15ca21654538daa7da69cf38641b4dcb999bc75c7f"
         },
         {
             "path": "pc/pages/about.vue",
@@ -1796,7 +1796,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "aba1a663e3e1808f0d7d48acbcf95ca29c2d7b584345a6a65fe74095190870d2"
+            "source_sha256": "018d2f14dbd4ec7dd4c2aefc03fbb01e2b09b4fc268bc5403c60271e91fad0da"
         },
         {
             "path": "platform/pnpm-lock.yaml",
@@ -3345,7 +3345,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "d5c940cb6d8db6e698cbf5922508be6fb28e73859eced139f3b71c7f2f747076"
+            "source_sha256": "7c382d4cf3fc6dddbfac5216e81364959c4288de3f662fce98752f7e5a93a0c9"
         },
         {
             "path": "scripts/scaffold-upgrade",
@@ -9794,7 +9794,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "85d590e603b2f350ab2c63e3513471bf922231c83a35bd6f6291e24ce60997d4"
+            "source_sha256": "dd20de985209b8fc61498212ea3fb5dea8c5a8591ac02f846cd19e218f3fe0b1"
         },
         {
             "path": "server/config/admin_api_access.php",
@@ -11626,7 +11626,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "6ac83ee748230ce33191fe68e8d3e1a14f742d2d37ccaacc09b0bbc605dd69e9"
+            "source_sha256": "5aace64a41c0c413e6b0fe797d0ba34682dcf31bbed2ccfbfe800e381d338a19"
         },
         {
             "path": "server/generated/openapi.json",
@@ -11640,7 +11640,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "65d701b5f0b6818e3158f41373968f22d8bcb6398b9bc75627ee203ed96b6a5d"
+            "source_sha256": "18b1dd885827dea482abbe82434662fb369bd3c00478ed0770732a6a77731001"
         },
         {
             "path": "server/generated/platform-role-source.json",
@@ -16239,8 +16239,8 @@
         {
             "path": "uniapp/manifest.json",
             "target": "uniapp/manifest.json",
-            "classification": "app-owned",
-            "owner": "application",
+            "classification": "managed",
+            "owner": "scaffold",
             "transform": "text",
             "mode": 420,
             "profiles": [
@@ -16299,13 +16299,13 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "98719fdb22256ab130e3442aece9b5938691f5ae2dcd6a3e67d24a4ee91d2e4d"
+            "source_sha256": "94958797273ebe01a04beef486c901679fd309d6efb08d7b76c30938435deab4"
         },
         {
             "path": "uniapp/pages.base.json",
             "target": "uniapp/pages.base.json",
-            "classification": "app-owned",
-            "owner": "application",
+            "classification": "managed",
+            "owner": "scaffold",
             "transform": "text",
             "mode": 420,
             "profiles": [
@@ -16838,7 +16838,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "6a84e6239b3175de20ca2c37d2f7686c34f4f3c80eec28ada9c6268ac260e236"
+            "source_sha256": "ff8a6559f0534f115485c0e900d4207aaa3c6c955305251e76c814f04c69c250"
         },
         {
             "path": "web/pnpm-lock.yaml",

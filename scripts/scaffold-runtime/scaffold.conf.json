@@ -347,9 +347,7 @@
         "web/src/assets/style/application.less",
         "platform/src/peanut.overrides.ts",
         "platform/src/application.css",
-        "resources/project-resources.json",
-        "uniapp/manifest.json",
-        "uniapp/pages.base.json"
+        "resources/project-resources.json"
       ],
       "prefixes": [
         "server/app/modules/custom/",
