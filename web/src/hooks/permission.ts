@@ -179,7 +179,7 @@ export default function usePermission() {
     if (appStore.menuFromServer && userStore.authorization_source === 'direct') {
       const actions = route.meta.requiredMenuActions;
       if (actions !== undefined) {
-        const activeMenu = route.meta.activeMenu;
+        const { activeMenu } = route.meta;
         return activeMenu !== undefined && tenant !== undefined &&
           matchingRoutes(appStore.appAsyncMenus, activeMenu, tenant).some(
             (menu) => actions.every((key) => hasMenuAction(key, menu.path, key))

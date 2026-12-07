@@ -51,7 +51,7 @@ seed 与受控迁移维护的资源选择使用独立进程输入，不从普通
 
 临时截图只应放既有`output/`工作目录。根目录两份旧对比截图同时被Git与版本化`source_snapshot.excluded_paths`排除，防止无Git本地快照将它们当源码。正常品牌资源、许可证与依赖锁保留。
 
-`peanut create --demo=none|workbench`默认`none`，选择写入`.peanut/application-manifest.json`的`application.demo`与app-owned `server/config/peanut.php`的`demo.preset`。`workbench`在正常首次安装中写入持久演示数据并显式标识；升级不会隐式播种。迁出独立Module应用的模块源码从旧受管模板退出时，原生升级计划要求显式preserve/replace决定；preserve沿既有resolve/apply转换为app-owned，旧任务脚本仍按普通三方删除规则处理。
+`peanut create --demo=none|workbench`默认`none`，选择写入`.peanut/application-manifest.json`的`application.demo`与app-owned `server/config/local/peanut.php`的`demo.preset`。`workbench`在正常首次安装中写入持久演示数据并显式标识；升级不会隐式播种。迁出独立Module应用的模块源码从旧受管模板退出时，原生升级计划要求显式preserve/replace决定；preserve沿既有resolve/apply转换为app-owned，旧任务脚本仍按普通三方删除规则处理。
 
 正常本地开发打包由独立`peanut-cli`提供`peanut config`与`peanut release`，环境与路径未变时日常只运行`peanut release`。该命令以当前磁盘文件生成受限源码快照，允许dirty、无HEAD及未提交新增源码，不自动取得正式资格或公开发布。默认输出`release/<scaffold版本>/{standalone,multi-tenant}`；显式`--version`必须等于`release-versions.json.scaffold_template`，既有版本拒绝覆盖，只有显式`--overwrite`且目标内容能由原生manifest、构建回执、归档和managed文件逐项验证时才重建。自动测试仅按明确授权范围执行；本地打包与正式发行授权分别判断，不新增逐步确认门禁。
 

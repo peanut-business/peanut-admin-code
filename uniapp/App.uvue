@@ -1,0 +1,5 @@
+<script lang="ts">
+import { restoreSession } from './network/session'
+
+export default { onLaunch: restoreSession }
+</script>

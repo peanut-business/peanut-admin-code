@@ -2,6 +2,7 @@
 
 ARG PEANUT_SOURCE_COMMIT
 ARG PEANUT_SOURCE_TREE
+ARG PEANUT_MOBILE_COMPILER_PLATFORM=linux/amd64
 
 FROM node:22.23.2-bookworm-slim AS client-base
 RUN corepack enable
@@ -9,8 +10,8 @@ RUN corepack enable
 # Development locks may select local Core archives. A formal Edition has registry
 # locks and no local archives; copy development inputs only when they exist.
 RUN --mount=type=bind,source=.,target=/build-context,readonly \
+    mkdir -p /build/packages/core-web; \
     if [ -d /build-context/packages/core-web ]; then \
-        mkdir -p /build/packages/core-web; \
         find /build-context/packages/core-web -maxdepth 1 -type f -name '*.tgz' \
             -exec cp -t /build/packages/core-web/ {} +; \
     fi
@@ -27,9 +28,14 @@ RUN printf '%s\n' 'VITE_DEPLOYMENT_MODE=standalone' 'VITE_API_BASE_URL=' > .env.
     && pnpm exec vite build --mode standalone --outDir dist/standalone \
     && pnpm exec vite build --mode multi-tenant --outDir dist/multi-tenant
 
-FROM client-base AS mobile-builder
+# The pinned DCloud Linux UTS compiler has an x64 binary. The H5 output is platform-independent.
+FROM --platform=$PEANUT_MOBILE_COMPILER_PLATFORM node:22.23.2-bookworm-slim AS mobile-builder
+RUN corepack enable
+COPY --from=client-base /build/packages/ /build/packages/
 
 WORKDIR /build/uniapp
+COPY modules.lock /build/modules.lock
+COPY scripts/module-frontend-entries.mjs /build/scripts/
 COPY uniapp/ ./
 RUN pnpm install --frozen-lockfile
 RUN pnpm run build:h5

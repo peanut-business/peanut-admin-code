@@ -18,6 +18,7 @@ server/public/pc
 server/runtime
 server/vendor
 uniapp/dist
+uniapp/unpackage
 uniapp/node_modules
 web/dist
 web/node_modules

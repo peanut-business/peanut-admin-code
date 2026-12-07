@@ -1,5 +1,7 @@
 # 项目工具检测与可选本机配置
 
+本机 PHP 开发服务从应用的 `server/` 目录启动。使用 `php ../scripts/serve-php`，在 `server/.env` 设定 `APP_PORT` 和可选的 `APP_HOST`（缺省 `127.0.0.1`）。入口调用 ThinkPHP 原生 `think run`，网站根固定为该应用的 `server/public/`。
+
 本入口只选择已经安装的工具，不安装 mise，不改全局 PATH，不复制 vendor/node_modules，也不自动下载、升级、测试、启动服务或发布。首批验证范围是现有 macOS 本机；不宣称完成跨平台验证。
 
 ## 自动检测与复用

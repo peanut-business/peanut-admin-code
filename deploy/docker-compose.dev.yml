@@ -59,6 +59,7 @@ services:
       - "127.0.0.1:${PC_PORT:?set the registered PC port}:3100"
 
   mobile:
+    platform: linux/amd64
     image: node:22.22.0-bookworm-slim
     working_dir: /workspace/uniapp
     command: ["sh", "-c", "set -e; corepack enable; test -x node_modules/.bin/uni || (corepack enable && pnpm install --frozen-lockfile); exec pnpm run dev:h5 --host 0.0.0.0 --port 5174"]
@@ -68,6 +69,9 @@ services:
       VITE_API_PROXY_TARGET: http://host.docker.internal:${PHP_PORT:?set the registered host PHP port}
     volumes:
       - ../uniapp:/workspace/uniapp
+      - ../modules.lock:/workspace/modules.lock:ro
+      - ../scripts/module-frontend-entries.mjs:/workspace/scripts/module-frontend-entries.mjs:ro
+      - ../server:/workspace/server:ro
       - mobile-node-modules:/workspace/uniapp/node_modules
     ports:
       - "127.0.0.1:${MOBILE_PORT:?set the registered mobile port}:5174"

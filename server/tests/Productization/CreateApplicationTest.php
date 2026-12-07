@@ -223,6 +223,7 @@ foreach (['SECURITY.md', 'AGENTS.md'] as $targetPath) {
 foreach ([
     'server/database/install.php',
     'server/app/common/services/installation/InstallationExecutionHost.php',
+    'server/config/peanut.php',
     'server/database/installation/20261101020000_initial_scaffold_baseline.php',
     'server/database/seeds/InitialSeeder.php',
     'scripts/deploy-update.sh',
@@ -237,7 +238,7 @@ foreach ([
         "shared product source must use the upgrade baseline: {$managedPath}",
     );
 }
-foreach (['server/config/peanut.php', 'web/src/peanut.overrides.ts', 'resources/project-resources.json', 'SECURITY.md', 'scripts/seed-demo-data'] as $customPath) {
+foreach (['server/config/local/peanut.php', 'web/src/peanut.overrides.ts', 'resources/project-resources.json', 'SECURITY.md', 'scripts/seed-demo-data'] as $customPath) {
     $sourcePath = $customPath === 'SECURITY.md'
         ? 'server/resources/scaffold-application/SECURITY.md.stub'
         : $customPath;
@@ -781,19 +782,18 @@ try {
     }
     createApplicationExpect(
         str_contains((string) file_get_contents($first . '/server/config/project.php'), 'ApplicationReleaseVersions::runningVersion')
-            && \app\common\value\installation\ApplicationReleaseVersions::runningVersion($first . '/server') === '0.1.0'
-            && str_contains((string) file_get_contents($first . '/uniapp/src/pages/as_us/as_us.vue'), "'0.1.0'"),
+            && \app\common\value\installation\ApplicationReleaseVersions::runningVersion($first . '/server') === '0.1.0',
         'generated Runtime version surfaces must use the application version authority',
     );
-    $uniappManifest = (string) file_get_contents($first . '/uniapp/src/manifest.json');
+    $uniappManifest = (string) file_get_contents($first . '/uniapp/manifest.json');
     createApplicationExpect(
         preg_match('/"versionName"\s*:\s*"0\.1\.0"/', $uniappManifest) === 1
-            && preg_match('/"versionCode"\s*:\s*"10"/', $uniappManifest) === 1,
-        'new UniApp must use versionName 0.1.0 and versionCode 10',
+            && (json_decode($uniappManifest, true)['versionCode'] ?? null) === 100,
+        'new uni-app x must use versionName 0.1.0 and an integer versionCode',
     );
     createApplicationExpect(!str_contains((string) file_get_contents($first . '/server/database/schema/baseline-schema.sql'), "MD5(CONCAT(MD5('admin123456')"), 'shared default password must be absent');
     createApplicationExpect((string) json_decode((string) file_get_contents($first . '/server/config/brand.json'), true)['website']['name'] === 'Acme Console', 'generated brand identity must be used');
-    createApplicationExpect(is_file($first . '/server/config/peanut.php') && is_file($first . '/web/src/peanut.overrides.ts'), 'stable Host override entries must be preserved');
+    createApplicationExpect(is_file($first . '/server/config/local/peanut.php') && is_file($first . '/web/src/peanut.overrides.ts'), 'stable Host override entries must be preserved');
     createApplicationExpect(!file_exists($first . '/scripts/check-local-runtime-contract'), 'Code-only local runtime fixture must not be delivered to APP');
     // A fresh Host derives its runtime lock from server/composer.lock while
     // stripping repository-only packages-dev entries.

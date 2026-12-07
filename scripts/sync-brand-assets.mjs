@@ -17,7 +17,7 @@ const targetsByClient = {
   pc: { manifest: 'pc/generated/brand.json', assets: 'pc/public/brand' },
   uniapp: {
     manifest: 'uniapp/src/generated/brand.json',
-    assets: 'uniapp/src/static/brand',
+    assets: 'uniapp/static/brand',
   },
 };
 if (

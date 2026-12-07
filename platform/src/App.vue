@@ -1,5 +1,5 @@
 <template>
-  <section v-if="invitationToken" class="pa-blank-layout pa-blank-layout--centered">
+  <section v-if="invitationToken" class="pa-blank-layout pa-blank-layout--centered login-shell">
     <el-card class="login-card pa-auth-card" v-loading="loading">
       <p class="brand">PEANUT ADMIN</p>
       <h1>接受租户所有者邀请</h1>
@@ -68,7 +68,7 @@
       <p v-else role="status">正在核对邀请…</p>
     </el-card>
   </section>
-  <section v-else-if="!authenticated" class="pa-blank-layout pa-blank-layout--centered"
+  <section v-else-if="!authenticated" class="pa-blank-layout pa-blank-layout--centered login-shell"
     ><el-card class="login-card pa-auth-card"
       ><p class="brand">PEANUT ADMIN</p><h1>实例平台管理</h1
       ><p class="muted"

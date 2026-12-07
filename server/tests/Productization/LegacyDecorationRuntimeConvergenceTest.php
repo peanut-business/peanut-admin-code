@@ -113,18 +113,20 @@ expectLegacyDecorationConvergence(
 );
 
 $h5CustomerPage = (string) file_get_contents(
-    $repositoryRoot . '/uniapp/src/pages/customer_service/customer_service.vue',
+    $repositoryRoot . '/uniapp/pages/customer_service/customer_service.uvue',
 );
+$siteApi = (string) file_get_contents($repositoryRoot . '/uniapp/api/site.ts');
 expectLegacyDecorationConvergence(
-    str_contains($h5CustomerPage, 'getMobileDecoration(3)')
-        && str_contains($h5CustomerPage, "getDecorationComponent(page, 'customer-service')")
-        && str_contains($h5CustomerPage, 'onShow(loadService)'),
+    str_contains($h5CustomerPage, 'await getCustomerService()')
+        && str_contains($h5CustomerPage, 'onShow(')
+        && str_contains($siteApi, 'data: { type: 3 }')
+        && str_contains($siteApi, "item.name === 'customer-service'"),
     'H5 customer page does not refresh from Decoration type=3',
 );
-foreach (['title', 'time', 'mobile', 'qrcode', 'remark'] as $field) {
+foreach (['title' => 'name', 'time' => 'hours', 'mobile' => 'phone', 'qrcode' => 'qrcode', 'remark' => 'remark'] as $field => $property) {
     expectLegacyDecorationConvergence(
-        str_contains($h5CustomerPage, "service.{$field}")
-            && str_contains($h5CustomerPage, "content.{$field}"),
+        str_contains($h5CustomerPage, "service.{$property}")
+            && str_contains($siteApi, "{$property}: text('{$field}')"),
         'H5 refresh does not project customer-service field: ' . $field,
     );
 }

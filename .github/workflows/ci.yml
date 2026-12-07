@@ -632,7 +632,7 @@ jobs:
         run: pnpm run build
 
   uniapp:
-    name: UniApp
+    name: uni-app x
     needs: changes
     if: needs.changes.outputs.validation == 'required' && needs.changes.outputs.uniapp == 'true'
     runs-on: ubuntu-latest
@@ -654,9 +654,6 @@ jobs:
       - name: Install dependencies
         working-directory: uniapp
         run: pnpm install --frozen-lockfile
-      - name: Typecheck
-        working-directory: uniapp
-        run: pnpm run type:check
       - name: Build H5
         working-directory: uniapp
         run: pnpm run build:h5

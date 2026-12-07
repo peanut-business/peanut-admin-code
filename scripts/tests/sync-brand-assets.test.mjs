@@ -19,7 +19,7 @@ const webPackage = JSON.parse(
 const clients = {
   web: ['web/src/generated/brand.json', 'web/public/brand'],
   pc: ['pc/generated/brand.json', 'pc/public/brand'],
-  uniapp: ['uniapp/src/generated/brand.json', 'uniapp/src/static/brand'],
+  uniapp: ['uniapp/src/generated/brand.json', 'uniapp/static/brand'],
 };
 const names = [
   'favicon.svg',

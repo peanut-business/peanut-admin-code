@@ -1,6 +1,6 @@
 {
     "schema_version": 2,
-    "template_version": "5.1.23",
+    "template_version": "5.1.24",
     "protocol": "peanut.create-app-inventory.v2",
     "application": {
         "version": "0.1.0"
@@ -24,7 +24,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "453c362ad9e328b7b7d176afed12ced7e83535e16d203f3c69edf7cd0d66188d"
+            "source_sha256": "d9412f57635ba4c7d2d8dda24ec08c43d8b33c2a4d8933f7a0c7da2d3e777c73"
         },
         {
             "path": ".editorconfig",
@@ -282,7 +282,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ad4863caaf18c2bc15c1cf8d1f49e0294a5e65307f56924e8a91cbca79a1b6b4"
+            "source_sha256": "e3f000a00186a948e39bd5d48af81f52abc0078a8b35beb4d3b16c9296a18c3a"
         },
         {
             "path": "THIRD_PARTY_NOTICES.md",
@@ -296,7 +296,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b1e01a716b5d49f4c911110498057cb3a89645328a81af2ac093126966257b79"
+            "source_sha256": "e1e62a50b80e031150b63411adaf704bba492f67605d6ee2727dee376e7af89d"
         },
         {
             "path": "compose.yaml",
@@ -475,7 +475,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "99049ea02342f80e38221920596db258a2b5c06e17c241704ba80b6585b7acf1"
+            "source_sha256": "168147845d5b317860dcc4db439375112b63798e35769ca60044651a97b8b704"
         },
         {
             "path": "deploy/docker/read-backend-enum.sh",
@@ -667,7 +667,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a1a210bcbac7c673f638a774997c1868fbfc7f74d34bf3130aca824075531031"
+            "source_sha256": "1c8c672019cfc75b67a3a1373752917a989415d1d947085b8e94b2a39d24303f"
         },
         {
             "path": "docs/architecture/default-delivery-and-ownership.md",
@@ -681,7 +681,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "89e7453c996f0463ca346bae526c1a182b65df535dcefb538a4538851428773b"
+            "source_sha256": "70babb2a3d9a661a0a8a8c70053e918ccfff5b46f78b7b5deda459b9a5290e22"
         },
         {
             "path": "docs/architecture/document-collaboration-standard.md",
@@ -807,7 +807,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "d9dd31ff9f4cf5cdd7bb1ed10f7af7ff7d10a4ce7bd8d518812c81f9927bb403"
+            "source_sha256": "84a5c0da33324e086427a79ce9fe9be5979da6bbd08b1d2959b41eefffde29f1"
         },
         {
             "path": "docs/architecture/tenant-modules-and-data-scopes.md",
@@ -960,7 +960,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "6afaacc9d33cf91498f751c280fbd6e30f13dcc2c6e1701d57cc4b288a536188"
+            "source_sha256": "ec769572038d23d7dad9491c614329be56053b53a55c667c13748c12e02fdd87"
         },
         {
             "path": "docs/development/request-cache-contract.md",
@@ -1151,7 +1151,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "6df96c647f78a00e094734d931c4d1dce65c696b9cbcf4a3771d505a731a3677"
+            "source_sha256": "75c9fb02b69d83ba769465929f5398ae082e51f9aa00bf565bfac84537b00ccf"
         },
         {
             "path": "docs/public/module-development.md",
@@ -1350,7 +1350,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "8fe12c3ea14e4f68b9a83455d0a907e62b697070bc79ce1870f59f22d80f9da9"
+            "source_sha256": "c04c91141055a159cc0fe7709ebedb7c1bb9fb54d6f08fe42b9facce4269a09d"
         },
         {
             "path": "pc/pages/about.vue",
@@ -1796,7 +1796,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "53d11efded79dbb62a4c336cd8f954cd65b618867e3c9f7ef98c5897e1ec7459"
+            "source_sha256": "b9b7d541fa488a52029ee70f648636f272b7001ef16a9b98c7f8a3a46d9c07ae"
         },
         {
             "path": "platform/pnpm-lock.yaml",
@@ -1838,7 +1838,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "3c2081c98d2c0f910a30233642b0b3b1d411a6dd7d32996a723ed081a2a5e985"
+            "source_sha256": "9ed45255c287c6aa75321fc8397fef8db38f390604519950f4da78f8c908cf12"
         },
         {
             "path": "platform/src/api/password-policy.ts",
@@ -2286,7 +2286,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "4cf3e96f8a6ade3f87a49f4241d3d4cfd624e7e7ee9de883eba2d884d578f375"
+            "source_sha256": "ed97a003002d627b972abf9a604ed482080ee8a5e541956d6d7e65b47d0cf7b7"
         },
         {
             "path": "platform/tests/Productization/entry-browser.test.mjs",
@@ -2745,7 +2745,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "7ecb2826aa5d7ec7c68c01ff4e607b128bc5f8155b9e5b26321365a6072d274f"
+            "source_sha256": "50dd6890c3ffb18c05de11b33606ed018a2bfee5a57887ebdd18f8a7772ed2cf"
         },
         {
             "path": "scripts/create-app",
@@ -2895,7 +2895,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "2bf61ffda70bcd19aff03e01c65292eae18f51028ea22db461e7d6293d2d86c6"
+            "source_sha256": "ae527e2d34e1de1338dbcfd5588a753da0a14efc4eb35e4f25fe7ae0997aa95b"
         },
         {
             "path": "scripts/module-frontend-entries.mjs",
@@ -3345,7 +3345,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e38b6df835d932dcf10ebbc2e90706a82159b48feb6b2d8b10e5031ce69f8088"
+            "source_sha256": "d5c940cb6d8db6e698cbf5922508be6fb28e73859eced139f3b71c7f2f747076"
         },
         {
             "path": "scripts/scaffold-upgrade",
@@ -3376,6 +3376,20 @@
             "source_sha256": "a5d3eb5febb7d32c74652aa5d785f7bb9e1303cc0fd9749a3da770073c6658ca"
         },
         {
+            "path": "scripts/serve-php",
+            "target": "scripts/serve-php",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "02e71422f7ce4d902bf26a64765a4fc1b11a9666b4da1d41a5e1d5ee0485cc55"
+        },
+        {
             "path": "scripts/shared-host-files.txt",
             "target": "scripts/shared-host-files.txt",
             "classification": "excluded",
@@ -3400,7 +3414,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "5c5389a9f11ff1a4e19e2c38d6617fb881a5bbbc24bc7f66435f8a306d7c9d73"
+            "source_sha256": "2d5f293036b18c4f48de95919527442f6aff7d3612c92abf099ecccb4897dd7f"
         },
         {
             "path": "scripts/tests/ci-change-classifier-test",
@@ -7538,7 +7552,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1159a214b50836272c9aa28bf5a04160eaffc17369c9952a0d44631d2b23b15d"
+            "source_sha256": "3b0fcda2dca442021864f5be217970c9ede7b3f497c8f348c935f08d9cf614c8"
         },
         {
             "path": "server/app/common/module/ModuleMigrationRun.php",
@@ -9979,6 +9993,20 @@
             "source_sha256": "c8e073ca69abc775245be5a2756256caa30ea8bd4d32236ba260e2511d8c6336"
         },
         {
+            "path": "server/config/local/peanut.php",
+            "target": "server/config/local/peanut.php",
+            "classification": "app-owned",
+            "owner": "application",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "0894f3b47d56927d85ea1c572a1612ccef27c8d57b46971a26d0541ffbcbb0c0"
+        },
+        {
             "path": "server/config/log.php",
             "target": "server/config/log.php",
             "classification": "managed",
@@ -10065,8 +10093,8 @@
         {
             "path": "server/config/peanut.php",
             "target": "server/config/peanut.php",
-            "classification": "app-owned",
-            "owner": "application",
+            "classification": "managed",
+            "owner": "scaffold",
             "transform": "text",
             "mode": 420,
             "profiles": [
@@ -10074,7 +10102,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "aa802b6d3ac3e7cc4a014972a96654838263a8552b40f92161a903867167eef0"
+            "source_sha256": "cbad9cc718151c4b7cb6c60a6592e7c4784937f7d81400f3dd5f7bf2fa92a50c"
         },
         {
             "path": "server/config/platform_auth.php",
@@ -11570,7 +11598,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "05c4be1ef44c9084c23476f0a595fc468ae1a604ee19cb2b36babac5bdc8ce5f"
+            "source_sha256": "95132ad0a2284abcdd514acea6c40bc2d8537ffcec22e479ec3374d243ebc5f4"
         },
         {
             "path": "server/generated/openapi.json",
@@ -11584,7 +11612,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "042bb49ded7877331b1b46559d662f25c17328a055d51493ddc16d99b50b6df3"
+            "source_sha256": "907fc4cfb311019af4eaa1907a4948eca8bd97bd3403761e5a26c68dd2e8b56e"
         },
         {
             "path": "server/generated/platform-role-source.json",
@@ -16048,7 +16076,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "9e8a9be97d131e574c428bb4e6341a9ae2fad6f78e8409983925f81fda4e579d"
+            "source_sha256": "45a23883f076ce038b5a656c8aab1e4c323ad9ce0dc2bc4fae27d36a1342cd95"
         },
         {
             "path": "uniapp/.gitignore",
@@ -16061,7 +16089,98 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f5a54410065b8ee7af171b97bb385825add8df69092f975fddcad164c1470047"
+            "source_sha256": "ad9b362465c1dd16c91170d7c7363b1e5c7bc59f9e5cb2b8f396bc32c8c898d8"
+        },
+        {
+            "path": "uniapp/App.uvue",
+            "target": "uniapp/App.uvue",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "standard",
+                "full"
+            ],
+            "source_sha256": "dad572c20aa08e94f126a240aaa7fd7ae59e7ed4b12b1e83f36bdeea01bad618"
+        },
+        {
+            "path": "uniapp/README.md",
+            "target": "uniapp/README.md",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "standard",
+                "full"
+            ],
+            "source_sha256": "9d725fb70d52f338ffe5d78e20dbf979ddfe8181842b9a00b1234db9528bbe61"
+        },
+        {
+            "path": "uniapp/api/decoration.ts",
+            "target": "uniapp/api/decoration.ts",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "standard",
+                "full"
+            ],
+            "source_sha256": "1a26cb00e516f2cad6fe69472bc449bb79cd03ac0ff91ead1776b90ba8bdf359"
+        },
+        {
+            "path": "uniapp/api/page-input.ts",
+            "target": "uniapp/api/page-input.ts",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "standard",
+                "full"
+            ],
+            "source_sha256": "df24c709e18ea85b5634e79892db0f6be2e0cb8236ac69a9a90db927e97272da"
+        },
+        {
+            "path": "uniapp/api/site.ts",
+            "target": "uniapp/api/site.ts",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "standard",
+                "full"
+            ],
+            "source_sha256": "a1ab468bab79b757270482833065cd6c1b0f614ac171b4c5f4489af6872a2490"
+        },
+        {
+            "path": "uniapp/components/DecorationTabbar.uvue",
+            "target": "uniapp/components/DecorationTabbar.uvue",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "standard",
+                "full"
+            ],
+            "source_sha256": "93b94e18bd62b53926606bfc04067677494ac50d5e8a1307c994c12d27e01535"
+        },
+        {
+            "path": "uniapp/env.d.ts",
+            "target": "uniapp/env.d.ts",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "standard",
+                "full"
+            ],
+            "source_sha256": "ab9e947878b56ea4fefa97a778f150eaecafdc73cf407b5aa431cfc5bcbe71fb"
         },
         {
             "path": "uniapp/index.html",
@@ -16074,7 +16193,72 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "fea0d85bf5eeb89a5776cc8fb8ae57df2f16b46e60e6c8279f1e28a27286aaad"
+            "source_sha256": "992d4fe2daa6c0ee758243245cb94ca901e10259caf3b484fdd9e8a998808964"
+        },
+        {
+            "path": "uniapp/main.ts",
+            "target": "uniapp/main.ts",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "standard",
+                "full"
+            ],
+            "source_sha256": "62366798dfed621949208371c1230a677baec474ca5a5303cf9ef011c6450dda"
+        },
+        {
+            "path": "uniapp/manifest.json",
+            "target": "uniapp/manifest.json",
+            "classification": "app-owned",
+            "owner": "application",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "standard",
+                "full"
+            ],
+            "source_sha256": "03a1c664708c12c02e5fc7e77caf71f76dc7a5119cfbc637909e196dedbcdf1a"
+        },
+        {
+            "path": "uniapp/network/client.ts",
+            "target": "uniapp/network/client.ts",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "standard",
+                "full"
+            ],
+            "source_sha256": "042b6432eec5c2f9aa1c2b500408f7f935bb69cb17da290bc179d5cf95c8a720"
+        },
+        {
+            "path": "uniapp/network/peanut.ts",
+            "target": "uniapp/network/peanut.ts",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "standard",
+                "full"
+            ],
+            "source_sha256": "1d51aa4257614739603897bc972cbda678745a3cb760a170bf0ab1839e713f34"
+        },
+        {
+            "path": "uniapp/network/session.ts",
+            "target": "uniapp/network/session.ts",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "standard",
+                "full"
+            ],
+            "source_sha256": "9ca0ab282329dfb3cc368d9fe91ef7f59e3a28d8c5b8d7c8b6076b5f19b3be1c"
         },
         {
             "path": "uniapp/package.json",
@@ -16087,11 +16271,24 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "36d787b31fd37fcf4d86baf7a6e7abe6882baaa0438ea744fd6ab05dab57e694"
+            "source_sha256": "7afb5cf267fabb6c3e3b07d17ddb2fb47d68dc83c968c616bc3702d30fc1931d"
         },
         {
-            "path": "uniapp/packages/pages/404/404.vue",
-            "target": "uniapp/packages/pages/404/404.vue",
+            "path": "uniapp/pages.base.json",
+            "target": "uniapp/pages.base.json",
+            "classification": "app-owned",
+            "owner": "application",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "standard",
+                "full"
+            ],
+            "source_sha256": "d78ff9097491ecab3dc7bb90e48ffa286489513d26f7ebb4be0be029e1d1e3a0"
+        },
+        {
+            "path": "uniapp/pages/agreement/agreement.uvue",
+            "target": "uniapp/pages/agreement/agreement.uvue",
             "classification": "managed",
             "owner": "scaffold",
             "transform": "text",
@@ -16100,11 +16297,11 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "871040eccde26063462c775fedacaf5e6316c5d3cb5971e7c289c9521bddbdbe"
+            "source_sha256": "68851786865d3d55f219d001b2431c8730a9c4a87262b1562cdeda85966cf4a6"
         },
         {
-            "path": "uniapp/packages/pages/user_wallet/user_wallet.vue",
-            "target": "uniapp/packages/pages/user_wallet/user_wallet.vue",
+            "path": "uniapp/pages/as_us/as_us.uvue",
+            "target": "uniapp/pages/as_us/as_us.uvue",
             "classification": "managed",
             "owner": "scaffold",
             "transform": "text",
@@ -16113,7 +16310,46 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "cb506de5ba1965a35dc761ecd4956b92bc1dfe72bc3a4c596009baf60a37f163"
+            "source_sha256": "6caba2b5b653e37bdb90926cff9383c8e826dab1aad4e4b344743191f3807e80"
+        },
+        {
+            "path": "uniapp/pages/customer_service/customer_service.uvue",
+            "target": "uniapp/pages/customer_service/customer_service.uvue",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "standard",
+                "full"
+            ],
+            "source_sha256": "3081b04ccb55146f43b331478564ce3655ab802617fe9694b998b1a00d591a5f"
+        },
+        {
+            "path": "uniapp/pages/index/index.uvue",
+            "target": "uniapp/pages/index/index.uvue",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "standard",
+                "full"
+            ],
+            "source_sha256": "96a65b5988c6660ba5573d497a1b125814b4072a9e1e1a7928cc945cdb5c3e59"
+        },
+        {
+            "path": "uniapp/pages/web_link/web_link.uvue",
+            "target": "uniapp/pages/web_link/web_link.uvue",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "standard",
+                "full"
+            ],
+            "source_sha256": "43e15122b5617fa29d37b7fd6de51cfa023c6bffdb530095d0ca289bf4a02d60"
         },
         {
             "path": "uniapp/pnpm-lock.yaml",
@@ -16126,7 +16362,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "fad8e6be4dba58e0b4b4ad6e146298358783b877df99cf7db1db83e16b846403"
+            "source_sha256": "b9b058349dbec27c3d0f95fb4e01c4d2416817d48fb5138c57e22cd90cbf62c5"
         },
         {
             "path": "uniapp/pnpm-workspace.yaml",
@@ -16139,11 +16375,11 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "226909e7726c235c6b854540949bc8144625420ccdd6298fca1f7885d8bfe524"
+            "source_sha256": "85c21728d9259f04534164305c99a764ee5b3de6d4e4295884ad02004030a454"
         },
         {
-            "path": "uniapp/scripts/module-pages.mjs",
-            "target": "uniapp/scripts/module-pages.mjs",
+            "path": "uniapp/scripts/compile-mobile.mjs",
+            "target": "uniapp/scripts/compile-mobile.mjs",
             "classification": "managed",
             "owner": "scaffold",
             "transform": "text",
@@ -16152,7 +16388,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "eb8fac9b9190d60827aa8761b0754278da417a35da6d67292e91e4b912829c05"
+            "source_sha256": "8911fae2598174e1683dabe13eb31a671cd86a017bd46f57cc1be6824078d8f7"
         },
         {
             "path": "uniapp/scripts/prepare-module-pages.mjs",
@@ -16165,85 +16401,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "6c21e6ce5ddf23ac0a11b2b8d4cdf7473aadcf60fe9e02ae58f64c6ad86c5157"
-        },
-        {
-            "path": "uniapp/shims-uni.d.ts",
-            "target": "uniapp/shims-uni.d.ts",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "dae1f7d17d669354aea313b3fb719ed937ab597417adb9a7f7348c999cdc40e7"
-        },
-        {
-            "path": "uniapp/src/App.vue",
-            "target": "uniapp/src/App.vue",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "0f7ed4795f3d831856c7b7b1ea4a1b86bcabb5ecdc7d44554cf87bdcf5e8f852"
-        },
-        {
-            "path": "uniapp/src/api/index.ts",
-            "target": "uniapp/src/api/index.ts",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "bbb08daa73ff0a67edd61d530160da47b74d6580989ea42a534f57b9cdca02b7"
-        },
-        {
-            "path": "uniapp/src/components/DecorationTabbar.vue",
-            "target": "uniapp/src/components/DecorationTabbar.vue",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "a97ccf8a0f8e751118c66ba0d404f8bfd876fbea196500f36f8ce7c06740758e"
-        },
-        {
-            "path": "uniapp/src/components/ModuleSlot.vue",
-            "target": "uniapp/src/components/ModuleSlot.vue",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "1d2f0486e0ce603acb95e1db04fe6110b48e5bbbf7fecd46beb499e10c63017f"
-        },
-        {
-            "path": "uniapp/src/env.d.ts",
-            "target": "uniapp/src/env.d.ts",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "3eb88dfdb1ac88df62b2f58176fa079402c006d1aa506fd6984d212c719bd521"
+            "source_sha256": "204d4d0d15d615abea392229411b1f78d49aaed26f43ef049d5517b4fccffe5d"
         },
         {
             "path": "uniapp/src/generated/brand.json",
@@ -16259,138 +16417,8 @@
             "source_sha256": "97cfb43dcd6e9ea31983865d7bf4766b52f70c9ddb9e778899e5caf93e2bc0cc"
         },
         {
-            "path": "uniapp/src/main.ts",
-            "target": "uniapp/src/main.ts",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "1cda38063e0759fff6916100b26109782b434a20051845af4c87bbf94468dac0"
-        },
-        {
-            "path": "uniapp/src/manifest.json",
-            "target": "uniapp/src/manifest.json",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "a448919457b9de61ae6a173ebc9ecfc881c86235f68f8ae4de5f32058913364f"
-        },
-        {
-            "path": "uniapp/src/module-contributions.ts",
-            "target": "uniapp/src/module-contributions.ts",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "03c8c9e252ec842b26859e1f553deef3729ec7a420f040bbe33ba420cc09cef4"
-        },
-        {
-            "path": "uniapp/src/pages.base.json",
-            "target": "uniapp/src/pages.base.json",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "b5d38836e7643ebe68aaa81f573fbf29ef6b9b1c27f2ccc2b4bcf40798fd9370"
-        },
-        {
-            "path": "uniapp/src/pages.json",
-            "target": "uniapp/src/pages.json",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "b5d38836e7643ebe68aaa81f573fbf29ef6b9b1c27f2ccc2b4bcf40798fd9370"
-        },
-        {
-            "path": "uniapp/src/pages/agreement/agreement.vue",
-            "target": "uniapp/src/pages/agreement/agreement.vue",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "081f5d8c4e0300bee5b386f2bb501a1e641266f3b502a804f96341e9bceb064f"
-        },
-        {
-            "path": "uniapp/src/pages/as_us/as_us.vue",
-            "target": "uniapp/src/pages/as_us/as_us.vue",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "74966aedc375c15db08862235002f2333f2b15184fa6007ec19b6ac36f9cefc5"
-        },
-        {
-            "path": "uniapp/src/pages/customer_service/customer_service.vue",
-            "target": "uniapp/src/pages/customer_service/customer_service.vue",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "82bf7ffb2c10983c1b535334757bb7373490fbbba86decf87814d01b17b45fd1"
-        },
-        {
-            "path": "uniapp/src/pages/index/index.vue",
-            "target": "uniapp/src/pages/index/index.vue",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "21b84f06e03042332fb2eda56cb7d481eb82e6999587a1fb4ef9835eeab256e1"
-        },
-        {
-            "path": "uniapp/src/shime-uni.d.ts",
-            "target": "uniapp/src/shime-uni.d.ts",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "2211deefe8a2bf31f80bbe3f04af3d37c6f1a0415e6f2384d7f6830fa7c8b048"
-        },
-        {
-            "path": "uniapp/src/static/brand/avatar-admin.svg",
-            "target": "uniapp/src/static/brand/avatar-admin.svg",
+            "path": "uniapp/static/brand/avatar-admin.svg",
+            "target": "uniapp/static/brand/avatar-admin.svg",
             "classification": "managed",
             "owner": "scaffold",
             "transform": "text",
@@ -16402,8 +16430,8 @@
             "source_sha256": "22f40df8cc8d72a415ae68bc0b153e2279237264922c898a8935a2ac3cf8a4cc"
         },
         {
-            "path": "uniapp/src/static/brand/avatar-member.svg",
-            "target": "uniapp/src/static/brand/avatar-member.svg",
+            "path": "uniapp/static/brand/avatar-member.svg",
+            "target": "uniapp/static/brand/avatar-member.svg",
             "classification": "managed",
             "owner": "scaffold",
             "transform": "text",
@@ -16415,8 +16443,8 @@
             "source_sha256": "11f0fd340fee230ddf2ab0b07e018efe9e0ad665f9488041f0e90bcfc38ddedd"
         },
         {
-            "path": "uniapp/src/static/brand/docs.svg",
-            "target": "uniapp/src/static/brand/docs.svg",
+            "path": "uniapp/static/brand/docs.svg",
+            "target": "uniapp/static/brand/docs.svg",
             "classification": "managed",
             "owner": "scaffold",
             "transform": "text",
@@ -16428,8 +16456,8 @@
             "source_sha256": "156f5bdc35a40703c4ce95bc7807d4b47b9b5da3f228bb2d4a371b6651c0eefa"
         },
         {
-            "path": "uniapp/src/static/brand/favicon.svg",
-            "target": "uniapp/src/static/brand/favicon.svg",
+            "path": "uniapp/static/brand/favicon.svg",
+            "target": "uniapp/static/brand/favicon.svg",
             "classification": "managed",
             "owner": "scaffold",
             "transform": "brand-asset",
@@ -16441,8 +16469,8 @@
             "source_sha256": "39cb1db8fe19a8adb0dab3e344abbcc00f8256610391bd09514fb154003517f9"
         },
         {
-            "path": "uniapp/src/static/brand/login-background.svg",
-            "target": "uniapp/src/static/brand/login-background.svg",
+            "path": "uniapp/static/brand/login-background.svg",
+            "target": "uniapp/static/brand/login-background.svg",
             "classification": "managed",
             "owner": "scaffold",
             "transform": "text",
@@ -16454,8 +16482,8 @@
             "source_sha256": "15da03fba0d4bf0311168398da76f8d8a879e8d047d93efd5c0a5fee34f82efb"
         },
         {
-            "path": "uniapp/src/static/brand/logo.svg",
-            "target": "uniapp/src/static/brand/logo.svg",
+            "path": "uniapp/static/brand/logo.svg",
+            "target": "uniapp/static/brand/logo.svg",
             "classification": "managed",
             "owner": "scaffold",
             "transform": "brand-asset",
@@ -16467,8 +16495,8 @@
             "source_sha256": "9f3ae2802057b80e45780eabe6b56de3686376e71bfd9870e31ebb13fc00b4c5"
         },
         {
-            "path": "uniapp/src/static/brand/menu.svg",
-            "target": "uniapp/src/static/brand/menu.svg",
+            "path": "uniapp/static/brand/menu.svg",
+            "target": "uniapp/static/brand/menu.svg",
             "classification": "managed",
             "owner": "scaffold",
             "transform": "text",
@@ -16480,8 +16508,8 @@
             "source_sha256": "94d697fd3386c1aee30dea95841997891d70c5c66a5474ebad0b754887ce15fc"
         },
         {
-            "path": "uniapp/src/static/brand/support.svg",
-            "target": "uniapp/src/static/brand/support.svg",
+            "path": "uniapp/static/brand/support.svg",
+            "target": "uniapp/static/brand/support.svg",
             "classification": "managed",
             "owner": "scaffold",
             "transform": "text",
@@ -16491,227 +16519,6 @@
                 "full"
             ],
             "source_sha256": "67c9fe5c77d70ae44c22d34bbc060355a2f0c2128f7ce116f29048b4eeb298b8"
-        },
-        {
-            "path": "uniapp/src/store/app.ts",
-            "target": "uniapp/src/store/app.ts",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "24422d888b16a2d3137d8a45ae18c6ee04caf5f538cb76359afc2d3cf5934a65"
-        },
-        {
-            "path": "uniapp/src/store/user.ts",
-            "target": "uniapp/src/store/user.ts",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "7297d64e5bd4b0ad3080fe7a87f829c4928b9bc2fe92bff7eb50c6802a47dae8"
-        },
-        {
-            "path": "uniapp/src/uni.scss",
-            "target": "uniapp/src/uni.scss",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "1c4ea135ffad248dbb0e1da8a35f4a787b0ae8223c397dec439e44c1ae1246da"
-        },
-        {
-            "path": "uniapp/src/utils/brand.ts",
-            "target": "uniapp/src/utils/brand.ts",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "c235ba5cb973665e9d4004497085b29bf9aa659efe9848c7c2b6a6dc7de52da6"
-        },
-        {
-            "path": "uniapp/src/utils/decoration.ts",
-            "target": "uniapp/src/utils/decoration.ts",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "2d6d6eb892949ac80dda441b07337438a04b969368ae8e2b609bb40156a1b07d"
-        },
-        {
-            "path": "uniapp/src/utils/page-input.ts",
-            "target": "uniapp/src/utils/page-input.ts",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "df24c709e18ea85b5634e79892db0f6be2e0cb8236ac69a9a90db927e97272da"
-        },
-        {
-            "path": "uniapp/src/utils/request.ts",
-            "target": "uniapp/src/utils/request.ts",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "4dd624296c05d225be9d25acb69e8f1c0a183d9a8af427b2e24e66e830ec041a"
-        },
-        {
-            "path": "uniapp/tests/Productization/article-module-capability.test.mjs",
-            "target": "uniapp/tests/Productization/article-module-capability.test.mjs",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "a94ee8b8c2ab8ff98309dc2084d8ddb2ff05f3a3735d897949ace888877dcc77"
-        },
-        {
-            "path": "uniapp/tests/Productization/decoration-theme.test.mjs",
-            "target": "uniapp/tests/Productization/decoration-theme.test.mjs",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "fb2eda1e610ccd49671a68349720360dba85d14c1d7225d78616459a0cc63e9d"
-        },
-        {
-            "path": "uniapp/tests/Productization/h5-browser.test.mjs",
-            "target": "uniapp/tests/Productization/h5-browser.test.mjs",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "b8b5193ea2d41cb20e2ae43b777bbeffb20dc989ed262de9e449fc824cf6afaf"
-        },
-        {
-            "path": "uniapp/tests/Productization/h5-reachability.test.mjs",
-            "target": "uniapp/tests/Productization/h5-reachability.test.mjs",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "564424c7dd45f66cf5e252c048ab5b101c44c93d3ca9fa5efa28bcf1f6864c5d"
-        },
-        {
-            "path": "uniapp/tests/Productization/native-build-output.test.mjs",
-            "target": "uniapp/tests/Productization/native-build-output.test.mjs",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "2a153eda309510885ddc8c45868f65eab62c746b719bddf07e8c31404b256375"
-        },
-        {
-            "path": "uniapp/tests/agreement-routing.test.mjs",
-            "target": "uniapp/tests/agreement-routing.test.mjs",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "47fa98efdab496a363745ceec41d3aea5e20ca6d9240ad27a676c6a549be3b26"
-        },
-        {
-            "path": "uniapp/tests/entry-contracts.test.mjs",
-            "target": "uniapp/tests/entry-contracts.test.mjs",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "8fd49b8692e5a8a8cd32b3e0976c862b773fbdf24f8ba7a1882dae48878b3801"
-        },
-        {
-            "path": "uniapp/tests/logout-session.test.mjs",
-            "target": "uniapp/tests/logout-session.test.mjs",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "f149a0a8b8739ebe74423b5404fa3c11a7c6372b4bdf59c275f9b867110762eb"
-        },
-        {
-            "path": "uniapp/tests/news-lifecycle.test.mjs",
-            "target": "uniapp/tests/news-lifecycle.test.mjs",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "8a50945f20f2b263e1d59fed8fc0e572a040636dfb4fcf7dd4b5dc54552934b4"
-        },
-        {
-            "path": "uniapp/tests/page-lifecycle.test.mjs",
-            "target": "uniapp/tests/page-lifecycle.test.mjs",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "standard",
-                "full"
-            ],
-            "source_sha256": "65a9bc2739efbf0dc8dcd2de69e6d1c401d723cce84a9855d1cd42e1e2d4e445"
         },
         {
             "path": "uniapp/tsconfig.json",
@@ -16724,11 +16531,11 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "18329b1a90eacc82387d44a186011a010ea7cee094e87a16ae67acf42aefe0c5"
+            "source_sha256": "71f317cf5e89ffde4b47b25ee30de378112d82607772ddeeda48dea640e41001"
         },
         {
-            "path": "uniapp/vite.config.ts",
-            "target": "uniapp/vite.config.ts",
+            "path": "uniapp/vite.config.mjs",
+            "target": "uniapp/vite.config.mjs",
             "classification": "managed",
             "owner": "scaffold",
             "transform": "text",
@@ -16737,7 +16544,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b42136ecf1bf631de65fa9e0fa9a917157609ed6b84e5c6d3516d4cb2ad19461"
+            "source_sha256": "b3e933fa63b88be74885aef5f01f82fc92a8752c9a7e7d4717158ebf7ea31684"
         },
         {
             "path": "web/.env.example",
@@ -17003,7 +16810,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "615299c1c86411c9b281e53c4db7330b154878fe1162afd7ed8a2d1d33ba2d43"
+            "source_sha256": "6b7f4bd8f96c786acdf61fb91bac0a9e60f47e9a0992f2a917d8f25f9be88114"
         },
         {
             "path": "web/pnpm-lock.yaml",
@@ -18348,7 +18155,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "74a76bba1747de1bdd38b8ae472f8702ddc5e9db51978b9bb9b8bf03e751662a"
+            "source_sha256": "6af5f4bbd001472ab3c5ae173076cc234531a73df3a257f5e1176713294c8baf"
         },
         {
             "path": "web/src/hooks/public-image-references.ts",
@@ -19090,7 +18897,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1aa41a3c02baee2176ca50a30edad474189a2350282303fac636b927462ab2f0"
+            "source_sha256": "fb0a637b2db01d23005dc9d6588bd3b2230d75b907683805d26275c32c3635e3"
         },
         {
             "path": "web/src/store/modules/user/types.ts",

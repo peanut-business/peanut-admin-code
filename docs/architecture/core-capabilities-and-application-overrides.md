@@ -42,22 +42,19 @@ PHP 与前端宿主统一通过原生锁中的 Core PHP、Core Web 包消费公�
 
 ## 3. 配置与实现替换
 
-默认安装不需要自定义类。`server/config/peanut.php` 是后端应用自有（`app-owned`）扩展入口。脚手架升级保留应用配置。密码策略示例：
+ThinkPHP 加载脚手架受管的 `server/config/peanut.php`。宿主先建立通用默认值，并用原生 `env()` 读取该部署声明的环境值，再逐键叠加应用自有的 `server/config/local/peanut.php`。应用文件可省略，存在时只声明需要覆盖的键。未声明的同级和嵌套键继续继承新模板的默认值。环境私有数据使用部署提供的进程环境或对应的私有 dotenv 文件。配置缓存和常驻进程按[实例配置](../public/installation.md)刷新。
+
+应用密码策略可只覆盖一个键，其他规则继续继承宿主。
 
 ```php
 'password' => [
-    'minimum_length' => 6,
-    'maximum_length' => 32,
-    'require_uppercase' => false,
-    'require_lowercase' => false,
-    'require_digit' => false,
-    'require_special' => false,
+    'minimum_length' => 10,
 ],
 ```
 
-边界必须是整数，最小值至少 1，最大值不能小于最小值或超过散列技术输入上限 4096 字节；无效配置报错，不静默改回默认值。默认上限仍为 1024。技术输入上限用于限制散列/验证输入成本，独立于新密码策略，参考 Symfony PasswordHasher 的输入长度保护。单位是 UTF-8 字节，PHP 使用 `strlen`，客户端使用 UTF-8 编码后的字节数。中文/emoji 的字符数不能代替字节数。
+边界必须是整数，最小值至少 1，最大值不能小于最小值或超过散列技术输入上限 4096 字节；无效配置报错，不静默改回默认值。脚手架默认最大长度为 32 字节。技术输入上限用于限制散列/验证输入成本，独立于新密码策略，参考 Symfony PasswordHasher 的输入长度保护。单位是 UTF-8 字节，PHP 使用 `strlen`，客户端使用 UTF-8 编码后的字节数。中文/emoji 的字符数不能代替字节数。
 
-应用可在 `server/config/peanut.php` 中声明实现和原生服务类：
+应用可在 `server/config/local/peanut.php` 中声明实现和原生服务类：
 
 ```php
 'bindings' => [

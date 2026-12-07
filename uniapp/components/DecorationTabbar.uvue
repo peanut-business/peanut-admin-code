@@ -1,0 +1,33 @@
+<template>
+  <view v-if="entries.length >= 2" class="tabbar">
+    <view v-for="item in entries" :key="item.id" class="tab" @click="openDecorationLink(item.link)">
+      <image v-if="icon(item)" :src="icon(item)" class="icon" mode="aspectFit" />
+      <text :style="{ color: active(item) ? style?.selected_color : style?.default_color }">{{ item.name }}</text>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { modulePages } from '@/src/generated/module-pages'
+import { decorationPageRoute, openDecorationLink } from '@/api/decoration'
+import type { components } from '../../web/src/generated/openapi'
+
+type Tabbar = components['schemas']['ApplicationPublicConfig']['tabbar']
+type Item = components['schemas']['ApplicationDecorationTabbarItem']
+
+const props = defineProps<{ tabbar?: Tabbar, route: string }>()
+const style = computed(() => props.tabbar?.style)
+const entries = computed(() => (props.tabbar?.list ?? []).filter((item) => {
+  const url = decorationPageRoute(item.link)
+  return item.is_show === 1 && (!url || modulePages.includes(url.slice(1).split('?')[0]))
+}).sort((a, b) => a.position - b.position).slice(0, 5))
+const active = (item: Item) => decorationPageRoute(item.link) === props.route
+const icon = (item: Item) => active(item) ? (item.selected || item.unselected) : (item.unselected || item.selected)
+</script>
+
+<style>
+.tabbar { flex-direction: row; padding: 8px; border-top-width: 1px; border-top-color: #eeeeee; }
+.tab { flex: 1; align-items: center; padding: 4px; }
+.icon { width: 22px; height: 22px; }
+</style>

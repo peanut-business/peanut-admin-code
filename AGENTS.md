@@ -6,6 +6,8 @@
 
 Peanut Admin Host composition, client delivery and runtime acceptance; official Module author source belongs to the dedicated Module development application, not this Code repository. No private Project dependencies or duplicate kernel.
 
+Use this checkout to maintain and release Scaffold templates. Verify the latest stable PHP Core on Packagist and Web Core on npm, then pin their exact versions and native dependency locks before release. Run day-to-day host integration and local Core source links in the Module development application. Qualify the published template in the dedicated test application using the same published Core packages.
+
 ## Execution discipline
 
 - Start or resume from the current requested result, unfinished work, valid evidence and running handles. Keep one owner for dependent implementation through delivery; delegate only independent work with clear write boundaries. Do not reassign stages, create extra reviewers or replay completed work merely to report progress.

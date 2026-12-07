@@ -186,7 +186,8 @@ final class ApplicationCreator
                     throw new RuntimeException('CREATE_APP_SOURCE_READ_FAILED: ' . $entry['path']);
                 }
                 $content = $this->transform($content, $entry, $parameters, $stage);
-                if ($entry['target'] === 'server/config/peanut.php') {
+                if ($entry['target'] === 'server/config/local/peanut.php'
+                    || ($entry['target'] === 'server/config/peanut.php' && $entry['classification'] === 'app-owned')) {
                     if (substr_count($content, "'preset' => 'none'") !== 1) {
                         throw new RuntimeException('CREATE_APP_DEMO_CONFIG_INVALID');
                     }
@@ -222,7 +223,6 @@ final class ApplicationCreator
             $projector = new EditionProjector();
             $files = $projector->modules($stage, $files);
             $files = $projector->workflow($stage, $files, $workflow);
-            $files = $this->materializeUniappPages($stage, $files);
             $files = $this->materializeApiCatalog($stage, $files);
             $files = $this->rebuildBundledModuleArtifacts($stage, $files);
             // The catalog records modules.lock as an input; refreshing only its
@@ -977,10 +977,7 @@ final class ApplicationCreator
                 $content = str_replace($source, $value, $content);
             }
         }
-        if ($path === 'uniapp/src/pages/as_us/as_us.vue') {
-            $content = $this->replaceVersionLiteral($content, $parameters['APPLICATION_VERSION'], $path);
-        }
-        if ($path === 'uniapp/src/manifest.json') {
+        if ($path === 'uniapp/manifest.json') {
             $content = $this->uniappManifest($content, $parameters['APPLICATION_VERSION']);
         }
         return $content;
@@ -1048,38 +1045,14 @@ final class ApplicationCreator
         ) . "\n";
     }
 
-    private function replaceVersionLiteral(string $content, string $version, string $path): string
-    {
-        $patterns = match ($path) {
-            'uniapp/src/pages/as_us/as_us.vue' => ["/appStore\.config\?\.version \|\| '[^']+'/"],
-            default => [],
-        };
-        foreach ($patterns as $pattern) {
-            if (preg_match_all($pattern, $content) !== 1) {
-                throw new RuntimeException('CREATE_APP_VERSION_SURFACE_INVALID: ' . $path);
-            }
-            $content = preg_replace_callback(
-                $pattern,
-                static fn(array $matches): string => preg_replace("/'[^']+'(?=\))|'[^']+'$/", "'{$version}'", $matches[0], 1) ?? $matches[0],
-                $content,
-                1,
-            ) ?? $content;
-        }
-        return $content;
-    }
-
     private function uniappManifest(string $content, string $version): string
     {
-        foreach ([
-            '/("versionName"\s*:\s*)"[^"]+"/' => '$1"' . $version . '"',
-            '/("versionCode"\s*:\s*)"[^"]+"/' => '$1"10"',
-        ] as $pattern => $replacement) {
-            if (preg_match_all($pattern, $content) !== 1) {
-                throw new RuntimeException('CREATE_APP_UNIAPP_VERSION_SURFACE_INVALID');
-            }
-            $content = preg_replace($pattern, $replacement, $content, 1) ?? $content;
+        $manifest = json_decode($content, true, 512, JSON_THROW_ON_ERROR);
+        if (!is_string($manifest['versionName'] ?? null) || !is_int($manifest['versionCode'] ?? null)) {
+            throw new RuntimeException('CREATE_APP_UNIAPP_VERSION_SURFACE_INVALID');
         }
-        return $content;
+        $manifest['versionName'] = $version;
+        return json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
     }
 
     /** @param array<string,string> $parameters */
@@ -1232,7 +1205,7 @@ final class ApplicationCreator
     private function readme(): string
     {
         return "# {{PRODUCT_NAME}}\n\nApplication identity: `{{PACKAGE_IDENTITY}}` (`{{SLUG}}`).\n\n"
-            . "This repository was generated from a versioned application scaffold. Product backend, frontend, database, and public documentation files are managed with baseline conflict detection. Customer code is app-owned only under `server/app/modules/custom/`, `web/src/modules/custom/`, `platform/src/modules/custom/`, `pc/modules/custom/`, and `uniapp/src/modules/custom/`; the stable app-owned files are `server/config/peanut.php`, `web/src/peanut.overrides.ts`, `resources/project-resources.json`, `SECURITY.md`, and `scripts/seed-demo-data`. Customer-added paths that do not exist in the upstream inventory remain untouched. `.peanut/application-manifest.json` records the exact boundary and managed baseline.\n\n"
+            . "This repository was generated from a versioned application scaffold. Product backend, frontend, database, and public documentation files are managed with baseline conflict detection. Keep application modules under the corresponding `modules/custom/` roots. Put PHP overrides in `server/config/local/peanut.php` and environment values in the relevant private dotenv file. Use the application manifest and the scaffold inventory for the exact ownership of other paths. Customer-added paths that do not exist in the upstream inventory remain untouched.\n\n"
             . "Before connecting a database or starting a service, register the environment resources in `resources/project-resources.json`. A fresh install requires explicit `ADMIN_INITIAL_PASSWORD`; no shared default password is supplied.\n";
     }
 
@@ -1353,43 +1326,6 @@ final class ApplicationCreator
         return $files;
     }
 
-
-    /** @param list<array<string,mixed>> $files @return list<array<string,mixed>> */
-    private function materializeUniappPages(string $stage, array $files): array
-    {
-        if (!is_file($stage . '/uniapp/src/pages.base.json')) {
-            return $files;
-        }
-        $toolRoot = $this->apiGeneratorPath === null ? $this->sourceRoot : dirname($this->apiGeneratorPath, 2);
-        $process = proc_open(
-            ['node', $toolRoot . '/uniapp/scripts/module-pages.mjs', '--root', $stage . '/uniapp'],
-            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-            $pipes,
-            $toolRoot,
-        );
-        if (!is_resource($process)) {
-            throw new RuntimeException('CREATE_APP_UNIAPP_PAGES_FAILED');
-        }
-        stream_get_contents($pipes[1]);
-        fclose($pipes[1]);
-        $error = stream_get_contents($pipes[2]);
-        fclose($pipes[2]);
-        if (proc_close($process) !== 0) {
-            throw new RuntimeException('CREATE_APP_UNIAPP_PAGES_FAILED: ' . trim((string) $error));
-        }
-        $result = [];
-        foreach ($files as $file) {
-            if (str_starts_with($file['path'], 'uniapp/src/')) {
-                $path = $stage . '/' . $file['path'];
-                if (!is_file($path)) {
-                    continue;
-                }
-                $file['sha256'] = hash_file('sha256', $path);
-            }
-            $result[] = $file;
-        }
-        return $result;
-    }
 
     private function materializeApiCatalog(string $stage, array $files, bool $catalogOnly = false): array
     {

@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+// Run from the application's server directory, including when called by a supervisor.
+$root = getcwd();
+if ($root === false || !is_file($root . '/think') || !is_file($root . '/public/router.php')) {
+    fwrite(STDERR, "Run this command from the application's server directory.\n");
+    exit(1);
+}
+
+$settings = @parse_ini_file($root . '/.env', false, INI_SCANNER_RAW);
+if ($settings === false) {
+    fwrite(STDERR, "Unable to read the application's server/.env.\n");
+    exit(1);
+}
+
+$host = $settings['APP_HOST'] ?? '127.0.0.1';
+$port = filter_var($settings['APP_PORT'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 65535]]);
+if ($port === false || ($host !== 'localhost' && filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false)) {
+    fwrite(STDERR, "Set APP_PORT to a valid port and APP_HOST to localhost or an IPv4 address in server/.env.\n");
+    exit(1);
+}
+
+if (!function_exists('pcntl_exec')) {
+    fwrite(STDERR, "The PHP CLI pcntl extension is required to start the development server.\n");
+    exit(1);
+}
+
+$public = $root . '/public';
+$arguments = ($argv[1] ?? null) === '--direct'
+    ? ['-S', "$host:$port", '-t', $public, $public . '/router.php']
+    : ['think', 'run', '--host', $host, '--port', (string) $port, '--root', $public];
+pcntl_exec(PHP_BINARY, $arguments);
+fwrite(STDERR, "Unable to launch the ThinkPHP development server.\n");
+exit(1);
