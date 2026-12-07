@@ -2,6 +2,10 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.25] - 2026-12-07
+
+- Carry the registered product Git deployment identity into the Docker PHP runtime and verify it before claiming an Ops backup. Serialize Git updates with backup and retain the existing packaged-release checks.
+
 ## [5.1.24] - 2026-12-07
 
 - Restore the current tenant member ID in the Web user store so tenant-owned modules can consume the authenticated profile.
