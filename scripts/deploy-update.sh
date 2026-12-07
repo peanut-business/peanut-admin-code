@@ -127,6 +127,9 @@ PHP
     return
   fi
   [[ -z "$version" ]] || fail '--version belongs to --prepare-release'
+  # Keep the same instance-directory flock as ops-backup-worker through service restart and pending removal.
+  exec 9< "$ROOT"
+  python3 -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)' 2>/dev/null || fail 'exclusive instance maintenance lock unavailable'
   [[ "$(git branch --show-current)" == "$branch" ]] || fail 'the product checkout must be on the selected branch'
   [[ -z "$(git status --porcelain --untracked-files=no)" ]] || fail 'tracked files have uncommitted changes'
 
@@ -149,6 +152,18 @@ PHP
     new_head="$(git rev-parse "refs/remotes/origin/$branch^{commit}")"
     [[ -z "$target" || "$target" == "$new_head" ]] || fail 'selected origin branch changed from the reviewed target'
     if [[ "$old_head" == "$new_head" ]]; then
+      if [[ "$compose_project" != - ]]; then
+        git_receipt="$(python3 server/docker/scripts/product-git-receipt.py "$ROOT" "$compose_project")"
+        if [[ -n "$git_receipt" ]]; then
+          php_container="$(docker compose --env-file server/docker/.env -p "$compose_project" -f server/docker/compose.yaml ps --status running -q php)"
+          if [[ -n "$php_container" ]]; then
+            for receipt in /run/peanut-owner/DEPLOYMENT_RECEIPT.json /var/www/peanut-http/DEPLOYMENT_RECEIPT.json; do
+              docker exec "$php_container" cat "$receipt" | cmp -s - <(printf '%s\n' "$git_receipt") \
+                || fail 'Git target is current but the running PHP deployment differs; adopt it through server/docker/scripts/start.sh for the same Compose project'
+            done
+          fi
+        fi
+      fi
       printf '[deploy-update] Already at %s\n' "$new_head"
       exit 0
     fi
@@ -218,7 +233,7 @@ PY
   fi
   backend clear --cache
   if [[ "$compose_project" != - ]]; then
-    sh server/docker/scripts/start.sh -p "$compose_project"
+    PEANUT_FINISHING_GIT_UPDATE="$new_head" sh server/docker/scripts/start.sh -p "$compose_project"
   fi
   rm -- "$state"
   printf '[deploy-update] Updated %s -> %s\n' "$old_head" "$new_head"

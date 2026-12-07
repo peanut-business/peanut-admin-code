@@ -20,6 +20,7 @@ if [[ -z "$registry" ]]; then
     [[ ! -e "$project_root/server/private/resources/project-resources.json" ]] || registry="$project_root/server/private/resources/project-resources.json"
   else
     registry="$project_root/resources/project-resources.json"
+    [[ ! -e "$project_root/server/private/resources/project-resources.json" && ! -L "$project_root/server/private/resources/project-resources.json" ]] || registry="$project_root/server/private/resources/project-resources.json"
   fi
 fi
 [[ "$registry" == /* && -f "$registry" && ! -L "$registry" ]] || die 'explicit ordinary APP resource registry is required'

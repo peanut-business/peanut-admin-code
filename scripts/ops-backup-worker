@@ -9,8 +9,12 @@ command -v gzip >/dev/null || die 'gzip is required'
 command -v sha256sum >/dev/null || die 'sha256sum is required'
 
 project_root="$(pwd -P)"
-source "$project_root/scripts/ops-storage-archives.sh"
 [[ -f "$project_root/server/docker/compose.yaml" && -f "$project_root/server/think" ]] || die 'run from an APP mounted deployment root'
+# The shell retains this directory descriptor through claim, backup, service recovery and completion.
+exec 9< "$project_root"
+python3 -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)' 2>/dev/null || die 'exclusive instance maintenance lock unavailable'
+source "$project_root/scripts/ops-storage-archives.sh"
+[[ ! -e "$project_root/.peanut/deploy-update.pending" && ! -L "$project_root/.peanut/deploy-update.pending" ]] || die 'product Git deployment is still pending'
 backend_env="$project_root/server/.env"
 [[ -f "$backend_env" && ! -L "$backend_env" && "$(stat -c '%a %h' "$backend_env")" == '600 1' ]] || die 'private backend environment is unsafe'
 registry="${PEANUT_RESOURCE_REGISTRY:-}"
@@ -20,6 +24,7 @@ if [[ -z "$registry" ]]; then
     [[ ! -e "$project_root/server/private/resources/project-resources.json" ]] || registry="$project_root/server/private/resources/project-resources.json"
   else
     registry="$project_root/resources/project-resources.json"
+    [[ ! -e "$project_root/server/private/resources/project-resources.json" && ! -L "$project_root/server/private/resources/project-resources.json" ]] || registry="$project_root/server/private/resources/project-resources.json"
   fi
 fi
 [[ "$registry" == /* && -f "$registry" && ! -L "$registry" ]] || die 'explicit ordinary APP resource registry is required'
@@ -56,6 +61,35 @@ maintenance=("${compose[@]}" run -T --rm --no-deps \
   -e "PEANUT_DATABASE_RESOURCE_ID=$database_id" -e "PEANUT_DATABASE_ENDPOINT_ID=$database_endpoint_id" \
   -e PEANUT_DATABASE_CONSUMER=container -e PEANUT_DEPLOYMENT_TARGET=production --entrypoint php php)
 "${maintenance[@]}" database/environment-guard.php --validate-config >/dev/null || die 'APP database configuration differs from registered production resource'
+deployment_receipt="$project_root/server/.peanut/release-identity.json"
+if [[ -e "$deployment_receipt" || -L "$deployment_receipt" ]]; then
+  [[ -f "$deployment_receipt" && ! -L "$deployment_receipt" ]] || die 'server release identity is unsafe'
+  jq -e '.protocol == "peanut.server-release.v1" and .application.kind == "application"
+    and (.application.commit | test("^[a-f0-9]{40}$")) and (.application.tree | test("^[a-f0-9]{40}$"))
+    and (.application.version | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' "$deployment_receipt" >/dev/null || die 'application server release required'
+  "${compose[@]}" exec -T php cat .peanut/release-identity.json | cmp -s "$deployment_receipt" - || die 'running PHP release differs'
+  source_commit="$(jq -r .application.commit "$deployment_receipt")"
+  source_tree="$(jq -r .application.tree "$deployment_receipt")"
+  release_key="v$(jq -r .application.version "$deployment_receipt")"
+else
+  host_receipt="$(python3 "$project_root/server/docker/scripts/product-git-receipt.py" "$project_root" "$compose_project")"
+  [[ -n "$host_receipt" ]] || die 'registered product Git deployment required'
+  php_id="$("${compose[@]}" ps -q php)"
+  php_mount="$(sudo -n docker inspect --format '{{range .Mounts}}{{if eq .Destination "/run/peanut-owner/server"}}{{.Type}}:{{.Source}}{{end}}{{end}}' "$php_id")"
+  [[ "$php_mount" == "bind:$project_root/server" ]] || die 'running PHP mount differs'
+  for path in /run/peanut-owner/DEPLOYMENT_RECEIPT.json /var/www/peanut-http/DEPLOYMENT_RECEIPT.json; do
+    "${compose[@]}" exec -T php cat "$path" | cmp -s - <(printf '%s\n' "$host_receipt") || die 'running PHP Git deployment differs'
+  done
+  source_commit="$(jq -r .release.commit <<<"$host_receipt")"
+  source_tree="$(jq -r .release.tree <<<"$host_receipt")"
+  release_key="$(jq -r '.release.tag // empty' <<<"$host_receipt")"
+fi
+mysql_id="$("${compose[@]}" ps -q mysql)"
+mysql_mount="$(sudo -n docker inspect --format '{{range .Mounts}}{{if eq .Destination "/var/lib/mysql"}}{{.Type}}:{{.Source}}{{end}}{{end}}' "$mysql_id")"
+[[ "$mysql_mount" == "bind:$project_root/server/docker/mysql" ]] || die 'running MySQL mount differs'
+"${compose[@]}" exec -T -e "PEANUT_DATABASE_RESOURCE_ID=$database_id" \
+  -e "PEANUT_DATABASE_ENDPOINT_ID=$database_endpoint_id" -e PEANUT_DATABASE_CONSUMER=container \
+  -e PEANUT_DEPLOYMENT_TARGET=production php php database/environment-guard.php --current >/dev/null
 think=("${maintenance[@]}" think ops-backup:task)
 claim_json="$("${think[@]}" claim </dev/null)" || die 'task claim failed'
 jq -e '.ok == true' <<<"$claim_json" >/dev/null || die 'task claim was rejected'
@@ -118,23 +152,9 @@ heartbeat_loop() {
 trap 'mark_failed $?' ERR
 trap 'mark_failed 130' INT TERM
 heartbeat_once
-heartbeat_loop &
+heartbeat_loop 9<&- &
 heartbeat_pid=$!
 
-deployment_receipt="$project_root/server/.peanut/release-identity.json"
-[[ -f "$deployment_receipt" && ! -L "$deployment_receipt" ]] || { failure_code='OPS_BACKUP_RUNTIME_FAILED'; false; }
-jq -e '.protocol == "peanut.server-release.v1" and .application.kind == "application"
-  and (.application.commit | test("^[a-f0-9]{40}$")) and (.application.tree | test("^[a-f0-9]{40}$"))
-  and (.application.version | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' "$deployment_receipt" >/dev/null || false
-host_receipt="$(cat "$deployment_receipt")"
-container_receipt="$("${compose[@]}" exec -T php cat .peanut/release-identity.json)"
-[[ "$host_receipt" == "$container_receipt" ]] || { failure_code='OPS_BACKUP_RUNTIME_FAILED'; false; }
-"${compose[@]}" exec -T -e "PEANUT_DATABASE_RESOURCE_ID=$database_id" \
-  -e "PEANUT_DATABASE_ENDPOINT_ID=$database_endpoint_id" -e PEANUT_DATABASE_CONSUMER=container \
-  -e PEANUT_DEPLOYMENT_TARGET=production php php database/environment-guard.php --current >/dev/null
-source_commit="$(jq -r .application.commit "$deployment_receipt")"
-source_tree="$(jq -r .application.tree "$deployment_receipt")"
-release_key="v$(jq -r .application.version "$deployment_receipt")"
 mysql_mount="$project_root/server/docker/mysql"
 storage_mount="$project_root/server/storage/public"
 private_storage_mount="$project_root/server/storage/private"
@@ -178,6 +198,8 @@ for role in php nginx mysql; do
   [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || { failure_code='OPS_BACKUP_RUNTIME_FAILED'; false; }
   registered_image="$(jq -er --arg role "$role" '.runtime_images[$role]' <<<"$deployment_json")"
   [[ "$(sudo -n docker image inspect "$registered_image" --format '{{.Id}}')" == "$digest" ]] || false
+  [[ "$role" != mysql || "$container" == "$mysql_id" ]] || false
+  [[ "$role" != php || -z "${php_id:-}" || "$container" == "$php_id" ]] || false
   image_json="$(jq -c --arg role "$role" --arg reference "$reference" --arg digest "$digest" '. + [{role:$role,reference:$reference,digest:$digest}]' <<<"$image_json")"
 done
 

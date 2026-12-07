@@ -14,6 +14,23 @@ FINAL_ENV="$SERVER_ROOT/.env"
 INSTALLED="$SERVER_ROOT/private/installation/installed.json"
 
 cd "$SERVER_ROOT"
+if [ -n "${PEANUT_PRODUCT_GIT_RECEIPT:-}" ]; then
+    for receipt in /run/peanut-owner/DEPLOYMENT_RECEIPT.json "$HTTP_CHROOT/DEPLOYMENT_RECEIPT.json"; do
+        if [ -e "$receipt" ] || [ -L "$receipt" ]; then
+            [ -f "$receipt" ] && [ ! -L "$receipt" ] && [ "$(stat -c '%u:%a:%h' "$receipt")" = '0:444:1' ] \
+                && [ "$(cat "$receipt")" = "$PEANUT_PRODUCT_GIT_RECEIPT" ] || {
+                echo 'existing container deployment identity differs' >&2; exit 1;
+            }
+        else
+            temporary=$(mktemp "$receipt.XXXXXX")
+            if ! { printf '%s\n' "$PEANUT_PRODUCT_GIT_RECEIPT" > "$temporary" && chmod 0444 "$temporary" && ln "$temporary" "$receipt"; }; then
+                rm -f "$temporary"
+                exit 1
+            fi
+            rm -f "$temporary"
+        fi
+    done
+fi
 [ ! -L private ] && [ ! -L public ] && [ ! -L docker ] && [ ! -L docker/secrets ] || {
     echo "server parent path is a symlink" >&2; exit 1;
 }

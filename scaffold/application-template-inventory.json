@@ -1,6 +1,6 @@
 {
     "schema_version": 2,
-    "template_version": "5.1.24",
+    "template_version": "5.1.25",
     "protocol": "peanut.create-app-inventory.v2",
     "application": {
         "version": "0.1.0"
@@ -282,7 +282,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e3f000a00186a948e39bd5d48af81f52abc0078a8b35beb4d3b16c9296a18c3a"
+            "source_sha256": "4d783e06648049056502cbaeb3dc8be4a4367ed60e704029fe5a81e62e9e5d56"
         },
         {
             "path": "THIRD_PARTY_NOTICES.md",
@@ -296,7 +296,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e1e62a50b80e031150b63411adaf704bba492f67605d6ee2727dee376e7af89d"
+            "source_sha256": "2e2a72f3d99fd075fc7cf1edf78c37f7ea5654e552f675101ba6d9ff8cf25d4a"
         },
         {
             "path": "compose.yaml",
@@ -1350,7 +1350,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "c04c91141055a159cc0fe7709ebedb7c1bb9fb54d6f08fe42b9facce4269a09d"
+            "source_sha256": "d5bc27f4848243943a984908cbeda4e278c0081a8ceabec077f37505a33cb3ab"
         },
         {
             "path": "pc/pages/about.vue",
@@ -1796,7 +1796,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b9b7d541fa488a52029ee70f648636f272b7001ef16a9b98c7f8a3a46d9c07ae"
+            "source_sha256": "aba1a663e3e1808f0d7d48acbcf95ca29c2d7b584345a6a65fe74095190870d2"
         },
         {
             "path": "platform/pnpm-lock.yaml",
@@ -2772,7 +2772,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "321936d7b5e37c0538a3b3c5f16a84f88ca90e8b7dedb8f5314f4520af45bca5"
+            "source_sha256": "299be8ebe7a6ead85d61f44b092b6bb3b90ca2b23803ad876c0cde665bdde789"
         },
         {
             "path": "scripts/export-release-database",
@@ -2923,7 +2923,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "fc17ce89c133a0fda38a8ac4f2bb89dadbd47abc28465542a92f262e7f9596e9"
+            "source_sha256": "bdbaf758ba0ce87d711ded0418f6ec36615a355b5fd56bd585031c2b70952165"
         },
         {
             "path": "scripts/ops-module-worker",
@@ -2950,7 +2950,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e78a9565fe6e491b8d052c89a140dccf48d90e635f351b64c0067271e2c8a153"
+            "source_sha256": "04421b46fe5d4f3c2877230c35f7ac099dbf4b810cc94c2b2483730c14222c63"
         },
         {
             "path": "scripts/ops-storage-archives.sh",
@@ -10479,7 +10479,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "95e07640d6861c7f5e6de3e841135decfb8d91805156a26fdb56b2546efea3e4"
+            "source_sha256": "7298c5fe8f39866f9ffb2eba0cbb30ed4726964d5ee77dffed1c6b49df72f010"
         },
         {
             "path": "server/docker/conf/crontab",
@@ -10605,7 +10605,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "8cef0f2db2dee8ec1d93bc64e3cd89de0088ee21d7fc928bb16f204e2027cf64"
+            "source_sha256": "c4a022583057e4888406a929e7fe3cc79fad0c95567ff6d1a84361843f6ec740"
         },
         {
             "path": "server/docker/scripts/configure-runtime.py",
@@ -10647,7 +10647,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "c05a4f4645d6732995c8f14a4beaefe384794cee6b1648392907fd8168498e39"
+            "source_sha256": "11b0e652bcf753bf7f76ec919425cab8399c66088c1b6858f0f089c2f23e51a4"
         },
         {
             "path": "server/docker/scripts/prepare-install-permissions.sh",
@@ -10690,6 +10690,20 @@
                 "full"
             ],
             "source_sha256": "1065e3c1a5aa781b1de90fe2e0ca62a895879a622f0ec2fecb34debb4e79d51e"
+        },
+        {
+            "path": "server/docker/scripts/product-git-receipt.py",
+            "target": "server/docker/scripts/product-git-receipt.py",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "copy",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "6b471c28a1c12a9442532b5268b8e5b07ab33507063cc4aa1f48f99ddb790283"
         },
         {
             "path": "server/docker/scripts/provision-database.php",
@@ -10774,6 +10788,20 @@
                 "full"
             ],
             "source_sha256": "eaf1ec0ab2cfe48877075f267527a91f50ada5f37b6181315ef5d261e22a7ecd"
+        },
+        {
+            "path": "server/docker/tests/test_backup_deploy_exclusion.py",
+            "target": "server/docker/tests/test_backup_deploy_exclusion.py",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "copy",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "fbec7f0a52593b9aa3ddd70a1deb16e498b70ef0c2dea614b89be13fa5cc43f5"
         },
         {
             "path": "server/docker/tests/test_first_start_vendor.py",
@@ -11598,7 +11626,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "95132ad0a2284abcdd514acea6c40bc2d8537ffcec22e479ec3374d243ebc5f4"
+            "source_sha256": "6ac83ee748230ce33191fe68e8d3e1a14f742d2d37ccaacc09b0bbc605dd69e9"
         },
         {
             "path": "server/generated/openapi.json",
@@ -11612,7 +11640,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "907fc4cfb311019af4eaa1907a4948eca8bd97bd3403761e5a26c68dd2e8b56e"
+            "source_sha256": "65d701b5f0b6818e3158f41373968f22d8bcb6398b9bc75627ee203ed96b6a5d"
         },
         {
             "path": "server/generated/platform-role-source.json",
@@ -16271,7 +16299,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "7afb5cf267fabb6c3e3b07d17ddb2fb47d68dc83c968c616bc3702d30fc1931d"
+            "source_sha256": "98719fdb22256ab130e3442aece9b5938691f5ae2dcd6a3e67d24a4ee91d2e4d"
         },
         {
             "path": "uniapp/pages.base.json",
@@ -16810,7 +16838,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "6b7f4bd8f96c786acdf61fb91bac0a9e60f47e9a0992f2a917d8f25f9be88114"
+            "source_sha256": "6a84e6239b3175de20ca2c37d2f7686c34f4f3c80eec28ada9c6268ac260e236"
         },
         {
             "path": "web/pnpm-lock.yaml",

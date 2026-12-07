@@ -435,7 +435,12 @@ def run(server, arguments):
 def start(server, extra=()):
     # Application deployment only. Node starts independently from its own config.
     arguments = compose_arguments(server) + list(extra)
-    run(server, arguments + ['config', '--quiet'])
+    # Compose resolves -p, the env-file and its default project name here.
+    project = json.loads(run(server, arguments + ['config', '--format', 'json']))['name']
+    os.environ['PEANUT_PRODUCT_GIT_RECEIPT'] = subprocess.check_output(
+        [sys.executable, str(server / 'docker/scripts/product-git-receipt.py'), str(server.parent), project],
+        text=True,
+    ).strip()
     run(server, arguments + ['up', '-d', '--wait', '--no-build'] + registered_database_services(server, arguments))
 
 
