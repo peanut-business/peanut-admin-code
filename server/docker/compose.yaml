@@ -13,6 +13,8 @@ services:
       - no-new-privileges:true
     working_dir: /run/peanut-owner/server
     command: ["/bin/sh", "/run/peanut-owner/server/docker/scripts/php-entrypoint.sh"]
+    environment:
+      - PEANUT_PRODUCT_GIT_RECEIPT
     volumes:
       - ../:/run/peanut-owner/server
       - ../:/var/www/peanut-http/server:ro
