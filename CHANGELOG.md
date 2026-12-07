@@ -2,6 +2,13 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.24] - 2026-12-07
+
+- Restore the current tenant member ID in the Web user store so tenant-owned modules can consume the authenticated profile.
+- Give the platform login and owner invitation pages the shared background, and discover only the installed clients when linking local Web Core.
+- Separate application-owned PHP configuration from managed defaults and provide a native PHP development server entry.
+- Adopt uni-app x for the standard and full scaffold profiles, with the existing mobile build and agreement navigation updates.
+
 ## [5.1.23] - 2026-12-03
 
 - Let authenticated module subpages enforce the exact direct action grants of their authorized parent menu.

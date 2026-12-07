@@ -1,6 +1,6 @@
 # Peanut Admin Third-Party Notices
 
-Generated for Peanut Admin 5.1.23 on 2026-12-03.
+Generated for Peanut Admin 5.1.24 on 2026-12-07.
 
 Peanut Admin is licensed under Apache-2.0: Copyright 2026 花生科技. Third-party components remain governed by their own licenses.
 
@@ -66,16 +66,16 @@ Peanut Admin is licensed under Apache-2.0: Copyright 2026 花生科技. Third-pa
 | quality-js | `ISC` | 15 |
 | quality-js | `MIT` | 108 |
 | quality-js | `MPL-2.0` | 12 |
-| uniapp | `Apache-2.0` | 48 |
-| uniapp | `BlueOak-1.0.0` | 1 |
-| uniapp | `BSD-2-Clause` | 12 |
-| uniapp | `BSD-3-Clause` | 20 |
+| uniapp | `Apache-2.0` | 27 |
+| uniapp | `Apache-2.0 AND LicenseRef-DCloud-UniApp` | 7 |
+| uniapp | `BlueOak-1.0.0` | 2 |
+| uniapp | `BSD-2-Clause` | 5 |
+| uniapp | `BSD-3-Clause` | 8 |
 | uniapp | `CC-BY-4.0` | 1 |
 | uniapp | `CC0-1.0` | 1 |
-| uniapp | `ISC` | 40 |
-| uniapp | `MIT` | 697 |
+| uniapp | `ISC` | 20 |
+| uniapp | `MIT` | 494 |
 | uniapp | `MIT AND Zlib` | 1 |
-| uniapp | `MIT OR CC0-1.0` | 1 |
 | web | `0BSD` | 2 |
 | web | `Apache-2.0` | 18 |
 | web | `BlueOak-1.0.0` | 1 |
@@ -140,9 +140,17 @@ The following deduplicated package/version entries are outside the common MIT, A
 
 | Ecosystem | Package | Version | License | Source |
 |---|---|---|---|---|
+| uniapp | `@dcloudio/uts` | `3.0.0-alpha-5030820261124002` | `Apache-2.0 AND LicenseRef-DCloud-UniApp` | https://registry.npmjs.org/%40dcloudio%2Futs/3.0.0-alpha-5030820261124002 |
+| uniapp | `@dcloudio/uts-darwin-arm64` | `3.0.0-alpha-5030820261124002` | `Apache-2.0 AND LicenseRef-DCloud-UniApp` | https://registry.npmjs.org/%40dcloudio%2Futs-darwin-arm64/3.0.0-alpha-5030820261124002 |
+| uniapp | `@dcloudio/uts-darwin-x64` | `3.0.0-alpha-5030820261124002` | `Apache-2.0 AND LicenseRef-DCloud-UniApp` | https://registry.npmjs.org/%40dcloudio%2Futs-darwin-x64/3.0.0-alpha-5030820261124002 |
+| uniapp | `@dcloudio/uts-linux-x64-gnu` | `3.0.0-alpha-5030820261124002` | `Apache-2.0 AND LicenseRef-DCloud-UniApp` | https://registry.npmjs.org/%40dcloudio%2Futs-linux-x64-gnu/3.0.0-alpha-5030820261124002 |
+| uniapp | `@dcloudio/uts-linux-x64-musl` | `3.0.0-alpha-5030820261124002` | `Apache-2.0 AND LicenseRef-DCloud-UniApp` | https://registry.npmjs.org/%40dcloudio%2Futs-linux-x64-musl/3.0.0-alpha-5030820261124002 |
+| uniapp | `@dcloudio/uts-win32-ia32-msvc` | `3.0.0-alpha-5030820261124002` | `Apache-2.0 AND LicenseRef-DCloud-UniApp` | https://registry.npmjs.org/%40dcloudio%2Futs-win32-ia32-msvc/3.0.0-alpha-5030820261124002 |
+| uniapp | `@dcloudio/uts-win32-x64-msvc` | `3.0.0-alpha-5030820261124002` | `Apache-2.0 AND LicenseRef-DCloud-UniApp` | https://registry.npmjs.org/%40dcloudio%2Futs-win32-x64-msvc/3.0.0-alpha-5030820261124002 |
 | pc | `@isaacs/nonrecursive-glob-match` | `1.1.0` | `BlueOak-1.0.0` | https://registry.npmjs.org/%40isaacs%2Fnonrecursive-glob-match/1.1.0 |
 | pc | `chownr` | `3.0.0` | `BlueOak-1.0.0` | https://registry.npmjs.org/chownr/3.0.0 |
 | pc | `glob` | `14.0.6` | `BlueOak-1.0.0` | https://registry.npmjs.org/glob/14.0.6 |
+| uniapp | `graceful-fs` | `4.2.12` | `BlueOak-1.0.0` | https://registry.npmjs.org/graceful-fs/4.2.12 |
 | pc | `isexe` | `4.0.0` | `BlueOak-1.0.0` | https://registry.npmjs.org/isexe/4.0.0 |
 | quality-js | `jackspeak` | `3.4.3` | `BlueOak-1.0.0` | https://registry.npmjs.org/jackspeak/3.4.3 |
 | pc | `lru-cache` | `11.5.2` | `BlueOak-1.0.0` | https://registry.npmjs.org/lru-cache/11.5.2 |
@@ -160,6 +168,7 @@ The following deduplicated package/version entries are outside the common MIT, A
 | web | `spdx-exceptions` | `2.5.0` | `CC-BY-3.0` | https://registry.npmjs.org/spdx-exceptions/2.5.0 |
 | pc | `caniuse-lite` | `1.0.30001807` | `CC-BY-4.0` | https://registry.npmjs.org/caniuse-lite/1.0.30001807 |
 | pc | `caniuse-lite` | `1.0.30001827` | `CC-BY-4.0` | https://registry.npmjs.org/caniuse-lite/1.0.30001827 |
+| uniapp | `caniuse-lite` | `1.0.30001829` | `CC-BY-4.0` | https://registry.npmjs.org/caniuse-lite/1.0.30001829 |
 | web | `caniuse-lite` | `1.0.30001806` | `CC-BY-4.0` | https://registry.npmjs.org/caniuse-lite/1.0.30001806 |
 | web | `@csstools/selector-specificity` | `2.2.0` | `CC0-1.0` | https://registry.npmjs.org/%40csstools%2Fselector-specificity/2.2.0 |
 | pc | `@speed-highlight/core` | `1.2.23` | `CC0-1.0` | https://registry.npmjs.org/%40speed-highlight%2Fcore/1.2.23 |
@@ -171,7 +180,6 @@ The following deduplicated package/version entries are outside the common MIT, A
 | pc | `@cloudflare/kv-asset-handler` | `0.4.2` | `MIT OR Apache-2.0` | https://registry.npmjs.org/%40cloudflare%2Fkv-asset-handler/0.4.2 |
 | web | `JSONStream` | `1.3.5` | `MIT OR Apache-2.0` | https://registry.npmjs.org/JSONStream/1.3.5 |
 | pc | `type-fest` | `5.8.0` | `MIT OR CC0-1.0` | https://registry.npmjs.org/type-fest/5.8.0 |
-| uniapp | `type-fest` | `0.21.3` | `MIT OR CC0-1.0` | https://registry.npmjs.org/type-fest/0.21.3 |
 | web | `type-fest` | `0.18.1` | `MIT OR CC0-1.0` | https://registry.npmjs.org/type-fest/0.18.1 |
 | web | `type-fest` | `0.20.2` | `MIT OR CC0-1.0` | https://registry.npmjs.org/type-fest/0.20.2 |
 | web | `type-fest` | `0.6.0` | `MIT OR CC0-1.0` | https://registry.npmjs.org/type-fest/0.6.0 |
