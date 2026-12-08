@@ -9,6 +9,7 @@ use app\platform\infrastructure\module\ModuleLockResolver;
 use app\platform\infrastructure\module\ModuleArtifactWriter;
 use app\platform\infrastructure\module\ModulePackageSourcePromoter;
 use app\platform\exception\module\ModuleLifecycleException;
+use app\platform\policy\module\ModuleLifecyclePolicy;
 use app\common\module\PackageCheck;
 use app\common\module\ModuleMigrationRun;
 use PeanutAdmin\Kernel\Module\ManifestLoader;
@@ -331,7 +332,8 @@ final readonly class ModulePackageAdoptionService
     }
 
     /** Verify the transport digest and any explicitly selected signature before a source-only transaction. */
-    public function adopt(string $archivePath, ?string $expectedSha256, ?string $signatureKeyId, ?string $expectedOfficialKey = null, bool $replaceLocalSource = false): array
+    public function adopt(string $archivePath, ?string $expectedSha256, ?string $signatureKeyId, ?string $expectedOfficialKey = null,
+        bool $replaceLocalSource = false, ?string $replacesAiKey = null): array
     {
         $this->development();
         if (!is_string($expectedSha256) || preg_match('/^[a-f0-9]{64}$/D', $expectedSha256) !== 1) {
@@ -345,7 +347,7 @@ final readonly class ModulePackageAdoptionService
             throw new ModulePackageException('MODULE_PACKAGE_OFFICIAL_SOURCE_UNTRUSTED', 'Official adoption requires an exact namespaced Module identity.');
         }
         $promoter = new ModulePackageSourcePromoter($this->serverRoot);
-        return $promoter->run(function () use ($promoter, $archivePath, $expectedSha256, $signatureKeyId, $expectedOfficialKey, $replaceLocalSource): array {
+        return $promoter->run(function () use ($promoter, $archivePath, $expectedSha256, $signatureKeyId, $expectedOfficialKey, $replaceLocalSource, $replacesAiKey): array {
             $recovery = $promoter->recover();
             $lockPath = dirname($this->serverRoot) . '/modules.lock';
             // Existing development source may contain reviewed fixes; runtime declarations do not attest old archive bytes.
@@ -381,6 +383,21 @@ final readonly class ModulePackageAdoptionService
                     }
                 }
                 $previous = $current[$package->packageKey] ?? null;
+                $replacement = ModuleLifecyclePolicy::AI_KEY_REPLACEMENTS[$package->packageKey] ?? null;
+                if ($replacesAiKey !== null) {
+                    $legacy = $current[$replacesAiKey] ?? null;
+                    if ($expectedOfficialKey === null || $replaceLocalSource || $replacement === null
+                        || $replacement[0] !== $replacesAiKey || $replacement[2] !== $package->packageVersion
+                        || ($legacy === null && $previous === null)
+                        || ($legacy !== null && ($previous !== null || $legacy->version !== $replacement[1]
+                            || array_keys($legacy->moduleRoots) !== [$replacesAiKey]))) {
+                        throw new ModulePackageException('MODULE_KEY_REPLACEMENT_SOURCE_MISMATCH',
+                            'Replace only the reviewed old AI source key with its exact new canonical counterpart.');
+                    }
+                } elseif ($replacement !== null && isset($current[$replacement[0]])) {
+                    throw new ModulePackageException('MODULE_KEY_REPLACEMENT_REQUIRED',
+                        'Use the explicit AI source key replacement before adding the new package to the lock.');
+                }
                 $localSourceMatches = true;
                 if ($previous !== null) {
                     $before = array_keys($previous->moduleRoots);
@@ -437,12 +454,13 @@ final readonly class ModulePackageAdoptionService
                 $unchanged = $previous !== null && $previous->version === $package->packageVersion && $localSourceMatches;
                 if (!$unchanged) {
                     $currentLock = is_file($lockPath) ? (string) file_get_contents($lockPath) : null;
-                    $promoter->promote($package, ModulePackageSourcePromoter::lockWithPackage($package, $currentLock), $previous);
+                    $promoter->promote($package, ModulePackageSourcePromoter::lockWithPackage($package, $currentLock, $replacesAiKey), $previous);
                 }
                 return ['status' => 'development-adopted', 'operation' => $unchanged ? 'unchanged' : 'adopted',
                     'package_key' => $package->packageKey, 'version' => $package->packageVersion,
                     'archive_sha256' => $package->archiveSha256, 'signature_key_id' => $signatureKeyId,
                     'adoption_scope' => $official ? 'official' : 'private', 'runtime_activation' => 'not-verified', 'reconciliation_status' => 'pending',
+                    ...($replacesAiKey === null ? [] : ['replaces_ai_key' => $replacesAiKey]),
                     'route_contributions' => $routes, 'application_route_registration_required' => $routes !== [],
                     'dependencies_installed' => false,
                     'source_declarations' => $declarations,

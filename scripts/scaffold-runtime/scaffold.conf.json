@@ -28,6 +28,7 @@
       "Thumbs.db"
     ],
     "excluded_paths": [
+      "peanut.local.json",
       "likeadmin-dept-list.png",
       "peanut-dept-list.png",
       "backups",
@@ -230,6 +231,7 @@
     ],
     "excluded": {
       "paths": [
+        "peanut.local.json",
         "AGENTS.md",
         "SECURITY.md",
         "deploy/legacy-env-migrate",

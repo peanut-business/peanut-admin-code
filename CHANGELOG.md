@@ -2,6 +2,12 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.27] - 2026-12-08
+
+- Declare the Module composition host capability 1.2.0 and support the two reviewed legacy AI module-key transitions through native lifecycle and owner delegation, preserving existing installation, permission, menu, document and attachment identities.
+- Enforce verified Module source and dependency preflights, improve bounded official catalog discovery, and keep host changes in the Scaffold author rather than downstream private forks.
+- Respect application-local environment and source relocation configuration in native development, release snapshots and upgrade flows.
+
 ## [5.1.26] - 2026-12-07
 
 - Include the uni-app x manifest and base page configuration in standard and full template upgrades so the mobile client can compile after adopting the scaffold.

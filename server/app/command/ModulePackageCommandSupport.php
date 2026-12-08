@@ -37,15 +37,32 @@ trait ModulePackageCommandSupport
                 : dirname(__DIR__, 3) . '/' . ltrim($requested, '/');
         }
         $root = dirname(__DIR__, 3);
+        $localPath = $root . '/peanut.local.json';
         $hostPath = $root . '/.local/toolchain/host.json';
-        $release = 'release';
-        if (is_file($hostPath)) {
+        $release = null;
+        if (is_file($localPath) || is_link($localPath)) {
+            if (is_link($localPath) || !is_file($localPath) || stat($localPath)['nlink'] !== 1) {
+                throw new ModulePackageException('MODULE_PACKAGE_OUTPUT_INVALID', 'peanut.local.json must be a regular file.');
+            }
+            $preferences = json_decode((string) file_get_contents($localPath), false, 512, JSON_THROW_ON_ERROR);
+            if (!is_object($preferences) || (property_exists($preferences, 'paths') && !is_object($preferences->paths))) {
+                throw new ModulePackageException('MODULE_PACKAGE_OUTPUT_INVALID', 'peanut.local.json paths must be an object.');
+            }
+            if (isset($preferences->paths) && property_exists($preferences->paths, 'release')) {
+                $release = $preferences->paths->release;
+                if (!is_string($release) || trim($release) === '' || preg_match('/[\x00-\x1f\x7f]/', $release)) {
+                    throw new ModulePackageException('MODULE_PACKAGE_OUTPUT_INVALID', 'peanut.local.json paths.release is invalid.');
+                }
+            }
+        }
+        if ($release === null && is_file($hostPath)) {
             $host = json_decode((string) file_get_contents($hostPath), true, 512, JSON_THROW_ON_ERROR);
-            $release = $host['paths']['release'] ?? $release;
+            $release = $host['paths']['release'] ?? 'release';
             if (!is_string($release) || trim($release) === '') {
                 throw new ModulePackageException('MODULE_PACKAGE_OUTPUT_INVALID', 'Configured release directory is invalid.');
             }
         }
+        $release ??= 'release';
         if (!str_starts_with($release, DIRECTORY_SEPARATOR)) {
             $release = $root . '/' . $release;
         }

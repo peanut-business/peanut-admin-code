@@ -1,6 +1,6 @@
 {
     "schema_version": 2,
-    "template_version": "5.1.26",
+    "template_version": "5.1.27",
     "protocol": "peanut.create-app-inventory.v2",
     "application": {
         "version": "0.1.0"
@@ -184,7 +184,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b11b47d2f0b8919076b247c34c14c7d3167782174acefc6136a9eb53e86edca1"
+            "source_sha256": "28eb4b03caad97d3491a134523c58bcb61e7ac5f1033402b05e9607c96c9458a"
         },
         {
             "path": ".prettierrc.cjs",
@@ -282,7 +282,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "16a20e3e118ef087c89808bb89ca579c2d1e8b95d97ecaf54235288686a41e3c"
+            "source_sha256": "d210efda51d347a4a05d3b6b077a533c1ff80db02000b9afc4b80d13b9f156aa"
         },
         {
             "path": "THIRD_PARTY_NOTICES.md",
@@ -296,7 +296,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "6d3183e8b3e0b9cd98402b3f3babfdd4a3f5ee12e4b1524f1c3df80e09155742"
+            "source_sha256": "576d4016827ef9d205efb71bd55a3e6f8d17f70ba8a3a02aad5a1e0396a0f7b2"
         },
         {
             "path": "compose.yaml",
@@ -765,7 +765,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "c8e78d038288922542d1c1095df2a88519a856fbab0bf975b9c1acefd87993e4"
+            "source_sha256": "750eb0492429c4000a7d36a3d3916c6bf75802695db6aea81cd5eb1b9c2ca1cb"
         },
         {
             "path": "docs/architecture/module-development-delivery.md",
@@ -1350,7 +1350,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "4c704ebbe617d10900e04d15ca21654538daa7da69cf38641b4dcb999bc75c7f"
+            "source_sha256": "b7958c0406a10c5f87f9aa52046a37091c422715081eb222c3452c1fb219a997"
         },
         {
             "path": "pc/pages/about.vue",
@@ -1796,7 +1796,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "018d2f14dbd4ec7dd4c2aefc03fbb01e2b09b4fc268bc5403c60271e91fad0da"
+            "source_sha256": "dc6aacce14817ee8bcf3febd7636416acf91284ef7517deaa1f996dcfa1b21a2"
         },
         {
             "path": "platform/pnpm-lock.yaml",
@@ -2745,7 +2745,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "50dd6890c3ffb18c05de11b33606ed018a2bfee5a57887ebdd18f8a7772ed2cf"
+            "source_sha256": "99f8af827f8826abc5ac0306fa837bf2bdd699c24c4fabf91da6dca726921017"
         },
         {
             "path": "scripts/create-app",
@@ -2772,7 +2772,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "299be8ebe7a6ead85d61f44b092b6bb3b90ca2b23803ad876c0cde665bdde789"
+            "source_sha256": "859b8873d715746ce55509f9c365a9550d0bbe6e8bf6f9dcdabca29170761cc5"
         },
         {
             "path": "scripts/export-release-database",
@@ -3098,7 +3098,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "bbab015afde8c6eb25e521d90d9e7c5472ed970caa775567ee1abe78d532fa82"
+            "source_sha256": "8b23f7bd7ebcf0d2c0d14b975cc9ba87d8c267d6e8c0f053c47acdd66bbecd99"
         },
         {
             "path": "scripts/project-resource-registry",
@@ -3289,7 +3289,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "78c94711e56b510748c9fdb8f45cc2479b0cc8c6854bc3c270e48e3222469fb9"
+            "source_sha256": "8bf78e2b332631e8bca9b5167dfcb83bb20057358cdceeab52b36fc4d3627e32"
         },
         {
             "path": "scripts/scaffold-runtime/ScaffoldUpgradeLedger.php",
@@ -3345,7 +3345,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "7c382d4cf3fc6dddbfac5216e81364959c4288de3f662fce98752f7e5a93a0c9"
+            "source_sha256": "6b75988148ee78c123d040b707a8f97ed97ea55c05de1e754fe1531249f57978"
         },
         {
             "path": "scripts/scaffold-upgrade",
@@ -5436,7 +5436,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "2f89cac275bcbd36700ba8f9b2a680736cde7360fb392c6cc7c5fb8f0dc3a328"
+            "source_sha256": "96130cbd1da4ee3a6a4276f9e38173186ff38ccbc107bb43491519e3e0699607"
         },
         {
             "path": "server/app/command/ModuleCheck.php",
@@ -5618,7 +5618,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "3b343a1422d7856740f43fca0f972aa4e068479ed3e1eccd1700039b4acea1eb"
+            "source_sha256": "58db71cfa93d5059f7683420c60e7bd33a7b89e739710c28a52987f28c867ddc"
         },
         {
             "path": "server/app/command/ModuleReconcile.php",
@@ -5632,7 +5632,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "941d41ed74b075c1916083e7cdc73a381d4eaa7ebc0884f12955930a60e48e5e"
+            "source_sha256": "6a992e2b2af10180523beb3dc2d0992c663a8a16693516032aefe72b269ea8ff"
         },
         {
             "path": "server/app/command/ModuleReleaseComposition.php",
@@ -6179,7 +6179,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b80dab44668c251416e6b6b40536804451ade7830bdc60e8f3b1869864212b79"
+            "source_sha256": "f9e391e097fe5a40e992abfb677312dbbcca73741409158741211adb39462aa2"
         },
         {
             "path": "server/app/common/contract/module/ModuleQualification.php",
@@ -9108,7 +9108,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b1b43c8131daa1eb6821399349b5fb7b0f51e2644aba24d73168ce1833ce2a3d"
+            "source_sha256": "e3bb632881884dfab8d91b1f15db72fd35348fbccbc6c17cf1e8811b98bb5bce"
         },
         {
             "path": "server/app/platform/infrastructure/module/ModuleCatalogMutationRepository.php",
@@ -9164,7 +9164,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "4191f243992fe0af7227c76794b26e887f2a196c90274b9451bce5a9cd56275a"
+            "source_sha256": "62860e182bed37e009147f6178b1e8bad66b1603643b6980a8b257e7844a023f"
         },
         {
             "path": "server/app/platform/infrastructure/module/ModuleUninstallPlanCodec.php",
@@ -9262,7 +9262,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "43a532dec92bc4cf4c0041943d6ca48dd851092e51bf85db5eebce4fbd85286b"
+            "source_sha256": "01252798c64bf48c86c52d2c3c2532daa95e43c87d5abe94c598717e95476aab"
         },
         {
             "path": "server/app/platform/query/PlatformControlPlaneQueryService.php",
@@ -9458,7 +9458,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ad0dd9ccabb1987d8a78685e8dd28a4a229167646f19f0378614be3caefbf9e0"
+            "source_sha256": "a8e005cd3c0505855c32df7f6029363cb272fcde986b6415e430a9497f2c1a8f"
         },
         {
             "path": "server/app/platform/services/module/ModulePackageAdoptionService.php",
@@ -9472,7 +9472,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ee9fd9ab6a3d9d1115084e2afc998db7ad8fd39588dff61fe5fab6d760485560"
+            "source_sha256": "2a7983f1921e7e4cd8b2d5e50b71d808e9f2a93e3c1560cf587ba328f51e2206"
         },
         {
             "path": "server/app/platform/services/module/ModulePackageArchiveService.php",
@@ -9528,7 +9528,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "78124e27d7c4ba43426ece0a42f15753f39e48d2c5d6dffccbbe4adb3db8b61d"
+            "source_sha256": "9e730029c36c42db0fb2bbab905cd4a09a6fbe9e81d1d17f511c136d03f765be"
         },
         {
             "path": "server/app/platform/services/module/PlatformModuleRuntimeService.php",
@@ -9780,7 +9780,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "c6a563b9052f164bbb63e5791fb6b1e78b8494c50411d084c82d84d762814598"
+            "source_sha256": "5dec48765df62c9fe6194320d3fb908cbbeecb9daa8fc488d4444859e30dbf90"
         },
         {
             "path": "server/composer.lock",
@@ -9794,7 +9794,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "dd20de985209b8fc61498212ea3fb5dea8c5a8591ac02f846cd19e218f3fe0b1"
+            "source_sha256": "8b5682110a3520c6a04247e7e2a08b993449ec718676aea712dfd26fad46dce6"
         },
         {
             "path": "server/config/admin_api_access.php",
@@ -11626,7 +11626,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "5aace64a41c0c413e6b0fe797d0ba34682dcf31bbed2ccfbfe800e381d338a19"
+            "source_sha256": "1c6f8b752f6d618f0b911a07f4a4c6e7eff69d6a6fa7e6579daed6f084672f1d"
         },
         {
             "path": "server/generated/openapi.json",
@@ -11640,7 +11640,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "18b1dd885827dea482abbe82434662fb369bd3c00478ed0770732a6a77731001"
+            "source_sha256": "aa39d8fea603b8fe98b0125f437b69d91a9a14e748a00770c9d9efe8938447ae"
         },
         {
             "path": "server/generated/platform-role-source.json",
@@ -16299,7 +16299,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "94958797273ebe01a04beef486c901679fd309d6efb08d7b76c30938435deab4"
+            "source_sha256": "372fed066ced54fd625a7454a087da528888f30265a9532aefc0394a1952ba81"
         },
         {
             "path": "uniapp/pages.base.json",
@@ -16838,7 +16838,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ff8a6559f0534f115485c0e900d4207aaa3c6c955305251e76c814f04c69c250"
+            "source_sha256": "e4d84db12fde9b62c0172b8aaf7dc417cef0a51502fe2440a60d531533ec1803"
         },
         {
             "path": "web/pnpm-lock.yaml",

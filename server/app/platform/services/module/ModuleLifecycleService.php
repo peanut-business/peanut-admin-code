@@ -22,6 +22,7 @@ use app\platform\exception\module\ModulePackageException;
 use PeanutAdmin\Kernel\Module\ManifestLoader;
 use PeanutAdmin\Kernel\Module\ManifestDocument;
 use PeanutAdmin\Kernel\Module\CompiledModuleRegistry;
+use PeanutAdmin\Kernel\Module\ModuleException;
 use think\console\Input;
 use think\console\Output;
 use think\facade\Db;
@@ -83,6 +84,7 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
 
     private function installLocked(string $pluginKey, ?array $preparedDependencies = null): array
     {
+        $this->assertNoAiKeyPredecessor($pluginKey);
         $plugin = $this->resolver->require($pluginKey);
         $this->assertTrustEligible($plugin);
         $current = $this->pluginInstallation($pluginKey, false);
@@ -133,6 +135,86 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
                 : null;
             return $this->reconcileLocked($pluginKey, $dependencies);
         });
+    }
+
+    /** Reconcile one supported installed AI identity after preparing the target source and API catalog. */
+    public function replaceAiKey(string $targetKey, bool $dryRun): array
+    {
+        [$sourceKey, $sourceVersion, $targetVersion, $ownerClass] = ModuleLifecyclePolicy::AI_KEY_REPLACEMENTS[$targetKey]
+            ?? throw new ModuleLifecycleException('MODULE_KEY_REPLACEMENT_UNSUPPORTED', 'This installed AI key replacement is not supported.');
+
+        // Old and new package writers take their ordinary locks, in key order.
+        return $this->withPackageLock($sourceKey, fn(): array => $this->withPackageLock(
+            $targetKey, function () use ($sourceKey, $sourceVersion, $targetKey, $targetVersion, $ownerClass, $dryRun): array {
+                $target = $this->resolver->require($targetKey);
+                if (isset($this->resolver->all()[$sourceKey]) || $target->version !== $targetVersion
+                    || array_keys($target->moduleRoots) !== [$targetKey]) {
+                    throw new ModuleLifecycleException('MODULE_KEY_REPLACEMENT_SOURCE_MISMATCH',
+                        'Prepare the exact target module in the source lock and remove its old key before reconciliation.');
+                }
+                $this->assertTrustEligible($target);
+                $manifests = $this->pluginManifests($target);
+                $this->assertCatalogOwnerReady($target);
+                return $this->withMigrationLock($target, function (ModuleDescriptor $target) use ($sourceKey, $sourceVersion, $ownerClass, $manifests, $dryRun): array {
+                    $this->assertMigrationsComplete($manifests);
+                    $this->assertModuleSchema($manifests);
+                    (new Dependencies(rtrim(app()->getRootPath(), '/')))->verifyInstalled(
+                        $target, $this->resolver, $this->installedModules(),
+                    );
+                    return Db::transaction(fn(): array => $this->replaceAiInstallation($target, $manifests, $sourceKey, $sourceVersion, $ownerClass, $dryRun));
+                });
+            },
+        ));
+    }
+
+    /** @param array<string,ManifestDocument> $manifests */
+    private function replaceAiInstallation(ModuleDescriptor $target, array $manifests, string $sourceKey, string $sourceVersion,
+        ?string $ownerClass, bool $dryRun): array
+    {
+        if (!$dryRun) {
+            $this->tenantStates->lockLifecycleRows([$sourceKey, $target->key]);
+        }
+        $sourceRow = $this->pluginInstallation($sourceKey, false);
+        $targetRow = $this->pluginInstallation($target->key, false);
+        $plan = ['source_key' => $sourceKey, 'source_version' => $sourceVersion,
+            'target' => $target->publicIdentity(), 'dry_run' => $dryRun];
+        if (!$sourceRow && $targetRow && $targetRow['status'] === 'active' && self::sameIdentity($target, $targetRow)
+            && $targetRow['manifest_digest'] === $manifests[$target->key]->digest) {
+            return $plan + ['operation' => 'unchanged', 'installation_id' => (string) $targetRow['id']];
+        }
+        if (!$sourceRow || $targetRow || $sourceRow['status'] !== 'active' || $sourceRow['activated_at'] === null
+            || $sourceRow['installed_version'] !== $sourceVersion || $sourceRow['last_error_code'] !== null) {
+            throw new ModuleLifecycleException('MODULE_KEY_REPLACEMENT_STATE_MISMATCH',
+                'Replacement requires the exact active old installation and no existing target installation.');
+        }
+        $this->catalogs->assertModuleKeyTransferReady($sourceKey);
+        $owner = $ownerClass === null ? null : app()->make($ownerClass);
+        if ($owner !== null && (!is_callable([$owner, 'assertKeyReplacementReady']) || !is_callable([$owner, 'transferKeyRecords']))) {
+            throw new ModuleLifecycleException('MODULE_KEY_REPLACEMENT_OWNER_REQUIRED',
+                'Adopt the reviewed target Module owner before reconciling its installed identity.');
+        }
+        try {
+            $owner?->assertKeyReplacementReady();
+            if ($dryRun) {
+                return $plan + ['operation' => 'replace-key', 'installation_id' => (string) $sourceRow['id']];
+            }
+            $this->catalogs->transferModuleCatalogIdentity($sourceKey, $manifests[$target->key], $this->now());
+            $owner?->transferKeyRecords();
+        } catch (ModuleException $exception) {
+            throw new ModuleLifecycleException($exception->errorCode, $exception->getMessage(), previous: $exception);
+        }
+        Db::name('module_installation')->where('id', $sourceRow['id'])->update(['module_key' => $target->key]);
+        $this->registerCatalog($target, $manifests, true);
+        return $plan + ['operation' => 'replaced-key', 'installation_id' => (string) $sourceRow['id']];
+    }
+
+    private function assertNoAiKeyPredecessor(string $targetKey): void
+    {
+        $sourceKey = ModuleLifecyclePolicy::AI_KEY_REPLACEMENTS[$targetKey][0] ?? null;
+        if ($sourceKey !== null && $this->pluginInstallation($sourceKey, false)) {
+            throw new ModuleLifecycleException('MODULE_KEY_REPLACEMENT_REQUIRED',
+                'This installation has the old AI key. Use the explicit native key replacement to preserve its state.');
+        }
     }
 
     /** The native command supplies dependency-ordered, explicitly selected installed package keys. */
@@ -223,6 +305,9 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
         bool $preparedRelease = false, bool $catalogOwnerScheduled = false): array
     {
         return $this->withPackageLock($pluginKey, function () use ($pluginKey, $install, $preserveDisabled, $consumePlan, $preparedRelease, $catalogOwnerScheduled): array {
+            if ($install) {
+                $this->assertNoAiKeyPredecessor($pluginKey);
+            }
             $plugin = $this->resolver->require($pluginKey);
             $this->assertTrustEligible($plugin);
             $manifests = $this->pluginManifests($plugin);
