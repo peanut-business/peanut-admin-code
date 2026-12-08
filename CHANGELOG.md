@@ -2,6 +2,11 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.28] - 2026-12-08
+
+- Restore verified native Docker startup: compile module declarations inside the read-only HTTP chroot, validate actual FPM workers and FastCGI readiness before admitting traffic, and preserve fail-closed cleanup.
+- Correct filesystem-root module containment without weakening ordinary subdirectory restrictions.
+
 ## [5.1.27] - 2026-12-08
 
 - Declare the Module composition host capability 1.2.0 and support the two reviewed legacy AI module-key transitions through native lifecycle and owner delegation, preserving existing installation, permission, menu, document and attachment identities.
