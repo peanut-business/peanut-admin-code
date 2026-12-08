@@ -161,10 +161,12 @@ const proof = { schema_version: 1, repository, source_commit: source, source_tre
 if (main !== source) {
   const utc = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value)
     && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString() === value.replace(/Z$/, value.includes('.') ? 'Z' : '.000Z')
-  const associatedBytes = run('gh', ['api', `repos/${repository}/commits/${source}/pulls`])
+  // A qualified dev merge may be associated only with its earlier dev PR.
+  // The main merge commit is the source of truth for the final merged PR.
+  const associatedBytes = run('gh', ['api', `repos/${repository}/commits/${main}/pulls`])
   const associated = JSON.parse(associatedBytes)
   if (!Array.isArray(associated)) fail('PR discovery is not an array')
-  const selected = associated.filter((pr) => sha(pr?.merge_commit_sha) && pr?.head?.sha === source)
+  const selected = associated.filter((pr) => pr?.merge_commit_sha === main && pr?.head?.sha === source)
   if (selected.length !== 1 || !Number.isSafeInteger(selected[0].number) || selected[0].number <= 0) fail('PR discovery missing or ambiguous')
   const number = selected[0].number
   const prBytes = run('gh', ['api', `repos/${repository}/pulls/${number}`])
