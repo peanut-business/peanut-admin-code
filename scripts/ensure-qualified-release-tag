@@ -64,7 +64,9 @@ def verify(version, source):
     if current_main != source:
         parents = git("show", "-s", "--format=%P", current_main).split()
         require(len(parents) == 2 and parents[1] == source, "PR_PARENTS_INVALID")
-        prs = api(f"repos/{REPO}/commits/{source}/pulls")
+        # GitHub associates a merge commit with the PR that produced it.
+        # Query the final main merge, not the qualified dev merge source.
+        prs = api(f"repos/{REPO}/commits/{current_main}/pulls")
         require(isinstance(prs, list), "PR_DISCOVERY_INVALID")
         matching = [entry for entry in prs if entry.get("merge_commit_sha") == current_main
                     and entry.get("head", {}).get("sha") == source]

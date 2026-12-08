@@ -7,6 +7,7 @@ Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have indep
 - Declare the Module composition host capability 1.2.0 and support the two reviewed legacy AI module-key transitions through native lifecycle and owner delegation, preserving existing installation, permission, menu, document and attachment identities.
 - Enforce verified Module source and dependency preflights, improve bounded official catalog discovery, and keep host changes in the Scaffold author rather than downstream private forks.
 - Respect application-local environment and source relocation configuration in native development, release snapshots and upgrade flows.
+- Resolve the official dev-to-main provenance from the actual main merge commit when the qualified source is already a merge commit from an upstream PR.
 
 ## [5.1.26] - 2026-12-07
 
