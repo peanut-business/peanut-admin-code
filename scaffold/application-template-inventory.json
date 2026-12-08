@@ -9108,7 +9108,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e3bb632881884dfab8d91b1f15db72fd35348fbccbc6c17cf1e8811b98bb5bce"
+            "source_sha256": "a748561490c83d7db3e26685ba52c72669676fb69b3bae87cd7cf35d1d01418a"
         },
         {
             "path": "server/app/platform/infrastructure/module/ModuleCatalogMutationRepository.php",

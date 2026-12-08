@@ -255,6 +255,9 @@ final readonly class ModuleCatalogApplier
     /** The admitted transition has no Settings transfer. Preserve any unexpected definitions and values. */
     public function assertModuleKeyTransferReady(string $sourceKey): void
     {
+        // This guard is for existing hosts that still load an older Identity release.
+        // The fixed PHPStan source has the new method; that does not prove the deployed module has it.
+        // @phpstan-ignore function.alreadyNarrowedType
         if (!method_exists($this->identityLifecycle, 'transferModuleCatalogIdentity')) {
             throw new ModuleLifecycleException('MODULE_KEY_REPLACEMENT_OWNER_REQUIRED',
                 'Adopt the Identity version that provides the native catalog transfer.');
