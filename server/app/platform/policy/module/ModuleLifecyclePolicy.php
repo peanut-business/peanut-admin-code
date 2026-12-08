@@ -16,6 +16,13 @@ use think\facade\App;
 /** Enforces manifest-owned core protection and explicit business dependencies. */
 final class ModuleLifecyclePolicy
 {
+    // Host-reviewed transitions. Incoming Module declarations cannot authorize a predecessor or select its handler.
+    public const AI_KEY_REPLACEMENTS = [
+        'peanut.ai-access' => ['custom.ai-access', '1.0.1-rc.4', '1.0.1', null],
+        'peanut.ai-assistant' => ['custom.ai-assistant', '1.2.5-rc.2', '1.2.5',
+            \PeanutAdmin\Modules\AiAssistant\Service\AiDocumentOwner::class],
+    ];
+
     private function __construct() {}
 
     public static function isProtected(ManifestDocument $manifest): bool

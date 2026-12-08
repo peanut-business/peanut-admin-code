@@ -34,6 +34,7 @@ final class ModuleReconcile extends ModuleContextualCommand
             ->addOption('release-locked', null, Option::VALUE_NONE, 'Reconcile installed active Modules to modules.lock, retaining disabled installations')
             ->addOption('prepared-release', null, Option::VALUE_NONE, 'Verify already prepared dependencies without builds for the release or selected installed scope')
             ->addOption('selected-installed', null, Option::VALUE_REQUIRED | Option::VALUE_IS_ARRAY, 'Prepare and reconcile only these already installed locked package keys')
+            ->addOption('replace-ai-key', null, Option::VALUE_REQUIRED, 'Reconcile the supported old AI installation into this already prepared target key')
             ->addOption('plan-only', null, Option::VALUE_NONE, 'Read the locked Plugin plans without lifecycle changes');
     }
 
@@ -45,6 +46,17 @@ final class ModuleReconcile extends ModuleContextualCommand
         $releaseLocked = (bool) $input->getOption('release-locked');
         $selected = array_values(array_unique((array) $input->getOption('selected-installed')));
         $preparedRelease = (bool) $input->getOption('prepared-release');
+        $replaceAiKey = $input->getOption('replace-ai-key');
+        if (is_string($replaceAiKey)) {
+            if ($officialLocked || $releaseLocked || $selected !== [] || $preparedRelease) {
+                $output->writeln('{"error":"PLUGIN_RECONCILE_SCOPE_CONFLICT"}');
+                return 1;
+            }
+            return $this->reconcileWithFreshCatalog($output, function ($service) use ($input, $replaceAiKey): array {
+                $this->assertDevelopmentInstanceMaintenanceAccess();
+                return $service->replaceAiKey($replaceAiKey, (bool) $input->getOption('plan-only'));
+            });
+        }
         if ($preparedRelease && ($officialLocked || (!$releaseLocked && $selected === []))) {
             $output->writeln('{"error":"PLUGIN_RECONCILE_SCOPE_CONFLICT"}');
             return 1;

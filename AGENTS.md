@@ -6,7 +6,7 @@
 
 Peanut Admin Host composition, client delivery and runtime acceptance; official Module author source belongs to the dedicated Module development application, not this Code repository. No private Project dependencies or duplicate kernel.
 
-Use this checkout to maintain and release Scaffold templates. Verify the latest stable PHP Core on Packagist and Web Core on npm, then pin their exact versions and native dependency locks before release. Run day-to-day host integration and local Core source links in the Module development application. Qualify the published template in the dedicated test application using the same published Core packages.
+Use this checkout to maintain and release Scaffold templates. Verify the latest stable PHP Core on Packagist and Web Core on npm, then pin their exact versions and native dependency locks before release. Make clearly owned Host fixes in this checkout. Use the Module development application for Host integration with pinned Core releases, and link Core source explicitly for batches that change Core. When joint interface work requires a temporary Host patch in the Module application, backport the common diff in the same batch and reconcile both managed edits and new files after formal adoption. Qualify the published template in the dedicated test application using the same published Core packages.
 
 ## Execution discipline
 

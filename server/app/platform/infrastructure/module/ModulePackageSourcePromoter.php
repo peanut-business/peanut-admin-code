@@ -115,12 +115,15 @@ final class ModulePackageSourcePromoter
     }
 
     /** Merge the verified package into the existing lock without discovering unrelated source. */
-    public static function lockWithPackage(VerifiedModulePackage $package, ?string $currentLock): string
+    public static function lockWithPackage(VerifiedModulePackage $package, ?string $currentLock, ?string $replacesKey = null): string
     {
         $lock = $currentLock === null
             ? ['schema_version' => 1, 'modules' => []]
             : json_decode($currentLock, true, 512, JSON_THROW_ON_ERROR);
         $entries = array_column($lock['modules'], null, 'key');
+        if ($replacesKey !== null) {
+            unset($entries[$replacesKey]);
+        }
         $descriptor = $package->descriptor;
         $entries[$package->packageKey] = [
             'key' => $descriptor->key,

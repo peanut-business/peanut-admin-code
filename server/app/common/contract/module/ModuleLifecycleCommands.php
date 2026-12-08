@@ -24,6 +24,9 @@ interface ModuleLifecycleCommands
     /** @return array<string,mixed> */
     public function reconcile(string $pluginKey, bool $preparedRelease = false): array;
 
+    /** Reconcile one of the explicitly supported AI key replacements against prepared source. */
+    public function replaceAiKey(string $targetKey, bool $dryRun): array;
+
     /** Prepare the selected already installed graph once, then reconcile it in dependency order. */
     public function reconcileInstalled(array $pluginKeys): array;
 
