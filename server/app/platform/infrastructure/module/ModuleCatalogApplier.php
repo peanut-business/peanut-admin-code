@@ -252,6 +252,25 @@ final readonly class ModuleCatalogApplier
         $this->authorization->invalidateTenantAuthorization($moduleKeys);
     }
 
+    /** The admitted transition has no Settings transfer. Preserve any unexpected definitions and values. */
+    public function assertModuleKeyTransferReady(string $sourceKey): void
+    {
+        if (!method_exists($this->identityLifecycle, 'transferModuleCatalogIdentity')) {
+            throw new ModuleLifecycleException('MODULE_KEY_REPLACEMENT_OWNER_REQUIRED',
+                'Adopt the Identity version that provides the native catalog transfer.');
+        }
+        if ($this->settings->lifecycleReferences([$sourceKey])['definitions'] !== []) {
+            throw new ModuleLifecycleException('MODULE_KEY_REPLACEMENT_SETTINGS_PRESENT',
+                'Unexpected predecessor Settings definitions require review of their keys and encrypted values.');
+        }
+    }
+
+    /** Called inside the same lifecycle transaction as the native installation and catalog update. */
+    public function transferModuleCatalogIdentity(string $sourceKey, ManifestDocument $target, string $now): void
+    {
+        $this->identityLifecycle->transferModuleCatalogIdentity($sourceKey, $target, $now);
+    }
+
     /** @param array<string,ManifestDocument> $manifests */
     public function beginPackageDeployment(array $manifests, bool $upgrade, string $now): void
     {

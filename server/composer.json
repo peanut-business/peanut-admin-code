@@ -22,7 +22,7 @@
     "peanut-business/peanut-document": "<1.0.28-rc.13"
   },
   "provide": {
-    "peanut-admin/module-composition-host": "1.1.0"
+    "peanut-admin/module-composition-host": "1.2.0"
   },
   "require": {
     "guzzlehttp/guzzle": "^7.10",

@@ -25,6 +25,7 @@ final class OfficialModuleReleaseService
     private const SCAFFOLD_REPO = 'peanut-business/peanut-admin-code';
     private const INDEX = 'module-release-index.json';
     private const CATALOG_BUDGET_NS = 12_000_000_000;
+    private const HISTORY_DOWNLOAD_BATCH_SIZE = 8;
     private const TAG = '/^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-rc\.(0|[1-9][0-9]*))?$/D';
     private const KEY = '/^peanut\.[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/D';
     private const SHA = '/^[a-f0-9]{64}$/D';
@@ -77,22 +78,25 @@ final class OfficialModuleReleaseService
             $this->ensure(!isset($current[$key]) && $this->version($row['version'] ?? null), 'SOURCE_LOCK_INVALID');
             $current[$key] = $row['version'];
         }
+        $scaffoldUrl = $this->releaseListUrl(self::SCAFFOLD_REPO, 1);
+        $this->catalogDownloads[$scaffoldUrl] = $this->downloadCatalog($scaffoldUrl, 8388608);
         $releases = $this->moduleReleases();
         $currentIndex = $releases === [] ? null : $this->catalog($releases[0]);
         $withdrawn = $currentIndex['withdrawn_by_identity'] ?? [];
         $hasPolicy = ($currentIndex['schema_version'] ?? null) === 3;
         if (!$hasPolicy) {
-            $this->prefetchCatalogInputs(array_slice($releases, 1));
+            $releases = array_values(array_filter($releases, static fn(array $release): bool =>
+                in_array(self::INDEX, array_column($release['assets'] ?? [], 'name'), true)));
         }
         $latest = [];
         $discovery = [];
         $identities = [];
-        foreach ($releases as $release) {
+        foreach ($releases as $position => $release) {
             if ($hasPolicy && $channel === 'stable' && $release['prerelease']) {
                 continue;
             }
-            if (!$hasPolicy && !in_array(self::INDEX, array_column($release['assets'] ?? [], 'name'), true)) {
-                continue;
+            if (!$hasPolicy && $position > 0 && ($position - 1) % self::HISTORY_DOWNLOAD_BATCH_SIZE === 0) {
+                $this->prefetchCatalogHistory(array_slice($releases, $position, self::HISTORY_DOWNLOAD_BATCH_SIZE));
             }
             $index = $this->catalog($release);
             $this->ensure($hasPolicy || $index['schema_version'] !== 3, 'POLICY_REGRESSION');
@@ -383,11 +387,9 @@ final class OfficialModuleReleaseService
         return [$url, $matches[0]['digest']];
     }
 
-    private function prefetchCatalogInputs(array $releases): void
+    private function prefetchCatalogHistory(array $releases): void
     {
-        $scaffoldUrl = $this->releaseListUrl(self::SCAFFOLD_REPO, 1);
-        $this->catalogDownloads[$scaffoldUrl] = $this->downloadCatalog($scaffoldUrl, 8388608);
-        foreach (array_slice($releases, 0, 3) as $release) {
+        foreach ($releases as $release) {
             // Speculative reads must not change which releases are admitted by the policy below.
             try {
                 [$url] = $this->assetIdentity($release, self::MODULE_REPO, self::INDEX);

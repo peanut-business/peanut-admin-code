@@ -38,6 +38,11 @@ main() {
   fi
   edition="$(python3 -c 'import json; print(json.load(open(".peanut/application-manifest.json"))["application"]["edition"])')"
   case "$edition" in standalone) clients=admin ;; multi-tenant) clients=admin,platform ;; *) fail 'invalid application Edition' ;; esac
+  if $prepare_first_install && [[ ! -e server/.env && ! -L server/.env ]]; then
+    # The first configuration request owns server/.env. Use the manifest's
+    # Edition for source preparation until that file has been published.
+    export PHP_DEPLOYMENT_MODE="$edition"
+  fi
   if $prepare_release || $prepare_first_install; then
     [[ -z "$target" && "$compose_project" == - && "$branch" == main ]] || fail 'release preparation runs on the development/release machine'
     declared_version="$(python3 -c 'import json; print(json.load(open(".peanut/application-manifest.json"))["application"]["version"])')"

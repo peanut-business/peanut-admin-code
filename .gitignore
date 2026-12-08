@@ -11,6 +11,7 @@
 deploy/production.env
 /.env
 /.local/
+/peanut.local.json
 /.ops/
 /updates/
 /backups/

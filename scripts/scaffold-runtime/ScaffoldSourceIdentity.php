@@ -97,16 +97,36 @@ final class ScaffoldSourceIdentity
         $files = [];
         $configured = $additionalExcludedPaths;
         $configPath = $resolved . '/.local/toolchain/host.json';
-        if (is_file($configPath)) {
-            $config = json_decode((string) file_get_contents($configPath), true, 512, JSON_THROW_ON_ERROR);
-            foreach (['release', 'backups'] as $key) {
-                $value = $config['paths'][$key] ?? null;
-                if (!is_string($value) || $value === '') { continue; }
-                $candidate = realpath(str_starts_with($value, '/') ? $value : $resolved . '/' . $value);
-                if ($candidate === $resolved) { throw new RuntimeException('SCAFFOLD_SOURCE_OUTPUT_ROOT_CONFLICT'); }
-                if (is_string($candidate) && str_starts_with($candidate, $resolved . '/') && is_dir($candidate)) {
-                    $configured[] = substr($candidate, strlen($resolved) + 1);
+        $config = null;
+        $localPath = $resolved . '/peanut.local.json';
+        $paths = new \stdClass();
+        if (file_exists($localPath) || is_link($localPath)) {
+            $stat = lstat($localPath);
+            if (!is_file($localPath) || is_link($localPath) || $stat === false || $stat['nlink'] !== 1) {
+                throw new RuntimeException('PEANUT_LOCAL_PREFERENCES_INVALID: peanut.local.json');
+            }
+            $preferences = json_decode((string) file_get_contents($localPath), false, 512, JSON_THROW_ON_ERROR);
+            if (!is_object($preferences) || (property_exists($preferences, 'paths') && !is_object($preferences->paths))) {
+                throw new RuntimeException('PEANUT_LOCAL_PREFERENCES_INVALID: peanut.local.json paths');
+            }
+            $paths = $preferences->paths ?? $paths;
+        }
+        foreach (['release', 'backups'] as $key) {
+            if (property_exists($paths, $key)) {
+                $value = $paths->$key;
+                if (!is_string($value) || trim($value) === '' || preg_match('/[\x00-\x1f\x7f]/', $value) === 1) {
+                    throw new RuntimeException('PEANUT_LOCAL_PREFERENCES_INVALID: peanut.local.json paths.' . $key);
                 }
+            } else {
+                $config ??= is_file($configPath)
+                    ? json_decode((string) file_get_contents($configPath), true, 512, JSON_THROW_ON_ERROR) : [];
+                $value = $config['paths'][$key] ?? null;
+            }
+            if (!is_string($value) || $value === '') { continue; }
+            $candidate = realpath(str_starts_with($value, '/') ? $value : $resolved . '/' . $value);
+            if ($candidate === $resolved) { throw new RuntimeException('SCAFFOLD_SOURCE_OUTPUT_ROOT_CONFLICT'); }
+            if (is_string($candidate) && str_starts_with($candidate, $resolved . '/') && is_dir($candidate)) {
+                $configured[] = substr($candidate, strlen($resolved) + 1);
             }
         }
         $visit = static function (string $directory, string $prefix = '', bool $retainedOnly = false) use (&$visit, &$files, $resolved, $configured, $retainedPaths): void {
