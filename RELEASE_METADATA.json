@@ -2,9 +2,9 @@
   "schema_version": 3,
   "protocol": "peanut.release-metadata.v3",
   "product": "Peanut Admin",
-  "source_product_version": "5.1.27",
+  "source_product_version": "5.1.28",
   "instance_version": null,
-  "expected_tag": "v5.1.27",
+  "expected_tag": "v5.1.28",
   "release_date": "2026-12-08",
   "repository": "https://github.com/peanut-business/peanut-admin-code",
   "license": {
@@ -84,11 +84,11 @@
   "legal_files": {
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "NOTICE": "c0680ac5f6eac2bf9106393ada2d3d54b845a50cf14d13bf8e46acb66026609f",
-    "THIRD_PARTY_NOTICES.md": "576d4016827ef9d205efb71bd55a3e6f8d17f70ba8a3a02aad5a1e0396a0f7b2",
-    "RELEASE_SBOM.spdx.json": "d210efda51d347a4a05d3b6b077a533c1ff80db02000b9afc4b80d13b9f156aa"
+    "THIRD_PARTY_NOTICES.md": "9f8a8616f576613266b912652db86e3a4b4ad31f066d985c1655ecd2f937ca9e",
+    "RELEASE_SBOM.spdx.json": "4836172886e27d72713997d5bebfad8ea64454d4801605ba6f3e0170162a1c88"
   },
   "technical_qualification": {
-    "phase": "5.1.27-stable-candidate",
+    "phase": "5.1.28-stable-candidate",
     "result": "pending",
     "final_candidate_commit": null,
     "final_candidate_tree": null,
@@ -96,10 +96,10 @@
     "groups_passed": 0,
     "summary_sha256": null,
     "cleanup_residual_count": null,
-    "scaffold_version": "5.1.27",
+    "scaffold_version": "5.1.28",
     "application_initial_version": "0.1.0",
     "evidence": "Product stable candidate identity is prepared from public Core registry locks; qualification remains pending.",
-    "release_delta": "Adopts the published fixed PHP Core and Web Core package identities recorded in public_runtime_dependencies, separates source product identity from customer-owned instance identity, and prepares one-source deterministic Standalone and Multi-tenant scaffold inputs."
+    "release_delta": "Restores verified Docker HTTP chroot startup and fixes filesystem-root module containment; retains the exact released PHP and Web Core dependency identities."
   },
   "self_reference_policy": "This file intentionally omits its own commit SHA and archive digest. RELEASE_MANIFEST.json is generated from the immutable tag and carries those values."
 }

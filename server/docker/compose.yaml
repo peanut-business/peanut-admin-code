@@ -50,6 +50,10 @@ services:
       - ../runtime/storage:/var/www/peanut-http/server/runtime/storage
       - ../runtime/generator:/var/www/peanut-http/server/runtime/generator
       - ../runtime/file:/var/www/peanut-http/server/runtime/file
+      - type: tmpfs
+        target: /var/www/peanut-http/server/runtime/module-registry
+        tmpfs:
+          mode: 0755
       - ./conf/php.ini:/usr/local/etc/php/conf.d/zz-peanut.ini:ro
       - ./conf/php.ini:/var/www/peanut-http/usr/local/etc/php/conf.d/zz-peanut.ini:ro
       - ./conf/php-fpm.conf:/usr/local/etc/php-fpm.d/zz-peanut.conf:ro
@@ -59,7 +63,7 @@ services:
       mysql:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "php-fpm -t >/dev/null 2>&1 && test -f /run/peanut-owner/server/vendor/autoload.php && test -f /var/www/peanut-http/run/peanut-http/context.json"]
+      test: ["CMD-SHELL", "php-fpm -t >/dev/null 2>&1 && test -f /run/peanut-owner/server/vendor/autoload.php && test -f /var/www/peanut-http/run/peanut-http/context.json && test -f /run/peanut-owner/server/runtime/upgrade/.traffic-ready"]
       interval: 10s
       timeout: 5s
       retries: 12

@@ -541,11 +541,15 @@ try {
     $generatedProductionDockerfile = (string) file_get_contents($first . '/deploy/docker/production.Dockerfile');
     // 检查真正的构建依赖顺序，不要求 COPY 与 RUN 相邻；环境选择文件也必须在构建前生成。
     createApplicationExpect(preg_match(
-        '/FROM client-base AS admin-builder(.*?)FROM client-base AS mobile-builder/s',
+        '/^FROM client-base AS admin-builder\\R(.*?)^FROM [^\\r\\n]+ AS mobile-builder\\s*$/ms',
         $generatedProductionDockerfile,
         $adminBuildMatch,
     ) === 1, 'admin builder stage is missing');
     $adminBuild = $adminBuildMatch[1];
+    createApplicationExpect(
+        preg_match('/^FROM --platform=\\$PEANUT_MOBILE_COMPILER_PLATFORM node:[^\\r\\n]+ AS mobile-builder$/m', $generatedProductionDockerfile) === 1,
+        'mobile builder must use the explicit platform for the pinned DCloud UTS compiler',
+    );
     $compilePosition = strpos($adminBuild, 'pnpm exec vite build');
     $installPosition = strpos($adminBuild, 'pnpm install --frozen-lockfile');
     foreach (['COPY modules.lock /build/modules.lock', 'COPY web/ ./'] as $installInput) {

@@ -14,7 +14,11 @@ services = re.findall(r'^  ([a-z][a-z0-9-]*):\n', service_block, re.M)
 assert services == ['php', 'nginx', 'mysql'], services
 assert 'build:' not in compose
 assert './mysql:/var/lib/mysql' in compose
-assert '../:/var/www/peanut-admin/server' in compose
+assert '../:/run/peanut-owner/server' in compose
+assert '../:/var/www/peanut-http/server:ro' in compose
+assert 'target: /var/www/peanut-http/server/runtime/module-registry' in compose
+assert 'test -f /var/www/peanut-http/run/peanut-http/context.json' in compose
+assert 'test -f /run/peanut-owner/server/runtime/upgrade/.traffic-ready' in compose
 assert '../public:/var/www/peanut-admin/server/public:ro' in compose
 assert '\n  cron:' not in compose and '\n  redis:' not in compose
 assert 'MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:' in compose
@@ -24,13 +28,20 @@ assert '/run/secrets/mysql-root-password' not in compose
 local = read('compose.local.yaml')
 assert '127.0.0.1:${MYSQL_HOST_PORT:-21306}:3306' in local
 start = read('scripts/start.sh')
-assert '--no-build' in start and 'compose build' not in start
+startup_owner = read('scripts/configure-collaboration.py')
+assert 'module.start(server,sys.argv[2:])' in start
+assert "['up', '-d', '--wait', '--no-build']" in startup_owner
+assert 'compose build' not in start
 assert 'install-token' in start and 'server/.env is not configured' not in start
 assert 'private/resources' in start
 entrypoint = read('scripts/php-entrypoint.sh')
 assert '.env.bootstrap' in entrypoint and '.env.installing' in entrypoint
 assert 'provision-database.php' in entrypoint and 'PEANUT_INSTALLATION_SETUP_TOKEN' in entrypoint
-assert 'php server/think crontab' not in read('scripts/php-entrypoint.sh')
+assert 'php server/think crontab' not in entrypoint
+assert entrypoint.index('chroot "$HTTP_CHROOT" /usr/local/bin/php /server/module') < entrypoint.index('php-fpm -F &')
+assert entrypoint.index('verify-http-startup.php "$fpm_pid"') < entrypoint.index('mv "$context_tmp" "$CONTEXT"') < entrypoint.index('mv "$traffic_tmp" runtime/upgrade/.traffic-ready')
+assert 'close_startup_traffic' in entrypoint and 'trap cleanup EXIT' in entrypoint
+assert (DOCKER / 'scripts/verify-http-startup.php').is_file()
 assert read('scripts/schedule.sh').rstrip().endswith('exit 0')
 for line in read('conf/crontab').splitlines():
     assert not line.strip() or line.lstrip().startswith('#')
@@ -38,6 +49,6 @@ for line in read('conf/crontab').splitlines():
 nginx = read('conf/nginx.conf')
 for protected in ('/private/', '/runtime/', '/docker/', '/vendor/'):
     assert protected in nginx
-assert 'location /install/' in nginx
+assert 'location ^~ /install/' in nginx
 assert (ROOT / 'server/public/install/index.html').is_file()
 print('SERVER-DOCKER-LAYOUT passed')

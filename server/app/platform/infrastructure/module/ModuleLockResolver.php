@@ -688,7 +688,7 @@ final class ModuleLockResolver
     {
         $resolved = $this->absolutePath($path, $base);
         $root = realpath($boundary);
-        if ($root === false || ($resolved !== $root && !str_starts_with($resolved, $root . DIRECTORY_SEPARATOR))) {
+        if ($root === false || ($resolved !== $root && !str_starts_with($resolved, rtrim($root, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR))) {
             throw new ModuleLifecycleException($error, "Plugin path escapes its allowed root: {$path}");
         }
         return $resolved;
