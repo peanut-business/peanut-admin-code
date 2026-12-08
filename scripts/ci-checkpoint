@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = 'peanut-business/peanut-admin-code'
 FULL_JOBS = {'Stale facts', 'Changed paths', 'Create app', 'PHP 8.3', 'Integration / MySQL 8.4',
-             'Web', 'Platform', 'PC', 'UniApp', 'Public docs', 'CI summary'}
+             'Web', 'Platform', 'PC', 'uni-app x', 'Public docs', 'CI summary'}
 GROUPS = ('server', 'web', 'platform', 'pc', 'uniapp', 'create_app', 'integration', 'api', 'docs')
 
 

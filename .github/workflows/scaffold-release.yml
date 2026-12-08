@@ -344,7 +344,7 @@ jobs:
             const embeddedCi = Boolean(summary);
             const verifyFullJobs = (selectedJobs, run, prefix) => {
               for (const name of ['Stale facts', 'Changed paths', 'Create app', 'PHP 8.3', 'Integration / MySQL 8.4',
-                'Web', 'Platform', 'PC', 'UniApp', 'Public docs', 'CI summary']) {
+                'Web', 'Platform', 'PC', 'uni-app x', 'Public docs', 'CI summary']) {
                 const rows = selectedJobs.filter(job => job.name === prefix + name);
                 if (rows.length !== 1 || rows[0].status !== 'completed' || rows[0].conclusion !== 'success'
                   || rows[0].head_sha !== source || rows[0].run_id !== run.id) {
