@@ -41,6 +41,20 @@ function artifactRemove(string $root): void
 }
 
 $serverRoot = $repoRoot . '/server';
+// Docker's chroot places the generated application at filesystem root. A
+// root boundary must admit its existing descendants without weakening a
+// normal subdirectory boundary.
+$within = new ReflectionMethod(ModuleLockResolver::class, 'absolutePathWithin');
+$pathResolver = ModuleLockResolver::forRuntime($serverRoot, '../modules.lock');
+pluginArtifactExpect($within->invoke($pathResolver, $serverRoot, '/', '/', 'PLUGIN_PATH_UNAVAILABLE')
+    === realpath($serverRoot), 'Filesystem root must admit existing descendants.');
+try {
+    $within->invoke($pathResolver, $repoRoot, '/', $serverRoot, 'PLUGIN_PATH_UNAVAILABLE');
+    pluginArtifactExpect(false, 'A normal subdirectory boundary must reject its parent.');
+} catch (ModuleLifecycleException $exception) {
+    pluginArtifactExpect($exception->errorCode === 'PLUGIN_PATH_UNAVAILABLE', 'Boundary escape must retain its rejection.');
+}
+
 $key = 'peanut.content-tools';
 $moduleRoot = (new ModuleLockResolver($serverRoot, '../modules.lock'))->require($key)->moduleRoots[$key];
 $module = (new \PeanutAdmin\Kernel\Module\ManifestLoader())->load($moduleRoot)->data;

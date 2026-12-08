@@ -167,8 +167,25 @@ run_monitored_fpm() {
         fi
     } > /usr/local/etc/php-fpm.d/zzz-peanut-runtime.conf
     chmod 0600 /usr/local/etc/php-fpm.d/zzz-peanut-runtime.conf
+    # Compiled records include absolute runtime paths. Prepare the HTTP chroot
+    # projection in its root-owned tmpfs, never in the unprivileged request path.
+    (umask 022; printf '%s\n' '{"operation":"compile","arguments":[]}' | chroot "$HTTP_CHROOT" /usr/local/bin/php /server/module)
     php-fpm -F &
     fpm_pid=$!
+    # Admit ingress only after the actual chroot worker and FastCGI ping pass.
+    mkdir -p "$HTTP_CHROOT/run/peanut-http"
+    [ ! -L "$HTTP_CHROOT/run/peanut-http" ] || exit 1
+    context_tmp=$(mktemp "$CONTEXT.XXXXXX")
+    if ! php docker/scripts/verify-http-startup.php "$fpm_pid" > "$context_tmp"; then
+        rm -f "$context_tmp"
+        exit 1
+    fi
+    chmod 0644 "$context_tmp"
+    mv "$context_tmp" "$CONTEXT"
+    traffic_tmp=$(mktemp runtime/upgrade/.traffic-ready.XXXXXX)
+    printf '%s\n' 'peanut.server-traffic-ready.v1' > "$traffic_tmp"
+    chmod 0644 "$traffic_tmp"
+    mv "$traffic_tmp" runtime/upgrade/.traffic-ready
     while kill -0 "$fpm_pid" 2>/dev/null; do
         if [ "$phase" = bootstrap ] && { [ -e private/resources/pending/configuration.json ] || [ -L private/resources/pending/configuration.json ]; }; then
             close_startup_traffic
