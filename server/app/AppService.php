@@ -331,7 +331,10 @@ class AppService extends Service
         ));
         $this->app->bind(
             InstallationConfigurationHost::class,
-            fn(): InstallationConfigurationHost => new InstallationConfigurationHost(dirname(__DIR__)),
+            fn(): InstallationConfigurationHost => new InstallationConfigurationHost(
+                dirname(__DIR__),
+                deferPublication: PHP_SAPI === 'fpm-fcgi' && $this->app->env->get('env_name') === 'bootstrap',
+            ),
         );
         $this->app->bind(
             InstallationExecutionHost::class,

@@ -1105,19 +1105,18 @@
             <div class="notice success" id="configuredState" hidden
               ><span class="notice-icon" aria-hidden="true">✓</span
               ><div
-                ><strong>实例配置已保存</strong
-                >现有连接配置将被保留，可以继续检查数据库。</div
+                ><strong id="configuredTitle">实例配置已保存</strong
+                ><span id="configuredDetail">可以继续检查数据库。</span></div
               ></div
             >
             <div class="notice" id="pendingState" hidden
               ><span class="notice-icon" aria-hidden="true">i</span
               ><div
                 ><strong>配置已提交，等待生效</strong
-                >请由部署人员按当前部署方式发布配置并重启 PHP
-                服务，然后点击“读取配置状态”。无需再次提交。</div
+                >等待部署启动流程应用配置，再点击“重新读取配置”。</div
               ></div
             >
-            <form id="configurationForm">
+            <form id="configurationForm" hidden>
               <div class="section form-grid"
                 ><div class="field"
                   ><label for="appEnv">运行环境</label
@@ -1219,12 +1218,13 @@
                 >← 上一步</button
               ><div class="action-group"
                 ><button class="button" id="configurationRefresh"
-                  >读取配置状态</button
+                  >重新读取配置</button
                 ><button
                   class="button primary"
                   id="configure"
                   type="submit"
                   form="configurationForm"
+                  hidden
                   disabled
                   >保存并继续 →</button
                 ><button class="button primary" id="database" hidden disabled
@@ -1577,6 +1577,7 @@
         if (!response.ok || body.code !== 20000) {
           const error = new Error(body.msg || '请求失败');
           error.diagnostic = body.data;
+          error.status = response.status;
           throw error;
         }
         return body.data;
@@ -1741,7 +1742,13 @@
       async function readConfiguration() {
         $('configure').disabled = true;
         $('database').disabled = true;
+        $('configurationForm').hidden = true;
+        $('configure').hidden = true;
+        $('database').hidden = true;
+        $('configuredState').hidden = true;
+        $('pendingState').hidden = true;
         configuration = null;
+        show('configurationPanel');
         const value = configurationResponse(
           await jsonRequest('/installapi/v1/installation/configuration')
         );
@@ -1755,7 +1762,21 @@
         $('configure').disabled = value.state !== 'unconfigured';
         $('database').hidden = !value.configured;
         $('database').disabled = !value.configured;
+        if (value.configured) {
+          $('configuredTitle').textContent =
+            value.code === 'INSTALL_CONFIGURATION_LOCAL_READY'
+              ? '已读取本地数据库配置'
+              : '实例配置已保存';
+          $('configuredDetail').textContent = value.database
+            ? `${value.database.host}:${value.database.port} / ${value.database.database}`
+            : '可以继续检查数据库。';
+        }
         if (value.state === 'unconfigured') {
+          const localSetup = value.code === 'INSTALL_CONFIGURATION_LOCAL_DATABASE_REQUIRED';
+          $('databaseSource').options[1].disabled = localSetup;
+          if (localSetup) $('databaseSource').value = 'existing';
+          $('platformHosts').required = multiTenant && !localSetup;
+          databaseSource();
           const previous = $('appEnv').value;
           $('appEnv').replaceChildren();
           for (const environment of value.app_environments || [])
@@ -1778,8 +1799,9 @@
               diagnostic: {
                 ...value,
                 reason: value.code,
-                remedy:
-                  '检测到未完成的配置记录。请由部署人员保留现场并检查，不要再次提交配置。',
+                remedy: value.code === 'INSTALL_CONFIGURATION_LOCAL_DATABASE_INCOMPLETE'
+                  ? '本地配置文件缺少有效的数据库连接。请补齐该文件的数据库设置，再重新读取配置。'
+                  : '检测到未完成的配置记录。请由部署人员保留现场并检查。',
               },
             },
             'configuration'
@@ -1933,7 +1955,6 @@
             installation.state === 'uninstalled' &&
             installation.safe_retry === true &&
             installation.database_check === 'ready';
-          const available = installation.database_check === 'ready';
           const fresh =
             installation.state === 'uninstalled' &&
             installation.safe_retry === true;
@@ -1943,13 +1964,15 @@
               detail: installation.preflight?.database
                 ? `${installation.preflight.database.host}:${installation.preflight.database.port} / ${installation.preflight.database.database}`
                 : '请以实例配置中的实际连接为准。',
-              passed: available,
+              passed: !!installation.preflight?.database,
             },
             {
-              label: '全新数据库与安装状态',
+              label: '数据库与安装状态',
               detail: fresh
-                ? '没有发现需要保留的既有安装，可继续初始化。'
-                : '尚未确认可执行全新安装，请查看处理建议。',
+                ? (installation.code === 'INSTALL_RESUME_READY'
+                  ? '初始化已完成，可按原模块选择继续。'
+                  : '目标数据库可用于首次安装。')
+                : '请查看下方诊断和处理建议。',
               passed: fresh,
             },
             {
@@ -2125,6 +2148,8 @@
           await readConfiguration();
         } catch (error) {
           failure(error, 'configuration');
+          if (configuration?.state === 'unconfigured' && [403, 422].includes(error.status))
+            $('configure').disabled = false;
         } finally {
           busy = false;
           $('configurationRefresh').disabled = false;
@@ -2217,14 +2242,6 @@
             });
         }
       });
-      // Discover identity without opening a database connection or persisting form values.
-      jsonRequest('/installapi/v1/installation/configuration')
-        .then(async (value) => {
-          configuration = configurationResponse(value);
-          identity(configuration);
-          if (configuration.state === 'installed') await confirmCompletion();
-        })
-        .catch((error) => failure(error, 'configuration'));
     </script>
   </body>
 </html>

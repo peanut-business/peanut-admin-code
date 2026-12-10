@@ -41,6 +41,12 @@ $schemas = [
             'configured' => ['type' => 'boolean'],
             'application' => $ref('InstallationApplicationIdentity'),
             'app_environments' => ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['development', 'production']]],
+            'database' => [
+                'type' => 'object', 'additionalProperties' => false,
+                'required' => ['host', 'port', 'database'],
+                'properties' => array_fill_keys(['host', 'port', 'database'], ['type' => 'string']),
+                'description' => '当前生效的本地数据库连接地址、端口及库名。',
+            ],
         ],
     ],
     'InstallationConfigureRequest' => [
@@ -186,7 +192,7 @@ $paths = [
         'getInstallationConfiguration',
         'Installation',
         ['200' => $success($ref('InstallationConfigurationStatus')), '503' => $error],
-        description: '只读首次实例配置状态；不会写配置、数据库或安装身份。',
+        description: '只读首次实例配置状态。优先使用当前生效的本地连接；响应不包含数据库账号或密码。',
     )],
     '/installapi/v1/installation/configure' => ['post' => $operation(
         'configureInstallation',
@@ -199,8 +205,9 @@ $paths = [
             'INSTALL_CONFIGURATION_DATABASE_INVALID', 'INSTALL_CONFIGURATION_HOSTS_REQUIRED',
             'INSTALL_CONFIGURATION_HOSTS_INVALID', 'INSTALL_CONFIGURATION_STATE_UNAVAILABLE',
             'INSTALL_CONFIGURATION_IN_PROGRESS', 'INSTALL_CONFIGURATION_ALREADY_PRESENT',
+            'INSTALL_CONFIGURATION_ENV_INVALID',
         ],
-        description: '仅同源首次配置；Authorization Bearer 使用一次性 setup token。生成受保护实例 registry 与 server/.env，不修改发行 identity。',
+        description: '仅同源首次配置；Authorization Bearer 使用一次性 setup token。创建私有配置，或补齐普通本地配置中缺失的数据库连接，不修改发行 identity。',
     )],
     '/installapi/v1/installation/status' => ['get' => $operation(
         'getInstallationStatus',

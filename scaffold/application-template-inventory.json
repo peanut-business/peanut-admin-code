@@ -1151,7 +1151,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "75c9fb02b69d83ba769465929f5398ae082e51f9aa00bf565bfac84537b00ccf"
+            "source_sha256": "b0fcba643ef39b839f5b2b5329b8ff5c216dfdc50de0d792d18d1609c14e8ef1"
         },
         {
             "path": "docs/public/module-development.md",
@@ -4162,7 +4162,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "0f5effe9a7df438a616ca854cbd4e5fa939f25b67e8fcfc593aab39156c254bd"
+            "source_sha256": "b0023f917262eae30be26964f072c44c473599cde7e16d994c110185f08e3dc9"
         },
         {
             "path": "server/app/BaseController.php",
@@ -5184,7 +5184,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "9176a966d659d0dc0b4c59fd206977d9b10b40b6fa4043b6e8ecab378eff1647"
+            "source_sha256": "60ad48ed92211dd5734fc46a03e14a2fa1c69b2ed3c01d8935a0481c7641b29f"
         },
         {
             "path": "server/app/api/metadata/application/menu-api-binding.php",
@@ -7959,7 +7959,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "550c856febf17668357d66d4b5170a873004c39f6cb6f38ece840ba10d51ad77"
+            "source_sha256": "5f1846e7dd9fe1d5040fc74280d27cc2165c272f9d9151aa70d733a327259b5b"
         },
         {
             "path": "server/app/common/services/installation/InstallationExecutionHost.php",
@@ -7973,7 +7973,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "648961a2faddc871e7c9752e16137935077b87ed15a6bc50ac39d78a1c716b7f"
+            "source_sha256": "19baa9712fdfde82f619faee98f1e6c988b49bdc838d6f81dcd4563d8309ce87"
         },
         {
             "path": "server/app/common/services/installation/InstallationPreflightHost.php",
@@ -7987,7 +7987,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f504cf558edb83484605d7937550da76e9e1eb3ab0984af560d546879348d2ec"
+            "source_sha256": "a4d469c972e5dc95ecc5d73b4cc145b10372f56a68b9ad589f57d3f60eaf22a2"
         },
         {
             "path": "server/app/common/services/notice/NoticeChannelService.php",
@@ -8520,7 +8520,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "8c35ae024a3e32fa283079c68f1aba364d8acebe9a2f6fc721123b6b8bff6b52"
+            "source_sha256": "241b60d32f70a27b30a03e0b323a3e6fc52341ae30ce354f863b79350a44fc57"
         },
         {
             "path": "server/app/installation/http/middleware/InstallationExecutionMiddleware.php",
@@ -10256,7 +10256,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a8e6f70aaf075b84fa43f230ad35640a18042f6256d3a475f8835311e084196d"
+            "source_sha256": "01e35251b56ac65cd73b30193e0215fffd209b9b4bfb148c04b1cb57df2cd8ba"
         },
         {
             "path": "server/database/installation/20261101020000_initial_scaffold_baseline.php",
@@ -11640,7 +11640,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "5e937179a81f49d44a7c0b4d36c9594a0f4aa5a31c0c8473c276aa4489592cdd"
+            "source_sha256": "d69f02bb0d66f7e23c32c3349dccc1e42f320c01e680cf757ff90ed6e47a0542"
         },
         {
             "path": "server/generated/openapi.json",
@@ -11654,7 +11654,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a5da4211231208a1f03bd3248d19bde185abb142606182ec10006c6aad664889"
+            "source_sha256": "abafc3cf9a584c650a88c567458f06352057959efad0ef80929df83f1f8fb5da"
         },
         {
             "path": "server/generated/platform-role-source.json",
@@ -11934,7 +11934,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a46c22bcd0a18efac7ce95acde3947a33040bb94038f48bfb3461b9de6d58f79"
+            "source_sha256": "1b79b65c237b62a9f555f90ee11370cc47e544c8f30ad526ac983d7405523946"
         },
         {
             "path": "server/public/robots.txt",
@@ -18155,7 +18155,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1433385dd2aee4946fb679e769fe94d565ff51fb0c452953a6ec92d0452edc30"
+            "source_sha256": "c6f6c689fcb3a5c32e5287b6f939fa297fac9e5b017438214e4d680997031d70"
         },
         {
             "path": "web/src/hooks/loading.ts",

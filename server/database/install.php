@@ -467,12 +467,13 @@ function installationDatabaseState(string $serverDir): array
     loadCoreRuntime($serverDir);
     ensureThinkPhpApplication($serverDir);
     $connection = \think\facade\Db::connect();
-    $connection->query('SELECT 1', [], true);
+    $identity = $connection->query('SELECT DATABASE() AS database_name', [], true);
     $pdo = $connection->getPdo();
     if (!$pdo instanceof PDO || $pdo->inTransaction()) {
         throw new RuntimeException('INSTALL_NATIVE_MASTER_REQUIRED');
     }
-    if ($pdo->query('SELECT DATABASE()')->fetchColumn() !== $connection->getConfig('database')) {
+    $database = $identity[0]['database_name'] ?? null;
+    if (!is_string($database) || $database === '' || $database !== $connection->getConfig('database')) {
         throw new RuntimeException('INSTALL_NATIVE_DATABASE_IDENTITY_CHANGED');
     }
     $tableCount = (int) $pdo->query(

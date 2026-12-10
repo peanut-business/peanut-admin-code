@@ -8,6 +8,7 @@ use app\BaseController;
 use app\common\traits\ApiResponseTrait;
 use app\common\services\installation\InstallationExecutionHost;
 use app\common\services\installation\InstallationConfigurationHost;
+use app\common\services\installation\InstallationPreflightHost;
 use think\facade\Config;
 use think\App;
 use PeanutAdmin\Kernel\Identity\PasswordPolicy;
@@ -25,7 +26,10 @@ final class InstallationController extends BaseController
 
     public function configuration()
     {
-        return $this->data($this->configuration->status());
+        return $this->data($this->configuration->status(
+            InstallationPreflightHost::configuredDatabase(Config::get('database', [])),
+            $this->usesBaseEnvironment(),
+        ))->header(['Cache-Control' => 'no-store']);
     }
 
     /** The PHP owner observes the original lock; the proxy needs no private mount. */
@@ -43,7 +47,11 @@ final class InstallationController extends BaseController
 
     public function environment()
     {
-        return $this->data($this->host()->environment());
+        $serverRoot = $this->app->getRootPath();
+        $report = (new InstallationPreflightHost($serverRoot))->inspect(false);
+        return $this->data($report + ['stage' => 'environment', 'writes' => ['outcome' => 'none'],
+            'safe_retry' => true,
+            'completion_lock_present' => InstallationExecutionHost::hasCompletionLock($serverRoot)]);
     }
 
     public function databaseCheck()
@@ -69,7 +77,14 @@ final class InstallationController extends BaseController
             $this->setupToken(),
             (string) Config::get('peanut.installation.setup_token', ''),
             $this->request->post(),
+            $this->usesBaseEnvironment()
+                && InstallationPreflightHost::configuredDatabase(Config::get('database', [])) === null,
         ));
+    }
+
+    private function usesBaseEnvironment(): bool
+    {
+        return trim((string) $this->app->env->get('env_name', '')) === '';
     }
 
     public function status()
