@@ -1,6 +1,6 @@
 # Peanut Admin Third-Party Notices
 
-Generated for Peanut Admin 5.1.28 on 2026-12-08.
+Generated for Peanut Admin 5.1.29 on 2026-12-11.
 
 Peanut Admin is licensed under Apache-2.0: Copyright 2026 花生科技. Third-party components remain governed by their own licenses.
 
@@ -98,9 +98,9 @@ These 36 packages are installed with `composer install --no-dev` in the producti
 | Package | Version | License | Source |
 |---|---|---|---|
 | `composer/semver` | `3.4.4` | `MIT` | https://github.com/composer/semver.git |
-| `guzzlehttp/guzzle` | `7.16.5` | `MIT` | https://github.com/guzzle/guzzle.git |
+| `guzzlehttp/guzzle` | `7.17.4` | `MIT` | https://github.com/guzzle/guzzle.git |
 | `guzzlehttp/promises` | `2.6.2` | `MIT` | https://github.com/guzzle/promises.git |
-| `guzzlehttp/psr7` | `2.13.6` | `MIT` | https://github.com/guzzle/psr7.git |
+| `guzzlehttp/psr7` | `2.13.7` | `MIT` | https://github.com/guzzle/psr7.git |
 | `league/flysystem` | `3.35.3` | `MIT` | https://github.com/thephpleague/flysystem.git |
 | `league/flysystem-local` | `3.31.0` | `MIT` | https://github.com/thephpleague/flysystem-local.git |
 | `league/mime-type-detection` | `1.17.0` | `MIT` | https://github.com/thephpleague/mime-type-detection.git |
@@ -121,10 +121,10 @@ These 36 packages are installed with `composer install --no-dev` in the producti
 | `ralouphie/getallheaders` | `3.0.3` | `MIT` | https://github.com/ralouphie/getallheaders.git |
 | `symfony/deprecation-contracts` | `v3.8.1` | `MIT` | https://github.com/symfony/deprecation-contracts.git |
 | `symfony/html-sanitizer` | `v7.4.25` | `MIT` | https://github.com/symfony/html-sanitizer.git |
-| `symfony/lock` | `v7.4.24` | `MIT` | https://github.com/symfony/lock.git |
+| `symfony/lock` | `v7.4.26` | `MIT` | https://github.com/symfony/lock.git |
 | `symfony/options-resolver` | `v7.4.22` | `MIT` | https://github.com/symfony/options-resolver.git |
 | `symfony/polyfill-php80` | `v1.43.0` | `MIT` | https://github.com/symfony/polyfill-php80.git |
-| `symfony/rate-limiter` | `v7.4.24` | `MIT` | https://github.com/symfony/rate-limiter.git |
+| `symfony/rate-limiter` | `v7.4.26` | `MIT` | https://github.com/symfony/rate-limiter.git |
 | `topthink/framework` | `v8.1.4` | `Apache-2.0` | https://github.com/top-think/framework.git |
 | `topthink/think-container` | `v3.0.2` | `Apache-2.0` | https://github.com/top-think/think-container.git |
 | `topthink/think-filesystem` | `v3.0.0` | `Apache-2.0` | https://github.com/top-think/think-filesystem.git |

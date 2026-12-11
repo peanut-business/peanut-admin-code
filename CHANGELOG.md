@@ -2,6 +2,12 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.29] - 2026-12-11
+
+- Let the native installation wizard use an existing application-local database configuration and simplify installation preflight while preserving setup identity checks.
+- Align the published installation API contract with the native wizard.
+- Update the locked Guzzle dependency to 7.17.4 and PSR-7 to 2.13.7 to resolve the identified Guzzle security advisories; update the Symfony lock and rate-limiter patch versions to 7.4.26.
+
 ## [5.1.28] - 2026-12-08
 
 - Restore verified native Docker startup: compile module declarations inside the read-only HTTP chroot, validate actual FPM workers and FastCGI readiness before admitting traffic, and preserve fail-closed cleanup.
