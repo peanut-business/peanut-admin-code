@@ -24,8 +24,11 @@ final class InstallationConfigurationHost
         private readonly bool $deferPublication = false,
     ) {}
 
-    /** @return array<string,mixed> */
-    public function status(): array
+    /**
+     * @param array{host:string,port:string,database:string}|null $localDatabase
+     * @return array<string,mixed>
+     */
+    public function status(?array $localDatabase = null, bool $useBaseEnvironment = false): array
     {
         $identity = $this->identity();
         $env = $this->serverRoot . '/.env';
@@ -66,10 +69,10 @@ final class InstallationConfigurationHost
             return ['state' => 'pending', 'code' => 'INSTALL_CONFIGURATION_PENDING', 'configured' => false,
                 'application' => $this->publicIdentity($identity)];
         }
-        if (!$configured && (file_exists($env) || is_link($env)
-            || file_exists($registry) || is_link($registry)
+        if (!$configured && (file_exists($registry) || is_link($registry)
             || file_exists($record) || is_link($record)
-            || file_exists($lock) || is_link($lock))) {
+            || file_exists($lock) || is_link($lock) || is_link($env)
+            || (file_exists($env) && !is_file($env)))) {
             return [
                 'state' => 'blocked',
                 'code' => 'INSTALL_CONFIGURATION_PARTIAL',
@@ -77,19 +80,46 @@ final class InstallationConfigurationHost
                 'application' => $this->publicIdentity($identity),
             ];
         }
+        if (!$configured && $localDatabase !== null) {
+            return [
+                'state' => 'configured',
+                'code' => 'INSTALL_CONFIGURATION_LOCAL_READY',
+                'configured' => true,
+                'application' => $this->publicIdentity($identity),
+                'database' => $localDatabase,
+            ];
+        }
+        foreach ($this->installationStatePaths() as $path) {
+            if (!$configured && (file_exists($path) || is_link($path))) {
+                return ['state' => 'blocked', 'code' => 'INSTALL_CONFIGURATION_PARTIAL', 'configured' => false,
+                    'application' => $this->publicIdentity($identity)];
+            }
+        }
+        $localBytes = !$configured && $useBaseEnvironment ? $this->editableLocalEnvironment() : null;
+        $localSetup = $localBytes !== null;
+        if (!$configured && file_exists($env) && !$localSetup) {
+            return [
+                'state' => 'blocked',
+                'code' => 'INSTALL_CONFIGURATION_LOCAL_DATABASE_INCOMPLETE',
+                'configured' => false,
+                'application' => $this->publicIdentity($identity),
+            ];
+        }
         return [
             'state' => $configured ? 'configured' : 'unconfigured',
-            'code' => $configured ? 'INSTALL_CONFIGURATION_READY' : 'INSTALL_CONFIGURATION_REQUIRED',
+            'code' => $configured ? 'INSTALL_CONFIGURATION_READY'
+                : ($localSetup ? 'INSTALL_CONFIGURATION_LOCAL_DATABASE_REQUIRED' : 'INSTALL_CONFIGURATION_REQUIRED'),
             'configured' => $configured,
             'application' => $this->publicIdentity($identity),
+            ...($configured && $localDatabase !== null ? ['database' => $localDatabase] : []),
             'app_environments' => (ApplicationSourceIdentity::hasRuntime($this->serverRoot)
                 || ($identity['application']['kind'] ?? null) === 'internal-candidate')
-                ? ['development'] : ['development', 'production'],
+                ? ['development'] : $this->environmentOptions($localBytes),
         ];
     }
 
     /** @param array<string,mixed> $input @return array<string,mixed> */
-    public function configure(string $token, string $expectedToken, array $input): array
+    public function configure(string $token, string $expectedToken, array $input, bool $allowLocalSetup = false): array
     {
         if (preg_match('/^[A-Za-z0-9_-]{32,128}$/D', $expectedToken) !== 1
             || $token === ''
@@ -101,7 +131,8 @@ final class InstallationConfigurationHost
             );
         }
 
-        return $this->configureInput($token, $input);
+        $localEnvironment = $allowLocalSetup ? $this->editableLocalEnvironment() : null;
+        return $this->configureInput($token, $input, localEnvironment: $localEnvironment);
     }
 
     /** The native host owner publishes before starting PHP; no HTTP token is invented. */
@@ -118,7 +149,12 @@ final class InstallationConfigurationHost
     }
 
     /** Both authenticated callers use the same configuration and publication contract. */
-    private function configureInput(string $token, array $input, bool $publishingPending = false): array
+    private function configureInput(
+        string $token,
+        array $input,
+        bool $publishingPending = false,
+        ?string $localEnvironment = null,
+    ): array
     {
         $allowed = ['app_env', 'database_name', 'platform_hosts',
             'database_source', 'database_host', 'database_port', 'database_user', 'database_password'];
@@ -131,15 +167,17 @@ final class InstallationConfigurationHost
         }
         // A finished/private configuration is never a new admission attempt.
         // Keep the later locked recheck for concurrent first writers.
-        $this->assertFreshConfigurationState();
+        $this->assertFreshConfigurationState($localEnvironment !== null);
 
         $identity = $this->identity();
         $sourceBinding = $identity['application_source'] ?? null;
         $application = $identity['application'];
+        $existing = $localEnvironment === null ? []
+            : array_change_key_case(parse_ini_string($localEnvironment, true, INI_SCANNER_RAW), CASE_UPPER);
         $environment = is_string($input['app_env'] ?? null)
             ? trim($input['app_env'])
             : '';
-        if (!in_array($environment, ['development', 'production'], true)) {
+        if (!in_array($environment, $this->environmentOptions($localEnvironment), true)) {
             throw new InstallationExecutionException(
                 'INSTALL_CONFIGURATION_TARGET_INVALID',
                 'APP_ENV 必须是 development 或 production。',
@@ -160,6 +198,13 @@ final class InstallationConfigurationHost
             throw new InstallationExecutionException('INSTALL_CONFIGURATION_DATABASE_SOURCE_INVALID', '数据库来源无效。', 422);
         }
         $connection = $source === 'existing' ? $this->existingConnection($input) : null;
+        if ($localEnvironment !== null && $connection === null) {
+            throw new InstallationExecutionException(
+                'INSTALL_CONFIGURATION_DATABASE_SOURCE_INVALID',
+                '请为现有实例配置文件提供已有数据库连接。',
+                422,
+            );
+        }
         if ($source === 'bundled' && array_intersect(array_keys($input),
             ['database_host', 'database_port', 'database_user', 'database_password']) !== []) {
             throw new InstallationExecutionException('INSTALL_CONFIGURATION_DATABASE_SOURCE_INVALID', '已有数据库字段不能用于内置数据库。', 422);
@@ -180,7 +225,8 @@ final class InstallationConfigurationHost
         }
 
         $edition = (string) $application['edition'];
-        $platformHosts = $this->hostList($input['platform_hosts'] ?? '');
+        $platformHosts = $this->hostList(($existing['PLATFORM_HOSTS'] ?? '') !== ''
+            ? $existing['PLATFORM_HOSTS'] : ($input['platform_hosts'] ?? ''));
         if ($edition === 'multi-tenant' && $platformHosts === []) {
             throw new InstallationExecutionException(
                 'INSTALL_CONFIGURATION_HOSTS_REQUIRED',
@@ -196,7 +242,6 @@ final class InstallationConfigurationHost
         }
 
         if ($this->deferPublication) {
-            $this->assertFreshConfigurationState();
             if (file_exists($this->pendingPath()) || is_link($this->pendingPath())) {
                 throw new InstallationExecutionException('INSTALL_CONFIGURATION_IN_PROGRESS', '已有首次配置等待发布。', 409);
             }
@@ -235,6 +280,47 @@ final class InstallationConfigurationHost
                 'application' => $this->publicIdentity($identity), 'app_env' => $environment,
                 'database_name' => $database];
         }
+        if (!$publishingPending && (file_exists($this->pendingPath()) || is_link($this->pendingPath()))) {
+            throw new InstallationExecutionException('INSTALL_CONFIGURATION_IN_PROGRESS', '已有首次配置等待发布。', 409);
+        }
+
+        $slug = (string) $application['slug'];
+        $databaseUser = $connection['user'] ?? $this->databaseUser($slug);
+        $databasePassword = $connection['password'] ?? $this->secret();
+        $secrets = [
+            'JWT_SECRET' => $this->secret(),
+            'TENANT_IDENTIFIER_HMAC_KEY' => $this->secret(),
+            'PLATFORM_IDENTIFIER_HMAC_KEY' => $this->secret(),
+            'PEANUT_STORAGE_CREDENTIAL_MASTER_KEY' => $this->secret(),
+            'ASYNC_SIGNING_KEY' => $this->secret(),
+        ];
+
+        $environmentValues = [
+            'APP_ENV' => $environment,
+            'APP_DEBUG' => 'false',
+            'DEPLOYMENT_MODE' => $edition,
+            'DB_DRIVER' => 'mysql',
+            'DB_TYPE' => 'mysql',
+            'DB_HOST' => $connection['host'] ?? 'mysql',
+            'DB_PORT' => (string) ($connection['port'] ?? 3306),
+            'DB_NAME' => $database,
+            'DB_USER' => $databaseUser,
+            'DB_PASS' => $databasePassword,
+            'DB_CHARSET' => 'utf8mb4',
+            'DB_PREFIX' => 'pa_',
+            'PEANUT_INSTALLATION_MODE' => 'guided',
+            'PEANUT_INSTALLATION_SETUP_TOKEN' => $token,
+            'PEANUT_DEMO_MODE' => 'disabled',
+            'PLATFORM_HOSTS' => implode(',', $platformHosts),
+            'DEFAULT_LANG' => 'zh-cn',
+            'ASYNC_WORKER_LIMIT' => '25',
+            ...$secrets,
+        ];
+
+        // Validate credential serialization before publishing any instance file.
+        $environmentBytes = $localEnvironment === null
+            ? $this->environmentBytes($environmentValues)
+            : $this->withLocalDatabase($localEnvironment, $environmentValues);
 
         $stateDirectory = dirname($this->registryPath());
         if ((!is_dir($stateDirectory) && !mkdir($stateDirectory, 0770, true) && !is_dir($stateDirectory))
@@ -276,7 +362,7 @@ final class InstallationConfigurationHost
         chmod($lockPath, 0600);
 
         try {
-            $this->assertFreshConfigurationState();
+            $this->assertFreshConfigurationState($localEnvironment !== null);
 
             $configurationCache = $this->serverRoot . '/runtime/config.php';
             if (is_link($this->serverRoot . '/runtime') || is_link($configurationCache)
@@ -285,48 +371,13 @@ final class InstallationConfigurationHost
                 throw new RuntimeException('INSTALL_CONFIGURATION_CACHE_UNSAFE');
             }
 
-            $slug = (string) $application['slug'];
-            $databaseUser = $connection['user'] ?? $this->databaseUser($slug);
-            $databasePassword = $connection['password'] ?? $this->secret();
-            $secrets = [
-                'JWT_SECRET' => $this->secret(),
-                'TENANT_IDENTIFIER_HMAC_KEY' => $this->secret(),
-                'PLATFORM_IDENTIFIER_HMAC_KEY' => $this->secret(),
-                'PEANUT_STORAGE_CREDENTIAL_MASTER_KEY' => $this->secret(),
-                'ASYNC_SIGNING_KEY' => $this->secret(),
-            ];
-
-            $environmentValues = [
-                'APP_ENV' => $environment,
-                'APP_DEBUG' => 'false',
-                'DEPLOYMENT_MODE' => $edition,
-                'DB_DRIVER' => 'mysql',
-                'DB_TYPE' => 'mysql',
-                'DB_HOST' => $connection['host'] ?? 'mysql',
-                'DB_PORT' => (string) ($connection['port'] ?? 3306),
-                'DB_NAME' => $database,
-                'DB_USER' => $databaseUser,
-                'DB_PASS' => $databasePassword,
-                'DB_CHARSET' => 'utf8mb4',
-                'DB_PREFIX' => 'pa_',
-                'PEANUT_INSTALLATION_MODE' => 'guided',
-                'PEANUT_INSTALLATION_SETUP_TOKEN' => $token,
-                'PEANUT_DEMO_MODE' => 'disabled',
-                'PLATFORM_HOSTS' => implode(',', $platformHosts),
-                'DEFAULT_LANG' => 'zh-cn',
-                'ASYNC_WORKER_LIMIT' => '25',
-                ...$secrets,
-            ];
-
-            // Validate credential serialization before publishing any instance file.
-            $environmentBytes = $this->environmentBytes($environmentValues);
             // ThinkPHP prefers this native cache over config/*.php and .env.
             // Invalidate it before publishing configured state, so a failure
             // cannot leave the new configuration hidden by an old cache.
             if (file_exists($configurationCache) && !unlink($configurationCache)) {
                 throw new RuntimeException('INSTALL_CONFIGURATION_CACHE_INVALIDATION_FAILED');
             }
-            $this->writeAtomic($this->serverRoot . '/.env', $environmentBytes);
+            $this->writeAtomic($this->serverRoot . '/.env', $environmentBytes, $localEnvironment);
             $record = [
                 'schema_version' => 1,
                 'protocol' => 'peanut.installation-configuration.v1',
@@ -425,17 +476,68 @@ final class InstallationConfigurationHost
         return $this->serverRoot . '/private/resources/pending/configuration.json';
     }
 
-    private function assertFreshConfigurationState(): void
+    /** Only the ordinary, owner-held base dotenv can be completed in place. */
+    private function editableLocalEnvironment(): ?string
+    {
+        $path = $this->serverRoot . '/.env';
+        clearstatcache(true, $path);
+        if ($this->deferPublication || is_link($path) || !is_file($path) || !is_readable($path)) {
+            return null;
+        }
+        $stat = lstat($path);
+        if ($stat['nlink'] !== 1 || $stat['uid'] !== posix_geteuid() || ($stat['mode'] & 0022) !== 0) {
+            return null;
+        }
+        $bytes = file_get_contents($path);
+        $parsed = is_string($bytes) ? @parse_ini_string($bytes, true, INI_SCANNER_RAW) : false;
+        if (!is_array($parsed) || array_filter($parsed, 'is_array') !== []) {
+            return null;
+        }
+        $parsed = array_change_key_case($parsed, CASE_UPPER);
+        if (trim($parsed['DB_NAME'] ?? '') !== '' && trim($parsed['DB_USER'] ?? '') !== ''
+            && array_key_exists('DB_PASS', $parsed)) {
+            return null;
+        }
+        return $bytes;
+    }
+
+    /** @return list<string> */
+    private function environmentOptions(?string $localEnvironment): array
+    {
+        $configured = $localEnvironment === null ? null
+            : (array_change_key_case(parse_ini_string($localEnvironment, true, INI_SCANNER_RAW), CASE_UPPER)['APP_ENV'] ?? null);
+        return in_array($configured, ['development', 'production'], true)
+            ? [$configured] : ['development', 'production'];
+    }
+
+    /** Fill missing bootstrap settings and replace only the native connection tuple. */
+    private function withLocalDatabase(string $bytes, array $values): string
+    {
+        $original = array_change_key_case(parse_ini_string($bytes, true, INI_SCANNER_RAW), CASE_UPPER);
+        $replace = array_intersect_key($values, array_flip([
+            'DB_DRIVER', 'DB_TYPE', 'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASS',
+            'DEPLOYMENT_MODE', 'PEANUT_INSTALLATION_MODE', 'PEANUT_INSTALLATION_SETUP_TOKEN',
+        ]));
+        $replace += array_diff_key($values, array_filter($original, static fn(string $value): bool => $value !== ''));
+        $remaining = preg_replace('/^\h*(?:' . implode('|', array_keys($replace)) . ')\h*=.*(?:\R|$)/mi', '', $bytes);
+        $result = $this->environmentBytes($replace) . $remaining;
+        $merged = @parse_ini_string($result, true, INI_SCANNER_RAW);
+        $expected = array_replace($original, $replace);
+        if (!is_array($merged) || array_change_key_case($merged, CASE_UPPER) != $expected) {
+            throw new InstallationExecutionException(
+                'INSTALL_CONFIGURATION_ENV_INVALID', '无法在保留现有设置的情况下写入数据库连接。', 422,
+            );
+        }
+        return $result;
+    }
+
+    private function assertFreshConfigurationState(bool $allowBaseEnvironment = false): void
     {
         foreach ([
-            $this->serverRoot . '/.env',
+            ...($allowBaseEnvironment ? [] : [$this->serverRoot . '/.env']),
             $this->registryPath(),
             $this->serverRoot . '/private/resources/configuration.json',
-            $this->serverRoot . '/private/installation/installed.json',
-            $this->serverRoot . '/private/installation/executing.json',
-            $this->serverRoot . '/private/installation/baseline.json',
-            $this->serverRoot . '/runtime/installation/installed.json',
-            $this->serverRoot . '/runtime/installation/executing.json',
+            ...$this->installationStatePaths(),
         ] as $path) {
             if (file_exists($path) || is_link($path)) {
                 throw new InstallationExecutionException(
@@ -445,6 +547,20 @@ final class InstallationConfigurationHost
                 );
             }
         }
+    }
+
+    /** @return list<string> */
+    private function installationStatePaths(): array
+    {
+        return [
+            $this->serverRoot . '/private/installation/installed.json',
+            $this->serverRoot . '/private/installation/executing.json',
+            $this->serverRoot . '/private/installation/baseline.json',
+            $this->serverRoot . '/private/installation/migration.json',
+            $this->serverRoot . '/runtime/installation/installed.json',
+            $this->serverRoot . '/runtime/installation/executing.json',
+            $this->serverRoot . '/runtime/installation/baseline.json',
+        ];
     }
 
     /** @return array<string,mixed> */
@@ -588,9 +704,10 @@ final class InstallationConfigurationHost
         return implode("\n", $lines) . "\n";
     }
 
-    private function writeAtomic(string $path, string $bytes): void
+    private function writeAtomic(string $path, string $bytes, ?string $previous = null): void
     {
-        if (file_exists($path) || is_link($path)) {
+        if ($previous === null ? (file_exists($path) || is_link($path))
+            : $this->editableLocalEnvironment() !== $previous) {
             throw new RuntimeException('INSTALL_CONFIGURATION_TARGET_EXISTS');
         }
         $temporary = dirname($path) . '/.' . basename($path) . '.tmp-' . bin2hex(random_bytes(8));
@@ -602,6 +719,7 @@ final class InstallationConfigurationHost
         }
         if ($written !== strlen($bytes)
             || !chmod($temporary, 0600)
+            || ($previous !== null && $this->editableLocalEnvironment() !== $previous)
             || !rename($temporary, $path)) {
             @unlink($temporary);
             throw new RuntimeException('INSTALL_CONFIGURATION_WRITE_FAILED');

@@ -53,14 +53,6 @@ final class InstallationExecutionHost
         ];
     }
 
-    /** Environment inspection precedes instance configuration and database use. */
-    public function environment(): array
-    {
-        $report = (new InstallationPreflightHost($this->serverRoot))->inspect(false);
-        return $report + ['stage' => 'environment', 'writes' => ['outcome' => 'none'],
-            'safe_retry' => true, 'completion_lock_present' => $this->isInstalled()];
-    }
-
     /** Read-only database check and permission diagnostics on the actual master PDO. */
     public function databaseCheck(): array
     {
@@ -72,36 +64,15 @@ final class InstallationExecutionHost
         if ($status['state'] !== 'uninstalled' || !$status['safe_retry']) {
             return $status + ['permissions_verified' => false];
         }
-        try {
-            $connection = Db::connect();
-            $connection->query('SELECT 1', [], true);
-            $pdo = $connection->getPdo();
-            if (!$pdo instanceof PDO || $pdo->inTransaction()) {
-                throw new RuntimeException('INSTALL_DATABASE_CONNECTION_UNAVAILABLE');
-            }
-            $database = $pdo->query('SELECT DATABASE()')->fetchColumn();
-            if (!is_string($database) || $database === '') {
-                throw new RuntimeException('INSTALL_DATABASE_IDENTITY_UNKNOWN');
-            }
-            if ($database !== $connection->getConfig('database')) {
-                throw new RuntimeException('INSTALL_DATABASE_CONNECTION_MISMATCH');
-            }
-        } catch (Throwable $exception) {
-            $reason = $exception instanceof RuntimeException && str_starts_with($exception->getMessage(), 'INSTALL_DATABASE_')
-                ? $exception->getMessage() : 'INSTALL_DATABASE_CONNECTION_UNAVAILABLE';
-            return [...$status, 'category' => 'unknown', 'stage' => 'database_check',
-                'reason' => $reason, 'safe_retry' => false,
-                'writes' => [...$status['writes'], 'database' => 'none'],
-                'permissions_verified' => false, 'database_check' => 'unknown',
-                'remedy' => '核对实际连接及库身份后重新检查；没有执行安装或授予权限。'];
-        }
-
+        // The native status probe opened and verified this request's master connection.
+        $connection = Db::connect();
+        $database = (string) $connection->getConfig('database');
         $required = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'ALTER', 'DROP', 'INDEX', 'REFERENCES', 'CREATE TEMPORARY TABLES'];
         $observed = [];
         try {
             $scope = '`' . str_replace('`', '``', $database) . '`.*';
             $escapedScope = '`' . strtr($database, ['\\' => '\\\\', '`' => '``', '_' => '\\_', '%' => '\\%']) . '`.*';
-            foreach ($pdo->query('SHOW GRANTS FOR CURRENT_USER()')->fetchAll(PDO::FETCH_NUM) as $row) {
+            foreach ($connection->getPdo()->query('SHOW GRANTS FOR CURRENT_USER()')->fetchAll(PDO::FETCH_NUM) as $row) {
                 // SHOW GRANTS can escape literal schema characters; accept only
                 // the exact current schema spelling, never expand a pattern.
                 // Roles, other wildcard schema patterns and unrecognised grants are
@@ -129,7 +100,12 @@ final class InstallationExecutionHost
     /** @return array<string,mixed> */
     public function status(): array
     {
-        $status = $this->inspectStatus();
+        return $this->statusReport();
+    }
+
+    private function statusReport(bool $includeModuleChoices = true): array
+    {
+        $status = $this->inspectStatus($includeModuleChoices);
         $code = (string) ($status['code'] ?? 'INSTALL_STATE_UNKNOWN');
         $locked = $this->isInstalled();
         $localMarkers = file_exists($this->progressMarker()) || is_link($this->progressMarker());
@@ -159,7 +135,7 @@ final class InstallationExecutionHost
     }
 
     /** No status request creates, replaces or removes installation anchors. */
-    private function inspectStatus(): array
+    private function inspectStatus(bool $includeModuleChoices): array
     {
         $tenantBootstrap = \installationTenantBootstrapContract($this->serverRoot);
         $preflight = (new InstallationPreflightHost($this->serverRoot))->inspect();
@@ -168,7 +144,8 @@ final class InstallationExecutionHost
             'deployment_mode' => $this->deploymentMode(),
             'tenant_bootstrap' => $tenantBootstrap,
             'preflight' => $preflight,
-            'official_modules' => $this->officialModules(!$this->isInstalled() && !is_file($this->progressMarker())),
+            'official_modules' => $includeModuleChoices
+                ? $this->officialModules(!$this->isInstalled() && !is_file($this->progressMarker())) : [],
         ];
         $complete = $this->isInstalled();
         if ($preflight['status'] !== 'ready') {
@@ -326,7 +303,7 @@ final class InstallationExecutionHost
                     409,
                 );
             }
-            $status = $this->status();
+            $status = $this->statusReport(false);
             if ($status['state'] === 'installed') {
                 throw new InstallationExecutionException(
                     'INSTALL_ALREADY_COMPLETED',
@@ -346,11 +323,10 @@ final class InstallationExecutionHost
                 );
             }
 
-            $databaseCheck = $this->databaseCheckForStatus($status);
-            if (($databaseCheck['database_check'] ?? null) !== 'ready') {
-                throw new InstallationExecutionException((string) $databaseCheck['reason'],
-                    '数据库连接或库身份未确认，尚未执行安装。', 409, null,
-                    array_intersect_key($databaseCheck, array_flip(['category', 'stage', 'reason', 'remedy', 'writes', 'safe_retry'])));
+            if (!$status['safe_retry']) {
+                throw new InstallationExecutionException((string) $status['reason'],
+                    '安装状态尚未确认可安全继续。', 409, null,
+                    array_intersect_key($status, array_flip(['category', 'stage', 'reason', 'remedy', 'writes', 'safe_retry'])));
             }
             $resuming = $status['code'] === 'INSTALL_RESUME_READY';
             if ($resuming && !array_key_exists('official_modules', $input)) {

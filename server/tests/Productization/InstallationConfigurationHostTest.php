@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use app\common\exception\installation\InstallationExecutionException;
 use app\common\services\installation\InstallationConfigurationHost;
+use app\common\services\installation\InstallationPreflightHost;
 use app\common\value\installation\ServerReleaseIdentity;
 
 require_once dirname(__DIR__, 2) . '/app/common/exception/installation/InstallationExecutionException.php';
@@ -166,12 +167,27 @@ try {
         installationConfigExpect($exception->errorCode === 'INSTALL_SETUP_TOKEN_INVALID', 'wrong token must fail closed');
     }
 
+    $envPath = $server . '/.env';
+    file_put_contents($envPath, "APP_ENV=development\n");
+    installationConfigExpect($standalone->status()['code'] === 'INSTALL_CONFIGURATION_LOCAL_DATABASE_INCOMPLETE',
+        'an incomplete local configuration must have a specific diagnostic');
+    $local = InstallationPreflightHost::configuredDatabase(['default' => 'mysql', 'connections' => [
+        'mysql' => ['type' => 'mysql', 'hostname' => 'local-mysql', 'hostport' => 3306,
+            'database' => 'fixture_app', 'username' => 'fixture_user', 'password' => $secret],
+    ]]);
+    $localStatus = $standalone->status($local);
+    installationConfigExpect($localStatus['code'] === 'INSTALL_CONFIGURATION_LOCAL_READY'
+        && $localStatus['configured'] === true
+        && $localStatus['database'] === ['host' => 'local-mysql', 'port' => '3306', 'database' => 'fixture_app'],
+        'effective local configuration must be used without returning credentials or requiring a configuration receipt');
+    installationConfigExpect(file_get_contents($envPath) === "APP_ENV=development\n", 'status must not rewrite local config');
+    unlink($envPath);
+
     $configured = $standalone->configure($token, $token, [
         'app_env' => 'production',
         'database_name' => 'fixture_app',
     ]);
     installationConfigExpect($configured['state'] === 'configured', 'standalone configuration must complete');
-    $envPath = $server . '/.env';
     $recordPath = $server . '/private/resources/configuration.json';
     installationConfigExpect(is_file($envPath) && !is_link($envPath), 'final server env must exist');
     installationConfigExpect((fileperms($envPath) & 0777) === 0600, 'final server env must use mode 0600');
@@ -216,13 +232,28 @@ try {
     } catch (InstallationExecutionException $exception) {
         installationConfigExpect($exception->errorCode === 'INSTALL_CONFIGURATION_HOSTS_REQUIRED', 'multi-tenant hosts must be required');
     }
+    file_put_contents($server . '/.env', "; retain this setting\nAPP_ENV=production\nDB_NAME=\nDB_USER=\nDB_PASS=\nDB_PREFIX=fixture_\nCUSTOM_OPTION=yes\nJWT_SECRET=\n");
+    $localSetup = $multi->status(null, true);
+    installationConfigExpect($localSetup['state'] === 'unconfigured'
+        && $localSetup['code'] === 'INSTALL_CONFIGURATION_LOCAL_DATABASE_REQUIRED'
+        && $localSetup['app_environments'] === ['production'], 'an ordinary local env with no connection must offer setup');
     $multiResult = $multi->configure($token, $token, [
         'app_env' => 'production',
         'platform_hosts' => 'pa-platform.example.test',
-    ]);
+        'database_source' => 'existing',
+        'database_name' => 'fixture_existing',
+        'database_host' => 'private-mysql.example.test',
+        'database_port' => 3307,
+        'database_user' => 'fixture_user',
+        'database_password' => $secret,
+    ], allowLocalSetup: true);
     installationConfigExpect($multiResult['state'] === 'configured', 'multi-tenant configuration with hosts must complete');
     $multiEnv = (string) file_get_contents($server . '/.env');
     installationConfigExpect(str_contains($multiEnv, "PLATFORM_HOSTS=pa-platform.example.test\n"), 'platform hosts must persist');
+    installationConfigExpect(str_contains($multiEnv, "DB_HOST=private-mysql.example.test\nDB_PORT=3307\nDB_NAME=fixture_existing\nDB_USER=fixture_user\n"),
+        'first configuration must publish the submitted existing connection without opening it');
+    installationConfigExpect(str_contains($multiEnv, "; retain this setting\nAPP_ENV=production\nDB_PREFIX=fixture_\nCUSTOM_OPTION=yes\n")
+        && str_contains($multiEnv, "JWT_SECRET={$secret}\n"), 'database setup must preserve local settings and initialise blank bootstrap values');
     installationConfigExpect(!str_contains($multiEnv, 'TENANT_ADMIN_HOSTS='), 'tenant bindings must remain application-managed');
 
     }

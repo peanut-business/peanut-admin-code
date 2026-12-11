@@ -3361,7 +3361,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description 只读首次实例配置状态；不会写配置、数据库或安装身份。 */
+        /** @description 只读首次实例配置状态。优先使用当前生效的本地连接；响应不包含数据库账号或密码。 */
         get: operations["getInstallationConfiguration"];
         put?: never;
         post?: never;
@@ -3380,7 +3380,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description 仅同源首次配置；Authorization Bearer 使用一次性 setup token。生成受保护实例 registry 与 server/.env，不修改发行 identity。 */
+        /** @description 仅同源首次配置；Authorization Bearer 使用一次性 setup token。创建私有配置，或补齐普通本地配置中缺失的数据库连接，不修改发行 identity。 */
         post: operations["configureInstallation"];
         delete?: never;
         options?: never;
@@ -5582,6 +5582,12 @@ export interface components {
             configured: boolean;
             application: components["schemas"]["InstallationApplicationIdentity"];
             app_environments?: ("development" | "production")[];
+            /** @description 当前生效的本地数据库连接地址、端口及库名。 */
+            database?: {
+                host: string;
+                port: string;
+                database: string;
+            };
         };
         /** @description bundled 生成内置数据库账号；existing 使用普通主机、端口、库名和已有账号。仅发布私有配置，不连接、建库或授权；实际权限由后续 PDO 检查。多租户必须提供 Platform Host。 */
         InstallationConfigureRequest: {

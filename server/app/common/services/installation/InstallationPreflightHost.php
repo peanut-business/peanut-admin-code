@@ -10,6 +10,8 @@ use app\common\infrastructure\scaffold\ReleaseDependencyIdentity;
 use app\common\value\installation\ApplicationReleaseVersions;
 use Closure;
 use RuntimeException;
+use think\App;
+use think\Container;
 use Throwable;
 
 final class InstallationPreflightHost
@@ -476,13 +478,27 @@ final class InstallationPreflightHost
     /** @return array<string,mixed> */
     private function loadDatabaseConfig(): array
     {
-        $configuration = require $this->serverRoot . '/config/database.php';
-        $connection = $configuration['connections'][$configuration['default']] ?? null;
-        if (!is_array($connection) || ($connection['type'] ?? null) !== 'mysql') {
-            throw new RuntimeException('INSTALL_DATABASE_CONNECTION_INVALID');
+        $app = Container::getInstance();
+        $configuration = $app instanceof App && $app->initialized()
+            && rtrim($app->getRootPath(), '/') === $this->serverRoot
+            ? $app->config->get('database', [])
+            : require $this->serverRoot . '/config/database.php';
+
+        return self::configuredDatabase($configuration) ?? [];
+    }
+
+    /** @return array{host:string,port:string,database:string}|null */
+    public static function configuredDatabase(array $configuration): ?array
+    {
+        $connection = $configuration['connections'][$configuration['default'] ?? ''] ?? null;
+        if (!is_array($connection) || ($connection['type'] ?? null) !== 'mysql'
+            || trim((string) ($connection['username'] ?? '')) === ''
+            || !is_string($connection['password'] ?? null)) {
+            return null;
         }
-        return ['host' => (string) $connection['hostname'], 'port' => (string) $connection['hostport'],
-            'database' => (string) $connection['database']];
+        $identity = ['host' => (string) ($connection['hostname'] ?? ''),
+            'port' => (string) ($connection['hostport'] ?? ''), 'database' => (string) ($connection['database'] ?? '')];
+        return in_array('', array_map('trim', $identity), true) ? null : $identity;
     }
 
     /** @return array{id:string,status:string,code:string,reason:string,remediation:string} */
