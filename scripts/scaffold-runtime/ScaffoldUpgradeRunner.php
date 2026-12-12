@@ -578,8 +578,9 @@ final class ScaffoldUpgradeRunner
             $plan = $this->loadPlan($root, $planPath);
             $ledger = $this->ledger($root);
             if ($this->candidateState($ledger, $plan['candidate']) === 'verified') {
-                $this->assertAppliedState($root, $plan);
-                return ['status' => 'verified', 'candidate' => $plan['candidate'], 'idempotent' => true];
+                [$application] = $this->assertAppliedState($root, $plan);
+                return ['status' => 'verified', 'candidate' => $plan['candidate'], 'idempotent' => true,
+                    'baseline_cleanup' => $this->retirePreviousBaseline($root, $plan, $application)];
             }
             if (!in_array($this->candidateState($ledger, $plan['candidate']), ['applied','verified'], true)) {
                 throw new RuntimeException('SCAFFOLD_APPLY_NOT_COMMITTED');
@@ -587,7 +588,8 @@ final class ScaffoldUpgradeRunner
             [$application, $actualAppOwned] = $this->assertAppliedState($root, $plan);
             $post = $this->managedDigestFromManifest($root, $application);
             $ledger->append($this->event($plan, 'verify', 'verified', $plan['identity']['managed_pre_sha256'], $post));
-            return ['status' => 'verified', 'candidate' => $plan['candidate'], 'managed_post_sha256' => $post, 'app_owned_sha256' => $actualAppOwned['digest'], 'idempotent' => false];
+            return ['status' => 'verified', 'candidate' => $plan['candidate'], 'managed_post_sha256' => $post, 'app_owned_sha256' => $actualAppOwned['digest'], 'idempotent' => false,
+                'baseline_cleanup' => $this->retirePreviousBaseline($root, $plan, $application)];
         });
     }
 
@@ -607,6 +609,7 @@ final class ScaffoldUpgradeRunner
             }
             $already = $this->recoveryMatches($root, $recovery);
             if (!$already) {
+                $this->assertRecoveryBackupsReady($root, $manifestPath, $recovery);
                 foreach ($recovery['files'] as $relative => $state) {
                     $target = ScaffoldPathGuard::projectPath($root, (string) $relative);
                     if ($state['present']) {
@@ -3361,6 +3364,11 @@ final class ScaffoldUpgradeRunner
         if ($originalAppOwned !== $expectedAppOwned) {
             throw new RuntimeException('SCAFFOLD_VERIFY_APP_OWNED_CHANGED');
         }
+        $baselineRoot = '.peanut/scaffold-baseline/' . $to->version() . '/files';
+        if (($application['ownership']['baseline_root'] ?? null) !== $baselineRoot) {
+            throw new RuntimeException('SCAFFOLD_VERIFY_BASELINE_ROOT_MISMATCH');
+        }
+        $expectedBaselines = array_column($plan['actions'], 'target_sha256', 'path');
         foreach ($application['files'] as $file) {
             if (!in_array($file['classification'], ['managed', 'generated-managed'], true)) {
                 continue;
@@ -3370,6 +3378,14 @@ final class ScaffoldUpgradeRunner
                 || !hash_equals((string) $file['sha256'], (string) hash_file('sha256', $path))
                 || ((fileperms($path) & 0777) !== ($file['mode'] ?? 0644))) {
                 throw new RuntimeException('SCAFFOLD_VERIFY_MANAGED_MISMATCH: ' . $file['path']);
+            }
+            $baseline = $baselineRoot . '/' . $file['path'];
+            $digest = $expectedBaselines[$file['path']] ?? null;
+            if (($file['baseline_path'] ?? null) !== $baseline
+                || !is_string($digest) || ($file['baseline_sha256'] ?? null) !== $digest
+                || $this->regularFileState(ScaffoldPathGuard::projectPath($root, $baseline), $baseline)
+                    !== ['present' => true, 'sha256' => $digest, 'mode' => 0644]) {
+                throw new RuntimeException('SCAFFOLD_VERIFY_BASELINE_MISMATCH: ' . $file['path']);
             }
         }
         return [$application, $actualAppOwned];
@@ -3458,6 +3474,11 @@ final class ScaffoldUpgradeRunner
     private function createRecovery(string $root, array $plan): string
     {
         $paths = ['.peanut/application-manifest.json'];
+        // A retired baseline is part of the same source preimage as its application manifest.
+        if ($plan['identity']['from']['version'] !== $plan['identity']['to']['version']) {
+            [$application] = $this->applicationManifest($root, mergeProtectedInstallationSources: false);
+            $paths = array_merge($paths, array_keys($this->ownedBaselineFiles($application, $plan['identity']['from']['version'])));
+        }
         foreach ($plan['actions'] as $action) {
             if (in_array($action['action'], ['create', 'replace', 'regenerate', 'delete', 'rename', 'rename-preserve'], true)) {
                 $paths[] = $action['path'];
@@ -3470,6 +3491,119 @@ final class ScaffoldUpgradeRunner
         $paths = array_values(array_unique($paths));
         sort($paths, SORT_STRING);
         return $this->createRecoveryForPaths($root, $plan['candidate'], $paths);
+    }
+
+    /** Only manifest-owned snapshot files are eligible, never a recursive directory deletion. */
+    private function ownedBaselineFiles(array $application, string $version): array
+    {
+        if (($application['template']['version'] ?? null) !== $version) { return []; }
+        $prefix = '.peanut/scaffold-baseline/' . $version . '/files/';
+        if (isset($application['ownership']['baseline_root']) && $application['ownership']['baseline_root'] !== rtrim($prefix, '/')) { return []; }
+        $files = [];
+        foreach ($application['files'] as $file) {
+            if (!in_array($file['classification'] ?? null, ['managed', 'generated-managed'], true)
+                || !is_string($file['path'] ?? null)) { continue; }
+            $path = $prefix . ScaffoldManifest::path($file['path']);
+            if (($file['baseline_path'] ?? null) === $path && preg_match('/^[a-f0-9]{64}$/D', (string) ($file['baseline_sha256'] ?? '')) === 1) {
+                $files[$path] = $file['baseline_sha256'];
+            }
+        }
+        return $files;
+    }
+
+    /** Cleanup is resumable after verification; original recovery also restores any retired files. */
+    private function retirePreviousBaseline(string $root, array $plan, array $application): array
+    {
+        $from = $plan['identity']['from']['version'];
+        $to = $plan['identity']['to']['version'];
+        $removed = 0;
+        $retained = 0;
+        if ($from === $to || ($application['last_scaffold_upgrade']['candidate'] ?? null) !== $plan['candidate']) {
+            return ['status' => 'not_applicable', 'removed_files' => 0];
+        }
+        try {
+            $directory = ScaffoldPathGuard::projectPath($root, '.peanut/upgrades/backups/' . $plan['candidate']);
+            $manifestPath = ScaffoldPathGuard::existingFileWithin($directory, $directory . '/recovery.json', 'SCAFFOLD_RECOVERY_NOT_FOUND');
+            $recovery = json_decode((string) file_get_contents($manifestPath), true, 512, JSON_THROW_ON_ERROR);
+            if (!is_array($recovery) || ($recovery['candidate'] ?? null) !== $plan['candidate'] || !is_array($recovery['files'] ?? null)
+                || !hash_equals((string) ($recovery['pre_tree_sha256'] ?? ''), 'sha256:' . hash('sha256', self::canonicalJson($recovery['files'])))) {
+                throw new RuntimeException('SCAFFOLD_RECOVERY_INVALID');
+            }
+            $oldManifest = $this->baselineRecoveryBytes($directory, '.peanut/application-manifest.json', $recovery['files']['.peanut/application-manifest.json'] ?? []);
+            if (!hash_equals($plan['identity']['application_manifest_sha256'], 'sha256:' . hash('sha256', $oldManifest))) {
+                throw new RuntimeException('SCAFFOLD_RECOVERY_PREIMAGE_CHANGED');
+            }
+            $previous = $this->ownedBaselineFiles(json_decode($oldManifest, true, 512, JSON_THROW_ON_ERROR), $from);
+            if ($previous === []) { return ['status' => 'not_applicable', 'removed_files' => 0]; }
+            $this->assertSharedBaselineRecovery($root, $plan, $previous);
+            $eligible = [];
+            foreach ($previous as $relative => $digest) {
+                $state = $recovery['files'][$relative] ?? null;
+                // Old-engine backups and modified or unrecorded snapshot files must be retained.
+                if (!is_array($state) || !($state['present'] ?? false) || ($state['sha256'] ?? null) !== $digest || ($state['mode'] ?? null) !== 0644) {
+                    $retained++;
+                    continue;
+                }
+                $this->baselineRecoveryBytes($directory, $relative, $state);
+                $path = ScaffoldPathGuard::projectPath($root, $relative);
+                $current = $this->regularFileState($path, $relative);
+                if (!$current['present']) { continue; }
+                if ($current !== ['present' => true, 'sha256' => $digest, 'mode' => 0644]) { $retained++; continue; }
+                $eligible[$relative] = $digest;
+            }
+            foreach ($eligible as $relative => $digest) {
+                $path = ScaffoldPathGuard::projectPath($root, $relative);
+                if ($this->regularFileState($path, $relative) !== ['present' => true, 'sha256' => $digest, 'mode' => 0644]) { $retained++; continue; }
+                if (!unlink($path)) { throw new RuntimeException('SCAFFOLD_BASELINE_RETIRE_FAILED: ' . $relative); }
+                $removed++;
+                $this->pruneEmptyParents(dirname($path), $root);
+            }
+        } catch (Throwable $exception) {
+            // Source verification is already committed. Do not invalidate it or discard the recovery handle.
+            return ['status' => 'retained', 'removed_files' => $removed, 'retained_files' => $retained, 'reason' => $exception->getMessage()];
+        }
+        return ['status' => $retained === 0 ? 'complete' : 'retained', 'removed_files' => $removed, 'retained_files' => $retained];
+    }
+
+    private function baselineRecoveryBytes(string $directory, string $relative, array $state): string
+    {
+        if (!($state['present'] ?? false) || ($state['backup'] ?? null) !== 'files/' . $relative) { throw new RuntimeException('SCAFFOLD_RECOVERY_INVALID'); }
+        $backup = ScaffoldPathGuard::existingFileWithin($directory, ScaffoldPathGuard::projectPath($directory, $state['backup']), 'SCAFFOLD_RECOVERY_BACKUP_INVALID');
+        $content = file_get_contents($backup);
+        if (!is_string($content) || !hash_equals((string) ($state['sha256'] ?? ''), hash('sha256', $content)) || (fileperms($backup) & 0777) !== 0600) {
+            throw new RuntimeException('SCAFFOLD_RECOVERY_BACKUP_DRIFT');
+        }
+        return $content;
+    }
+
+    /** A different, older native recovery may still restore the same source version. */
+    private function assertSharedBaselineRecovery(string $root, array $plan, array $previous): void
+    {
+        $backups = ScaffoldPathGuard::projectPath($root, '.peanut/upgrades/backups');
+        $entries = scandir($backups);
+        if (!is_array($entries)) { throw new RuntimeException('SCAFFOLD_RECOVERY_DIRECTORY_UNAVAILABLE'); }
+        foreach ($entries as $candidate) {
+            if ($candidate === $plan['candidate'] || preg_match('/^scaffold-[a-f0-9]{24}$/D', $candidate) !== 1) { continue; }
+            $directory = ScaffoldPathGuard::projectPath($root, '.peanut/upgrades/backups/' . $candidate);
+            $manifestPath = ScaffoldPathGuard::existingFileWithin($directory, $directory . '/recovery.json', 'SCAFFOLD_SHARED_RECOVERY_NOT_FOUND');
+            $recovery = json_decode((string) file_get_contents($manifestPath), true, 512, JSON_THROW_ON_ERROR);
+            if (!is_array($recovery) || ($recovery['candidate'] ?? null) !== $candidate || !is_array($recovery['files'] ?? null)
+                || !hash_equals((string) ($recovery['pre_tree_sha256'] ?? ''), 'sha256:' . hash('sha256', self::canonicalJson($recovery['files'])))) {
+                throw new RuntimeException('SCAFFOLD_SHARED_RECOVERY_INVALID: ' . $candidate);
+            }
+            $preimage = json_decode($this->baselineRecoveryBytes($directory, '.peanut/application-manifest.json',
+                $recovery['files']['.peanut/application-manifest.json'] ?? []), true, 512, JSON_THROW_ON_ERROR);
+            if (($preimage['template']['version'] ?? null) !== $plan['identity']['from']['version']) { continue; }
+            $required = $this->ownedBaselineFiles($preimage, $plan['identity']['from']['version']);
+            if ($required === []) { throw new RuntimeException('SCAFFOLD_SHARED_RECOVERY_INVALID: ' . $candidate); }
+            foreach (array_intersect_key($required, $previous) as $relative => $digest) {
+                $state = $recovery['files'][$relative] ?? null;
+                if (!is_array($state) || !($state['present'] ?? false) || ($state['sha256'] ?? null) !== $digest || ($state['mode'] ?? null) !== 0644) {
+                    throw new RuntimeException('SCAFFOLD_BASELINE_SHARED_RECOVERY_REQUIRED: ' . $candidate);
+                }
+                $this->baselineRecoveryBytes($directory, $relative, $state);
+            }
+        }
     }
 
     private function createRecoveryForPaths(string $root, string $candidate, array $paths): string
@@ -3527,6 +3661,7 @@ final class ScaffoldUpgradeRunner
         }
         $already = $this->recoveryMatches($root, $recovery);
         if (!$already) {
+            $this->assertRecoveryBackupsReady($root, $manifestPath, $recovery);
             foreach ($recovery['files'] as $relative => $state) {
                 $target = ScaffoldPathGuard::projectPath($root, (string) $relative);
                 if ($state['present']) {
@@ -3694,6 +3829,34 @@ final class ScaffoldUpgradeRunner
                 return false;
             }
         } return true;
+    }
+
+    /** Reject known damaged pre-images and target collisions before the first recovery write. */
+    private function assertRecoveryBackupsReady(string $root, string $manifestPath, array $recovery): void
+    {
+        $directory = dirname($manifestPath);
+        foreach ($recovery['files'] as $relative => $state) {
+            $target = ScaffoldPathGuard::projectPath($root, (string) $relative);
+            $this->regularFileState($target, (string) $relative);
+            if (!$state['present']) {
+                continue;
+            }
+            // A missing child can have an existing non-directory ancestor.
+            // Validate all ancestors before any recovery target is rewritten.
+            for ($parent = dirname($target); $parent !== $root; $parent = dirname($parent)) {
+                if (file_exists($parent) && !is_dir($parent)) {
+                    throw new RuntimeException('SCAFFOLD_RECOVERY_PARENT_COLLISION: ' . $this->relative($root, $parent));
+                }
+            }
+            $backup = ScaffoldPathGuard::existingFileWithin(
+                $directory, $directory . '/' . $state['backup'], 'SCAFFOLD_RECOVERY_BACKUP_INVALID',
+            );
+            $digest = hash_file('sha256', $backup);
+            if (!is_string($digest) || !hash_equals($state['sha256'], $digest)
+                || (fileperms($backup) & 0777) !== 0600) {
+                throw new RuntimeException('SCAFFOLD_RECOVERY_BACKUP_DRIFT');
+            }
+        }
     }
 
     private function writeFileAtomic(string $path, string $content, int $mode): void

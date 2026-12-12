@@ -232,6 +232,9 @@ classify() {
     scripts/consumers/thin-scaffold-check.php)
       mark create_app
       ;;
+    scripts/module-dev|scripts/tests/module-dev-contract-test.py)
+      mark server create_app
+      ;;
     scaffold/*|scripts/create-app|scripts/build-application-template-inventory|scripts/build-scaffold-release)
       mark server web platform pc uniapp create_app docs integration
       ;;

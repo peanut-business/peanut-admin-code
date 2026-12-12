@@ -11,9 +11,11 @@ const webRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const configFile = resolve(webRoot, 'vite.config.ts');
 const virtualId = 'virtual:peanut-instance-tool-routes';
 
-async function virtualRouteSource(command, mode, deploymentMode) {
+async function virtualRouteSource(command, mode, deploymentMode, authorGenerator = false) {
   const previousMode = process.env.VITE_DEPLOYMENT_MODE;
+  const previousGenerator = process.env.VITE_MODULE_AUTHOR_GENERATOR;
   process.env.VITE_DEPLOYMENT_MODE = deploymentMode;
+  process.env.VITE_MODULE_AUTHOR_GENERATOR = authorGenerator ? 'true' : 'false';
   let loaded;
   try {
     loaded = await loadConfigFromFile(
@@ -27,6 +29,8 @@ async function virtualRouteSource(command, mode, deploymentMode) {
   } finally {
     if (previousMode === undefined) delete process.env.VITE_DEPLOYMENT_MODE;
     else process.env.VITE_DEPLOYMENT_MODE = previousMode;
+    if (previousGenerator === undefined) delete process.env.VITE_MODULE_AUTHOR_GENERATOR;
+    else process.env.VITE_MODULE_AUTHOR_GENERATOR = previousGenerator;
   }
   expect(loaded !== null, `${configFile} could not be loaded`);
   const plugin = loaded.config.plugins?.find(
@@ -61,6 +65,12 @@ expect(
   multiTenantDev.trim() === 'export default [];',
   'serve/multi-tenant generated a dev-tools import edge'
 );
+const authorDev = await virtualRouteSource('serve', 'development', 'multi-tenant', true);
+expect(authorDev.includes('/src/router/routes/modules/dev-tools.ts') && authorDev.includes('instanceTool: false')
+  && authorDev.includes('route.name === "DevToolsCode"'),
+  'explicit author development opt-in did not project the generator route');
+expect((await virtualRouteSource('serve', 'production', 'multi-tenant', true)).trim() === 'export default [];',
+  'non-development serve exposed the author generator');
 for (const mode of ['production', 'standalone', 'multi-tenant']) {
   const edition = mode === 'multi-tenant' ? mode : 'standalone';
   const bundle = await virtualRouteSource('build', mode, edition);
@@ -68,6 +78,8 @@ for (const mode of ['production', 'standalone', 'multi-tenant']) {
     bundle.trim() === 'export default [];',
     `build/${mode} generated a dev-tools import edge`
   );
+  expect((await virtualRouteSource('build', mode, edition, true)).trim() === 'export default [];',
+    `build/${mode} exposed the opted-in author generator`);
 }
 
 const routeIndex = readFileSync(

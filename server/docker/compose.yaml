@@ -79,6 +79,7 @@ services:
       - ../storage/public:/var/www/peanut-admin/server/storage/public:ro
       - ../runtime/upgrade:/var/www/peanut-admin/server/runtime/upgrade:ro
       - ./conf/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ${PEANUT_DEV_HTTPS_PROXY_CONF:-./conf/nginx.trusted-https-proxies.conf}:/etc/nginx/peanut-trusted-https-proxies.conf:ro
     depends_on:
       php:
         condition: service_healthy

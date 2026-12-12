@@ -46,6 +46,7 @@
 | Web 或其他客户端源码/API 类型 | 只构建有实际变化的客户端；后端采用复用该次准备，不在每个模块生命周期重复构建 |
 | Core 变更交付 | 相关修改收敛并通过 Core 自身验证后，用既有冻结入口发行一个固定本地开发版本；脚手架通过归档和原生锁采用，再进行必要消费者验证。Core 未变时复用原包 |
 | 显式 Core 源码联调 | 用既有 `core-dev` 选择并链接实际修改的 Core，仅用于同批定位；跨层交付恢复固定发行包，不把源码链接结果作为包验收 |
+| 模块 PHP 源码独立联调 | `module-dev link <module-key>` 使用已安装的固定 Composer 路径包，只将该包的 `src/` 接到作者源码；无需重装 Core、改正式锁或反复制模块包 |
 | 本地模板供其他应用升级 | 汇总通用修改后一次 `peanut release`；其内部已准备锁、依赖、API、inventory 和双 Edition，不先手工重跑相同步骤 |
 | 已有应用采用模板 | 完整保全已有 WIP；当前模块源码与锁有差异时，先用 `module lock --write` 固定实际源码，再 `peanut upgrade --plan` 审阅精确写集并决定真实冲突，最后 `--apply-plan`；CLI 已执行 verify。仅按采用后的实际变化补依赖、模块或客户端准备 |
 
@@ -77,6 +78,18 @@ peanut module pack custom.example --prepare-candidate
 源码功能完成时向实际依赖消费者说明固定来源、变化范围和当前状态；候选可用后补充版本、归档 SHA、采用入口及验证限制，源码通知不表示已可安装。正式渠道核验为 published 后再通知相关消费者升级，各应用 owner 审阅并记录 adopted 或延期原因；不自动强升，未受影响者明确无需升级。
 
 失败后保留原计划和恢复句柄，修复直接原因，只重做受影响步骤；已知问题集中闭合，不以每次修复重新制包试错。源码采用、运行可用和发行资格分别报告；fail-fast 未执行部分不算通过，环境失败与业务断言失败分记。版本或依赖身份真的变化时由原生入口重新准入，不能用关闭 HTTP 校验替代准备。
+
+跨模板版本升级时，原生 `apply` 将旧应用清单声明的受管基线文件纳入同一份源码恢复备份。`verify` 验证目标受管文件及其当前基线后，仅退役已由该备份保全且内容、权限均未变化的旧基线文件，并返回 `baseline_cleanup`；若另一原生恢复记录仍依赖相同版本基线而未独立保全，也必须保留。缺少备份、内容不符或清理失败时保留文件与原恢复句柄，可用同一计划再次验证。原生 `recover` 恢复旧清单时也恢复这些基线字节。同版本采用不退役基线，不删除未知文件、历史记录或其他备份；原有未被这一机制保全的历史基线不得据此自动删除。
+
+### 模块 PHP 源码桥（本地开发）
+
+在已安装依赖的开发 APP 源码根，通过 `python3 scripts/project-env --tools php run -- php scripts/module-dev link <module-key> [.env.name]` 启用一个模块的源码桥；默认使用 `server/.env`，必须是 development/debug 环境。`status` 只读，`reset` 恢复原 Composer 镜像，使用相同模块 key。切换时停止使用该包的长驻 PHP Worker，不与 Composer、模块采用或宿主升级并行；切换后新 PHP 请求/进程使用实际作者 PHP 源码，长驻进程按需刷新。前端继续使用已有 Vite 开发入口。
+
+该入口只支持已登记、已锁、已安装且使用 `src/` PSR-4 的物理路径包，不接受包版本、依赖、autoload 声明或正式锁变化。原镜像暂存于同一 vendor 包的 `.peanut-module-dev/`，遇中断可由同一 key 的 `status`、`reset` 恢复；不覆盖未知路径。正式准备或采用前先 reset，按实际源变化走原生模块准备和发行链，现有 prepared-release 镜像验证仍拒绝链接或陈旧镜像。reset 不是发行，不撤销作者源码修改，不把旧镜像称为新版已采用。禁止在正式部署中使用源码桥。
+
+### MT 模块作者 Web 生成器
+
+默认关闭。在已登记的专用源码开发 APP 中，操作者须明确确认数据库属于该开发 APP；生成器读取的是实例级表结构，不是普通租户级工具。仅在 `APP_ENV=development`、debug 开启、原生生成 APP 身份有效且无 server release identity 时，可通过 `server/config/local/peanut.php` 的 `module_author_generator` 配置显式选择一个受信任的开发身份：`enabled` 为布尔 true，`tenant_id`、`member_id`、`account_id` 为真实登录身份的三个正整数。不得把普通业务租户授权作为实例级开发授权。前端开发配置另须 `VITE_MODULE_AUTHOR_GENERATOR=true`，仅 Vite development serve 投影 `/dev-tools/code`；正式 build 和其他实例工具不受影响。原有 `core.generator.*` 接口授权继续生效，不自动授予套餐、角色或权限，不通过此入口恢复凭据。使用结束关闭显式配置；认证异常使用原有受控身份维护入口。
 
 正式版应用也可明确选择本地快照模板做开发升级：CLI与原生引擎核对原正式来源及目标快照、Edition、profile和Workflow后，按同一三方计划采用。采用后来源如实记录为development；不手改旧baseline、不伪造Git祖先、不先重建应用。目标版本不得降低，模板载荷、文件冲突和恢复校验保留。
 

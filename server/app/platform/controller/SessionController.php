@@ -36,7 +36,7 @@ final class SessionController extends BasePlatformController
         return SessionRefreshCookie::apply($this->data($authentication->responseData()), [
             ...SessionRefreshCookie::clear($oldCookieNames),
             SessionRefreshCookie::name(PlatformRefreshCookie::NAME, $authentication->tokens->access->expose()) => $authentication->tokens->refresh->expose(),
-        ]);
+        ], $authentication->tokens->refreshExpiresAt);
     }
 
     public function refresh()
@@ -53,7 +53,7 @@ final class SessionController extends BasePlatformController
         return SessionRefreshCookie::apply($this->data($authentication->responseData()), [
             SessionRefreshCookie::name(PlatformRefreshCookie::NAME, $accessToken) => null,
             SessionRefreshCookie::name(PlatformRefreshCookie::NAME, $authentication->tokens->access->expose()) => $authentication->tokens->refresh->expose(),
-        ]);
+        ], $authentication->tokens->refreshExpiresAt);
     }
 
     public function logout()

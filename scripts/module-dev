@@ -1,0 +1,193 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// Local PHP source bridge for one already installed, locked Composer path module.
+// The canonical Composer manifests, locks, Core and module source are never written.
+function moduleDevRequire(bool $condition, string $reason): void
+{
+    if (!$condition) { throw new RuntimeException($reason); }
+}
+
+function moduleDevJson(string $path): array
+{
+    moduleDevRequire(is_file($path) && !is_link($path) && realpath($path) === $path, 'MODULE_DEV_METADATA_INVALID');
+    $data = json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+    moduleDevRequire(is_array($data), 'MODULE_DEV_METADATA_INVALID');
+    return $data;
+}
+
+function moduleDevDirectory(string $path): bool
+{
+    return is_dir($path) && !is_link($path) && realpath($path) === $path;
+}
+
+function moduleDevExists(string $path): bool
+{
+    clearstatcache(true, $path);
+    return file_exists($path) || is_link($path);
+}
+
+function moduleDevPackage(array $packages, string $name): array
+{
+    $selected = array_values(array_filter($packages, static fn(array $p): bool => ($p['name'] ?? null) === $name));
+    moduleDevRequire(count($selected) === 1, 'MODULE_DEV_PACKAGE_NOT_LOCKED_OR_INSTALLED');
+    return $selected[0];
+}
+
+function moduleDevSelection(string $root, string $key, string $action): array
+{
+    $server = $root . '/server';
+    $app = moduleDevJson($root . '/.peanut/application-manifest.json');
+    moduleDevRequire(($app['protocol'] ?? null) === 'peanut.application-scaffold.v2'
+        && !moduleDevExists($server . '/.peanut/release-identity.json'), 'MODULE_DEV_SOURCE_APPLICATION_REQUIRED');
+    $lock = moduleDevJson($root . '/modules.lock');
+    $roots = [];
+    foreach ($lock['modules'] ?? [] as $package) {
+        foreach ($package['modules'] ?? [] as $module) {
+            if (($module['key'] ?? null) === $key) { $roots[] = $module['root'] ?? null; }
+        }
+    }
+    moduleDevRequire(count($roots) === 1 && is_string($roots[0])
+        && preg_match('#^server/app/modules/[a-z0-9_-]+/[a-z0-9_-]+$#D', $roots[0]) === 1, 'MODULE_DEV_MODULE_NOT_LOCKED');
+    $source = $root . '/' . $roots[0];
+    $relative = substr($source, strlen($server) + 1);
+    $composerLock = moduleDevJson($server . '/composer.lock');
+    $matches = array_values(array_filter($composerLock['packages'] ?? [], static fn(array $p): bool =>
+        ($p['dist']['type'] ?? null) === 'path' && ($p['dist']['url'] ?? null) === $relative));
+    moduleDevRequire(count($matches) === 1, 'MODULE_DEV_FIXED_PATH_PACKAGE_REQUIRED');
+    $locked = $matches[0];
+    $name = $locked['name'] ?? '';
+    moduleDevRequire(is_string($name) && preg_match('#^[a-z0-9_.-]+/[a-z0-9_.-]+$#D', $name) === 1
+        && !in_array('.', explode('/', $name), true) && !in_array('..', explode('/', $name), true), 'MODULE_DEV_PACKAGE_NAME_INVALID');
+    $vendor = $server . '/vendor/' . $name;
+    moduleDevRequire(moduleDevDirectory($vendor), 'MODULE_DEV_PREPARE_OR_RESET_DEPENDENCIES_FIRST');
+    $manifest = moduleDevJson($vendor . '/composer.json');
+    moduleDevRequire(($manifest['name'] ?? null) === $name, 'MODULE_DEV_INSTALLED_METADATA_CHANGED');
+    if ($action === 'link') {
+        moduleDevRequire(moduleDevDirectory($source) && moduleDevDirectory($source . '/src')
+            && (moduleDevJson($source . '/module.json')['key'] ?? null) === $key, 'MODULE_DEV_SOURCE_INVALID');
+        moduleDevRequire(moduleDevJson($source . '/composer.json') === $manifest, 'MODULE_DEV_PREPARE_OR_RESET_DEPENDENCIES_FIRST');
+    }
+    $autoload = $manifest['autoload'] ?? [];
+    moduleDevRequire(array_keys($autoload) === ['psr-4'] && is_array($autoload['psr-4']) && $autoload['psr-4'] !== []
+        && array_unique(array_values($autoload['psr-4'])) === ['src/'], 'MODULE_DEV_PSR4_SRC_REQUIRED');
+    $composer = moduleDevJson($server . '/composer.json');
+    $repositories = array_filter($composer['repositories'] ?? [], static fn($r): bool => is_array($r)
+        && ($r['type'] ?? null) === 'path' && ($r['url'] ?? null) === $relative && ($r['options']['symlink'] ?? null) === false);
+    moduleDevRequire(count($repositories) === 1 && ($composer['require'][$name] ?? null) === ($manifest['version'] ?? null), 'MODULE_DEV_FIXED_PATH_PACKAGE_REQUIRED');
+    $installed = moduleDevPackage(moduleDevJson($server . '/vendor/composer/installed.json')['packages'] ?? [], $name);
+    moduleDevRequire(($locked['dist']['type'] ?? null) === 'path' && ($locked['dist']['url'] ?? null) === $relative
+        && ($locked['transport-options']['symlink'] ?? null) === false && ($locked['version'] ?? null) === ($manifest['version'] ?? null)
+        && ($locked['autoload'] ?? null) === $autoload, 'MODULE_DEV_FIXED_PATH_PACKAGE_REQUIRED');
+    foreach (['name', 'version', 'dist', 'source', 'autoload', 'require', 'extra', 'type', 'transport-options'] as $field) {
+        moduleDevRequire(($locked[$field] ?? null) === ($installed[$field] ?? null), 'MODULE_DEV_INSTALLED_METADATA_CHANGED');
+    }
+    moduleDevRequire(($installed['install-path'] ?? null) === '../' . $name, 'MODULE_DEV_PREPARE_OR_RESET_DEPENDENCIES_FIRST');
+    // Existing Composer PSR-4 paths continue to address vendor/<package>/src.
+    // Never link an entire vendor package or alter generated Composer metadata.
+    $loader = $server . '/vendor/composer/autoload_real.php';
+    moduleDevRequire(is_file($loader) && !is_link($loader)
+        && !($composer['config']['classmap-authoritative'] ?? false)
+        && !str_contains((string) file_get_contents($loader), 'setClassMapAuthoritative(true)'), 'MODULE_DEV_NON_AUTHORITATIVE_AUTOLOAD_REQUIRED');
+    return [$source . '/src', $vendor, ['module' => $key, 'source' => $roots[0], 'package' => $name,
+        'locked_sha256' => hash('sha256', json_encode($locked, JSON_THROW_ON_ERROR)),
+        'composer_sha256' => hash_file('sha256', $vendor . '/composer.json')]];
+}
+
+function moduleDevEnvironment(string $server, string $envName): void
+{
+    moduleDevRequire(preg_match('/^\.env(?:\.[A-Za-z0-9_-]+)?$/D', $envName) === 1 && $envName !== '.env.example', 'MODULE_DEV_ENV_INVALID');
+    $envFile = $server . '/' . $envName;
+    moduleDevRequire(is_file($envFile) && !is_link($envFile), 'MODULE_DEV_ENV_REQUIRED');
+    // Read only the native development/debug decision, never print environment values.
+    require_once $server . '/vendor/topthink/framework/src/think/Env.php';
+    $env = new \think\Env();
+    @$env->load($envFile);
+    moduleDevRequire($env->get('APP_ENV', 'production') === 'development' && $env->get('APP_DEBUG', false) === true, 'MODULE_DEV_DEVELOPMENT_DEBUG_REQUIRED');
+}
+
+function moduleDevState(string $source, string $vendor, array $identity): string
+{
+    $target = $vendor . '/src';
+    $state = $vendor . '/.peanut-module-dev';
+    $backup = $state . '/src';
+    clearstatcache(true);
+    if (!moduleDevExists($state)) {
+        moduleDevRequire(moduleDevDirectory($target), 'MODULE_DEV_UNOWNED_SOURCE_LINK');
+        return 'mirror';
+    }
+    moduleDevRequire(moduleDevDirectory($state) && moduleDevJson($state . '/state.json') === $identity, 'MODULE_DEV_RECOVERY_IDENTITY_CHANGED');
+    if (!moduleDevExists($backup)) {
+        moduleDevRequire(moduleDevDirectory($target), 'MODULE_DEV_RECOVERY_MISSING');
+        return 'mirror-pending';
+    }
+    moduleDevRequire(moduleDevDirectory($backup), 'MODULE_DEV_RECOVERY_INVALID');
+    if (!moduleDevExists($target)) { return 'detached'; }
+    moduleDevRequire(is_link($target) && readlink($target) === $source, 'MODULE_DEV_RECOVERY_TARGET_CONFLICT');
+    return moduleDevDirectory($source) && realpath($target) === $source ? 'linked' : 'linked-source-unavailable';
+}
+
+function moduleDevApply(string $action, string $source, string $vendor, array $identity): array
+{
+    $target = $vendor . '/src';
+    $state = $vendor . '/.peanut-module-dev';
+    $backup = $state . '/src';
+    $current = moduleDevState($source, $vendor, $identity);
+    if ($action === 'link' && $current !== 'linked') {
+        if ($current === 'mirror') {
+            moduleDevRequire(mkdir($state, 0700), 'MODULE_DEV_RECOVERY_CREATE_FAILED');
+            $bytes = json_encode($identity, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+            moduleDevRequire(file_put_contents($state . '/state.json', $bytes) === strlen($bytes)
+                && chmod($state . '/state.json', 0600), 'MODULE_DEV_RECOVERY_CREATE_FAILED');
+            $current = 'mirror-pending';
+        }
+        if ($current === 'mirror-pending') {
+            moduleDevRequire(rename($target, $backup), 'MODULE_DEV_MIRROR_MOVE_FAILED');
+        }
+        moduleDevRequire(symlink($source, $target), 'MODULE_DEV_LINK_FAILED_RUN_RESET');
+    } elseif ($action === 'reset' && $current !== 'mirror') {
+        if (in_array($current, ['linked', 'linked-source-unavailable'], true)) {
+            moduleDevRequire(unlink($target), 'MODULE_DEV_UNLINK_FAILED');
+            $current = 'detached';
+        }
+        if ($current === 'detached') {
+            moduleDevRequire(rename($backup, $target), 'MODULE_DEV_RESTORE_FAILED');
+        }
+        // Remove only our own marker, never recursively remove arbitrary content.
+        moduleDevRequire(array_values(array_diff(scandir($state) ?: [], ['.', '..'])) === ['state.json'], 'MODULE_DEV_RECOVERY_EXTRA_FILES');
+        moduleDevRequire(unlink($state . '/state.json') && rmdir($state), 'MODULE_DEV_RECOVERY_CLEANUP_FAILED');
+    }
+    return ['status' => moduleDevState($source, $vendor, $identity), 'module' => $identity['module'], 'package' => $identity['package']];
+}
+
+try {
+    $action = $argv[1] ?? '';
+    $key = $argv[2] ?? '';
+    $envName = $argv[3] ?? '.env';
+    moduleDevRequire(PHP_SAPI === 'cli' && in_array($action, ['link', 'status', 'reset'], true)
+        && preg_match('/^[a-z0-9_-]+(?:\.[a-z0-9_-]+)+$/D', $key) === 1 && count($argv) <= 4,
+        'Usage: php scripts/module-dev {link|status|reset} <module-key> [.env.name]');
+    $root = dirname(__DIR__);
+    if ($action === 'link') { moduleDevEnvironment($root . '/server', $envName); }
+    $handle = null;
+    if ($action !== 'status') {
+        $local = $root . '/.local';
+        if (!moduleDevExists($local)) { moduleDevRequire(mkdir($local, 0700), 'MODULE_DEV_LOCAL_UNAVAILABLE'); }
+        moduleDevRequire(moduleDevDirectory($local), 'MODULE_DEV_LOCAL_UNAVAILABLE');
+        $lock = $local . '/module-dependencies.lock';
+        moduleDevRequire(!moduleDevExists($lock) || (is_file($lock) && !is_link($lock) && lstat($lock)['nlink'] === 1), 'MODULE_DEV_LOCK_INVALID');
+        $handle = fopen($lock, 'c');
+        moduleDevRequire(is_resource($handle) && flock($handle, LOCK_EX | LOCK_NB), 'MODULE_DEPENDENCIES_BUSY');
+    }
+    try {
+        [$source, $vendor, $identity] = moduleDevSelection($root, $key, $action);
+        echo json_encode(moduleDevApply($action, $source, $vendor, $identity), JSON_THROW_ON_ERROR) . PHP_EOL;
+    } finally {
+        if (is_resource($handle)) { fclose($handle); }
+    }
+} catch (Throwable $exception) {
+    fwrite(STDERR, 'module-dev: ' . $exception->getMessage() . PHP_EOL);
+    exit(1);
+}

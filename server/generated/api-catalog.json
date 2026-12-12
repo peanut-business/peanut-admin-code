@@ -8,7 +8,7 @@
         },
         {
             "path": "release-versions.json",
-            "sha256": "6b483321e437a514e3da9ca774b15705132b1408ba2d62f1ab9009a5aff596b0"
+            "sha256": "7ca7826e9f21691c691fd660ea830874aa93e6269e5bcbd7e70ec02504ec8468"
         },
         {
             "path": "server/app/api/metadata/application/adminapi.php",
@@ -32,7 +32,7 @@
         },
         {
             "path": "server/app/api/metadata/application/platform.php",
-            "sha256": "d2593dd33f8eb56ba733e0bede93a01d616ee16ac3fc7a4274c33938979458d1"
+            "sha256": "264b8a40258f328a1269fcd9a635c452254a58ea1141ef13860e301549fbeaa3"
         },
         {
             "path": "server/app/api/metadata/application/shared.php",
@@ -60,7 +60,7 @@
         },
         {
             "path": "server/route/platform.php",
-            "sha256": "601ccdd4f0617e95ac1f7eed197aa72445ff05f9beec47228eae33ee84451b8a"
+            "sha256": "580112806b13a7decdf1d0097d5846b964959d36098a1c3dfa394e0fe8843f01"
         },
         {
             "path": "server/route/public_api.php",
@@ -6445,7 +6445,7 @@
             "controller": "app\\platform\\controller\\PlatformModuleLifecycleController",
             "action": "lists",
             "summary": null,
-            "description": null,
+            "description": "只读查看实例模块的安装状态、依赖和套餐引用。需要平台模块读取权限。",
             "auth": {
                 "mode": "platform_permission",
                 "exception_registration": null
@@ -6475,15 +6475,11 @@
                     "arguments": [
                         "platform.module.read"
                     ]
-                },
-                {
-                    "class": "app\\platform\\http\\middleware\\PlatformInstanceToolMiddleware",
-                    "arguments": []
                 }
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 152
+                "line": 153
             },
             "documented": true,
             "openapi_operation_id": "listInstanceModules",

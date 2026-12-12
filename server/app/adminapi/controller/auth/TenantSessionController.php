@@ -64,6 +64,6 @@ final class TenantSessionController extends BaseAdminController
             ? response('', 204)
             : json($result->body ?? ['code' => 20000, 'msg' => 'success', 'data' => null], $result->status);
         $response->header($result->headers);
-        return SessionRefreshCookie::apply($response, $result->cookies);
+        return SessionRefreshCookie::apply($response, $result->cookies, $result->refreshExpiresAt ?? null);
     }
 }

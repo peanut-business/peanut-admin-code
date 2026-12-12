@@ -4,6 +4,12 @@
 
 本入口只选择已经安装的工具，不安装 mise，不改全局 PATH，不复制 vendor/node_modules，也不自动下载、升级、测试、启动服务或发布。首批验证范围是现有 macOS 本机；不宣称完成跨平台验证。
 
+## 开发 HTTPS 与后台长会话
+
+后台长会话默认关闭。只有 development、显式启用 `PEANUT_DEV_ADMIN_LONG_SESSION=enabled`、合法 `*.peanut.test` Host 和可信 HTTPS 同时满足时才开启。原生 HTTPS 或受信 Nginx 的内部 FastCGI 标记可证明协议；最后一跳回环地址与普通 `X-Forwarded-Proto` 不能证明前置 HTTPS。
+
+若 TLS 在 Caddy 等入口终止、再经 Vite HTTP 转发至回环 PHP，启用前须由维护者核验该应用的既有入口和私有上游边界，配置独立随机 32 字节小写十六进制证明（`PEANUT_DEV_HTTPS_PROXY_PROOF`）。该证明仅进入受信 HTTPS 反代的服务器端配置、Web/Platform Vite 服务的进程环境及本应用 PHP 私有配置；不存入 VITE_ 变量、前端配置、公共 Git 或日志，不复用其他签名/登录密钥。受信反代只向本应用 PHP API 路径覆盖写入 `X-Peanut-Dev-Https-Proof`，且 `X-Forwarded-Proto` 必须由实际 TLS 入口确定，不得直接透传客户端声称值。Vite 在上游发送前清除不受信证明；仅在显式开发服务、实际 HTTPS 或匹配的入口证明且上游是数字回环 HTTP(S) 地址时才传递本应用证明。PHP 再独立校验。默认无证明或未完成配置时，仍使用正常默认会话策略，不自动信任 Docker/NAT 网段。采用时需验证真实入口及明文/伪造头负例，勿用测试证明作为实际证明。Cookie 有服务端刷新截止时始终按其设置，未提供时才保留旧合同的24小时缺省值。
+
 ## 自动检测与复用
 
 当前 `peanut.project-env.v2` 不要求每个工作区先人工登记 host。`requirements` 读取项目声明；`doctor` 按本次 `--tools` 范围只读验证实际工具；`ensure` 只建立或复用本地派生入口；`run -- <原生命令>` 在同一入口内 ensure 后执行。已有工具、manifest 约束、工具文件身份和配置不变时复用 prepared 状态，不重复安装依赖。

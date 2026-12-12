@@ -30,6 +30,7 @@ import svgLoader from 'vite-svg-loader';
 import eslint from 'vite-plugin-eslint';
 import configCompressPlugin from './config/plugin/compress';
 import configVisualizerPlugin from './config/plugin/visualizer';
+import { developmentApiProxy } from '../scripts/development-https-proxy.mjs';
 
 const configDir = dirname(fileURLToPath(import.meta.url));
 
@@ -250,7 +251,10 @@ function modulePublicAssets(): Plugin {
   };
 }
 
-function instanceToolRouteManifest(instanceToolsCompiled: boolean): Plugin {
+function instanceToolRouteManifest(
+  instanceToolsCompiled: boolean,
+  moduleAuthorGeneratorCompiled: boolean
+): Plugin {
   const virtualId = 'virtual:peanut-instance-tool-routes';
   const resolvedId = `\0${virtualId}`;
   return {
@@ -260,10 +264,13 @@ function instanceToolRouteManifest(instanceToolsCompiled: boolean): Plugin {
     },
     load(id) {
       if (id !== resolvedId) return null;
-      if (!instanceToolsCompiled) return 'export default [];';
+      if (!instanceToolsCompiled && !moduleAuthorGeneratorCompiled)
+        return 'export default [];';
       return [
         "import instanceToolRoute from '/src/router/routes/modules/dev-tools.ts';",
-        'export default [instanceToolRoute];',
+        moduleAuthorGeneratorCompiled
+          ? 'export default [{ ...instanceToolRoute, meta: { ...instanceToolRoute.meta, instanceTool: false }, children: instanceToolRoute.children?.filter((route) => route.name === "DevToolsCode") }];'
+          : 'export default [instanceToolRoute];',
       ].join('\n');
     },
   };
@@ -309,13 +316,18 @@ export function createBaseConfig(
     configEnv,
     resolvedDeploymentMode
   );
+  const moduleAuthorGeneratorCompiled =
+    configEnv.command === 'serve' &&
+    configEnv.mode === 'development' &&
+    resolvedDeploymentMode === 'multi-tenant' &&
+    fileEnv.VITE_MODULE_AUTHOR_GENERATOR === 'true';
   return {
     // The admin SPA is published below server/public/admin in every environment.
     base: '/admin/',
     plugins: [
       moduleContributionManifest(contributionEntries),
       modulePublicAssets(),
-      instanceToolRouteManifest(instanceToolsCompiled),
+      instanceToolRouteManifest(instanceToolsCompiled, moduleAuthorGeneratorCompiled),
       vue(),
       vueJsx(),
       svgLoader({ svgoConfig: {} }),
@@ -401,10 +413,16 @@ function assertNoInstanceTools(): Plugin {
 }
 
 export default defineConfig((configEnv) => {
-  const environment = loadEnv(configEnv.mode, configDir, '');
+  const environment = loadEnv(configEnv.mode, configDir, ['VITE_', 'REPORT']);
   const development = configEnv.command === 'serve' && !configEnv.isPreview;
   const apiProxyTarget =
     environment.VITE_API_PROXY_TARGET || 'http://127.0.0.1:20180';
+  const apiProxy = developmentApiProxy(
+    apiProxyTarget,
+    development && configEnv.mode === 'development'
+      ? process.env.PEANUT_DEV_HTTPS_PROXY_PROOF
+      : ''
+  );
   const base = createBaseConfig(configEnv, environment);
   const lazyDependencyEntries = [
     'src/components/crud/TableColumnSetting.vue',
@@ -452,7 +470,7 @@ export default defineConfig((configEnv) => {
       fs: { strict: true },
       proxy: {
         ...(environment.VITE_COLLABORATION_PROXY_TARGET
-          ? { '^/collaboration$': { target: environment.VITE_COLLABORATION_PROXY_TARGET, ws: true } }
+          ? { '^/collaboration$': { ...developmentApiProxy(environment.VITE_COLLABORATION_PROXY_TARGET), ws: true } }
           : {}),
         ...Object.fromEntries(
         [
@@ -464,7 +482,7 @@ export default defineConfig((configEnv) => {
           '/api',
           '/brand',
           '/storage',
-        ].map((path) => [path, { target: apiProxyTarget, changeOrigin: false }])
+        ].map((path) => [path, apiProxy])
         ),
       },
     },

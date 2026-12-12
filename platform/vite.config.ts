@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import { developmentApiProxy } from '../scripts/development-https-proxy.mjs';
 
 function standaloneOpsFallbackPlugin(rootDir: string): Plugin {
   const realContribution = resolve(
@@ -40,16 +41,22 @@ function standaloneOpsFallbackPlugin(rootDir: string): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command, isPreview }) => {
   // Native ESM location also works with Vite's module-runner config loader.
   const rootDir = dirname(fileURLToPath(import.meta.url));
-  const environment = loadEnv(mode, rootDir, '');
+  const environment = loadEnv(mode, rootDir, 'VITE_');
   const allowedHosts = (environment.VITE_ALLOWED_HOSTS || '')
     .split(',')
     .map((host) => host.trim())
     .filter(Boolean);
   const apiProxyTarget =
     environment.VITE_API_PROXY_TARGET || 'http://127.0.0.1:20180';
+  const apiProxy = developmentApiProxy(
+    apiProxyTarget,
+    command === 'serve' && !isPreview && mode === 'development'
+      ? process.env.PEANUT_DEV_HTTPS_PROXY_PROOF
+      : ''
+  );
   return {
     base: '/platform/',
     plugins: [standaloneOpsFallbackPlugin(rootDir), vue()],
@@ -67,13 +74,10 @@ export default defineConfig(({ mode }) => {
       open: environment.VITE_OPEN_BROWSER === 'true',
       allowedHosts,
       proxy: {
-        '/platformapi': { target: apiProxyTarget, changeOrigin: false },
-        '/adminapi/v1/tenant-owner-invitation-public/': {
-          target: apiProxyTarget,
-          changeOrigin: false,
-        },
-        '/api': { target: apiProxyTarget, changeOrigin: false },
-        '/favicon.ico': { target: apiProxyTarget, changeOrigin: false },
+        '/platformapi': apiProxy,
+        '/adminapi/v1/tenant-owner-invitation-public/': apiProxy,
+        '/api': apiProxy,
+        '/favicon.ico': apiProxy,
       },
     },
   };

@@ -1036,6 +1036,7 @@ $add($paths, 'GET', '/platformapi/v1/platform-module-lifecycle/lists', $operatio
     'PlatformModules',
     $pageResponses('PlatformModuleDescriptor'),
     [...$pageParams, $query('module_key', ['type' => 'string', 'maxLength' => 96])],
+    description: '只读查看实例模块的安装状态、依赖和套餐引用。需要平台模块读取权限。',
 ));
 $add($paths, 'POST', '/platformapi/v1/platform-module-lifecycle/install', $operation(
     'installInstanceModule',

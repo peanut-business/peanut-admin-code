@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\common\http;
 
+use DateTimeImmutable;
 use think\Response;
 
 /** APP browser policy: a late response can only mutate cookies selected by its own access credential. */
@@ -39,14 +40,18 @@ final class SessionRefreshCookie
     }
 
     /** @param array<string,string|null> $cookies */
-    public static function apply(Response $response, #[\SensitiveParameter] array $cookies): Response
-    {
+    public static function apply(
+        Response $response,
+        #[\SensitiveParameter] array $cookies,
+        ?DateTimeImmutable $refreshExpiresAt = null,
+    ): Response {
         $options = [...self::OPTIONS, 'secure' => !self::isLoopbackDevelopment()];
+        $expires = $refreshExpiresAt ?? 86400;
         foreach ($cookies as $name => $value) {
             if ($value === null) {
                 $response->getCookie()->delete($name, $options);
             } else {
-                $response->cookie($name, $value, ['expire' => 86400, ...$options]);
+                $response->cookie($name, $value, ['expire' => $expires, ...$options]);
             }
         }
         return $response;

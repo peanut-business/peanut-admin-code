@@ -11,6 +11,7 @@ use app\adminapi\services\generator\GeneratorService;
 use app\adminapi\services\generator\GeneratorArchiveService;
 use app\adminapi\validate\generator\GeneratorValidate;
 use app\common\validation\instance\InstanceToolAccessGuard;
+use app\common\value\installation\ApplicationSourceIdentity;
 use app\common\http\JsonResponseFactory;
 use think\response\Json;
 
@@ -134,8 +135,31 @@ class GeneratorController extends BaseAdminController
     private function assertInstanceToolAccess(): void
     {
         $guard = InstanceToolAccessGuard::fromConfiguredValue(config('deployment.mode'));
-        if (!$guard->allows()) {
-            throw \app\common\http\ApiProblem::fromEnvelope('实例级开发工具仅在 standalone 部署中可用', null, 40300);
+        if ($guard->allows()) {
+            return;
         }
+
+        $selection = config('peanut.module_author_generator');
+        if (is_array($selection) && ($selection['enabled'] ?? false) === true
+            && config('peanut.environment') === 'development' && app()->isDebug()) {
+            $serverRoot = rtrim(app()->getRootPath(), '/\\');
+            $releaseIdentity = $serverRoot . '/.peanut/release-identity.json';
+            $sourceApplication = false;
+            if (!file_exists($releaseIdentity) && !is_link($releaseIdentity)) {
+                try {
+                    ApplicationSourceIdentity::loadGeneratedApp($serverRoot);
+                    $sourceApplication = true;
+                } catch (\Throwable) {
+                    // An invalid or missing source identity never enables the generator.
+                }
+            }
+            if ($guard->allowsModuleAuthorGenerator(
+                config('peanut.environment'), app()->isDebug(), $sourceApplication,
+                $selection, $this->tenantAdminActor(),
+            )) {
+                return;
+            }
+        }
+        throw \app\common\http\ApiProblem::fromEnvelope('实例级开发工具仅在 standalone 或明确授权的源码开发环境中可用', null, 40300);
     }
 }
