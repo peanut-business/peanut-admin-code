@@ -175,6 +175,25 @@ try {
         && is_file($retiredBaseline) && is_file(dirname($retiredBaseline) . '/renamed-old.txt'),
         'Corrupt recovery did not prevent baseline retirement.');
     scaffoldWrite($baselineBackup, $old[$exportProvider], 0600);
+    // A late restore target has a regular file in place of its parent directory.
+    $lateTarget = $project . '/.peanut/scaffold-baseline/1.0.0/files/' . $exportProvider;
+    $collision = dirname($lateTarget);
+    unlink($lateTarget);
+    rmdir($collision);
+    scaffoldWrite($collision, "conflicting parent file\n");
+    $beforeCollision = $recoveryTargetState();
+    try {
+        $runner->recover($project, $replayPath);
+        throw new LogicException('Recovery accepted a parent path collision.');
+    } catch (RuntimeException $error) {
+        scaffoldExpect($recoveryTargetState() === $beforeCollision,
+            'A late recovery parent collision rewrote part of the application before rejection.');
+        scaffoldExpect($error->getMessage() === 'SCAFFOLD_RECOVERY_PARENT_COLLISION: .peanut/scaffold-baseline/1.0.0/files/' . dirname($exportProvider),
+            $error->getMessage());
+    }
+    scaffoldExpect(file_get_contents($collision) === "conflicting parent file\n", 'Recovery changed the conflicting parent.');
+    unlink($collision);
+    scaffoldWrite($lateTarget, $old[$exportProvider]);
     // A recovery from an older coordinator did not capture the old baseline.
     // Simulate its original v2 manifest inside the isolated fixture only.
     $olderRecovery = $project . '/.peanut/upgrades/backups/' . $plan['candidate'] . '/recovery.json';

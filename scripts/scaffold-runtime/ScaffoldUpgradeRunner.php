@@ -3841,6 +3841,13 @@ final class ScaffoldUpgradeRunner
             if (!$state['present']) {
                 continue;
             }
+            // A missing child can have an existing non-directory ancestor.
+            // Validate all ancestors before any recovery target is rewritten.
+            for ($parent = dirname($target); $parent !== $root; $parent = dirname($parent)) {
+                if (file_exists($parent) && !is_dir($parent)) {
+                    throw new RuntimeException('SCAFFOLD_RECOVERY_PARENT_COLLISION: ' . $this->relative($root, $parent));
+                }
+            }
             $backup = ScaffoldPathGuard::existingFileWithin(
                 $directory, $directory . '/' . $state['backup'], 'SCAFFOLD_RECOVERY_BACKUP_INVALID',
             );
