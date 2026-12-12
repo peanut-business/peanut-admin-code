@@ -65,7 +65,7 @@
                 <div class="preview-dots">
                   <button
                     v-for="(item, index) in items"
-                    :key="`dot-${index}-${item.name}`"
+                    :key="itemKey(item)"
                     type="button"
                     :class="{ active: previewIndex === index }"
                     :aria-label="`预览第 ${index + 1} 项`"
@@ -92,7 +92,7 @@
               <el-divider>Banner 条目</el-divider>
               <el-card
                 v-for="(item, index) in items"
-                :key="`${index}-${item.name}-${item.image}`"
+                :key="itemKey(item)"
                 class="item-card"
               >
                 <template #header>
@@ -276,6 +276,13 @@
     const value = banner.value?.content.data;
     return Array.isArray(value) ? value : [];
   });
+  // Keep editor identity across edits and deletions without persisting UI keys.
+  const itemKeys = new WeakMap<DecorationItem, symbol>();
+  function itemKey(item: DecorationItem) {
+    const key = itemKeys.get(item) ?? Symbol('banner-item');
+    itemKeys.set(item, key);
+    return key;
+  }
   const activePreviewItem = computed(
     () => items.value[previewIndex.value] || items.value[0]
   );

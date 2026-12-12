@@ -92,16 +92,17 @@ try {
     $legacy = 'server/config/local/peanut.php';
     $local = 'server/config/peanut.local.php';
     $fixtureConfig = "<?php /* require no dependencies */ return ['demo' => ['preset' => 'workbench']];\n";
-    $configTarget = $manifest('1.0.1', 'c', $old + ['server/app/common/PeanutConfig.php' => "<?php\n"]);
+    $configTarget = $manifest('1.0.1', 'c', $old + [
+        'server/app/common/PeanutConfig.php' => "<?php\n",
+        'server/generated/openapi.json' => "{}\n",
+        'server/docker/compose.yaml' => "services: {}\n",
+    ]);
     scaffoldWrite($project . '/' . $legacy, "<?php return require __DIR__ . '/other.php';");
     scaffoldFails(fn() => $runner->preflight($project, $from, $configTarget), 'SCAFFOLD_CONFIG_RELOCATION_REVIEW: ' . $legacy);
-    scaffoldWrite($project . '/server/app/provider.php', "<?php return [];
-");
+    scaffoldWrite($project . '/server/app/provider.php', "<?php return [];\n");
     $wiring = $manifest('1.0.2', 'd', $old + [
-        'server/app/common/PeanutConfig.php' => "<?php
-",
-        'server/app/provider.php' => "<?php return ['config' => 'new'];
-",
+        'server/app/common/PeanutConfig.php' => "<?php\n",
+        'server/app/provider.php' => "<?php return ['config' => 'new'];\n",
     ]);
     scaffoldWrite($project . '/' . $legacy, $fixtureConfig, 0600);
     $conflict = $runner->preflight($project, $from, $wiring);
@@ -111,6 +112,12 @@ try {
     scaffoldWrite($project . '/' . $local, "<?php return [];\n");
     scaffoldFails(fn() => $runner->preflight($project, $from, $configTarget), "SCAFFOLD_CONFIG_CONFLICT: $legacy / $local");
     unlink($project . '/' . $local);
+    $generated = 'server/generated/openapi.json';
+    scaffoldWrite($project . '/' . $generated, '{"paths":{}}');
+    $apiPlan = $runner->preflight($project, $from, $configTarget);
+    $resolvedApi = $runner->resolve($project, $project . '/' . $apiPlan['plan_path'], $apiPlan['plan_sha256'], [$generated], []);
+    scaffoldExpect(($resolvedApi['impact']['api_contracts']['paths'] ?? []) === [$generated], 'Lost API regeneration after preserve.');
+    unlink($project . '/' . $generated);
     foreach ([false, true] as $tracked) {
         if ($tracked) {
             $snapshot = json_decode($beforeManifest, true, 512, JSON_THROW_ON_ERROR);
@@ -119,6 +126,8 @@ try {
             $writeJson($appManifest, $snapshot);
         }
         $move = $runner->preflight($project, $from, $configTarget);
+        scaffoldExpect(($move['impact']['application_config']['action'] ?? null) === 'move'
+            && isset($move['impact']['api_contracts'], $move['impact']['nginx']), 'Missing upgrade impact.');
         $movePath = $project . '/' . $move['plan_path'];
         scaffoldWrite($project . '/' . $local, $fixtureConfig, 0600);
         scaffoldFails(fn() => $runner->apply($project, $movePath), 'SCAFFOLD_CONFIG_CHANGED');

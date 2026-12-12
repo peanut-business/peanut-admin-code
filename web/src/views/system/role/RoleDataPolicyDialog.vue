@@ -307,7 +307,7 @@
     };
   }
   function conditionKey(condition: PolicyCondition) {
-    return conditions.value.findIndex(
+    const index = conditions.value.findIndex(
       (option) =>
         option.condition_key === condition.condition_key &&
         (option.target_mode === 'none'
@@ -317,6 +317,7 @@
               ? 'core.department'
               : option.selector_resource_key))
     );
+    return index < 0 ? undefined : index;
   }
   function setCondition(condition: PolicyCondition, index: number) {
     const option = conditions.value[index];

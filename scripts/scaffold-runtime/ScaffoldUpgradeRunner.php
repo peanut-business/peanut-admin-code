@@ -325,7 +325,6 @@ final class ScaffoldUpgradeRunner
             unset($action);
         }
         $summary = $this->summary($actions);
-        $impact = $this->withModuleCompatibilityImpact($this->impact($actions), $pluginTarget);
         $appOwnedState = $this->ownershipState($root, $application, 'app-owned');
         $managedState = $this->actionState($root, $actions);
         $identity = [
@@ -356,6 +355,7 @@ final class ScaffoldUpgradeRunner
         if (isset($to->files()[self::CONFIG_LOADER])) {
             $identity['application_config'] = $this->configPlan($root, $application, $to);
         }
+        $impact = $this->withModuleCompatibilityImpact($this->impact($actions, $identity), $pluginTarget);
         $verifiedTarget = $to;
         $planDigest = hash('sha256', self::canonicalJson([$identity, $actions]));
         $candidate = 'scaffold-' . substr($planDigest, 0, 24);
@@ -2871,7 +2871,7 @@ final class ScaffoldUpgradeRunner
             : 'ready';
         $resolved['summary'] = $this->summary($actions);
         $resolved['impact'] = $this->withModuleCompatibilityImpact(
-            $this->impact($actions),
+            $this->impact($actions, $resolved['identity']),
             $resolved['identity']['plugin_target'] ?? null,
         );
         $resolved['resolution'] = [
@@ -2895,7 +2895,7 @@ final class ScaffoldUpgradeRunner
         return $summary;
     }
 
-    private function impact(array $actions): array
+    private function impact(array $actions, array $identity): array
     {
         $changes = [];
         $preserved = [];
@@ -2916,7 +2916,7 @@ final class ScaffoldUpgradeRunner
                 $preserved[] = $item;
             }
         }
-        return [
+        $impact = [
             'message' => $conflicts === []
                 ? sprintf('%d managed files will change; %d files will be preserved. Review the plan before apply.', count($changes), count($preserved))
                 : sprintf('No files will be changed until %d conflicts are resolved.', count($conflicts)),
@@ -2925,6 +2925,36 @@ final class ScaffoldUpgradeRunner
             'must_resolve' => $conflicts,
             'ownership_notice' => 'App-owned files, third-party Modules and secrets are outside the automatic write set.',
         ];
+        // Older frozen plans keep their original impact contract.
+        $config = $identity['application_config'] ?? null;
+        if ($config === null) {
+            return $impact;
+        }
+        if ($config[self::OLD_CONFIG]['present']) {
+            $impact['application_config'] = [
+                'from' => self::OLD_CONFIG, 'to' => self::LOCAL_CONFIG,
+                'action' => $config[self::LOCAL_CONFIG]['present'] ? 'deduplicate' : 'move',
+            ];
+            $impact['ownership_notice'] = 'The application PHP override moves with recovery. Other app-owned files, third-party Modules and secrets are preserved.';
+        }
+        $reviewed = array_filter($preserved, static fn(array $item): bool => $item['reason'] === 'conflict_preserve_confirmed');
+        $affected = array_column([...$conflicts, ...$changes, ...$reviewed], 'path');
+        $apiOutputs = array_intersect([
+            'server/generated/api-catalog.json', 'server/generated/openapi.json', 'web/src/generated/openapi.d.ts',
+        ], $affected);
+        if ($apiOutputs !== []) {
+            $impact['api_contracts'] = [
+                'paths' => array_values($apiOutputs),
+                'guidance' => 'Review application API contributions together. Preserve application outputs when resolving conflicts, then regenerate once after module adoption.',
+                'generate' => 'php scripts/generate-api-contracts.php',
+                'check' => 'php scripts/generate-api-contracts.php --check',
+            ];
+        }
+        if (array_intersect(['server/docker/compose.yaml', 'server/docker/conf/nginx.conf',
+            'server/docker/conf/nginx.trusted-https-proxies.conf'], $affected)) {
+            $impact['nginx'] = 'For Docker deployments reconcile the registered Compose mounts, run nginx -t and verify container health and HTTPS redirects.';
+        }
+        return $impact;
     }
 
     /** @return array{APPLICATION_VERSION:string,PACKAGE_IDENTITY:string,PRODUCT_NAME:string,SLUG:string} */
@@ -3364,7 +3394,7 @@ final class ScaffoldUpgradeRunner
             throw new RuntimeException('SCAFFOLD_PLAN_STATUS_DRIFT');
         }
         $expectedImpact = $this->withModuleCompatibilityImpact(
-            $this->impact($data['actions']),
+            $this->impact($data['actions'], $data['identity']),
             $data['identity']['plugin_target'] ?? null,
         );
         if (($data['impact'] ?? null) !== $expectedImpact) {

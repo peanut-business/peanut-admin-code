@@ -3332,7 +3332,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b96e6a9e5aa60641c60e0e74230ea382262814ad66a52cfc100e8c20b984917f"
+            "source_sha256": "997b511af4c3437cc0276e020785e9e0f5e0396cc8a5a8514787548727d4b1b5"
         },
         {
             "path": "scripts/scaffold-runtime/Semver.php",
@@ -10578,7 +10578,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "dafea62364da209093aa3acaf0ab0eeb0fac91efd6e64babacf9a34e7e5f43b8"
+            "source_sha256": "7c93fe20db3428417847f65c6fb6ac36ed544068166aa4c8eef8abb0b1ebe18d"
         },
         {
             "path": "server/docker/conf/nginx.trusted-https-proxies.conf",
@@ -19318,7 +19318,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b5ba6a874b653539d6b25c404c7cf4e56cf91192ad25d4303cdd19963ca5614d"
+            "source_sha256": "aee868fc057bad0caf331eb891999acd4ba9c01bcd44fd40a3dfeeef2119d69a"
         },
         {
             "path": "web/src/views/decoration/tabbar/index.vue",
@@ -19878,7 +19878,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1af9a1d9c95ecaea02bba7a7568cc420e5254e12f804fa97e0424829ede4432b"
+            "source_sha256": "03eafe93b93d181b3fb7a93f9d5ee59c3ccb2d33635b4d50aa852a4d086a8814"
         },
         {
             "path": "web/src/views/system/role/SuperAdminRecovery.vue",
