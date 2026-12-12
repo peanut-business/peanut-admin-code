@@ -56,6 +56,13 @@ final class SessionRefreshCookieTest extends TestCase
             self::assertSame(['refresh_seconds' => 604800, 'idle_seconds' => 172800], $read());
             $_SERVER['REMOTE_ADDR'] = '192.0.2.10';
             self::assertSame([], $read(), 'Direct clients cannot assert HTTPS via a forwarded header.');
+            $_SERVER['HTTP_PEANUT_VERIFIED_FORWARDED_HTTPS'] = '1';
+            self::assertSame([], $read(), 'An ordinary HTTP header cannot grant the internal FastCGI marker.');
+            $_SERVER['PEANUT_VERIFIED_FORWARDED_HTTPS'] = '1';
+            self::assertSame(['refresh_seconds' => 604800, 'idle_seconds' => 172800], $read());
+            $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'http';
+            self::assertSame([], $read(), 'A verified marker still requires the external HTTPS scheme.');
+            unset($_SERVER['PEANUT_VERIFIED_FORWARDED_HTTPS'], $_SERVER['HTTP_PEANUT_VERIFIED_FORWARDED_HTTPS']);
             $_SERVER['HTTPS'] = 'on';
             self::assertSame(['refresh_seconds' => 604800, 'idle_seconds' => 172800], $read());
             $_SERVER['HTTP_HOST'] = 'example.invalid';

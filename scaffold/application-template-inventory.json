@@ -10103,7 +10103,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "aafba31263d971f2e2c3645c478c9fe69a3b948f7205573091f0eca45325f1b6"
+            "source_sha256": "acdbf7c74f30892795f79c244aa9c2f844f031b6c7b99ca33b18e72749569619"
         },
         {
             "path": "server/config/platform_auth.php",
@@ -10368,7 +10368,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "8076fdfcbf12b4050e2871ff088507ebf352d7d3b200ca6e7a523b2b8f3f6afa"
+            "source_sha256": "19037223dbe38359b441afe0d31b513da04049789fb2dc0a1c70d92cd2c9a2a4"
         },
         {
             "path": "server/docker/COLLABORATION.md",
@@ -10480,7 +10480,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "26f855c53aba33ed778fbb6ea788b069282cf62c4872e6b3ba3708957807cf44"
+            "source_sha256": "304b26e79e0ee85c0130b1be1b31fd96e75a7da30fd7195b61ee81b01abed632"
         },
         {
             "path": "server/docker/conf/crontab",
@@ -10550,7 +10550,21 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e5dcb15ebcf5d858211a0188cb5ef895035ff5b4a2d080af540a1e462bb46bcc"
+            "source_sha256": "dafea62364da209093aa3acaf0ab0eeb0fac91efd6e64babacf9a34e7e5f43b8"
+        },
+        {
+            "path": "server/docker/conf/nginx.trusted-https-proxies.conf",
+            "target": "server/docker/conf/nginx.trusted-https-proxies.conf",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "ff63c3c335255ca5a4947f54f30ebb435fafa92c0dbf2768158dd31c8140e933"
         },
         {
             "path": "server/docker/conf/php-fpm.conf",

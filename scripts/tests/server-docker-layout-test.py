@@ -47,6 +47,13 @@ for line in read('conf/crontab').splitlines():
     assert not line.strip() or line.lstrip().startswith('#')
 
 nginx = read('conf/nginx.conf')
+assert 'geo $remote_addr $peanut_trusted_https_proxy' in nginx
+assert 'include /etc/nginx/peanut-trusted-https-proxies.conf;' in nginx
+assert 'default 0;' in nginx and '"1:https" https;' in nginx
+assert nginx.count('fastcgi_param HTTP_X_FORWARDED_PROTO $peanut_external_scheme;') == 2
+assert nginx.count('fastcgi_param PEANUT_VERIFIED_FORWARDED_HTTPS $peanut_verified_forwarded_https;') == 2
+assert 'PEANUT_DEV_HTTPS_PROXY_CONF:-./conf/nginx.trusted-https-proxies.conf' in compose
+assert all(not line.strip() or line.lstrip().startswith('#') for line in read('conf/nginx.trusted-https-proxies.conf').splitlines())
 for protected in ('/private/', '/runtime/', '/docker/', '/vendor/'):
     assert protected in nginx
 assert 'location ^~ /install/' in nginx

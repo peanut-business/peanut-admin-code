@@ -25,6 +25,8 @@ $defaults = [
     'development_admin_session' => env('APP_ENV', '') === 'development'
         && env('PEANUT_DEV_ADMIN_LONG_SESSION', '') === 'enabled'
         && (($_SERVER['HTTPS'] ?? '') === 'on'
+            || (($_SERVER['PEANUT_VERIFIED_FORWARDED_HTTPS'] ?? '') === '1'
+                && ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
             || (in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)
                 && ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'))
         && preg_match('/^(?:[a-z0-9-]+\.)+peanut\.test(?::[0-9]+)?$/iD', $_SERVER['HTTP_HOST'] ?? '') === 1
