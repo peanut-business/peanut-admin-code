@@ -69,6 +69,25 @@ function compositionRejected(callable $operation, string $code): void
     throw new RuntimeException('Expected rejection: ' . $code);
 }
 try {
+    // An installed consumer may still pin the previous workspace package after a producer upgrade.
+    $sources = ['custom.news' => ['web/src/modules/custom-news' => $temporary],
+        'peanut.workflow' => ['web/src/modules/peanut-workflow' => $temporary]];
+    foreach ($sources as $roots) {
+        mkdir($temporary . '/' . array_key_first($roots), 0700, true);
+    }
+    $consumer = $temporary . '/web/src/modules/custom-news/package.json';
+    $provider = $temporary . '/web/src/modules/peanut-workflow/package.json';
+    compositionJson($consumer, ['name' => '@custom/news', 'version' => '1.0.0',
+        'dependencies' => ['@modules/workflow' => 'workspace:4.0.2-rc.12']]);
+    compositionJson($provider, ['name' => '@modules/workflow', 'version' => '4.0.6']);
+    $pins = \app\common\module\PackageCheck::workspacePinConflicts($sources);
+    compositionExpect(count($pins) === 1 && $pins[0]['module_key'] === 'custom.news'
+        && $pins[0]['code'] === 'MODULE_WORKSPACE_PIN_CONFLICT'
+        && str_contains($pins[0]['detail'], '4.0.6'), 'Retained workspace pin was not diagnosed.');
+    compositionJson($provider, ['name' => '@modules/workflow', 'version' => '4.0.2-rc.12']);
+    compositionExpect(\app\common\module\PackageCheck::workspacePinConflicts($sources) === [],
+        'Matching workspace pin rejected.');
+
     foreach (['config', 'database', 'resources/schemas'] as $path) { mkdir($host . '/server/' . $path, 0700, true); }
     foreach (['config/module_composition.json', 'config/modules.php', 'database/InitialInstallationSource.php',
         'resources/schemas/module-artifact.schema.json', 'composer.json'] as $path) {

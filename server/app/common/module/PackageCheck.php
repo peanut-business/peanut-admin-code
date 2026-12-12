@@ -354,6 +354,48 @@ final readonly class PackageCheck
         return $diagnostics;
     }
 
+    /**
+     * Check only exact workspace pins between declared Module packages in the same client.
+     * pnpm remains authoritative for ranges, aliases and non-Module dependencies.
+     * @param array<string,array<string,string>> $sources owner => relative frontend root => verified project/stage root
+     */
+    public static function workspacePinConflicts(array $sources): array
+    {
+        $versions = $pins = $conflicts = [];
+        foreach ($sources as $owner => $roots) {
+            foreach ($roots as $relative => $root) {
+                $path = $relative . '/package.json';
+                // macOS temp roots can legitimately be aliases (/var -> /private/var).
+                $base = realpath($root);
+                $file = $base . '/' . $path;
+                if ($base === false || !is_file($file) || realpath($file) !== $file) {
+                    throw new ModulePackageException('MODULE_PACKAGE_FRONTEND_ENTRY_MISSING', $path);
+                }
+                $package = json_decode((string) file_get_contents($file), true, 64, JSON_THROW_ON_ERROR);
+                $client = explode('/', $relative, 2)[0];
+                if (is_string($package['name'] ?? null) && is_string($package['version'] ?? null)) {
+                    $versions[$client][$package['name']] = $package['version'];
+                }
+                foreach (['dependencies', 'devDependencies'] as $section) {
+                    foreach ($package[$section] ?? [] as $name => $spec) {
+                        if (is_string($spec) && preg_match('/^workspace:(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/D', $spec, $match)) {
+                            $pins[] = [$owner, $client, $path, $name, $match[1]];
+                        }
+                    }
+                }
+            }
+        }
+        foreach ($pins as [$owner, $client, $path, $name, $required]) {
+            $actual = $versions[$client][$name] ?? null;
+            if ($actual !== null && explode('+', $actual, 2)[0] !== $required) {
+                $conflicts[] = ['code' => 'MODULE_WORKSPACE_PIN_CONFLICT', 'module_key' => $owner,
+                    'path' => $path, 'symbol' => $name,
+                    'detail' => "{$path} requires {$name}@workspace:{$required}, selected {$actual}. Update the consuming Module first."];
+            }
+        }
+        return $conflicts;
+    }
+
     private function moduleSchema(): string
     {
         $kernelRoot = dirname((new \ReflectionClass(\PeanutAdmin\Kernel\Module\ModuleProvider::class))->getFileName(), 3);
