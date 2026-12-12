@@ -1165,7 +1165,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ab72f3745777bf5ed9bcc2fa2ba32d2216264a1e3b9b43420cd941c84af5f261"
+            "source_sha256": "77fea89eb939ea5df6de56af66d946e721525cbf4d3ba384a488583100b233ee"
         },
         {
             "path": "docs/public/release-channels.md",
@@ -2590,19 +2590,6 @@
             ]
         },
         {
-            "path": "scripts/check-shared-host",
-            "target": "scripts/check-shared-host",
-            "classification": "excluded",
-            "owner": "template-source-only",
-            "transform": "copy",
-            "mode": 493,
-            "profiles": [
-                "minimal",
-                "standard",
-                "full"
-            ]
-        },
-        {
             "path": "scripts/check-source-layout.php",
             "target": "scripts/check-source-layout.php",
             "classification": "managed",
@@ -2896,6 +2883,20 @@
                 "full"
             ],
             "source_sha256": "ae527e2d34e1de1338dbcfd5588a753da0a14efc4eb35e4f25fe7ae0997aa95b"
+        },
+        {
+            "path": "scripts/module-dev",
+            "target": "scripts/module-dev",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 493,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "244d4d59aeb703f1f9f425878fd52fcaac5219b4717b4026da7c064a85274592"
         },
         {
             "path": "scripts/module-frontend-entries.mjs",
@@ -3317,7 +3318,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "aed98b5fc5ba67937027d7dc2d58aec633dc4fe5f6c5e88479fad494fcba1d60"
+            "source_sha256": "28546aefbbc0d52c33f1c7356e58a7dd36cff59b7137477b208b2bb83a1f088f"
         },
         {
             "path": "scripts/scaffold-runtime/Semver.php",
@@ -3345,7 +3346,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "6b75988148ee78c123d040b707a8f97ed97ea55c05de1e754fe1531249f57978"
+            "source_sha256": "19a8b26e748f77c61fcf4366c9db5fc9b3cc2462d86d475094bfd8f8a21cdd6a"
         },
         {
             "path": "scripts/scaffold-upgrade",
@@ -3388,19 +3389,6 @@
                 "full"
             ],
             "source_sha256": "02e71422f7ce4d902bf26a64765a4fc1b11a9666b4da1d41a5e1d5ee0485cc55"
-        },
-        {
-            "path": "scripts/shared-host-files.txt",
-            "target": "scripts/shared-host-files.txt",
-            "classification": "excluded",
-            "owner": "template-source-only",
-            "transform": "copy",
-            "mode": 420,
-            "profiles": [
-                "minimal",
-                "standard",
-                "full"
-            ]
         },
         {
             "path": "scripts/sync-brand-assets.mjs",
@@ -3705,6 +3693,19 @@
         {
             "path": "scripts/tests/menu-grouping-navigation-test.mjs",
             "target": "scripts/tests/menu-grouping-navigation-test.mjs",
+            "classification": "excluded",
+            "owner": "template-source-only",
+            "transform": "copy",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ]
+        },
+        {
+            "path": "scripts/tests/module-dev-contract-test.py",
+            "target": "scripts/tests/module-dev-contract-test.py",
             "classification": "excluded",
             "owner": "template-source-only",
             "transform": "copy",
@@ -4456,7 +4457,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "4c74c8e8ae4835a3d95225b20e844f7c18bc766cf4dc3a21a3a0989260222ba0"
+            "source_sha256": "93e6ceb4a01e7a1ba33ae3b2faef29de4b674ff8bc780a0980a566b062ffbd98"
         },
         {
             "path": "server/app/adminapi/controller/log/OperationLogController.php",
@@ -8282,7 +8283,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "15bc3a77497553a0cfb7cfd2e6089c527036097321568f5a6eebedc2b481f446"
+            "source_sha256": "14e9a1a9b9ce0184900493166d0fdf547b5c9ab1350081416d8e1e9a00c295ba"
         },
         {
             "path": "server/app/common/validation/scaffold/ScaffoldPathGuard.php",
@@ -10102,7 +10103,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "cbad9cc718151c4b7cb6c60a6592e7c4784937f7d81400f3dd5f7bf2fa92a50c"
+            "source_sha256": "36564df8c3d22a2bc95c6bbd70119ff684eb747a9a7bbbd572f3afabb4cf8747"
         },
         {
             "path": "server/config/platform_auth.php",
@@ -20213,7 +20214,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b68eec27a90304d5172d28e181edeec13adb7322dcc49868dba6c446971a12ca"
+            "source_sha256": "c487c4a7f70ab20457b6d4a2b392754bd56ba642d1c9d66273174ac39ce99b93"
         },
         {
             "path": "web/tests/Productization/jobs-readonly-status.test.mjs",
@@ -20554,7 +20555,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "325ae6160b5c57976530582337a490aca331fe862b933d1c64cb57b66eaf979e"
+            "source_sha256": "217963e783944dfccd0a32ad2043ec1cdc1cc46153a80ac649453d5763e6bff5"
         },
         {
             "path": "web/vitest.optional.config.mjs",

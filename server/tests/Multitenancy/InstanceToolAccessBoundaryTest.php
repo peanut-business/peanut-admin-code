@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace tests\Multitenancy;
 
 use app\common\execution\CurrentExecutionContext;
+use app\common\dto\authorization\AdminPrincipal;
 use app\common\execution\ExecutionContext;
 use app\common\execution\ExecutionContextStore;
 use app\common\execution\InstanceExecutionContext;
@@ -13,6 +14,25 @@ use PHPUnit\Framework\TestCase;
 
 final class InstanceToolAccessBoundaryTest extends TestCase
 {
+    public function testModuleAuthorGeneratorRequiresExactDevelopmentSourcePrincipal(): void
+    {
+        $guard = InstanceToolAccessGuard::fromConfiguredValue('multi-tenant');
+        $principal = AdminPrincipal::fromArray(['id' => 7, 'tenant_id' => 2, 'account_id' => 9]);
+        $selection = ['enabled' => true, 'tenant_id' => 2, 'member_id' => 7, 'account_id' => 9];
+        self::assertTrue($guard->allowsModuleAuthorGenerator('development', true, true, $selection, $principal));
+        self::assertFalse($guard->allows());
+        foreach ([['tenant_id' => 3], ['member_id' => 8], ['account_id' => 10], ['enabled' => false],
+            ['enabled' => 'true'], ['tenant_id' => '2'], ['account_id' => null]] as $change) {
+            self::assertFalse($guard->allowsModuleAuthorGenerator('development', true, true, array_replace($selection, $change), $principal));
+        }
+        self::assertFalse($guard->allowsModuleAuthorGenerator('production', true, true, $selection, $principal));
+        self::assertFalse($guard->allowsModuleAuthorGenerator('development', false, true, $selection, $principal));
+        self::assertFalse($guard->allowsModuleAuthorGenerator('development', true, false, $selection, $principal));
+        self::assertFalse($guard->allowsModuleAuthorGenerator('development', true, true, null, $principal));
+        self::assertFalse(InstanceToolAccessGuard::fromConfiguredValue(null)
+            ->allowsModuleAuthorGenerator('development', true, true, $selection, $principal));
+    }
+
     public function testHttpInstanceToolBoundaryRemainsStandaloneOnly(): void
     {
         self::assertTrue(InstanceToolAccessGuard::fromConfiguredValue('standalone')->allows());

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace app\common\validation\instance;
 
 use app\common\enum\instance\DeploymentMode;
+use app\common\dto\authorization\AdminPrincipal;
 use app\common\execution\CurrentExecutionContext;
 use app\common\execution\InstanceExecutionContext;
 use app\common\execution\PlatformExecutionContext;
@@ -21,6 +22,25 @@ final class InstanceToolAccessGuard
     public function allows(): bool
     {
         return $this->mode === DeploymentMode::Standalone;
+    }
+
+    /** The generator alone may be enabled for an exact module-author identity in a development source APP. */
+    public function allowsModuleAuthorGenerator(
+        mixed $environment,
+        bool $debug,
+        bool $sourceApplication,
+        mixed $selection,
+        AdminPrincipal $principal,
+    ): bool {
+        return $this->mode === DeploymentMode::MultiTenant
+            && $environment === 'development'
+            && $debug && $sourceApplication
+            && is_array($selection)
+            && ($selection['enabled'] ?? false) === true
+            && $principal->tenantId > 0 && $principal->id > 0 && $principal->accountId > 0
+            && ($selection['tenant_id'] ?? null) === $principal->tenantId
+            && ($selection['member_id'] ?? null) === $principal->id
+            && ($selection['account_id'] ?? null) === $principal->accountId;
     }
 
     /** Exact Platform Module routes only; the middleware also enforces their existing permissions. */

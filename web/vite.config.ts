@@ -250,7 +250,10 @@ function modulePublicAssets(): Plugin {
   };
 }
 
-function instanceToolRouteManifest(instanceToolsCompiled: boolean): Plugin {
+function instanceToolRouteManifest(
+  instanceToolsCompiled: boolean,
+  moduleAuthorGeneratorCompiled: boolean
+): Plugin {
   const virtualId = 'virtual:peanut-instance-tool-routes';
   const resolvedId = `\0${virtualId}`;
   return {
@@ -260,10 +263,13 @@ function instanceToolRouteManifest(instanceToolsCompiled: boolean): Plugin {
     },
     load(id) {
       if (id !== resolvedId) return null;
-      if (!instanceToolsCompiled) return 'export default [];';
+      if (!instanceToolsCompiled && !moduleAuthorGeneratorCompiled)
+        return 'export default [];';
       return [
         "import instanceToolRoute from '/src/router/routes/modules/dev-tools.ts';",
-        'export default [instanceToolRoute];',
+        moduleAuthorGeneratorCompiled
+          ? 'export default [{ ...instanceToolRoute, meta: { ...instanceToolRoute.meta, instanceTool: false }, children: instanceToolRoute.children?.filter((route) => route.name === "DevToolsCode") }];'
+          : 'export default [instanceToolRoute];',
       ].join('\n');
     },
   };
@@ -309,13 +315,18 @@ export function createBaseConfig(
     configEnv,
     resolvedDeploymentMode
   );
+  const moduleAuthorGeneratorCompiled =
+    configEnv.command === 'serve' &&
+    configEnv.mode === 'development' &&
+    resolvedDeploymentMode === 'multi-tenant' &&
+    fileEnv.VITE_MODULE_AUTHOR_GENERATOR === 'true';
   return {
     // The admin SPA is published below server/public/admin in every environment.
     base: '/admin/',
     plugins: [
       moduleContributionManifest(contributionEntries),
       modulePublicAssets(),
-      instanceToolRouteManifest(instanceToolsCompiled),
+      instanceToolRouteManifest(instanceToolsCompiled, moduleAuthorGeneratorCompiled),
       vue(),
       vueJsx(),
       svgLoader({ svgoConfig: {} }),

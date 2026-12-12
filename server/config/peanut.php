@@ -22,6 +22,13 @@ $defaults = [
     // Use env() for deployment secrets; keep real credentials out of Module packages.
     'settings' => [],
     'environment' => env('APP_ENV', 'production'),
+    // Explicit source APP development opt-in; does not grant generator API permissions.
+    'module_author_generator' => [
+        'enabled' => false,
+        'tenant_id' => null,
+        'member_id' => null,
+        'account_id' => null,
+    ],
     'demo' => [
         'enabled' => env('PEANUT_DEMO_MODE', 'disabled') === 'enabled',
         'admin_email' => env('PEANUT_DEMO_ADMIN_EMAIL', ''),

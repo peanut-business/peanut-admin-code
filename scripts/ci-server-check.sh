@@ -134,7 +134,7 @@ direct_test_target() {
     server/tests/*Test.php|\
     server/tests/Modules/Official/*/feature-harness.php|\
     server/tests/Modules/Official/Task/worker-composition-harness.php|\
-    scripts/tests/template_candidate_stage_test.py)
+    scripts/tests/template_candidate_stage_test.py|scripts/tests/module-dev-contract-test.py)
       return 0
       ;;
   esac
@@ -279,6 +279,10 @@ while IFS= read -r path; do
       select_test scripts/tests/template_candidate_stage_test.py
       behavior_selected=1
       ;;
+    scripts/module-dev|scripts/tests/module-dev-contract-test.py)
+      select_test scripts/tests/module-dev-contract-test.py
+      behavior_selected=1
+      ;;
     release-versions.json|server/composer.json|server/composer.lock)
       select_test server/tests/Productization/ModuleCoreDependencyTest.php
       select_test server/tests/Unit/GeneratedPackageIdentityTest.php
@@ -301,6 +305,7 @@ if [[ "$mode" == '--broad' || "$behavior_selected" -eq 0 ]]; then
     server/tests/Productization/ModuleModuleContractTest.php \
     server/tests/Productization/ModuleLifecycleMigrationContractTest.php \
     server/tests/Productization/ModuleCatalogOwnerReconcileTest.php \
+    scripts/tests/module-dev-contract-test.py \
     scripts/tests/template_candidate_stage_test.py; do
     select_test "$test_file"
   done
@@ -324,6 +329,9 @@ while IFS= read -r test_file <&3; do
       ;;
     scripts/tests/template_candidate_stage_test.py)
       run_command template-candidate-stage-contract 1 python3 scripts/tests/template_candidate_stage_test.py
+      ;;
+    scripts/tests/module-dev-contract-test.py)
+      run_command module-dev-source-bridge-contract 1 python3 scripts/tests/module-dev-contract-test.py
       ;;
     server/tests/Productization/CreateApplicationTest.php|\
     server/tests/Productization/EditionUpgradePackageTest.php|\

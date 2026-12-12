@@ -137,18 +137,56 @@ try {
     $replayTarget = $manifest('1.3.0', 'd', array_replace($old, ['managed.txt' => "replay target\n"]));
     $replay = $runner->preflight($project, $from, $replayTarget);
     $replayPath = $project . '/' . $replay['plan_path'];
+    $retiredBaseline = $project . '/.peanut/scaffold-baseline/1.0.0/files/managed.txt';
+    $unownedBaseline = $project . '/.peanut/scaffold-baseline/1.0.0/files/unrecorded.txt';
+    scaffoldWrite($unownedBaseline, "unrecorded baseline file\n");
     scaffoldExpect($runner->apply($project, $replayPath)['status'] === 'applied', 'Replay fixture did not apply.');
+    scaffoldExpect(file_get_contents($retiredBaseline) === $old['managed.txt'], 'Apply retired a baseline before verify.');
+    $activeBaseline = $project . '/.peanut/scaffold-baseline/1.3.0/files/managed.txt';
+    scaffoldWrite($activeBaseline, "damaged new baseline\n");
+    scaffoldFails(fn() => $runner->verify($project, $replayPath), 'SCAFFOLD_VERIFY_BASELINE_MISMATCH: managed.txt');
+    scaffoldExpect(is_file($retiredBaseline), 'Failed verification retired a baseline.');
+    scaffoldWrite($activeBaseline, "replay target\n");
+    $baselineBackup = $project . '/.peanut/upgrades/backups/' . $replay['candidate'] . '/files/.peanut/scaffold-baseline/1.0.0/files/' . $exportProvider;
+    scaffoldExpect(file_get_contents($baselineBackup) === $old[$exportProvider], 'Recovery omitted the previous baseline bytes.');
+    scaffoldWrite($baselineBackup, "damaged recovery\n", 0600);
     $verified = $runner->verify($project, $replayPath);
     scaffoldExpect($verified['status'] === 'verified' && $verified['idempotent'] === false,
         'First verification did not transition the applied plan to verified.');
+    scaffoldExpect($verified['baseline_cleanup']['status'] === 'retained' && $verified['baseline_cleanup']['removed_files'] === 0
+        && is_file($retiredBaseline) && is_file(dirname($retiredBaseline) . '/renamed-old.txt'),
+        'Corrupt recovery did not prevent baseline retirement.');
+    scaffoldWrite($baselineBackup, $old[$exportProvider], 0600);
+    // A recovery from an older coordinator did not capture the old baseline.
+    // Simulate its original v2 manifest inside the isolated fixture only.
+    $olderRecovery = $project . '/.peanut/upgrades/backups/' . $plan['candidate'] . '/recovery.json';
+    $olderRecoveryBytes = (string) file_get_contents($olderRecovery);
+    $olderDocument = json_decode($olderRecoveryBytes, true, 512, JSON_THROW_ON_ERROR);
+    unset($olderDocument['files']['.peanut/scaffold-baseline/1.0.0/files/managed.txt']);
+    $canonical = new ReflectionMethod(ScaffoldUpgradeRunner::class, 'canonicalJson');
+    $olderDocument['pre_tree_sha256'] = 'sha256:' . hash('sha256', $canonical->invoke(null, $olderDocument['files']));
+    scaffoldWrite($olderRecovery, json_encode($olderDocument, JSON_THROW_ON_ERROR), 0600);
+    $shared = $runner->verify($project, $replayPath)['baseline_cleanup'];
+    scaffoldExpect($shared['status'] === 'retained' && $shared['removed_files'] === 0
+        && str_starts_with($shared['reason'], 'SCAFFOLD_BASELINE_SHARED_RECOVERY_REQUIRED:')
+        && is_file($retiredBaseline), 'A different legacy recovery still needed the retired baseline.');
+    scaffoldWrite($olderRecovery, $olderRecoveryBytes, 0600);
     $verifiedAgain = $runner->verify($project, $replayPath);
     scaffoldExpect($verifiedAgain['status'] === 'verified' && $verifiedAgain['idempotent'] === true,
         'Verification replay was not idempotent.');
+    scaffoldExpect($verifiedAgain['baseline_cleanup']['status'] === 'complete'
+        && $verifiedAgain['baseline_cleanup']['removed_files'] === count($old) && !is_file($retiredBaseline)
+        && is_file($unownedBaseline) && is_file($activeBaseline), 'Verified cleanup did not preserve active/unowned files.');
+    scaffoldExpect($runner->verify($project, $replayPath)['baseline_cleanup']['removed_files'] === 0, 'Baseline cleanup replay was not idempotent.');
     scaffoldWrite($project . '/managed.txt', "post-apply drift\n");
     scaffoldFails(fn() => $runner->verify($project, $replayPath), 'SCAFFOLD_VERIFY_MANAGED_MISMATCH: managed.txt');
     scaffoldFails(fn() => $runner->apply($project, $replayPath), 'SCAFFOLD_VERIFY_MANAGED_MISMATCH: managed.txt');
     scaffoldExpect(file_get_contents($project . '/managed.txt') === "post-apply drift\n", 'Replay rewrote drift.');
     $runner->recover($project, $replayPath);
+    scaffoldExpect(file_get_contents($retiredBaseline) === $old['managed.txt']
+        && file_get_contents($unownedBaseline) === "unrecorded baseline file\n"
+        && !is_file($activeBaseline) && $runner->verifyRecovery($project, $replayPath)['read_only'] === true,
+        'Recovery did not restore the previous baseline and preserve unrelated files.');
 
     $removedProviderFiles = $old;
     unset($removedProviderFiles[$exportProvider]);
