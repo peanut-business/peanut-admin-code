@@ -274,7 +274,8 @@ function mergeContractFragment(array $contract, string $fragmentPath, bool $allo
     if (!is_file($fragmentPath) || is_link($fragmentPath)) {
         throw new RuntimeException('OpenAPI fragment must be a regular non-symlink file: ' . $fragmentPath);
     }
-    $fragment = require $fragmentPath;
+    // A fragment and its nested includes must not overwrite the host contract.
+    $fragment = (static fn(string $file): mixed => require $file)($fragmentPath);
     if (!is_array($fragment)) {
         throw new RuntimeException('OpenAPI fragment must return an array: ' . $fragmentPath);
     }

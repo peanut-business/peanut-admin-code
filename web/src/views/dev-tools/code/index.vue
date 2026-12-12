@@ -68,7 +68,7 @@
         border
         @selection-change="onSelectionChange"
       >
-        <el-table-column type="selection" width="55" reserve-selection />
+        <el-table-column type="selection" width="55" />
         <el-table-column prop="id" label="编号" width="70" />
         <el-table-column prop="table_name" label="数据表" min-width="180" />
         <el-table-column prop="table_comment" label="表说明" width="220" />
@@ -135,6 +135,7 @@
     <el-dialog
       v-if="canImport"
       v-model="sourceVisible"
+      destroy-on-close
       class="pa-page-form-dialog"
       title="导入数据表"
       width="760px"
@@ -621,9 +622,7 @@
       renderData.value = data.lists;
       pagination.current = data.pageNo;
       pagination.total = data.count;
-      selectedKeys.value = selectedKeys.value.filter((id) =>
-        renderData.value.some((row) => row.id === id)
-      );
+      selectedKeys.value = [];
     } catch {
       // The shared API interceptor already reports the request failure.
     } finally {
@@ -633,7 +632,7 @@
   fetchData();
   const onPageChange = (page: number) => fetchData(page);
   const onSelectionChange = (rows: GeneratorRecord[]) => {
-    selectedKeys.value = rows.map((row) => row.id);
+    selectedKeys.value = rows.filter((row) => renderData.value.includes(row)).map((row) => row.id);
   };
 
   const sourceVisible = ref(false);
@@ -862,7 +861,8 @@
     try {
       await deleteGenerator([record.id]);
       ElMessage.success('删除成功');
-      selectedKeys.value = selectedKeys.value.filter((id) => id !== record.id);
+      renderData.value = renderData.value.filter((row) => row.id !== record.id);
+      selectedKeys.value = [];
       await fetchData(pagination.current);
     } catch {
       // The shared API interceptor already reports the request failure.

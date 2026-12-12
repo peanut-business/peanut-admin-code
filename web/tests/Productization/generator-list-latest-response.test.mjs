@@ -29,7 +29,7 @@ function fixture() {
   const sources = [];
   let destroyed = () => {};
   const code = ts.transpileModule(
-    actual + '\nexports.controls = { loading, renderData, keyword, pagination, selectedKeys, fetchData, sourceVisible, sourceLoading, sourceKeyword, sourceTables, sourceSelectedKeys, sourcePagination, fetchSourceTables, openSourceTables, closeSourceTables };',
+    actual + '\nexports.controls = { loading, renderData, keyword, pagination, selectedKeys, onSelectionChange, fetchData, sourceVisible, sourceLoading, sourceKeyword, sourceTables, sourceSelectedKeys, sourcePagination, fetchSourceTables, openSourceTables, closeSourceTables };',
     { fileName: filename + '.ts', compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }, reportDiagnostics: true },
   );
   assert.equal(code.diagnostics?.length ?? 0, 0);
@@ -133,4 +133,19 @@ test('real Element Plus import source dialog exposes cancellation of in-flight r
   const { template } = descriptor;
   assert.match(template?.content ?? '', /@close="closeSourceTables"/);
   assert.match(template?.content ?? '', /@click="closeSourceTables"/);
+});
+
+test('reloaded generator list excludes removed records even if the table emits old selections', async () => {
+  const f = fixture();
+  f.lists[0].resolve(list(1, 1));
+  await new Promise(setImmediate);
+  const previous = f.ui.renderData.value[0];
+  f.ui.onSelectionChange([previous]);
+  assert.deepEqual([...f.ui.selectedKeys.value], [1]);
+  const fresh = f.ui.fetchData(1);
+  f.lists[1].resolve(list(1, 2));
+  await fresh;
+  assert.deepEqual([...f.ui.selectedKeys.value], []);
+  f.ui.onSelectionChange([previous, ...f.ui.renderData.value]);
+  assert.deepEqual([...f.ui.selectedKeys.value], [2]);
 });

@@ -2841,7 +2841,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ec568248a3168796cef56572a6e23ffd87c5e64b5f2e15a7fb788dbae60552a8"
+            "source_sha256": "35889ca09c94142a28b3efae6449b06523ea81b57c96913b49a57693b8270f0e"
         },
         {
             "path": "scripts/generate-platform-role-source.mjs",
@@ -3332,7 +3332,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "d03262ff6aa375cb9b0ac9b6c4244c8388d0ce4172e45d2148d5068246718950"
+            "source_sha256": "de28393187043fad2e079837464a5befa27dd9bb432f569555df2fc819876231"
         },
         {
             "path": "scripts/scaffold-runtime/Semver.php",
@@ -4877,7 +4877,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "705db07481d39124a6f32de4ed06f566de6b20371535ec79c879f3d9420a6617"
+            "source_sha256": "e823afb582f9a96893402399467b53a9a16e76b8b6ccef36835d9dbc2e4e8f8d"
         },
         {
             "path": "server/app/adminapi/services/generator/GeneratorService.php",
@@ -19359,7 +19359,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "8591a6bc45df40a0910f651a1806370082df81cca7e8850f457e7fcce0b8e51f"
+            "source_sha256": "550d61ce52341190281cbf1123a137f26ba92f1b3cb73e520e75db7ab439a8f8"
         },
         {
             "path": "web/src/views/dev-tools/modules/index.vue",
@@ -20255,7 +20255,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1fbab1a553ee57687cf6abab4dd4e56d26546525b0edebe9a1de6c76a77672e0"
+            "source_sha256": "ab82c5c1c5adc0d916cf874352e109c10c5eadf105f9c2364f699d489aef027e"
         },
         {
             "path": "web/tests/Productization/generator-preview-latest-request.test.mjs",

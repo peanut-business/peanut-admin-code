@@ -2130,6 +2130,13 @@ PHP, $c + compact('softRoutes', 'batchRoutes'));
             return substr($source, 0, $matches[0][1]) . "return array_replace_recursive({$existing}, {$include});\n";
         }
 
+        // Official modules can populate a fragment incrementally before returning it.
+        if (preg_match('/^return \$fragment;\z/m', $source, $end, PREG_OFFSET_CAPTURE)
+            && preg_match('/^\$fragment\s*=\s*\[/m', $source)
+            && preg_match_all('/^return\b/m', $source) === 1) {
+            return substr($source, 0, $end[0][1]) . "return array_replace_recursive(\$fragment, {$include});\n";
+        }
+
         preg_match_all('/^return\s+\[/m', $c['openApiSource'], $matches, PREG_OFFSET_CAPTURE);
         if (count($matches[0]) !== 1) {
             throw new RuntimeException('目标模块 OpenAPI 元数据没有可安全合并的顶层登记');

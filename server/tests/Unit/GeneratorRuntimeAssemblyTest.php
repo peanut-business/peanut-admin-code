@@ -43,6 +43,21 @@ final class GeneratorRuntimeAssemblyTest extends TestCase
         $this->removeTree($this->temporary);
     }
 
+    public function testIncrementalFragmentKeepsOriginalAndGeneratedOperations(): void
+    {
+        $merge = new \ReflectionMethod(GeneratorRenderService::class, 'mergeOpenApiRegistry');
+        $source = "<?php\n\$fragment = ['paths' => []];\n\$fragment['paths']['original'] = 1;\nreturn \$fragment;\n";
+        mkdir($this->temporary . '/generated');
+        foreach (['one', 'two'] as $name) {
+            file_put_contents($this->temporary . "/generated/$name.php", "<?php return ['paths' => ['$name' => 1]];");
+            $source = $merge->invoke(null, ['resource' => $name, 'openApiExists' => true, 'openApiSource' => $source]);
+        }
+        file_put_contents($this->temporary . '/openapi.php', $source);
+        self::assertSame(['original', 'one', 'two'], array_keys((require $this->temporary . '/openapi.php')['paths']));
+        $this->expectException(\RuntimeException::class);
+        $merge->invoke(null, ['resource' => 'two', 'openApiExists' => true, 'openApiSource' => $source]);
+    }
+
     public function testGeneratedModuleLoadsThroughContainerAndDispatchesTypedCrudResponse(): void
     {
         $files = GeneratorRenderService::render(self::definition(), $this->temporary);
