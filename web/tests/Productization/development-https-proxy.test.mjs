@@ -72,7 +72,7 @@ function env(string $name, mixed $default = null): mixed {
 $config = require __DIR__ . '/peanut.php';
 header('Content-Type: application/json');
 echo json_encode([
-    'enabled' => $config['development_admin_session'] === ['refresh_seconds' => 604800, 'idle_seconds' => 172800],
+    'enabled' => $config['development_admin_session'] === ['refresh_seconds' => 86400, 'renewal_grace_seconds' => 86400, 'idle_seconds' => 172800],
     'proofReceived' => isset($_SERVER['HTTP_X_PEANUT_DEV_HTTPS_PROOF']),
 ], JSON_THROW_ON_ERROR);
 `);

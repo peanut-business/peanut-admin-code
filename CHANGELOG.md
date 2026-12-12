@@ -2,6 +2,10 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.32] - 2026-12-13
+
+- Allow platform and tenant administrators in verified HTTPS development environments to renew their session through the second day, with compatible Identity support.
+
 ## [5.1.31] - 2026-12-12
 
 - Validate all restoration backups and target parent paths before the first recovery write; preserve exact recoverable historical baseline identities.

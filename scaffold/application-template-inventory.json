@@ -1,6 +1,6 @@
 {
     "schema_version": 2,
-    "template_version": "5.1.31",
+    "template_version": "5.1.32",
     "protocol": "peanut.create-app-inventory.v2",
     "application": {
         "version": "0.1.0"
@@ -282,7 +282,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "5bee49688f7e3d78dee37e71316a964da316a48a29e57440a03c92656f263d86"
+            "source_sha256": "9c6c794aee9b4ecbdaff68e48032a352404997ace8bebb5540080974345b0749"
         },
         {
             "path": "THIRD_PARTY_NOTICES.md",
@@ -296,7 +296,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "d03f312abcfb0de786c91df36838d17c163aebd61f275c70e2cd9bc031cd6d71"
+            "source_sha256": "3599a25c6a940e160215faaf321b11cd3e1d4f0dc825563fc6a47dae3510d3de"
         },
         {
             "path": "compose.yaml",
@@ -960,7 +960,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b9d896cbf6dbbad618f8e952b193ba297fb1368027816c0c279c4d8f03299df4"
+            "source_sha256": "9d338cbf76932242b63642ffea217ae1c4224accd6f6072d2985a133c7774bc4"
         },
         {
             "path": "docs/development/request-cache-contract.md",
@@ -1350,7 +1350,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b1b008a8fa775551e9173fa70d232b0b9f9ff54f90bcb3e10f5b14c194ff2f88"
+            "source_sha256": "d525d12b9d5898ba57ec404aa4680c27fb2f606f0da57495b2b7ba39332c33b8"
         },
         {
             "path": "pc/pages/about.vue",
@@ -1796,7 +1796,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "48e46ca91100da049be7453d3c0aaa7609b8fb3df314a137d4b4b12c9e353b1b"
+            "source_sha256": "7874c47c296e197993ba769c11952d2d2787f9f646a5247eb263bc125e95ef9d"
         },
         {
             "path": "platform/pnpm-lock.yaml",
@@ -10117,7 +10117,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "98ed9d286acf7b8ae682b43c6093e6945067c376036a752a613f62d949ad7246"
+            "source_sha256": "7dc65c24e89504eac48b1eb02f638883a2d862f639797c0817e26cc6047089ce"
         },
         {
             "path": "server/config/platform_auth.php",
@@ -11669,7 +11669,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "33a072eb11928ee9977876c254e1496b14260be0d5874b5465f4fa17980da20d"
+            "source_sha256": "3e0a165e142e8bf2714e2b2eff0b758bbf9e42449548d5f522dcd74e47ce4dc7"
         },
         {
             "path": "server/generated/openapi.json",
@@ -11683,7 +11683,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "7fafb37602dc748a557d329c96e37471cecd0c3ad1fb82047112c91aeeebc815"
+            "source_sha256": "6c3e856e6d2d2e38e1fa837865773e040e7712f965916598e0b2ae8513ad56ef"
         },
         {
             "path": "server/generated/platform-role-source.json",
@@ -16342,7 +16342,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1dd5c921a34f1a11d962ed4af8cae93c8e0ab44d64eae2b28e47497e82eeeb71"
+            "source_sha256": "4d3bf69a7b92938c37ac8b8c6a3180d5692e577018b4c5fce556c1caf72ebfa6"
         },
         {
             "path": "uniapp/pages.base.json",
@@ -16881,7 +16881,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "493f10a4c0f584aae6ee73ce4fd586df8165d4ef2f3ec436c07e3409359cf999"
+            "source_sha256": "c0ea31de5483c612ad1ed706f9f8b0acdca402056e7295195081893af57dd711"
         },
         {
             "path": "web/pnpm-lock.yaml",
@@ -20130,7 +20130,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "7294c686625b3f1d4870fe50e75bfacba6a3ff1f9f6451b2df7e8c61ea0d6f32"
+            "source_sha256": "b8fec050518f19fde66cc28c939df265db6fd3ba469e3b019193d82515600b33"
         },
         {
             "path": "web/tests/Productization/dict-data-drawer-retry.test.mjs",
