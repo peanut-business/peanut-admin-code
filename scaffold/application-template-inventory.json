@@ -4079,7 +4079,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "049bd248ab62255ea104f0f943e032da8f85bc2331db513840cc65cc94d0e6b8"
+            "source_sha256": "7c2db00711a2c374ae5ae206a60350acaf140883e9dbb9b3ccac90bf4283d76d"
         },
         {
             "path": "server/.gitignore",
@@ -4345,7 +4345,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "aacfc9b51442ddc5193c2045ac6d9b0590f79e8b4ee303e389da6f9b61886b4f"
+            "source_sha256": "c065ac6c3d30a99e65b4b74b8e6eb9e42abef7d7085f1fc2ded5ca4772fee608"
         },
         {
             "path": "server/app/adminapi/controller/config/ConfigController.php",
@@ -6811,7 +6811,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "c66734f1948c14d0190d66b1df2856ac54b53dd4e4c874129fae98926d78ad57"
+            "source_sha256": "48ba34672c41389475f02f377f287736e01c6601fa1dcd2a8ce5ace9d2b90318"
         },
         {
             "path": "server/app/common/http/input/MenuApiBindingInput.php",
@@ -8871,7 +8871,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "8d860388d5851a915b3987d486794cbe9a5105c3c9cad73ad82a30124e0072b3"
+            "source_sha256": "10c111914445f97e44649ea19a6f0a83cef1c583021b23193cf547bb787c454c"
         },
         {
             "path": "server/app/platform/controller/TenantOwnerInvitationPublicController.php",
@@ -10103,7 +10103,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "36564df8c3d22a2bc95c6bbd70119ff684eb747a9a7bbbd572f3afabb4cf8747"
+            "source_sha256": "aafba31263d971f2e2c3645c478c9fe69a3b948f7205573091f0eca45325f1b6"
         },
         {
             "path": "server/config/platform_auth.php",

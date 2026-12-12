@@ -29,6 +29,8 @@ use PeanutAdmin\Modules\Identity\Auth\TenantAuthService;
 use PeanutAdmin\Modules\Identity\Auth\TenantTokenPair;
 use PeanutAdmin\Modules\Identity\Authorization\ApiPermissionCatalog;
 use PeanutAdmin\Modules\Identity\Http\TenantAuthEndpoint;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use think\Cookie;
@@ -38,6 +40,64 @@ use think\response\Json;
 /** Native response Cookie queue contracts with synthetic credentials; no browser or database. */
 final class SessionRefreshCookieTest extends TestCase
 {
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testDevelopmentLongSessionRequiresOptInPrivateHostAndTrustedHttps(): void
+    {
+        new \think\App(sys_get_temp_dir());
+        require_once dirname(__DIR__, 2) . '/vendor/topthink/framework/src/helper.php';
+        $fixture = sys_get_temp_dir() . '/peanut-admin-session-config-' . bin2hex(random_bytes(8));
+        mkdir($fixture, 0700);
+        copy(dirname(__DIR__, 2) . '/config/peanut.php', $fixture . '/peanut.php');
+        try {
+            \think\facade\Env::set(['APP_ENV' => 'development', 'PEANUT_DEV_ADMIN_LONG_SESSION' => 'enabled']);
+            $read = static fn() => (require $fixture . '/peanut.php')['development_admin_session'];
+            $_SERVER = ['HTTP_HOST' => 'platform.mt.dev.peanut.test', 'REMOTE_ADDR' => '127.0.0.1', 'HTTP_X_FORWARDED_PROTO' => 'https'];
+            self::assertSame(['refresh_seconds' => 604800, 'idle_seconds' => 172800], $read());
+            $_SERVER['REMOTE_ADDR'] = '192.0.2.10';
+            self::assertSame([], $read(), 'Direct clients cannot assert HTTPS via a forwarded header.');
+            $_SERVER['HTTPS'] = 'on';
+            self::assertSame(['refresh_seconds' => 604800, 'idle_seconds' => 172800], $read());
+            $_SERVER['HTTP_HOST'] = 'example.invalid';
+            self::assertSame([], $read());
+            $_SERVER['HTTP_HOST'] = 'tenant-a.mt.dev.peanut.test';
+            \think\facade\Env::set('APP_ENV', 'production');
+            self::assertSame([], $read());
+            \think\facade\Env::set(['APP_ENV' => 'development', 'PEANUT_DEV_ADMIN_LONG_SESSION' => 'disabled']);
+            self::assertSame([], $read());
+        } finally {
+            unlink($fixture . '/peanut.php');
+            rmdir($fixture);
+        }
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testDevelopmentCookieUsesNativeRefreshDeadlineWithoutChangingDefaultPolicy(): void
+    {
+        new \think\App(sys_get_temp_dir());
+        require_once dirname(__DIR__, 2) . '/vendor/topthink/framework/src/helper.php';
+        $name = SessionRefreshCookie::name(PlatformRefreshCookie::NAME, 'synthetic-access');
+        $deadline = new DateTimeImmutable('+2 days');
+        \think\facade\Config::set(['development_admin_session' => ['refresh_seconds' => 604800, 'idle_seconds' => 172800]], 'peanut');
+        $response = new Json(new Cookie(new Request()), []);
+        SessionRefreshCookie::apply($response, [$name => 'synthetic-refresh'], $deadline);
+        [, $expires, $options] = $response->getCookie()->getCookie()[$name];
+        self::assertSame($deadline->getTimestamp(), $expires);
+        self::assertSame('', $options['domain']);
+        self::assertSame('/', $options['path']);
+        self::assertTrue($options['secure']);
+        self::assertTrue($options['httponly']);
+        self::assertSame('Lax', $options['samesite']);
+        \think\facade\Config::set(['development_admin_session' => []], 'peanut');
+        $response = new Json(new Cookie(new Request()), []);
+        $before = time();
+        SessionRefreshCookie::apply($response, [$name => 'synthetic-refresh'], $deadline);
+        $expires = $response->getCookie()->getCookie()[$name][1];
+        self::assertGreaterThanOrEqual($before + 86400, $expires);
+        self::assertLessThanOrEqual(time() + 86400, $expires);
+    }
+
     private function request(array $cookies, string $accessToken = ''): object
     {
         return new class ($cookies, $accessToken) {
@@ -173,6 +233,7 @@ final class SessionRefreshCookieTest extends TestCase
         self::assertSame([], $response->headers);
         self::assertSame([$old => null, $endpoint->refreshCookieName('pa_tat_new') => 'pa_trt_new'], $response->cookies);
         self::assertSame('pa_tat_new', $response->body['data']['access_token']);
+        self::assertSame($now, $response->refreshExpiresAt);
         self::assertCount(2, $this->queued($response->cookies));
     }
 
