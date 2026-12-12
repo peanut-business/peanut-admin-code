@@ -1838,7 +1838,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "9ed45255c287c6aa75321fc8397fef8db38f390604519950f4da78f8c908cf12"
+            "source_sha256": "a069906a75fa8a9d3bb9ac8f463d336d806fecc606351c46d3589cc08271c9d6"
         },
         {
             "path": "platform/src/api/password-policy.ts",
@@ -4177,7 +4177,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b0023f917262eae30be26964f072c44c473599cde7e16d994c110185f08e3dc9"
+            "source_sha256": "85deab993735538f0f83c4a259871199b3050987a0ab1a22000ab84c45a133a4"
         },
         {
             "path": "server/app/BaseController.php",
@@ -5899,7 +5899,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f71186ffcad48f63105671a4252a786889f033a8bb98a5a03c560367deb6b687"
+            "source_sha256": "019b1109c7b3a38a588ad007a4e100197b36cd4729b2f4601f75e7e401ecb7c9"
         },
         {
             "path": "server/app/common/composition/CoreServiceOverrides.php",
@@ -14085,6 +14085,19 @@
             ]
         },
         {
+            "path": "server/tests/Productization/PeanutConfigLoadTest.php",
+            "target": "server/tests/Productization/PeanutConfigLoadTest.php",
+            "classification": "excluded",
+            "owner": "template-source-only",
+            "transform": "copy",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ]
+        },
+        {
             "path": "server/tests/Productization/PlatformUpgradeTargetModuleTest.php",
             "target": "server/tests/Productization/PlatformUpgradeTargetModuleTest.php",
             "classification": "excluded",
@@ -16643,7 +16656,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e62c8614eef56a344487bed325e66d56d92e25e26fa744856e22a96ec6a8e42d"
+            "source_sha256": "4f52f3c0b3c6bf60b82fd940d397c417112b2fbbd70d368c43b96b3e6069e045"
         },
         {
             "path": "web/.eslintignore",
@@ -18632,7 +18645,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "7bf42c685a11999121a4903bd449ebb09fffa8c96fe1d898a5d5105740a6ebca"
+            "source_sha256": "3dc2568a5be52a8eb91f87f6d000b0dcd4ac40d2ae5b242cd35c59c8f077a25d"
         },
         {
             "path": "web/src/router/menu-link.ts",
@@ -18954,7 +18967,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1aa1bafa735143c5ab73ec33c5d135c0d323582db7731d854b50be700581ae1e"
+            "source_sha256": "12a1587be5a99141226ca6a465274b53e0e096e53f7eb75139098be879907fdd"
         },
         {
             "path": "web/src/store/modules/tab-bar/index.ts",
@@ -19430,7 +19443,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b558a3074ac354414f71141ab511fc3f2a0acae02cd02481fd4e08eab8f83643"
+            "source_sha256": "f6bbc2a85b7434dde7942817546ff50de2bd04489a1be972ab357c61db641c6f"
         },
         {
             "path": "web/src/views/login/index.vue",
@@ -19458,7 +19471,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "637249f1e79f8c12adf4f4c54c9f27eee5c2b49e6e510aa43c48b4b8d8d1b2be"
+            "source_sha256": "a9c6595d9bb10f8dc19dd0514028a3a3cebffc3616aff3c3a6ad438bd3514660"
         },
         {
             "path": "web/src/views/login/locale/zh-CN.ts",
@@ -19472,7 +19485,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "c2d5e34fb0837ec60e15fa2727e0be2796acdb61b0c90bbb7756886004cb1488"
+            "source_sha256": "6e14d3dbf595c63a1b57bfcb01a89a28852e70b00ab74af253420bbf9bc08331"
         },
         {
             "path": "web/src/views/not-found/index.vue",
@@ -20287,6 +20300,20 @@
             "source_sha256": "a8f7bb0e3ae5dd993ff810af763436415a07752e743ff4dac15a5475c69ab1e8"
         },
         {
+            "path": "web/tests/Productization/login-destination.test.mjs",
+            "target": "web/tests/Productization/login-destination.test.mjs",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "98c0e9a47d68c80fa3a76631da334f9ce4038c3e0c14f4b0ae6a5a4c826915c0"
+        },
+        {
             "path": "web/tests/Productization/menu-readonly-status.test.mjs",
             "target": "web/tests/Productization/menu-readonly-status.test.mjs",
             "classification": "managed",
@@ -20611,7 +20638,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "171079a926e8bc3860605cea396941b04aafbde6abb874128e694275b58a6c5e"
+            "source_sha256": "14888b126b653caf360dfb3a5509c373c0a697b61f7333ac233d55d4df40abf5"
         },
         {
             "path": "web/vitest.optional.config.mjs",

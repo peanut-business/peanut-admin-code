@@ -72,7 +72,7 @@
           native-type="submit"
           :loading="loading"
         >
-          {{ $t('login.form.login') }}
+          {{ $t(entering ? 'login.form.entering' : 'login.form.login') }}
         </el-button>
       </div>
     </el-form>
@@ -81,7 +81,11 @@
 
 <script lang="ts" setup>
   import { ref, reactive, watch } from 'vue';
-  import { useRouter } from 'vue-router';
+  import {
+    isNavigationFailure,
+    NavigationFailureType,
+    useRouter,
+  } from 'vue-router';
   import { ElMessage, type FormInstance } from 'element-plus';
   import { Lock, User } from '@element-plus/icons-vue';
   import { useI18n } from 'vue-i18n';
@@ -95,6 +99,7 @@
   const { t } = useI18n();
   const errorMessage = ref('');
   const { loading, setLoading } = useLoading();
+  const entering = ref(false);
   const userStore = useUserStore();
   const brandStore = useBrandStore();
   const loginForm = ref<FormInstance>();
@@ -120,11 +125,11 @@
   const handleSubmit = async () => {
     if (!brandStore.loginEnabled) return;
     if (loading.value) return;
-    const valid = await loginForm.value?.validate().catch(() => false);
-    if (!valid) return;
-    errorMessage.value = '';
     setLoading(true);
     try {
+      const valid = await loginForm.value?.validate().catch(() => false);
+      if (!valid) return;
+      errorMessage.value = '';
       const outcome = await userStore.login({ ...userInfo } as LoginData);
       if (
         outcome &&
@@ -137,13 +142,22 @@
         userInfo.tenantId = tenantChoices.value[0]?.tenant_id;
         return;
       }
-      await router.replace(
+      entering.value = true;
+      const failure = await router.replace(
         loginDestination(router, router.currentRoute.value.query.redirect)
       );
-      ElMessage.success(t('login.form.login.success'));
+      if (!failure) {
+        ElMessage.success(t('login.form.login.success'));
+      } else if (
+        isNavigationFailure(failure, NavigationFailureType.aborted) &&
+        router.currentRoute.value.name === 'login'
+      ) {
+        errorMessage.value = t('login.form.enterFailed');
+      }
     } catch (err) {
       errorMessage.value = (err as Error).message;
     } finally {
+      entering.value = false;
       setLoading(false);
     }
   };

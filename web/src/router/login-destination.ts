@@ -8,24 +8,32 @@ export function loginDestination(
   redirect: unknown,
   previousPath?: string
 ) {
-  const matched = [redirect, previousPath].find((path) => {
+  const destination = (path: unknown) => {
     if (
       typeof path !== 'string' ||
       !path.startsWith('/') ||
       path.startsWith('//') ||
       path.includes('\\')
     ) {
-      return false;
+      return null;
     }
     const route = router.resolve(path);
-    return (
+    if (
       route.meta.requiresAuth &&
       route.name !== REDIRECT_ROUTE_NAME &&
       route.name !== 'redirectWrapper'
-    );
-  });
-  if (typeof matched === 'string') {
-    return { path: router.resolve(matched).fullPath, replace: true };
-  }
-  return { name: DEFAULT_ROUTE_NAME, replace: true };
+    ) {
+      return {
+        path: route.path,
+        query: route.query,
+        hash: route.hash,
+        replace: true,
+      };
+    }
+    return null;
+  };
+  return (
+    destination(redirect) ??
+    destination(previousPath) ?? { name: DEFAULT_ROUTE_NAME, replace: true }
+  );
 }

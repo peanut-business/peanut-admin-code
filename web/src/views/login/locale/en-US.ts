@@ -4,6 +4,9 @@ export default {
   'login.form.userName.formatErrMsg': 'Enter a valid account email',
   'login.form.password.errMsg': 'Password cannot be empty',
   'login.form.login.errMsg': 'Login error, refresh and try again',
+  'login.form.enterFailed':
+    'Workspace loading was interrupted. Reload the page to retry.',
+  'login.form.entering': 'Opening workspace…',
   'login.form.login.success': 'Signed in',
   'login.form.userName.placeholder': 'Account email',
   'login.form.password.placeholder': 'Password',
