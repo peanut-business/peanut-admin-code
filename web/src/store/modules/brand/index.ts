@@ -54,7 +54,9 @@ function applyDocumentBrand(website: WebsiteConfig, tenantName: string) {
     favicon.rel = 'icon';
     document.head.appendChild(favicon);
   }
-  favicon.href = website.web_favicon;
+  if (favicon.getAttribute('href') !== website.web_favicon) {
+    favicon.href = website.web_favicon;
+  }
 }
 
 const useBrandStore = defineStore('brand', {
@@ -66,6 +68,7 @@ const useBrandStore = defineStore('brand', {
     demo: { enabled: false, email: '', password: '' } as DemoLoginConfig,
     loginEnabled: true,
     loaded: false,
+    pending: null as Promise<void> | null,
   }),
   actions: {
     replace(website: WebsiteConfig) {
@@ -86,6 +89,14 @@ const useBrandStore = defineStore('brand', {
     },
     async load() {
       if (this.loaded) return;
+      this.pending ??= this.loadEntry();
+      try {
+        await this.pending;
+      } finally {
+        this.pending = null;
+      }
+    },
+    async loadEntry() {
       try {
         const { data } = await getPublicBrandConfig();
         this.demo = data.demo || { enabled: false, email: '', password: '' };

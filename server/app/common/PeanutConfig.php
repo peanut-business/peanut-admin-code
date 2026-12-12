@@ -10,15 +10,26 @@ use think\Config;
 /** Load the application's overrides once, under the same group as the host defaults. */
 final class PeanutConfig extends Config
 {
-    public function load(string $file, string $name = ''): array
+    // ThinkPHP expands short names but passes existing relative paths through.
+    protected function parse(string $file, string $name): array
     {
-        if ($file === $this->path . 'peanut.local.php') {
+        $base = basename($file);
+        if ($base !== 'peanut.php' && $base !== 'peanut.local.php') {
+            return parent::parse($file, $name);
+        }
+        if ($file !== $this->path . $base) {
+            $directory = realpath($this->path);
+            if ($directory === false || realpath(dirname($file)) !== $directory) {
+                return parent::parse($file, $name);
+            }
+        }
+        if ($base === 'peanut.local.php') {
             return $this->config;
         }
-        if ($file === $this->path . 'peanut.php' && $name === 'peanut') {
+        if (strtolower($name) === 'peanut') {
             return $this->set($this->peanut(), 'peanut');
         }
-        return parent::load($file, $name);
+        return parent::parse($file, $name);
     }
 
     public function set(array $config, ?string $name = null): array

@@ -4,6 +4,8 @@ export default {
   'login.form.userName.formatErrMsg': '请输入有效的账号邮箱',
   'login.form.password.errMsg': '密码不能为空',
   'login.form.login.errMsg': '登录出错，轻刷新重试',
+  'login.form.enterFailed': '后台加载未完成，请刷新页面重试。',
+  'login.form.entering': '正在进入后台…',
   'login.form.login.success': '登录成功',
   'login.form.userName.placeholder': '账号邮箱',
   'login.form.password.placeholder': '密码',

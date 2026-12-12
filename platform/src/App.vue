@@ -3104,17 +3104,29 @@
     auditPage.value = page;
     void loadView();
   }
+  function selectInitialView() {
+    const requestedView = locationView();
+    const destination = redirectLegacyDeveloper(requestedView);
+    view.value = canView(destination) ? destination : 'overview';
+    replaceLegacyDeveloperUrl(requestedView, view.value);
+  }
   async function login() {
-    await run(async () => {
+    if (loading.value) return;
+    loading.value = true;
+    error.value = '';
+    try {
       await api.login(credentials.email.trim(), credentials.password);
-      await loadSessionInfo();
-      const requestedView = locationView();
-      const destination = redirectLegacyDeveloper(requestedView);
-      view.value = canView(destination) ? destination : 'overview';
-      replaceLegacyDeveloperUrl(requestedView, view.value);
-      authenticated.value = true;
       credentials.password = '';
-    }, '登录成功');
+      await loadSessionInfo();
+      selectInitialView();
+      authenticated.value = true;
+      ElMessage.success('登录成功');
+      await loadView();
+    } catch (cause) {
+      error.value = message(cause);
+    } finally {
+      loading.value = false;
+    }
   }
   async function logout() {
     const cleared = await api.logout();
@@ -3848,10 +3860,7 @@
       if (invitationToken.value) await inspectInvitation();
       else if (authenticated.value) {
         await loadSessionInfo();
-        const requestedView = locationView();
-        const destination = redirectLegacyDeveloper(requestedView);
-        view.value = canView(destination) ? destination : 'overview';
-        replaceLegacyDeveloperUrl(requestedView, view.value);
+        selectInitialView();
         await loadView();
       }
     } catch (cause) {

@@ -2,6 +2,12 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.34] - 2026-12-13
+
+- Adopt Web Core 5.1.5 for session refresh, cache invalidation and pagination concurrency fixes.
+- Reduce repeated sign-in requests, retain deep links and warm up development layouts. Set VITE_LINT_ON_TRANSFORM=true to lint during Vite transforms.
+- Resolve application configuration overrides consistently and avoid redundant CLI edition checks.
+
 ## [5.1.33] - 2026-12-13
 
 - Keep application settings in server/config/peanut.local.php. Review the planned move from server/config/local/peanut.php before upgrading. Resolve conflicting files and directory-dependent expressions first.

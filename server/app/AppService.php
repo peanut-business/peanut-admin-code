@@ -770,15 +770,17 @@ class AppService extends Service
         $factory = new ModuleDefinitionRegistryFactory($serverRoot);
         if (!$this->app->runningInConsole()) {
             $registry = $factory->fromCompiled($config);
+            // CLI compilation already checks each module against the current Edition.
+            $edition = (string) Config::get('deployment.mode', '');
+            foreach ($registry->modules as $manifest) {
+                \app\common\module\PackageCheck::assertEdition($manifest->root, $edition);
+            }
         } else {
             $resolver = ModuleLockResolver::forRuntime($serverRoot, $lockPath);
             $registry = $factory->fromModuleLock($resolver, $config, false);
             if (PHP_SAPI === 'cli' && in_array((new \think\console\Input())->getFirstArgument(), ['run', 'module:compile'], true)) {
                 $factory->publishCompiled($registry, $config, $resolver->all());
             }
-        }
-        foreach ($registry->modules as $manifest) {
-            \app\common\module\PackageCheck::assertEdition($manifest->root, (string) Config::get('deployment.mode', ''));
         }
         $this->app->instance(CompiledModuleRegistry::class, $registry);
         $this->app->make(ModuleComposition::class)->register($registry);

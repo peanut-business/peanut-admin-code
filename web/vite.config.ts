@@ -444,14 +444,16 @@ export default defineConfig((configEnv) => {
       : {}),
     plugins: [
       ...(base.plugins || []),
+      // Keep per-file lint off the default Vite request path.
+      development &&
+        environment.VITE_LINT_ON_TRANSFORM === 'true' &&
+        eslint({
+          cache: true,
+          include: ['src/**/*.ts', 'src/**/*.tsx', 'src/**/*.vue'],
+          exclude: ['node_modules'],
+        }),
       ...(development
-        ? [
-            eslint({
-              cache: false,
-              include: ['src/**/*.ts', 'src/**/*.tsx', 'src/**/*.vue'],
-              exclude: ['node_modules'],
-            }),
-          ]
+        ? []
         : [
             assertNoInstanceTools(),
             configCompressPlugin('gzip'),
@@ -459,6 +461,17 @@ export default defineConfig((configEnv) => {
           ]),
     ],
     server: {
+      warmup: development
+        ? {
+            clientFiles: [
+              './src/layout/default-layout.vue',
+              './src/components/menu/index.vue',
+              './src/components/menu/use-menu-tree.ts',
+              './src/components/menu/menu-icons.ts',
+              './src/views/dashboard/workplace/index.vue',
+            ],
+          }
+        : undefined,
       host: environment.VITE_HOST || '127.0.0.1',
       port: Number(environment.VITE_PORT || 5173),
       strictPort: true,
