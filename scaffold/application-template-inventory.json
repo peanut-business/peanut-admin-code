@@ -19276,7 +19276,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "aeb83d31a87f93ef1272d36db258aef791f89dd6d9ee42aebb0cefed1db7d1fd"
+            "source_sha256": "b5ba6a874b653539d6b25c404c7cf4e56cf91192ad25d4303cdd19963ca5614d"
         },
         {
             "path": "web/src/views/decoration/tabbar/index.vue",

@@ -29,7 +29,15 @@
         <el-empty
           v-if="!page.id || !banner"
           description="暂无 PC Banner 装修页面"
-        />
+        >
+          <el-button
+            v-if="canInitializeBanner"
+            type="primary"
+            @click="initializeBanner"
+          >
+            配置 Banner
+          </el-button>
+        </el-empty>
         <template v-else>
           <div class="pc-workbench">
             <aside class="preview-pane">
@@ -234,7 +242,11 @@
 
   const route = useRoute();
   const canSave = () =>
-    hasMenuAction('peanut.settings.decoration-pc.save', route.path, 'peanut.settings.manage');
+    hasMenuAction(
+      'peanut.settings.decoration-pc.save',
+      route.path,
+      'peanut.settings.manage'
+    );
   const loading = ref(true);
   const submitLoading = ref(false);
   const { articleOptions, articleOptionLabel, loadArticleOptions } =
@@ -252,6 +264,14 @@
     const list = Array.isArray(page.data) ? page.data : [];
     return list.find((component) => component.name === 'pc-banner');
   });
+  const canInitializeBanner = computed(
+    () =>
+      !loading.value &&
+      page.id > 0 &&
+      Array.isArray(page.data) &&
+      page.data.length === 0 &&
+      canSave()
+  );
   const items = computed<DecorationItem[]>(() => {
     const value = banner.value?.content.data;
     return Array.isArray(value) ? value : [];
@@ -308,6 +328,24 @@
       name: '',
       link: { target_type: 'shop', target: 'home' },
     });
+  };
+  const initializeBanner = () => {
+    if (!canInitializeBanner.value) return;
+    page.data = [
+      {
+        name: 'pc-banner',
+        title: 'PC Banner',
+        content: { enabled: 0, data: [] },
+        styles: {
+          position: 'relative',
+          left: '0px',
+          top: '0px',
+          width: '100%',
+          height: '200px',
+        },
+      },
+    ];
+    addItem();
   };
   const removeItem = (index: number) => {
     if (items.value.length <= 1) return;
