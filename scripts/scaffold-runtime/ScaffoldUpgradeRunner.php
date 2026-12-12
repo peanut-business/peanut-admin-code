@@ -609,6 +609,7 @@ final class ScaffoldUpgradeRunner
             }
             $already = $this->recoveryMatches($root, $recovery);
             if (!$already) {
+                $this->assertRecoveryBackupsReady($root, $manifestPath, $recovery);
                 foreach ($recovery['files'] as $relative => $state) {
                     $target = ScaffoldPathGuard::projectPath($root, (string) $relative);
                     if ($state['present']) {
@@ -3660,6 +3661,7 @@ final class ScaffoldUpgradeRunner
         }
         $already = $this->recoveryMatches($root, $recovery);
         if (!$already) {
+            $this->assertRecoveryBackupsReady($root, $manifestPath, $recovery);
             foreach ($recovery['files'] as $relative => $state) {
                 $target = ScaffoldPathGuard::projectPath($root, (string) $relative);
                 if ($state['present']) {
@@ -3827,6 +3829,27 @@ final class ScaffoldUpgradeRunner
                 return false;
             }
         } return true;
+    }
+
+    /** Reject known damaged pre-images and target collisions before the first recovery write. */
+    private function assertRecoveryBackupsReady(string $root, string $manifestPath, array $recovery): void
+    {
+        $directory = dirname($manifestPath);
+        foreach ($recovery['files'] as $relative => $state) {
+            $target = ScaffoldPathGuard::projectPath($root, (string) $relative);
+            $this->regularFileState($target, (string) $relative);
+            if (!$state['present']) {
+                continue;
+            }
+            $backup = ScaffoldPathGuard::existingFileWithin(
+                $directory, $directory . '/' . $state['backup'], 'SCAFFOLD_RECOVERY_BACKUP_INVALID',
+            );
+            $digest = hash_file('sha256', $backup);
+            if (!is_string($digest) || !hash_equals($state['sha256'], $digest)
+                || (fileperms($backup) & 0777) !== 0600) {
+                throw new RuntimeException('SCAFFOLD_RECOVERY_BACKUP_DRIFT');
+            }
+        }
     }
 
     private function writeFileAtomic(string $path, string $content, int $mode): void

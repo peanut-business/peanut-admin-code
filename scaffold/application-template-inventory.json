@@ -3318,7 +3318,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "28546aefbbc0d52c33f1c7356e58a7dd36cff59b7137477b208b2bb83a1f088f"
+            "source_sha256": "0bf9009e54f385cdcb8789c4987da04b9befb4a6471088a3bf5f218dd2a7e85e"
         },
         {
             "path": "scripts/scaffold-runtime/Semver.php",

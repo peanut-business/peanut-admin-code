@@ -150,6 +150,24 @@ try {
     $baselineBackup = $project . '/.peanut/upgrades/backups/' . $replay['candidate'] . '/files/.peanut/scaffold-baseline/1.0.0/files/' . $exportProvider;
     scaffoldExpect(file_get_contents($baselineBackup) === $old[$exportProvider], 'Recovery omitted the previous baseline bytes.');
     scaffoldWrite($baselineBackup, "damaged recovery\n", 0600);
+    $recoveryDocument = json_decode((string) file_get_contents(
+        $project . '/.peanut/upgrades/backups/' . $replay['candidate'] . '/recovery.json'
+    ), true, 512, JSON_THROW_ON_ERROR);
+    $recoveryTargetState = static function () use ($project, $recoveryDocument): array {
+        clearstatcache();
+        $state = [];
+        foreach (array_keys($recoveryDocument['files']) as $relative) {
+            $file = $project . '/' . $relative;
+            $state[$relative] = is_file($file)
+                ? [hash_file('sha256', $file), fileperms($file) & 0777]
+                : null;
+        }
+        return $state;
+    };
+    $postApplyState = $recoveryTargetState();
+    scaffoldFails(fn() => $runner->recover($project, $replayPath), 'SCAFFOLD_RECOVERY_BACKUP_DRIFT');
+    scaffoldExpect($recoveryTargetState() === $postApplyState,
+        'A corrupt late recovery backup rewrote part of the application before rejection.');
     $verified = $runner->verify($project, $replayPath);
     scaffoldExpect($verified['status'] === 'verified' && $verified['idempotent'] === false,
         'First verification did not transition the applied plan to verified.');
