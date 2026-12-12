@@ -2319,7 +2319,12 @@ final class ScaffoldUpgradeRunner
         $matcher = new StrictVersionConstraintMatcher();
         $upstream = array_fill_keys($upstreamModuleKeys, true);
         $modules = [];
-        $blockers = [];
+        $sources = [];
+        foreach ($projection['modules'] ?? [] as $key => $plugin) {
+            $sources[$key] = array_fill_keys($plugin['frontend_roots'], $stage);
+        }
+        $blockers = PackageCheck::workspacePinConflicts($sources);
+        $blockedOwners = array_column($blockers, 'module_key');
         foreach (($projection['modules'] ?? []) as $pluginKey => $plugin) {
             if (!is_string($pluginKey) || !is_array($plugin)) {
                 throw new RuntimeException('SCAFFOLD_PLUGIN_PROJECTION_INVALID');
@@ -2361,7 +2366,7 @@ final class ScaffoldUpgradeRunner
                 $modules[] = [
                     'key' => $moduleKey,
                     'kernel_constraint' => $constraint,
-                    'status' => $moduleBlockers === [] ? 'ready' : 'blocked',
+                    'status' => $moduleBlockers === [] && !in_array($pluginKey, $blockedOwners, true) ? 'ready' : 'blocked',
                 ];
             }
         }
@@ -2382,7 +2387,7 @@ final class ScaffoldUpgradeRunner
             'customer_module_count' => count($modules),
             'modules' => $modules,
             'blockers' => $blockers,
-            'scope' => 'kernel_constraint; no automatic rewrite',
+            'scope' => 'kernel_constraint and exact Module workspace pins; no automatic rewrite',
         ];
     }
 

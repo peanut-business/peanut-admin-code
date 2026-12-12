@@ -2,6 +2,10 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.35] - 2026-12-13
+
+- Report stale exact workspace pins between modules before source adoption or a scaffold upgrade. Diagnostics identify the consuming package, required version and selected version.
+
 ## [5.1.34] - 2026-12-13
 
 - Adopt Web Core 5.1.5 for session refresh, cache invalidation and pagination concurrency fixes.

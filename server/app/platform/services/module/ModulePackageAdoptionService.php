@@ -18,6 +18,20 @@ use PeanutAdmin\Kernel\Module\StrictVersionConstraintMatcher;
 /** Adopts a reviewed digest-pinned Module package into development source for subsequent Runtime reconciliation. */
 final readonly class ModulePackageAdoptionService
 {
+    /** Evaluate incoming sources together with retained reverse dependencies before promotion. */
+    private function workspaceConflicts(array $current, array $packages): array
+    {
+        $sources = [];
+        foreach (array_replace($current, $packages) as $key => $item) {
+            $descriptor = isset($packages[$key]) ? $item->descriptor : $item;
+            $root = isset($packages[$key]) ? $item->stageRoot : dirname($this->serverRoot);
+            foreach ($descriptor->frontend as $client) {
+                $sources[$key][dirname($client['entry'])] = $root;
+            }
+        }
+        return PackageCheck::workspacePinConflicts($sources);
+    }
+
     /** @param array<string,string> $trustedPublicKeys raw Ed25519 keys from the application's trust configuration */
     public function __construct(private string $serverRoot, private array $trustedPublicKeys, private string $environment) {}
 
@@ -255,6 +269,11 @@ final readonly class ModulePackageAdoptionService
                     $diagnostics[] = ['code' => $exception->errorCode, 'module_key' => $key, 'message' => $exception->getMessage()];
                 }
             }
+            if ($diagnostics === []) {
+                foreach ($this->workspaceConflicts($current, $packages) as $conflict) {
+                    $diagnostics[] = $conflict + ['message' => $conflict['detail']];
+                }
+            }
             $migrations = [];
             try {
                 \app\common\infrastructure\module\ModuleHostLayoutFactory::fromModuleRoots(
@@ -454,6 +473,11 @@ final readonly class ModulePackageAdoptionService
                 $unchanged = $previous !== null && $previous->version === $package->packageVersion && $localSourceMatches;
                 if (!$unchanged) {
                     $currentLock = is_file($lockPath) ? (string) file_get_contents($lockPath) : null;
+                    $retained = $current;
+                    if ($replacesAiKey !== null) { unset($retained[$replacesAiKey]); }
+                    foreach ($this->workspaceConflicts($retained, [$package->packageKey => $package]) as $conflict) {
+                        throw new ModulePackageException($conflict['code'], $conflict['detail']);
+                    }
                     $promoter->promote($package, ModulePackageSourcePromoter::lockWithPackage($package, $currentLock, $replacesAiKey), $previous);
                 }
                 return ['status' => 'development-adopted', 'operation' => $unchanged ? 'unchanged' : 'adopted',
