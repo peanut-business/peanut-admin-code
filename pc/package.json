@@ -39,5 +39,10 @@
     "typescript": "5.9.3",
     "vue-tsc": "3.2.5"
   },
-  "packageManager": "pnpm@9.15.6"
+  "packageManager": "pnpm@9.15.6",
+  "pnpm": {
+    "overrides": {
+      "cross-spawn@>=7.0.0 <7.1.1": "7.1.2"
+    }
+  }
 }

@@ -7594,9 +7594,9 @@
     },
     {
       "name": "cross-spawn",
-      "SPDXID": "SPDXRef-Package-pc-b486b40a71096b25ef21",
-      "versionInfo": "7.0.6",
-      "downloadLocation": "https://registry.npmjs.org/cross-spawn/7.0.6",
+      "SPDXID": "SPDXRef-Package-pc-1efa09e77e3279048287",
+      "versionInfo": "7.1.2",
+      "downloadLocation": "https://registry.npmjs.org/cross-spawn/7.1.2",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "MIT",
@@ -7607,7 +7607,7 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:npm/cross-spawn@7.0.6"
+          "referenceLocator": "pkg:npm/cross-spawn@7.1.2"
         }
       ]
     },
@@ -39001,9 +39001,9 @@
     },
     {
       "name": "cross-spawn",
-      "SPDXID": "SPDXRef-Package-web-74bc74653c78d95ee1ac",
-      "versionInfo": "7.0.6",
-      "downloadLocation": "https://registry.npmjs.org/cross-spawn/7.0.6",
+      "SPDXID": "SPDXRef-Package-web-1d84f21873a6f9867503",
+      "versionInfo": "7.1.2",
+      "downloadLocation": "https://registry.npmjs.org/cross-spawn/7.1.2",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "MIT",
@@ -39014,7 +39014,7 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:npm/cross-spawn@7.0.6"
+          "referenceLocator": "pkg:npm/cross-spawn@7.1.2"
         }
       ]
     },
@@ -50905,7 +50905,7 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-pc-b486b40a71096b25ef21",
+      "relatedSpdxElement": "SPDXRef-Package-pc-1efa09e77e3279048287",
       "comment": "pc; static-build-input"
     },
     {
@@ -60823,7 +60823,7 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-web-74bc74653c78d95ee1ac",
+      "relatedSpdxElement": "SPDXRef-Package-web-1d84f21873a6f9867503",
       "comment": "web; static-build-input"
     },
     {

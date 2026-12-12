@@ -76,16 +76,16 @@
   },
   "lockfiles": {
     "server/composer.lock": "4e4b901ad1c166e025b61ae8c5925f302f6263f6a66865f38f90236704c013f8",
-    "web/pnpm-lock.yaml": "682965622d3b52f59a99a9583c83d08677922775514403ed99886e65e38c8cb7",
+    "web/pnpm-lock.yaml": "32fb63dad231d09e549ab898e5489e31248ec6d0f881a966f108ef1554de3d5d",
     "platform/pnpm-lock.yaml": "7f540775c5991b1a36dd83ece37934b498527b47d3c4303ebb8fb1e495f5ba53",
-    "pc/pnpm-lock.yaml": "73c36b2f57d73971f26a30a53497f263ca8a607f0cfa841ef26485ff77eb94cd",
+    "pc/pnpm-lock.yaml": "de3a16590438afd398f415710c2626632b8f63b557805bb43f4913bef9cc896d",
     "uniapp/pnpm-lock.yaml": "a3b1b864fc7496532b24b1dd0477fb10053b27fed6cb41218b67111ecb0a0f6f"
   },
   "legal_files": {
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "NOTICE": "c0680ac5f6eac2bf9106393ada2d3d54b845a50cf14d13bf8e46acb66026609f",
     "THIRD_PARTY_NOTICES.md": "b6381a61ece78ba98ab5c787d843a1c9c0818a47af7755ab132b3c588230292b",
-    "RELEASE_SBOM.spdx.json": "08e404f540ee6f7522a256851ae5d1f825f7b885f75aa388428db0b5b13ca2f4"
+    "RELEASE_SBOM.spdx.json": "7de4c6a14db84c3ecbbc62c677ede6f44dd6503e68ec0d5bfd87f0ad5cb820ed"
   },
   "technical_qualification": {
     "phase": "5.1.33-stable-candidate",

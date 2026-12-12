@@ -282,7 +282,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "08e404f540ee6f7522a256851ae5d1f825f7b885f75aa388428db0b5b13ca2f4"
+            "source_sha256": "7de4c6a14db84c3ecbbc62c677ede6f44dd6503e68ec0d5bfd87f0ad5cb820ed"
         },
         {
             "path": "THIRD_PARTY_NOTICES.md",
@@ -1350,7 +1350,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "43aa386608c1d9211b66bf2fc49d34eab01de1383eca9986e25a397e7621cb96"
+            "source_sha256": "3e6d83adf2a9a86a898296a9f06f4871893f32f4971c9f32de464b62b15d864d"
         },
         {
             "path": "pc/pages/about.vue",
@@ -1402,7 +1402,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "73c36b2f57d73971f26a30a53497f263ca8a607f0cfa841ef26485ff77eb94cd"
+            "source_sha256": "de3a16590438afd398f415710c2626632b8f63b557805bb43f4913bef9cc896d"
         },
         {
             "path": "pc/pnpm-workspace.yaml",
@@ -16908,7 +16908,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "5fd66c4118b2fea7b4fd42f66f5e1d76cc74f6b8f03598e6d13c7596eb4653b2"
+            "source_sha256": "ad05bc1ba416c40f5bf0d533ed7a099f88926b30dbe353f066034aa0c3d7fb27"
         },
         {
             "path": "web/pnpm-lock.yaml",
@@ -16922,7 +16922,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "682965622d3b52f59a99a9583c83d08677922775514403ed99886e65e38c8cb7"
+            "source_sha256": "32fb63dad231d09e549ab898e5489e31248ec6d0f881a966f108ef1554de3d5d"
         },
         {
             "path": "web/pnpm-workspace.yaml",
