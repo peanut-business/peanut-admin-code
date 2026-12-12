@@ -36,7 +36,7 @@ $defaults = [
                 && is_string($suppliedDevelopmentProxyProof)
                 && hash_equals($developmentProxyProof, $suppliedDevelopmentProxyProof)))
         && preg_match('/^(?:[a-z0-9-]+\.)+peanut\.test(?::[0-9]+)?$/iD', $_SERVER['HTTP_HOST'] ?? '') === 1
-            ? ['refresh_seconds' => 604800, 'idle_seconds' => 172800]
+            ? ['refresh_seconds' => 86400, 'renewal_grace_seconds' => 86400, 'idle_seconds' => 172800]
             : [],
     // Explicit source APP development opt-in; does not grant generator API permissions.
     'module_author_generator' => [

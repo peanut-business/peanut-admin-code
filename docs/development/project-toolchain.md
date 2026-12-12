@@ -8,6 +8,8 @@
 
 后台长会话默认关闭。只有 development、显式启用 `PEANUT_DEV_ADMIN_LONG_SESSION=enabled`、合法 `*.peanut.test` Host 和可信 HTTPS 同时满足时才开启。原生 HTTPS 或受信 Nginx 的内部 FastCGI 标记可证明协议；最后一跳回环地址与普通 `X-Forwarded-Proto` 不能证明前置 HTTPS。
 
+可信开发入口的平台与租户后台使用 24 小时有效期加 24 小时续租宽限。浏览器使用短访问令牌，窗口内成功刷新时从当次刷新起重新计算两天。达到刷新或空闲截止后须重新登录。部署时配套采用支持滚动续租的 Identity。
+
 若 TLS 在 Caddy 等入口终止、再经 Vite HTTP 转发至回环 PHP，启用前须由维护者核验该应用的既有入口和私有上游边界，配置独立随机 32 字节小写十六进制证明（`PEANUT_DEV_HTTPS_PROXY_PROOF`）。该证明仅进入受信 HTTPS 反代的服务器端配置、Web/Platform Vite 服务的进程环境及本应用 PHP 私有配置；不存入 VITE_ 变量、前端配置、公共 Git 或日志，不复用其他签名/登录密钥。受信反代只向本应用 PHP API 路径覆盖写入 `X-Peanut-Dev-Https-Proof`，且 `X-Forwarded-Proto` 必须由实际 TLS 入口确定，不得直接透传客户端声称值。Vite 在上游发送前清除不受信证明；仅在显式开发服务、实际 HTTPS 或匹配的入口证明且上游是数字回环 HTTP(S) 地址时才传递本应用证明。PHP 再独立校验。默认无证明或未完成配置时，仍使用正常默认会话策略，不自动信任 Docker/NAT 网段。采用时需验证真实入口及明文/伪造头负例，勿用测试证明作为实际证明。Cookie 有服务端刷新截止时始终按其设置，未提供时才保留旧合同的24小时缺省值。
 
 ## 自动检测与复用

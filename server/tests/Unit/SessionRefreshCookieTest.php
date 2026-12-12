@@ -59,7 +59,7 @@ final class SessionRefreshCookieTest extends TestCase
             $_SERVER['HTTP_X_PEANUT_DEV_HTTPS_PROOF'] = str_repeat('0', 64);
             self::assertSame([], $read(), 'Incorrect private proof cannot enable long sessions.');
             $_SERVER['HTTP_X_PEANUT_DEV_HTTPS_PROOF'] = $proof;
-            self::assertSame(['refresh_seconds' => 604800, 'idle_seconds' => 172800], $read());
+            self::assertSame(['refresh_seconds' => 86400, 'renewal_grace_seconds' => 86400, 'idle_seconds' => 172800], $read());
             $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'http';
             self::assertSame([], $read(), 'A private proof must accompany a verified HTTPS scheme.');
             $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
@@ -68,12 +68,12 @@ final class SessionRefreshCookieTest extends TestCase
             $_SERVER['HTTP_PEANUT_VERIFIED_FORWARDED_HTTPS'] = '1';
             self::assertSame([], $read(), 'An ordinary HTTP header cannot grant the internal FastCGI marker.');
             $_SERVER['PEANUT_VERIFIED_FORWARDED_HTTPS'] = '1';
-            self::assertSame(['refresh_seconds' => 604800, 'idle_seconds' => 172800], $read());
+            self::assertSame(['refresh_seconds' => 86400, 'renewal_grace_seconds' => 86400, 'idle_seconds' => 172800], $read());
             $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'http';
             self::assertSame([], $read(), 'A verified marker still requires the external HTTPS scheme.');
             unset($_SERVER['PEANUT_VERIFIED_FORWARDED_HTTPS'], $_SERVER['HTTP_PEANUT_VERIFIED_FORWARDED_HTTPS']);
             $_SERVER['HTTPS'] = 'on';
-            self::assertSame(['refresh_seconds' => 604800, 'idle_seconds' => 172800], $read());
+            self::assertSame(['refresh_seconds' => 86400, 'renewal_grace_seconds' => 86400, 'idle_seconds' => 172800], $read());
             $_SERVER['HTTP_HOST'] = 'example.invalid';
             self::assertSame([], $read());
             $_SERVER['HTTP_HOST'] = 'tenant-a.mt.dev.peanut.test';
