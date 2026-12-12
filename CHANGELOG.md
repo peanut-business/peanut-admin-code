@@ -2,6 +2,14 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.31] - 2026-12-12
+
+- Validate all restoration backups and target parent paths before the first recovery write; preserve exact recoverable historical baseline identities.
+- Consolidate official module author development tooling, the opt-in MT generator, and read-only installed module access.
+- Keep PC banner initialization explicit; preserve existing save permission and data boundaries.
+- Provide opt-in bounded development HTTPS admin sessions with verified ingress and exact refresh cookie deadlines. Default and production policies remain closed to this opt-in.
+- Keep PHP and Web Core at the existing published 5.1.4 identities and preserve dependency lock bytes.
+
 ## [5.1.30] - 2026-12-11
 
 - Pin the six official Web Core packages to 5.1.4, including the corrected exported package version identities.

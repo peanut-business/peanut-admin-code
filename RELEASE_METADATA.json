@@ -2,10 +2,10 @@
   "schema_version": 3,
   "protocol": "peanut.release-metadata.v3",
   "product": "Peanut Admin",
-  "source_product_version": "5.1.30",
+  "source_product_version": "5.1.31",
   "instance_version": null,
-  "expected_tag": "v5.1.30",
-  "release_date": "2026-12-11",
+  "expected_tag": "v5.1.31",
+  "release_date": "2026-12-12",
   "repository": "https://github.com/peanut-business/peanut-admin-code",
   "license": {
     "type": "Apache-2.0",
@@ -84,11 +84,11 @@
   "legal_files": {
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "NOTICE": "c0680ac5f6eac2bf9106393ada2d3d54b845a50cf14d13bf8e46acb66026609f",
-    "THIRD_PARTY_NOTICES.md": "3e39c147df1df702810817f1e7f4e595c3ead05d7869bea29f9e9bce8049b276",
-    "RELEASE_SBOM.spdx.json": "08de68a96164e1b952991711bee33edba5374efcc3018c2de0402b7dc4cca09c"
+    "THIRD_PARTY_NOTICES.md": "d03f312abcfb0de786c91df36838d17c163aebd61f275c70e2cd9bc031cd6d71",
+    "RELEASE_SBOM.spdx.json": "5bee49688f7e3d78dee37e71316a964da316a48a29e57440a03c92656f263d86"
   },
   "technical_qualification": {
-    "phase": "5.1.30-stable-candidate",
+    "phase": "5.1.31-stable-candidate",
     "result": "pending",
     "final_candidate_commit": null,
     "final_candidate_tree": null,
@@ -96,10 +96,10 @@
     "groups_passed": 0,
     "summary_sha256": null,
     "cleanup_residual_count": null,
-    "scaffold_version": "5.1.30",
+    "scaffold_version": "5.1.31",
     "application_initial_version": "0.1.0",
     "evidence": "Product stable candidate identity is prepared from public Core registry locks; qualification remains pending.",
-    "release_delta": "Adopts the published fixed PHP Core and Web Core package identities recorded in public_runtime_dependencies, separates source product identity from customer-owned instance identity, and prepares one-source deterministic Standalone and Multi-tenant scaffold inputs."
+    "release_delta": "Reviewed scaffold recovery and historical baseline safety, author-module development, platform module read authorization, and opt-in bounded development HTTPS admin sessions."
   },
   "self_reference_policy": "This file intentionally omits its own commit SHA and archive digest. RELEASE_MANIFEST.json is generated from the immutable tag and carries those values."
 }
