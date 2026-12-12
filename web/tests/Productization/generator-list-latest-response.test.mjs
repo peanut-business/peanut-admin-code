@@ -149,3 +149,42 @@ test('reloaded generator list excludes removed records even if the table emits o
   f.ui.onSelectionChange([previous, ...f.ui.renderData.value]);
   assert.deepEqual([...f.ui.selectedKeys.value], [2]);
 });
+
+test('generator reuses one ZIP until expiry and discards responses after leaving', async () => {
+  const fragment = script.slice(script.indexOf('  const generateLoading'), script.indexOf('  const queryTypes'));
+  const { outputText } = ts.transpileModule(fragment + '\nexports.ui={generateSelected,archive,archiveLink};',
+    { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } });
+  const exports = {};
+  let downloads = 0, clicks = 0, expire, leave;
+  const revoked = [], late = deferred();
+  const selectedKeys = { value: [1] };
+  runInNewContext(outputText, {
+    exports, selectedKeys, canGenerate: { value: true }, generatorTable: {},
+    ref: (value) => ({ value }), onBeforeUnmount: () => {}, watch: () => {},
+    onDeactivated: (fn) => { leave = fn; }, nextTick: async () => {},
+    generateGenerator: async () => ({ data: { file_name: 'test.zip', download_token: 'once' } }),
+    downloadGenerator: async () => (++downloads === 1 ? new Blob(['zip']) : late.promise),
+    URL: { createObjectURL: () => 'blob:zip', revokeObjectURL: (url) => revoked.push(url) },
+    setTimeout: (fn) => { expire = fn; }, clearTimeout: () => {},
+    ElMessage: { success: () => {}, error: assert.fail },
+  });
+  const { ui } = exports;
+  ui.archiveLink.value = { click() { clicks++; } };
+  await Promise.all([ui.generateSelected(), ui.generateSelected()]);
+  assert.equal(ui.archive.value.url, 'blob:zip');
+  assert.deepEqual(revoked, []);
+  ui.archiveLink.value.click();
+  assert.equal(downloads, 1);
+  assert.equal(clicks, 2);
+  expire();
+  assert.deepEqual(revoked, ['blob:zip']);
+  selectedKeys.value = [2];
+  const pending = ui.generateSelected();
+  await new Promise(setImmediate);
+  leave();
+  late.resolve(new Blob(['late']));
+  await pending;
+  assert.equal(downloads, 2);
+  assert.equal(clicks, 2);
+  assert.equal(ui.archive.value, undefined);
+});

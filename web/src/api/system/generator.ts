@@ -186,8 +186,10 @@ export async function downloadGenerator(token: string): Promise<Blob> {
     { headers: { Authorization: `Bearer ${getToken() || ''}` } }
   );
   const contentType = response.headers.get('content-type') || '';
-  if (!response.ok || contentType.includes('application/json')) {
+  if (!response.ok || !/^application\/(?:zip|octet-stream)(?:;|$)/i.test(contentType)) {
     throw new Error('下载令牌无效或已过期');
   }
-  return response.blob();
+  const blob = await response.blob();
+  if (!blob.size) throw new Error('生成包为空');
+  return blob;
 }
