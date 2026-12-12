@@ -2705,6 +2705,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description 只读查看实例模块的安装状态、依赖和套餐引用。需要平台模块读取权限。 */
         get: operations["listInstanceModules"];
         put?: never;
         post?: never;

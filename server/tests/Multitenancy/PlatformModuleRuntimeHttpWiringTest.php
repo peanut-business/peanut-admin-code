@@ -88,13 +88,16 @@ foreach ($routes as [$method, $action, $permission]) {
     $permissionKeys[] = $permission;
     $path = '/platformapi/v1/platform-module-lifecycle/' . $action;
     $route = $routeInventory[$path] ?? [];
+    $middleware = [
+        ['class' => PlatformLoginMiddleware::class, 'arguments' => []],
+        ['class' => PlatformPermissionMiddleware::class, 'arguments' => [$permission]],
+    ];
+    if ($action !== 'lists') {
+        $middleware[] = ['class' => PlatformInstanceToolMiddleware::class, 'arguments' => []];
+    }
     platformModuleHttpExpect(
         ($route['method'] ?? null) === $method && $route['controller'] === PlatformModuleLifecycleController::class
-            && $route['action'] === $action && $route['middleware'] === [
-                ['class' => PlatformLoginMiddleware::class, 'arguments' => []],
-                ['class' => PlatformPermissionMiddleware::class, 'arguments' => [$permission]],
-                ['class' => PlatformInstanceToolMiddleware::class, 'arguments' => []],
-            ],
+            && $route['action'] === $action && $route['middleware'] === $middleware,
         "{$path} lost its exact Platform middleware chain",
     );
     platformModuleHttpExpect(str_contains($controllerSource, "public function {$action}()"), "{$action} controller adapter is missing");

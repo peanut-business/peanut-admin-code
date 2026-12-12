@@ -5227,7 +5227,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "d2593dd33f8eb56ba733e0bede93a01d616ee16ac3fc7a4274c33938979458d1"
+            "source_sha256": "264b8a40258f328a1269fcd9a635c452254a58ea1141ef13860e301549fbeaa3"
         },
         {
             "path": "server/app/api/metadata/application/shared.php",
@@ -11641,7 +11641,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "3dda6260e3fa9876aa96e1caaa095bdcbdbc5b511b14048116d9e517886e4743"
+            "source_sha256": "a54204ab6b141970ea8dcd3315b47dad0bc6fa3fd99a9ee297174765664281f1"
         },
         {
             "path": "server/generated/openapi.json",
@@ -11655,7 +11655,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e96b8e7ad95a42770970582a304200cfe17f36f5da6806c56ebbf47b8d7995a6"
+            "source_sha256": "1e191fef4eefb134cb9bc37f745a8c6f37d96c70ad803f6dbaad6ac10d1577a4"
         },
         {
             "path": "server/generated/platform-role-source.json",
@@ -12201,7 +12201,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "601ccdd4f0617e95ac1f7eed197aa72445ff05f9beec47228eae33ee84451b8a"
+            "source_sha256": "580112806b13a7decdf1d0097d5846b964959d36098a1c3dfa394e0fe8843f01"
         },
         {
             "path": "server/route/public_api.php",
@@ -18156,7 +18156,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "c6f6c689fcb3a5c32e5287b6f939fa297fac9e5b017438214e4d680997031d70"
+            "source_sha256": "ea4ff4d1c5e719396d3219f3e3259194989f87b78a144e7ce2b9e0a6820b8858"
         },
         {
             "path": "web/src/hooks/loading.ts",

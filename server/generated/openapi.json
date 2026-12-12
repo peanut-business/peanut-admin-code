@@ -16605,6 +16605,7 @@
                         "$ref": "#/components/responses/ErrorResponse"
                     }
                 },
+                "description": "只读查看实例模块的安装状态、依赖和套餐引用。需要平台模块读取权限。",
                 "security": [
                     {
                         "bearerAuth": {}
@@ -16621,7 +16622,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 152
+                        "line": 153
                     }
                 },
                 "x-peanut-permissions": [

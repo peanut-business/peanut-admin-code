@@ -149,11 +149,11 @@ Route::get('v1/platform-control-plane-query/audit', [PlatformControlPlaneQueryCo
 Route::get('v1/platform-control-plane-query/module-states', [PlatformControlPlaneQueryController::class, 'moduleStates'])
     ->middleware(PlatformLoginMiddleware::class)
     ->middleware(PlatformPermissionMiddleware::class, 'platform.tenant.read');
+// Installed-module inventory is available to authorized platform operators in production.
 Route::get('v1/platform-module-lifecycle/lists', [PlatformModuleLifecycleController::class, 'lists'])
     ->completeMatch()
     ->middleware(PlatformLoginMiddleware::class)
-    ->middleware(PlatformPermissionMiddleware::class, 'platform.module.read')
-    ->middleware(PlatformInstanceToolMiddleware::class);
+    ->middleware(PlatformPermissionMiddleware::class, 'platform.module.read');
 Route::get('v1/platform-developer-center/catalog', [PlatformDeveloperCenterController::class, 'catalog'])
     ->middleware(PlatformLoginMiddleware::class)
     ->middleware(PlatformPermissionMiddleware::class, 'platform.module.read');
