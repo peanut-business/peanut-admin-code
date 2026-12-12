@@ -223,6 +223,7 @@ final class ModuleLockResolver
             // reproduce it; the existing backend projection can still be verified in full.
             if ($this->sourceFiles || $serverProjection) {
                 $this->verifySource(
+                    $key,
                     $source,
                     [...array_values($moduleRoots), ...array_values($frontendRoots)],
                 );
@@ -360,7 +361,7 @@ final class ModuleLockResolver
     }
 
     /** @param array{type:string,reference:string,sha256:string} $source */
-    private function verifySource(array $source, array $moduleRoots): void
+    private function verifySource(string $key, array $source, array $moduleRoots): void
     {
         if ($source['type'] !== 'canonical-contents') {
             return;
@@ -401,7 +402,7 @@ final class ModuleLockResolver
             $canonical .= $relative . "\0" . $digest . "\n";
         }
         if (!hash_equals($source['sha256'], hash('sha256', $canonical))) {
-            throw new ModuleLifecycleException('PLUGIN_ARTIFACT_MISMATCH', 'Canonical Plugin contents digest differs.');
+            throw new ModuleLifecycleException('PLUGIN_ARTIFACT_MISMATCH', "Canonical Plugin contents digest differs: {$key}");
         }
     }
 

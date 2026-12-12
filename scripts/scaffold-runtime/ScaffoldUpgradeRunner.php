@@ -25,6 +25,11 @@ use Throwable;
 /** Plan, apply, verify, and recover scaffold-owned changes with frozen application identities. */
 final class ScaffoldUpgradeRunner
 {
+    private const CONFIG_LOADER = 'server/app/common/PeanutConfig.php';
+    private const CONFIG_WIRING = [self::CONFIG_LOADER, 'server/app/provider.php', 'server/config/peanut.php', 'server/module'];
+    private const OLD_CONFIG = 'server/config/local/peanut.php';
+    private const LOCAL_CONFIG = 'server/config/peanut.local.php';
+
     /** Real process-local open file descriptions, never a caller-supplied "locked" flag. */
     private static array $sourceLocks = [];
     public static function sourceProductLock(string $root, callable $operation): mixed
@@ -192,6 +197,17 @@ final class ScaffoldUpgradeRunner
         }
         $application = $this->mergeProtectedInstallationSources($root, $application, $installationAdopter === null);
         $this->installationSnapshot($application);
+        $applicationPaths = [];
+        foreach ($application['files'] as $file) {
+            $path = $file['path'] ?? null;
+            if (!is_string($path) || $path === '') {
+                throw new RuntimeException('SCAFFOLD_APPLICATION_MANIFEST_INVALID');
+            }
+            if (isset($applicationPaths[$path])) {
+                throw new RuntimeException('SCAFFOLD_APPLICATION_PATH_DUPLICATE: ' . $path);
+            }
+            $applicationPaths[$path] = true;
+        }
         $to = ScaffoldManifest::load($toManifestPath);
         if ($to->isRecordedBaseline()) { throw new RuntimeException('SCAFFOLD_TARGET_REQUIRES_RELEASE_MANIFEST'); }
         $sourceSelection = $this->validateUpgradeSourceSelection($root, $sourceSelection, $to);
@@ -294,6 +310,20 @@ final class ScaffoldUpgradeRunner
             $actions = $this->projectModuleBoundary($actions, $pluginProjection, $targetPlugins, $pluginTarget);
             $this->projectModuleHostCompatibility($pluginTarget, $root, $to, $actions, $targetParameters);
         }
+        if (isset($to->files()[self::CONFIG_LOADER]) && !isset($from->files()[self::CONFIG_LOADER])) {
+            foreach ($actions as &$action) {
+                if (!in_array($action['path'], self::CONFIG_WIRING, true)) {
+                    continue;
+                }
+                // Keeping any old loader entry would silently discard the application overrides.
+                if ($action['conflict'] || ($action['action'] === 'preserve' && $action['current']['sha256'] !== $action['target_sha256'])) {
+                    $action['action'] = 'conflict';
+                    $action['conflict'] = true;
+                    $action['resolution_options'] = ['replace'];
+                }
+            }
+            unset($action);
+        }
         $summary = $this->summary($actions);
         $impact = $this->withModuleCompatibilityImpact($this->impact($actions), $pluginTarget);
         $appOwnedState = $this->ownershipState($root, $application, 'app-owned');
@@ -322,6 +352,9 @@ final class ScaffoldUpgradeRunner
                 'workflow' => $workflow['selection'], 'workflow_present' => $workflow['present'],
                 'workflow_paths_sha256' => $workflow['paths'] === null ? null : hash('sha256', self::canonicalJson($workflow['paths'])),
                 'excluded_paths_sha256' => hash('sha256', self::canonicalJson($development['excluded_paths']))];
+        }
+        if (isset($to->files()[self::CONFIG_LOADER])) {
+            $identity['application_config'] = $this->configPlan($root, $application, $to);
         }
         $verifiedTarget = $to;
         $planDigest = hash('sha256', self::canonicalJson([$identity, $actions]));
@@ -559,6 +592,7 @@ final class ScaffoldUpgradeRunner
                     $this->writeFileAtomic(ScaffoldPathGuard::projectPath($root, $baseline), $artifact, 0644);
                 }
                 $this->assertModuleProjection($root, $plan, true);
+                $this->migrateConfig($root, $plan);
                 $manifest = $this->nextApplicationManifest($root, $plan, $to);
                 $this->writeJsonAtomic(ScaffoldPathGuard::projectPath($root, '.peanut/application-manifest.json'), $manifest, 0644);
                 $post = $this->managedDigestFromManifest($root, $manifest);
@@ -607,6 +641,7 @@ final class ScaffoldUpgradeRunner
                 || !hash_equals((string) ($recovery['pre_tree_sha256'] ?? ''), 'sha256:' . hash('sha256', self::canonicalJson($recovery['files'])))) {
                 throw new RuntimeException('SCAFFOLD_RECOVERY_INVALID');
             }
+            $this->assertConfigRecovery($root, $plan);
             $already = $this->recoveryMatches($root, $recovery);
             if (!$already) {
                 $this->assertRecoveryBackupsReady($root, $manifestPath, $recovery);
@@ -3189,6 +3224,87 @@ final class ScaffoldUpgradeRunner
         return ['present' => true, 'sha256' => hash_file('sha256', $path), 'mode' => fileperms($path) & 0777];
     }
 
+    /** Include unregistered overrides left by older templates in the frozen plan. */
+    private function configState(string $root): array
+    {
+        $state = [];
+        foreach ([self::OLD_CONFIG, self::LOCAL_CONFIG] as $path) {
+            $state[$path] = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $path), $path);
+        }
+        return $state;
+    }
+
+    private function configPlan(string $root, array $application, ScaffoldManifest $to): array
+    {
+        $state = $this->configState($root);
+        $entries = array_column($application['files'], null, 'path');
+        foreach (array_keys($state) as $path) {
+            if (isset($to->files()[$path]) || (isset($entries[$path]) && $entries[$path]['classification'] !== 'app-owned')) {
+                throw new RuntimeException('SCAFFOLD_CONFIG_OWNERSHIP_CONFLICT: ' . $path);
+            }
+        }
+        $old = $state[self::OLD_CONFIG];
+        $new = $state[self::LOCAL_CONFIG];
+        if ($old['present']) {
+            if ($new['present'] && $new !== $old) {
+                throw new RuntimeException('SCAFFOLD_CONFIG_CONFLICT: ' . self::OLD_CONFIG . ' / ' . self::LOCAL_CONFIG);
+            }
+            // Never execute application PHP during planning. Relative dependencies require review.
+            $source = file_get_contents($root . '/' . self::OLD_CONFIG);
+            if ($source === false) {
+                throw new RuntimeException('SCAFFOLD_CONFIG_UNREADABLE: ' . self::OLD_CONFIG);
+            }
+            try {
+                $tokens = token_get_all($source, TOKEN_PARSE);
+            } catch (\ParseError $error) {
+                throw new RuntimeException('SCAFFOLD_CONFIG_SYNTAX: ' . self::OLD_CONFIG, 0, $error);
+            }
+            foreach ($tokens as $token) {
+                if (is_array($token) && in_array($token[0], [T_DIR, T_FILE, T_REQUIRE, T_REQUIRE_ONCE, T_INCLUDE, T_INCLUDE_ONCE], true)) {
+                    throw new RuntimeException('SCAFFOLD_CONFIG_RELOCATION_REVIEW: ' . self::OLD_CONFIG);
+                }
+            }
+        }
+        return $state;
+    }
+
+    private function assertConfigFresh(string $root, array $plan): void
+    {
+        $before = $plan['identity']['application_config'] ?? null;
+        if ($before !== null && $this->configState($root) !== $before) {
+            throw new RuntimeException('SCAFFOLD_CONFIG_CHANGED');
+        }
+    }
+
+    private function assertConfigRecovery(string $root, array $plan): void
+    {
+        $config = $plan['identity']['application_config'] ?? null;
+        if (!empty($config[self::OLD_CONFIG]['present'])) {
+            foreach ($this->configState($root) as $path => $state) {
+                if ($state['present'] && $state !== $config[self::OLD_CONFIG]) {
+                    throw new RuntimeException('SCAFFOLD_RECOVERY_CONFIG_EDITED: ' . $path);
+                }
+            }
+        }
+    }
+
+    private function migrateConfig(string $root, array $plan): void
+    {
+        $this->assertConfigFresh($root, $plan);
+        $before = $plan['identity']['application_config'] ?? null;
+        if (empty($before[self::OLD_CONFIG]['present'])) {
+            return;
+        }
+        $source = $root . '/' . self::OLD_CONFIG;
+        if ($before[self::LOCAL_CONFIG]['present']) {
+            if (!unlink($source)) {
+                throw new RuntimeException('SCAFFOLD_CONFIG_REMOVE_FAILED');
+            }
+        } elseif (!rename($source, $root . '/' . self::LOCAL_CONFIG)) {
+            throw new RuntimeException('SCAFFOLD_CONFIG_MOVE_FAILED');
+        }
+    }
+
     private function actionState(string $root, array $actions): array
     {
         $files = [];
@@ -3294,6 +3410,7 @@ final class ScaffoldUpgradeRunner
         if (!hash_equals($plan['identity']['app_owned_pre_sha256'], $app['digest'])) {
             throw new RuntimeException('SCAFFOLD_PLAN_PROJECT_CHANGED');
         }
+        $this->assertConfigFresh($root, $plan);
         $this->assertManifestDigest(ScaffoldManifest::load($plan['manifest_paths']['from'], true), $plan['identity']['from']['manifest_sha256']);
         $this->assertManifestDigest(ScaffoldManifest::load($plan['manifest_paths']['to']), $plan['identity']['to']['manifest_sha256']);
     }
@@ -3360,6 +3477,19 @@ final class ScaffoldUpgradeRunner
         $expectedAppOwned = $plan['app_owned_pre_state'];
         foreach ($this->adoptedApplicationPaths($plan) as $path => $_) {
             unset($expectedAppOwned[$path]);
+        }
+        $config = $plan['identity']['application_config'] ?? null;
+        if ($config !== null) {
+            unset($expectedAppOwned[self::OLD_CONFIG], $expectedAppOwned[self::LOCAL_CONFIG]);
+            $expected = $config[self::OLD_CONFIG]['present'] ? $config[self::OLD_CONFIG] : $config[self::LOCAL_CONFIG];
+            $current = $this->configState($root);
+            if ($current[self::OLD_CONFIG]['present'] || $current[self::LOCAL_CONFIG] !== $expected) {
+                throw new RuntimeException('SCAFFOLD_VERIFY_CONFIG_CHANGED');
+            }
+            if ($expected['present']) {
+                $expectedAppOwned[self::LOCAL_CONFIG] = $expected;
+                ksort($expectedAppOwned, SORT_STRING);
+            }
         }
         if ($originalAppOwned !== $expectedAppOwned) {
             throw new RuntimeException('SCAFFOLD_VERIFY_APP_OWNED_CHANGED');
@@ -3474,6 +3604,10 @@ final class ScaffoldUpgradeRunner
     private function createRecovery(string $root, array $plan): string
     {
         $paths = ['.peanut/application-manifest.json'];
+        if (!empty($plan['identity']['application_config'][self::OLD_CONFIG]['present'])) {
+            $paths[] = self::OLD_CONFIG;
+            $paths[] = self::LOCAL_CONFIG;
+        }
         // A retired baseline is part of the same source preimage as its application manifest.
         if ($plan['identity']['from']['version'] !== $plan['identity']['to']['version']) {
             [$application] = $this->applicationManifest($root, mergeProtectedInstallationSources: false);
@@ -3659,6 +3793,7 @@ final class ScaffoldUpgradeRunner
             || !hash_equals((string) ($recovery['pre_tree_sha256'] ?? ''), 'sha256:' . hash('sha256', self::canonicalJson($recovery['files'])))) {
             throw new RuntimeException('SCAFFOLD_RECOVERY_INVALID');
         }
+        $this->assertConfigRecovery($root, $plan);
         $already = $this->recoveryMatches($root, $recovery);
         if (!$already) {
             $this->assertRecoveryBackupsReady($root, $manifestPath, $recovery);
@@ -3703,12 +3838,22 @@ final class ScaffoldUpgradeRunner
         $managedPaths = array_column($plan['actions'], 'path');
         $files = [];
         foreach ($application['files'] as $file) {
+            if (isset($plan['identity']['application_config'][$file['path']])) {
+                continue;
+            }
             if (!in_array($file['classification'], ['managed','generated-managed'], true)
                 && !isset($retained[$file['path']]) && !isset($adopted[$file['path']])) {
                 $state = $this->regularFileState(ScaffoldPathGuard::projectPath($root, $file['path']), $file['path']);
                 $file['sha256'] = $state['sha256'];
                 $file['mode'] = $state['mode'];
                 $files[] = $file;
+            }
+        }
+        if (isset($plan['identity']['application_config'])) {
+            $state = $this->configState($root)[self::LOCAL_CONFIG];
+            if ($state['present']) {
+                $files[] = ['path' => self::LOCAL_CONFIG, 'sha256' => $state['sha256'], 'mode' => $state['mode'],
+                    'classification' => 'app-owned', 'owner' => 'application', 'source' => self::LOCAL_CONFIG];
             }
         }
         foreach ($plan['actions'] as $action) {

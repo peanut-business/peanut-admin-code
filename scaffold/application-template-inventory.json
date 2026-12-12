@@ -667,7 +667,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1c8c672019cfc75b67a3a1373752917a989415d1d947085b8e94b2a39d24303f"
+            "source_sha256": "2d1f2607e0e3c14f2660682351fed28daeb665f51a78edb2a7af151d12531701"
         },
         {
             "path": "docs/architecture/default-delivery-and-ownership.md",
@@ -681,7 +681,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "70babb2a3d9a661a0a8a8c70053e918ccfff5b46f78b7b5deda459b9a5290e22"
+            "source_sha256": "adf8ef185bd6d4ab33f510bf6e9e4d49b6f1c9fc11543ce7dbd92b024d922275"
         },
         {
             "path": "docs/architecture/document-collaboration-standard.md",
@@ -807,7 +807,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "84a5c0da33324e086427a79ce9fe9be5979da6bbd08b1d2959b41eefffde29f1"
+            "source_sha256": "f6f4bc94b7db6f24b53ec906a5b264d767ecdf7d6c507cfc4625f3801531cab0"
         },
         {
             "path": "docs/architecture/tenant-modules-and-data-scopes.md",
@@ -1151,7 +1151,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b0fcba643ef39b839f5b2b5329b8ff5c216dfdc50de0d792d18d1609c14e8ef1"
+            "source_sha256": "a090ba3ee826ec982d02bdc699bb0d1251c288c2d042e8f441889596a818d6ca"
         },
         {
             "path": "docs/public/module-development.md",
@@ -1165,7 +1165,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "77fea89eb939ea5df6de56af66d946e721525cbf4d3ba384a488583100b233ee"
+            "source_sha256": "5aa90582c470e343879f0185ee4530fd18e0fb1a3c84515c731bb8277510ba11"
         },
         {
             "path": "docs/public/release-channels.md",
@@ -3332,7 +3332,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "3fc9a4a2f2492eac232ce80d6e1ffdc9f982344573e7ae70f2def19c5eb1d8a9"
+            "source_sha256": "b96e6a9e5aa60641c60e0e74230ea382262814ad66a52cfc100e8c20b984917f"
         },
         {
             "path": "scripts/scaffold-runtime/Semver.php",
@@ -3360,7 +3360,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "19a8b26e748f77c61fcf4366c9db5fc9b3cc2462d86d475094bfd8f8a21cdd6a"
+            "source_sha256": "f2bef1351029e7aab6b301b6092fe44cfb6db6f566b78a6aa72629b61ecf49a7"
         },
         {
             "path": "scripts/scaffold-upgrade",
@@ -5886,6 +5886,20 @@
                 "full"
             ],
             "source_sha256": "a7fb10b908500e24625e2353b65b66bcddc586ffecda890ee843da3b1899ff3a"
+        },
+        {
+            "path": "server/app/common/PeanutConfig.php",
+            "target": "server/app/common/PeanutConfig.php",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "f71186ffcad48f63105671a4252a786889f033a8bb98a5a03c560367deb6b687"
         },
         {
             "path": "server/app/common/composition/CoreServiceOverrides.php",
@@ -9151,7 +9165,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "afb242ca753916b7a0c834f53afed1612a2cc2c07f7c40b4e97289d4072e1763"
+            "source_sha256": "6d223495d6ccfbebd6c59d2b809cf500d342417526dc7a1f642847a4b649b46d"
         },
         {
             "path": "server/app/platform/infrastructure/module/ModulePackageInstaller.php",
@@ -9767,7 +9781,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "0e151c850b2b7c1b1d5c01b2db5827670f8e131e5c18ba846b8c3d1c76d4b48f"
+            "source_sha256": "0cd5170c4a8ac4464201f1336a8f1e6532380094bcb2e5dceb1f96b9cf6549f8"
         },
         {
             "path": "server/app/service.php",
@@ -10008,20 +10022,6 @@
             "source_sha256": "c8e073ca69abc775245be5a2756256caa30ea8bd4d32236ba260e2511d8c6336"
         },
         {
-            "path": "server/config/local/peanut.php",
-            "target": "server/config/local/peanut.php",
-            "classification": "app-owned",
-            "owner": "application",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "minimal",
-                "standard",
-                "full"
-            ],
-            "source_sha256": "0894f3b47d56927d85ea1c572a1612ccef27c8d57b46971a26d0541ffbcbb0c0"
-        },
-        {
             "path": "server/config/log.php",
             "target": "server/config/log.php",
             "classification": "managed",
@@ -10106,6 +10106,20 @@
             "source_sha256": "6eb5ee6644075e16c26396b001acddcedc8554f7e69663213f51f1ff0c06448f"
         },
         {
+            "path": "server/config/peanut.local.php",
+            "target": "server/config/peanut.local.php",
+            "classification": "app-owned",
+            "owner": "application",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "0894f3b47d56927d85ea1c572a1612ccef27c8d57b46971a26d0541ffbcbb0c0"
+        },
+        {
             "path": "server/config/peanut.php",
             "target": "server/config/peanut.php",
             "classification": "managed",
@@ -10117,7 +10131,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "7dc65c24e89504eac48b1eb02f638883a2d862f639797c0817e26cc6047089ce"
+            "source_sha256": "0a7dc88b7267a93e69ac0e51e56abcaff58e4c960aa97533aa5857ec895226d6"
         },
         {
             "path": "server/config/platform_auth.php",
@@ -11711,7 +11725,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "c93bf8bf54f2ea49e63d00df97ef0465569116a0a9d61578abdcbd0e3824acb2"
+            "source_sha256": "a77f37b16fad55ff61bf3c25fabb6797859075c469af6e85c108e7e97162b4a3"
         },
         {
             "path": "server/phpstan-quality.neon",

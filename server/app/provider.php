@@ -10,6 +10,7 @@ use PeanutAdmin\Kernel\Auth\SystemClock;
 
 // 容器Provider定义文件
 return [
+    \think\Config::class => \app\common\PeanutConfig::class,
     ServerReleaseIdentity::class => static fn(App $app): ServerReleaseIdentity => ServerReleaseIdentity::load($app->getRootPath()),
     Clock::class => SystemClock::class,
     // Native application binding: replace this entry to supply an application implementation.

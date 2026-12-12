@@ -5,7 +5,7 @@ declare(strict_types=1);
 $developmentProxyProof = (string) env('PEANUT_DEV_HTTPS_PROXY_PROOF', '');
 $suppliedDevelopmentProxyProof = $_SERVER['HTTP_X_PEANUT_DEV_HTTPS_PROOF'] ?? null;
 
-$defaults = [
+return [
     // New credentials only; lengths count UTF-8 bytes. Existing login credentials are unaffected.
     'password' => [
         'minimum_length' => 6,
@@ -65,9 +65,3 @@ $defaults = [
         'setup_token' => env('PEANUT_INSTALLATION_SETUP_TOKEN', ''),
     ],
 ];
-
-$applicationConfig = __DIR__ . '/local/peanut.php';
-
-return is_file($applicationConfig)
-    ? array_replace_recursive($defaults, require $applicationConfig)
-    : $defaults;

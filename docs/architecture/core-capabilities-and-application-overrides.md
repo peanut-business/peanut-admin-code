@@ -42,7 +42,9 @@ PHP 与前端宿主统一通过原生锁中的 Core PHP、Core Web 包消费公�
 
 ## 3. 配置与实现替换
 
-ThinkPHP 加载脚手架受管的 `server/config/peanut.php`。宿主先建立通用默认值，并用原生 `env()` 读取该部署声明的环境值，再逐键叠加应用自有的 `server/config/local/peanut.php`。应用文件可省略，存在时只声明需要覆盖的键。未声明的同级和嵌套键继续继承新模板的默认值。环境私有数据使用部署提供的进程环境或对应的私有 dotenv 文件。配置缓存和常驻进程按[实例配置](../public/installation.md)刷新。
+ThinkPHP 加载脚手架受管的 `server/config/peanut.php`。宿主先建立通用默认值，并用原生 `env()` 读取该部署声明的环境值，再逐键叠加应用自有的 `server/config/peanut.local.php`。应用文件可省略，存在时只声明需要覆盖的键。未声明的同级和嵌套键继续继承新模板的默认值。环境私有数据使用部署提供的进程环境或对应的私有 dotenv 文件。配置缓存和常驻进程按[实例配置](../public/installation.md)刷新。
+
+覆盖范围为 `password`、`bindings`、`services`、`overrides`、`settings`、`module_author_generator` 和 `demo.preset`。映射按键合并，服务列表整体替换。应用可提交此文件，环境凭据保留在实例中。仅 `peanut` 组支持这种配对。运行时通过框架读取有效配置，直接引用默认文件只能得到宿主值。
 
 应用密码策略可只覆盖一个键，其他规则继续继承宿主。
 
@@ -54,7 +56,7 @@ ThinkPHP 加载脚手架受管的 `server/config/peanut.php`。宿主先建立�
 
 边界必须是整数，最小值至少 1，最大值不能小于最小值或超过散列技术输入上限 4096 字节；无效配置报错，不静默改回默认值。脚手架默认最大长度为 32 字节。技术输入上限用于限制散列/验证输入成本，独立于新密码策略，参考 Symfony PasswordHasher 的输入长度保护。单位是 UTF-8 字节，PHP 使用 `strlen`，客户端使用 UTF-8 编码后的字节数。中文/emoji 的字符数不能代替字节数。
 
-应用可在 `server/config/local/peanut.php` 中声明实现和原生服务类：
+应用可在 `server/config/peanut.local.php` 中声明实现和原生服务类：
 
 ```php
 'bindings' => [

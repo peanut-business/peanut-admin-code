@@ -76,7 +76,7 @@ try {
         $app->env->set('APP_ENV', 'production');
         $app->loadEnv($name);
         require_once __DIR__ . '/vendor/topthink/framework/src/helper.php';
-        $app->config->set(require __DIR__ . '/config/peanut.php', 'peanut');
+        $app->config->load(__DIR__ . '/config/peanut.php', 'peanut');
         $app->config->set(require __DIR__ . '/config/module_packages.php', 'module_packages');
         $app->config->set(require __DIR__ . '/config/deployment.php', 'deployment');
     }
