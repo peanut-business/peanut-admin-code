@@ -88,6 +88,65 @@ try {
         'core_php' => '1.0.0', 'core_web' => '1.0.0']);
     scaffoldWrite($project . '/business.txt', "instance owned\n");
     $runner = new ScaffoldUpgradeRunner();
+    // Both generated and older unregistered overrides must survive upgrade and recovery.
+    $legacy = 'server/config/local/peanut.php';
+    $local = 'server/config/peanut.local.php';
+    $fixtureConfig = "<?php /* require no dependencies */ return ['demo' => ['preset' => 'workbench']];\n";
+    $configTarget = $manifest('1.0.1', 'c', $old + [
+        'server/app/common/PeanutConfig.php' => "<?php\n",
+        'server/generated/openapi.json' => "{}\n",
+        'server/docker/compose.yaml' => "services: {}\n",
+    ]);
+    scaffoldWrite($project . '/' . $legacy, "<?php return require __DIR__ . '/other.php';");
+    scaffoldFails(fn() => $runner->preflight($project, $from, $configTarget), 'SCAFFOLD_CONFIG_RELOCATION_REVIEW: ' . $legacy);
+    scaffoldWrite($project . '/server/app/provider.php', "<?php return [];\n");
+    $wiring = $manifest('1.0.2', 'd', $old + [
+        'server/app/common/PeanutConfig.php' => "<?php\n",
+        'server/app/provider.php' => "<?php return ['config' => 'new'];\n",
+    ]);
+    scaffoldWrite($project . '/' . $legacy, $fixtureConfig, 0600);
+    $conflict = $runner->preflight($project, $from, $wiring);
+    scaffoldFails(fn() => $runner->resolve($project, $project . '/' . $conflict['plan_path'], $conflict['plan_sha256'],
+        ['server/app/provider.php'], []), 'SCAFFOLD_RESOLUTION_OPTION_UNSUPPORTED: server/app/provider.php');
+    unlink($project . '/server/app/provider.php');
+    scaffoldWrite($project . '/' . $local, "<?php return [];\n");
+    scaffoldFails(fn() => $runner->preflight($project, $from, $configTarget), "SCAFFOLD_CONFIG_CONFLICT: $legacy / $local");
+    unlink($project . '/' . $local);
+    $generated = 'server/generated/openapi.json';
+    scaffoldWrite($project . '/' . $generated, '{"paths":{}}');
+    $apiPlan = $runner->preflight($project, $from, $configTarget);
+    $resolvedApi = $runner->resolve($project, $project . '/' . $apiPlan['plan_path'], $apiPlan['plan_sha256'], [$generated], []);
+    scaffoldExpect(($resolvedApi['impact']['api_contracts']['paths'] ?? []) === [$generated], 'Lost API regeneration after preserve.');
+    unlink($project . '/' . $generated);
+    foreach ([false, true] as $tracked) {
+        if ($tracked) {
+            $snapshot = json_decode($beforeManifest, true, 512, JSON_THROW_ON_ERROR);
+            $snapshot['files'][] = ['path' => $legacy, 'source' => $legacy, 'owner' => 'application',
+                'classification' => 'app-owned', 'mode' => 0600, 'sha256' => hash('sha256', $fixtureConfig)];
+            $writeJson($appManifest, $snapshot);
+        }
+        $move = $runner->preflight($project, $from, $configTarget);
+        scaffoldExpect(($move['impact']['application_config']['action'] ?? null) === 'move'
+            && isset($move['impact']['api_contracts'], $move['impact']['nginx']), 'Missing upgrade impact.');
+        $movePath = $project . '/' . $move['plan_path'];
+        scaffoldWrite($project . '/' . $local, $fixtureConfig, 0600);
+        scaffoldFails(fn() => $runner->apply($project, $movePath), 'SCAFFOLD_CONFIG_CHANGED');
+        unlink($project . '/' . $local);
+        $runner->apply($project, $movePath);
+        $runner->verify($project, $movePath);
+        scaffoldExpect(!file_exists($project . '/' . $legacy) && file_get_contents($project . '/' . $local) === $fixtureConfig,
+            'Application configuration was not migrated.');
+        scaffoldWrite($project . '/' . $local, "<?php return [];\n");
+        scaffoldFails(fn() => $runner->recover($project, $movePath), 'SCAFFOLD_RECOVERY_CONFIG_EDITED: ' . $local);
+        scaffoldWrite($project . '/' . $local, $fixtureConfig, 0600);
+        $runner->recover($project, $movePath);
+        $runner->verifyRecovery($project, $movePath);
+        scaffoldExpect(!file_exists($project . '/' . $local) && file_get_contents($project . '/' . $legacy) === $fixtureConfig,
+            'Application configuration was not restored.');
+    }
+    scaffoldWrite($appManifest, $beforeManifest);
+    unlink($project . '/' . $legacy);
+
     scaffoldWrite($project . '/managed.txt', "local edit\n");
     $blocked = $runner->preflight($project, $from, $to);
     scaffoldExpect($blocked['status'] === 'blocked', 'Concurrent local and upstream edits were accepted.');

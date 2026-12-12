@@ -14,13 +14,15 @@
 | --- | --- |
 | 脚手架受管 | 宿主启动、`server/config/*.php`、各端入口和构建文件、通用部署脚本、`.env.example`。按模板清单与应用基线升级。宿主差异由脚手架修订、文件映射或原生升级冲突处理收口，消费者通过已发布扩展点定制。 |
 | 脚手架生成受管 | 由模板声明的品牌、版本及其他生成文件，具体以清单的 `generated-managed` 为准。从声明的生成输入处理差异。 |
-| 应用自有 | `server/config/local/peanut.php`、Web 与 Platform 的 `peanut.overrides.ts` 和应用主题、应用资源登记、`SECURITY.md`、项目规则和应用演示入口。UniApp 的应用自有文件仍以清单为准。 |
+| 应用自有 | `server/config/peanut.local.php`、Web 与 Platform 的 `peanut.overrides.ts` 和应用主题、应用资源登记、`SECURITY.md`、项目规则和应用演示入口。UniApp 的应用自有文件仍以清单为准。 |
 | 环境私有 | 服务端和各客户端各自框架读取的 dotenv、部署进程环境、`server/private/` 内的凭据与实例回执。保存在所属实例，升级沿用原文件。Vite 和 Nuxt 公开配置只承载可交付客户端的值。 |
 | 模块 | 官方模块按独立制品和模块锁采用，业务模块由应用维护于各端 `modules/custom/`。宿主模板升级与模块采用各走原生入口。 |
 
 发布模板看 `scaffold/application-template-inventory.json`，既有应用看 `.peanut/application-manifest.json` 和对应基线。贡献或迁移路径需与清单的归属一致。
 
-旧应用首次采用配置分层时，将自己的配置与实际采用的旧模板 `server/config/peanut.php` 比较，把经确认仍需保留的应用差异和演示预设写到 `server/config/local/peanut.php`，私有值沿用环境引用。先准备应用配置，再执行升级预检。旧配置归属变更会报告 `app_owned_adoption_required`。审阅该项后，在原计划的 `--replace-paths` 中明确收回 `server/config/peanut.php`，一起处理计划内其他冲突。后续升级继承新默认值并保留应用自己的键。缓存和常驻进程按实例配置流程刷新。具体优先级见 [Core 能力与应用覆盖](core-capabilities-and-application-overrides.md)。
+使用旧版 `server/config/local/peanut.php` 的应用按原生升级计划迁到 `server/config/peanut.local.php`。未登记的旧文件同样参与预检和恢复。新旧文件内容或权限不同、旧文件依赖所在目录时，先审阅合并配置并调整引用，再重新规划。切换加载器时，先将旧宿主中的必要差异移至应用扩展入口，再确认采用新版配置加载器、provider、模块命令和默认配置。升级前后检查实际配置，恢复前保留后续编辑。
+
+旧应用首次采用配置分层时，将自己的配置与实际采用的旧模板 `server/config/peanut.php` 比较，把经确认仍需保留的应用差异和演示预设写到 `server/config/peanut.local.php`，私有值沿用环境引用。先准备应用配置，再执行升级预检。旧配置归属变更会报告 `app_owned_adoption_required`。审阅该项后，在原计划的 `--replace-paths` 中明确收回 `server/config/peanut.php`，一起处理计划内其他冲突。后续升级继承新默认值并保留应用自己的键。缓存和常驻进程按实例配置流程刷新。具体优先级见 [Core 能力与应用覆盖](core-capabilities-and-application-overrides.md)。
 
 具体能力归属、成熟框架对照、配置与原生容器实现替换见 [Core 能力、应用复用与实现替换](core-capabilities-and-application-overrides.md)。通用能力提供可用默认实现；应用配置/自有实现通过原生扩展点生效，所有真实消费者使用注入对象。
 

@@ -2,6 +2,11 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.33] - 2026-12-13
+
+- Keep application settings in server/config/peanut.local.php. Review the planned move from server/config/local/peanut.php before upgrading. Resolve conflicting files and directory-dependent expressions first.
+- Preserve native module diagnostics, flag ambiguous file ownership and clarify post-upgrade regeneration. Keep redirects relative and editor selections stable.
+
 ## [5.1.32] - 2026-12-13
 
 - Allow platform and tenant administrators in verified HTTPS development environments to renew their session through the second day, with compatible Identity support.

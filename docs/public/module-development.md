@@ -89,7 +89,7 @@ peanut module pack custom.example --prepare-candidate
 
 ### MT 模块作者 Web 生成器
 
-默认关闭。在已登记的专用源码开发 APP 中，操作者须明确确认数据库属于该开发 APP；生成器读取的是实例级表结构，不是普通租户级工具。仅在 `APP_ENV=development`、debug 开启、原生生成 APP 身份有效且无 server release identity 时，可通过 `server/config/local/peanut.php` 的 `module_author_generator` 配置显式选择一个受信任的开发身份：`enabled` 为布尔 true，`tenant_id`、`member_id`、`account_id` 为真实登录身份的三个正整数。不得把普通业务租户授权作为实例级开发授权。前端开发配置另须 `VITE_MODULE_AUTHOR_GENERATOR=true`，仅 Vite development serve 投影 `/dev-tools/code`；正式 build 和其他实例工具不受影响。原有 `core.generator.*` 接口授权继续生效，不自动授予套餐、角色或权限，不通过此入口恢复凭据。使用结束关闭显式配置；认证异常使用原有受控身份维护入口。
+默认关闭。在已登记的专用源码开发 APP 中，操作者须明确确认数据库属于该开发 APP；生成器读取的是实例级表结构，不是普通租户级工具。仅在 `APP_ENV=development`、debug 开启、原生生成 APP 身份有效且无 server release identity 时，可通过 `server/config/peanut.local.php` 的 `module_author_generator` 配置显式选择一个受信任的开发身份：`enabled` 为布尔 true，`tenant_id`、`member_id`、`account_id` 为真实登录身份的三个正整数。不得把普通业务租户授权作为实例级开发授权。前端开发配置另须 `VITE_MODULE_AUTHOR_GENERATOR=true`，仅 Vite development serve 投影 `/dev-tools/code`；正式 build 和其他实例工具不受影响。原有 `core.generator.*` 接口授权继续生效，不自动授予套餐、角色或权限，不通过此入口恢复凭据。使用结束关闭显式配置；认证异常使用原有受控身份维护入口。
 
 正式版应用也可明确选择本地快照模板做开发升级：CLI与原生引擎核对原正式来源及目标快照、Edition、profile和Workflow后，按同一三方计划采用。采用后来源如实记录为development；不手改旧baseline、不伪造Git祖先、不先重建应用。目标版本不得降低，模板载荷、文件冲突和恢复校验保留。
 
