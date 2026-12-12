@@ -2,6 +2,11 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.30] - 2026-12-11
+
+- Pin the six official Web Core packages to 5.1.4, including the corrected exported package version identities.
+- Preserve PHP Core 5.1.4 and the existing third-party dependency versions, and refresh the native client locks and release inventory.
+
 ## [5.1.29] - 2026-12-11
 
 - Let the native installation wizard use an existing application-local database configuration and simplify installation preflight while preserving setup identity checks.
