@@ -475,7 +475,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "168147845d5b317860dcc4db439375112b63798e35769ca60044651a97b8b704"
+            "source_sha256": "021f71451d89d8cdf2bf553ae79455aaca235256809005373e54b4df674b4938"
         },
         {
             "path": "deploy/docker/read-backend-enum.sh",
@@ -960,7 +960,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ec769572038d23d7dad9491c614329be56053b53a55c667c13748c12e02fdd87"
+            "source_sha256": "b9d896cbf6dbbad618f8e952b193ba297fb1368027816c0c279c4d8f03299df4"
         },
         {
             "path": "docs/development/request-cache-contract.md",
@@ -1754,7 +1754,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "60fc0bbd4617e2193aee6fd5bb33704e01167a9679a033e52f64438683b85dd5"
+            "source_sha256": "be1983b1049a9179d3dc34fd366d373f7ddb3b5d3262ecc3ed70a0957c24f375"
         },
         {
             "path": "platform/.gitignore",
@@ -2384,7 +2384,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "8ddebdb64b7c7cfcadf23dc950ad0665793b553196e60242116c1a9ef18258fc"
+            "source_sha256": "cde414b13a2c9ce5ac501bd65c20b30d430ca8bc785b662f1cdb07183a06c1c2"
         },
         {
             "path": "release-versions.json",
@@ -2760,6 +2760,20 @@
                 "full"
             ],
             "source_sha256": "859b8873d715746ce55509f9c365a9550d0bbe6e8bf6f9dcdabca29170761cc5"
+        },
+        {
+            "path": "scripts/development-https-proxy.mjs",
+            "target": "scripts/development-https-proxy.mjs",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "18b79719e3395f52f0dfb8ab3449566428a48ae233badcf91824edae9855ac1b"
         },
         {
             "path": "scripts/export-release-database",
@@ -4079,7 +4093,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "7c2db00711a2c374ae5ae206a60350acaf140883e9dbb9b3ccac90bf4283d76d"
+            "source_sha256": "1f5b471904d241c9a2f61b3357b6be35c4726f21e44b5af5221ef270d1999a01"
         },
         {
             "path": "server/.gitignore",
@@ -6811,7 +6825,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "48ba34672c41389475f02f377f287736e01c6601fa1dcd2a8ce5ace9d2b90318"
+            "source_sha256": "1152e64738cb69f6562117fbe78494345332a39c5f40e94e73feaa5b2e4198d7"
         },
         {
             "path": "server/app/common/http/input/MenuApiBindingInput.php",
@@ -10103,7 +10117,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "acdbf7c74f30892795f79c244aa9c2f844f031b6c7b99ca33b18e72749569619"
+            "source_sha256": "98ed9d286acf7b8ae682b43c6093e6945067c376036a752a613f62d949ad7246"
         },
         {
             "path": "server/config/platform_auth.php",
@@ -16615,7 +16629,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "0b6405b096c1f5ac051bf0c2d8d6555069f427675e9229a45ee690fc21980a89"
+            "source_sha256": "e62c8614eef56a344487bed325e66d56d92e25e26fa744856e22a96ec6a8e42d"
         },
         {
             "path": "web/.eslintignore",
@@ -20105,6 +20119,20 @@
             "source_sha256": "0e37b44b48856287b5df5a64b4530c91f62e43a3cf1f31059d3ea4614d8128d3"
         },
         {
+            "path": "web/tests/Productization/development-https-proxy.test.mjs",
+            "target": "web/tests/Productization/development-https-proxy.test.mjs",
+            "classification": "managed",
+            "owner": "scaffold",
+            "transform": "text",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ],
+            "source_sha256": "7294c686625b3f1d4870fe50e75bfacba6a3ff1f9f6451b2df7e8c61ea0d6f32"
+        },
+        {
             "path": "web/tests/Productization/dict-data-drawer-retry.test.mjs",
             "target": "web/tests/Productization/dict-data-drawer-retry.test.mjs",
             "classification": "managed",
@@ -20569,7 +20597,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "217963e783944dfccd0a32ad2043ec1cdc1cc46153a80ac649453d5763e6bff5"
+            "source_sha256": "171079a926e8bc3860605cea396941b04aafbde6abb874128e694275b58a6c5e"
         },
         {
             "path": "web/vitest.optional.config.mjs",

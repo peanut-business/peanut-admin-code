@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+$developmentProxyProof = (string) env('PEANUT_DEV_HTTPS_PROXY_PROOF', '');
+$suppliedDevelopmentProxyProof = $_SERVER['HTTP_X_PEANUT_DEV_HTTPS_PROOF'] ?? null;
+
 $defaults = [
     // New credentials only; lengths count UTF-8 bytes. Existing login credentials are unaffected.
     'password' => [
@@ -28,7 +31,10 @@ $defaults = [
             || (($_SERVER['PEANUT_VERIFIED_FORWARDED_HTTPS'] ?? '') === '1'
                 && ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
             || (in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)
-                && ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'))
+                && ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https'
+                && preg_match('/^[a-f0-9]{64}$/D', $developmentProxyProof) === 1
+                && is_string($suppliedDevelopmentProxyProof)
+                && hash_equals($developmentProxyProof, $suppliedDevelopmentProxyProof)))
         && preg_match('/^(?:[a-z0-9-]+\.)+peanut\.test(?::[0-9]+)?$/iD', $_SERVER['HTTP_HOST'] ?? '') === 1
             ? ['refresh_seconds' => 604800, 'idle_seconds' => 172800]
             : [],

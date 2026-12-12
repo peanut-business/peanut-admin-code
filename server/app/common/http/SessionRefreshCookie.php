@@ -46,8 +46,7 @@ final class SessionRefreshCookie
         ?DateTimeImmutable $refreshExpiresAt = null,
     ): Response {
         $options = [...self::OPTIONS, 'secure' => !self::isLoopbackDevelopment()];
-        $expires = function_exists('config') && config('peanut.development_admin_session.refresh_seconds')
-            ? ($refreshExpiresAt ?? 86400) : 86400;
+        $expires = $refreshExpiresAt ?? 86400;
         foreach ($cookies as $name => $value) {
             if ($value === null) {
                 $response->getCookie()->delete($name, $options);
