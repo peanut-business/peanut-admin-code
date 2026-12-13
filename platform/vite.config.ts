@@ -75,6 +75,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
       allowedHosts,
       proxy: {
         '/platformapi': apiProxy,
+        '/installapi/v1/installation/password-policy': apiProxy,
         '/adminapi/v1/tenant-owner-invitation-public/': apiProxy,
         '/api': apiProxy,
         '/favicon.ico': apiProxy,

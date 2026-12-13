@@ -33,6 +33,12 @@
       </PageToolbar>
       <div class="pa-page-results-toolbar pa-page-results-toolbar--standalone">
         <div class="pa-page-results-actions pa-page-results-actions--right">
+          <a
+            v-if="canGenerate && archive"
+            ref="archiveLink"
+            :href="archive.url"
+            :download="archive.name"
+          >重新保存 ZIP</a>
           <el-dropdown
             v-if="canGenerate"
             :disabled="generateLoading"
@@ -68,7 +74,7 @@
         border
         @selection-change="onSelectionChange"
       >
-        <el-table-column type="selection" width="55" reserve-selection />
+        <el-table-column type="selection" width="55" />
         <el-table-column prop="id" label="编号" width="70" />
         <el-table-column prop="table_name" label="数据表" min-width="180" />
         <el-table-column prop="table_comment" label="表说明" width="220" />
@@ -135,6 +141,7 @@
     <el-dialog
       v-if="canImport"
       v-model="sourceVisible"
+      destroy-on-close
       class="pa-page-form-dialog"
       title="导入数据表"
       width="760px"
@@ -539,7 +546,7 @@
 
 <script lang="ts" setup>
   import { PageContent, PageHeader, PageToolbar } from '@peanut-admin/ui-vue';
-  import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+  import { computed, nextTick, onBeforeUnmount, onDeactivated, reactive, ref, watch } from 'vue';
   import { useRoute } from 'vue-router';
   import { ElMessage } from 'element-plus';
   import type { FormInstance } from 'element-plus';
@@ -559,7 +566,6 @@
     syncGenerator,
     updateGenerator,
     type GeneratorColumn,
-    type GeneratorGenerateResult,
     type GeneratorModel,
     type GeneratorPreviewFile,
     type GeneratorRecord,
@@ -621,9 +627,7 @@
       renderData.value = data.lists;
       pagination.current = data.pageNo;
       pagination.total = data.count;
-      selectedKeys.value = selectedKeys.value.filter((id) =>
-        renderData.value.some((row) => row.id === id)
-      );
+      selectedKeys.value = [];
     } catch {
       // The shared API interceptor already reports the request failure.
     } finally {
@@ -633,7 +637,7 @@
   fetchData();
   const onPageChange = (page: number) => fetchData(page);
   const onSelectionChange = (rows: GeneratorRecord[]) => {
-    selectedKeys.value = rows.map((row) => row.id);
+    selectedKeys.value = rows.filter((row) => renderData.value.includes(row)).map((row) => row.id);
   };
 
   const sourceVisible = ref(false);
@@ -862,7 +866,8 @@
     try {
       await deleteGenerator([record.id]);
       ElMessage.success('删除成功');
-      selectedKeys.value = selectedKeys.value.filter((id) => id !== record.id);
+      renderData.value = renderData.value.filter((row) => row.id !== record.id);
+      selectedKeys.value = [];
       await fetchData(pagination.current);
     } catch {
       // The shared API interceptor already reports the request failure.
@@ -936,34 +941,45 @@
   };
 
   const generateLoading = ref(false);
+  const archive = ref<{ url: string; name: string }>();
+  const archiveLink = ref<HTMLAnchorElement>();
+  let downloadEpoch = 0;
+  let releaseTimer: ReturnType<typeof setTimeout> | undefined;
+  const clearArchive = () => {
+    downloadEpoch += 1;
+    clearTimeout(releaseTimer);
+    if (archive.value) URL.revokeObjectURL(archive.value.url);
+    archive.value = undefined;
+  };
+  onBeforeUnmount(clearArchive);
+  onDeactivated(clearArchive);
+  watch(canGenerate, (allowed) => {
+    if (!allowed) clearArchive();
+  });
   const generateSelected = async () => {
-    if (!canGenerate.value || !selectedKeys.value.length) return;
+    if (generateLoading.value || !canGenerate.value || !selectedKeys.value.length) return;
+    clearArchive();
+    const epoch = downloadEpoch;
     generateLoading.value = true;
     try {
       const { data } = await generateGenerator(selectedKeys.value);
-      // The download is deliberately consumed immediately; the server token is one-shot.
-      // eslint-disable-next-line no-use-before-define
-      await downloadGenerated(data);
-      ElMessage.success('代码已生成并下载');
+      if (epoch !== downloadEpoch) return;
+      // Consume the token once. A manual save reuses the same in-memory ZIP.
+      const blob = await downloadGenerator(data.download_token);
+      if (epoch !== downloadEpoch) return;
+      archive.value = { url: URL.createObjectURL(blob), name: data.file_name };
+      releaseTimer = setTimeout(clearArchive, 600_000);
+      await nextTick();
+      if (epoch !== downloadEpoch) return;
+      archiveLink.value?.click();
+      ElMessage.success('已请求下载，如未保存可在 10 分钟内点击“重新保存 ZIP”');
       generatorTable.value?.clearSelection();
       selectedKeys.value = [];
     } catch {
-      // The shared API interceptor already reports the request failure.
+      if (epoch === downloadEpoch) ElMessage.error('生成或下载失败，请检查当前会话及生成配置');
     } finally {
       generateLoading.value = false;
     }
-  };
-  const downloadGenerated = async (result: GeneratorGenerateResult) => {
-    const blob = await downloadGenerator(result.download_token);
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = result.file_name;
-    anchor.rel = 'noopener';
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    URL.revokeObjectURL(url);
   };
 
   const queryTypes = ['=', '<>', '>', '>=', '<', '<=', 'like', 'between'];

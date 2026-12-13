@@ -436,6 +436,20 @@ try {
         && $adopted['application']['workflow'] === 'full', 'Applied target identity or Workflow was lost.');
     $runner->recover($project, $nativePlanPath);
     // Composed applications keep their modules when only upstream serialization/provenance changes.
+    $projectApi = new ReflectionMethod(ScaffoldUpgradeRunner::class, 'apiVersionBytes');
+    $apiBinding = ['previous' => str_repeat('1', 64), 'next' => str_repeat('2', 64), 'version' => '5.1.35'];
+    $catalog = ['schema_version' => 1, 'inputs' => [['path' => 'release-versions.json', 'sha256' => $apiBinding['previous']]],
+        'endpoints' => [['owner' => 'app', 'example' => (object) []]]];
+    $encodeApi = static fn(array $doc): string => json_encode($doc, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
+    $original = $encodeApi($catalog);
+    $catalog['inputs'][0]['sha256'] = $apiBinding['next'];
+    $updated = $projectApi->invoke($runner, $original, 'server/generated/api-catalog.json', $apiBinding);
+    scaffoldExpect($updated === $encodeApi($catalog), 'Lost composed endpoints or failed to bind target release.');
+    $stale = str_replace($apiBinding['previous'], str_repeat('3', 64), $original);
+    scaffoldExpect($projectApi->invoke($runner, $stale, 'server/generated/api-catalog.json', $apiBinding) === $stale, 'Rebound stale catalog.');
+    $openApi = ['info' => ['version' => '5.1.31', 'x-peanut-contract-generator' => ['release_source' => 'release-versions.json#source_product_version']]];
+    $projectedApi = $projectApi->invoke($runner, $encodeApi($openApi), 'server/generated/openapi.json', $apiBinding);
+    scaffoldExpect(json_decode($projectedApi, true)['info']['version'] === '5.1.35', 'Stale OpenAPI version.');
     $equivalent = new ReflectionMethod(ScaffoldUpgradeRunner::class, 'compositionInputsUnchanged');
     $oldManifest = app\common\value\scaffold\ScaffoldManifest::load($from);
     $newManifest = app\common\value\scaffold\ScaffoldManifest::load($to);

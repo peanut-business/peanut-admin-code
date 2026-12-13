@@ -2,9 +2,9 @@
   "schema_version": 3,
   "protocol": "peanut.release-metadata.v3",
   "product": "Peanut Admin",
-  "source_product_version": "5.1.35",
+  "source_product_version": "5.1.36",
   "instance_version": null,
-  "expected_tag": "v5.1.35",
+  "expected_tag": "v5.1.36",
   "release_date": "2026-12-13",
   "repository": "https://github.com/peanut-business/peanut-admin-code",
   "license": {
@@ -84,11 +84,11 @@
   "legal_files": {
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "NOTICE": "c0680ac5f6eac2bf9106393ada2d3d54b845a50cf14d13bf8e46acb66026609f",
-    "THIRD_PARTY_NOTICES.md": "f5ed1e51357afb44b812cdad718b9656ec798a5911e5043d7b60edbd7d7ab28f",
-    "RELEASE_SBOM.spdx.json": "6e14a9a9c554ad5420d6f87970cd3710455e92de7a8d11022caa5fc985fccd75"
+    "THIRD_PARTY_NOTICES.md": "6d71459ec503444802d65ca9c9d25530db0662bd8cb5d3c250d5a27ab3b47300",
+    "RELEASE_SBOM.spdx.json": "a1980976840f5670a80b41468e2ccd05ed8d881ba4171d195cc035fdc7294891"
   },
   "technical_qualification": {
-    "phase": "5.1.35-stable-candidate",
+    "phase": "5.1.36-stable-candidate",
     "result": "pending",
     "final_candidate_commit": null,
     "final_candidate_tree": null,
@@ -96,10 +96,10 @@
     "groups_passed": 0,
     "summary_sha256": null,
     "cleanup_residual_count": null,
-    "scaffold_version": "5.1.35",
+    "scaffold_version": "5.1.36",
     "application_initial_version": "0.1.0",
     "evidence": "Product stable candidate identity is prepared from public Core registry locks; qualification remains pending.",
-    "release_delta": "Detect stale exact workspace dependencies in retained and incoming frontend modules before upgrading or promoting source."
+    "release_delta": "Refresh composed API metadata on upgrade, forward the platform password policy and preserve generator ZIP retries and incremental operations."
   },
   "self_reference_policy": "This file intentionally omits its own commit SHA and archive digest. RELEASE_MANIFEST.json is generated from the immutable tag and carries those values."
 }

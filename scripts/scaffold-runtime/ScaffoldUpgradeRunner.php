@@ -324,6 +324,7 @@ final class ScaffoldUpgradeRunner
             }
             unset($action);
         }
+        $actions = $this->projectApiVersion($root, $actions, $to->version());
         $summary = $this->summary($actions);
         $appOwnedState = $this->ownershipState($root, $application, 'app-owned');
         $managedState = $this->actionState($root, $actions);
@@ -574,7 +575,15 @@ final class ScaffoldUpgradeRunner
                     }
                     $this->assertActionFresh($root, $action);
                     $artifact = $this->targetContent($to, $action, $plan);
-                    $this->writeFileAtomic(ScaffoldPathGuard::projectPath($root, $action['path']), $artifact, (int) $action['mode']);
+                    $destination = ScaffoldPathGuard::projectPath($root, $action['path']);
+                    $live = $artifact;
+                    if (isset($action['api_version'])) {
+                        $live = $this->apiVersionBytes((string) file_get_contents($destination), $action['path'], $action['api_version']);
+                        if (!hash_equals($action['application_sha256'], hash('sha256', $live))) {
+                            throw new RuntimeException('SCAFFOLD_API_PROJECTION_CHANGED: ' . $action['path']);
+                        }
+                    }
+                    $this->writeFileAtomic($destination, $live, (int) $action['mode']);
                     $baseline = '.peanut/scaffold-baseline/' . $to->version() . '/files/' . $action['path'];
                     $this->writeFileAtomic(ScaffoldPathGuard::projectPath($root, $baseline), $artifact, 0644);
                     $writes++;
@@ -1431,6 +1440,57 @@ final class ScaffoldUpgradeRunner
             }
         }
         return $actions;
+    }
+
+    /** Preserve composed routes and the upstream baseline separately on a version-only upgrade. */
+    private function projectApiVersion(string $root, array $actions, string $version): array
+    {
+        $release = array_column($actions, null, 'path')['release-versions.json'] ?? null;
+        if (($release['action'] ?? null) !== 'replace') {
+            return $actions;
+        }
+        foreach ($actions as &$action) {
+            if ($action['action'] !== 'preserve' || $action['reason'] !== 'project_modified_only'
+                || !in_array($action['path'], ['server/generated/api-catalog.json', 'server/generated/openapi.json'], true)
+                || !$action['current']['present'] || $action['current']['mode'] !== $action['mode']) {
+                continue;
+            }
+            $path = ScaffoldPathGuard::projectPath($root, $action['path']);
+            $bytes = (string) file_get_contents($path);
+            $binding = ['previous' => $release['current']['sha256'], 'next' => $release['target_sha256'], 'version' => $version];
+            $updated = $this->apiVersionBytes($bytes, $action['path'], $binding);
+            if ($updated !== $bytes) {
+                $action['action'] = 'regenerate';
+                $action['reason'] = 'application_api_version_projection';
+                $action['api_version'] = $binding;
+                $action['application_sha256'] = hash('sha256', $updated);
+            }
+        }
+        return $actions;
+    }
+
+    private function apiVersionBytes(string $bytes, string $path, array $binding): string
+    {
+        $doc = json_decode($bytes, false, 512, JSON_THROW_ON_ERROR);
+        $encode = static fn(object $value): string => json_encode($value,
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
+        // Only native generator output can be projected losslessly. Never bless a stale input.
+        if (!is_object($doc) || $encode($doc) !== $bytes) {
+            return $bytes;
+        }
+        if ($path === 'server/generated/api-catalog.json') {
+            if (($doc->schema_version ?? null) !== 1 || !is_array($doc->inputs ?? null)) {
+                return $bytes;
+            }
+            $entries = array_values(array_filter($doc->inputs, static fn($v) => ($v->path ?? null) === 'release-versions.json'));
+            if (count($entries) !== 1 || ($entries[0]->sha256 ?? null) !== $binding['previous']) {
+                return $bytes;
+            }
+            $entries[0]->sha256 = $binding['next'];
+        } elseif (($doc->info->{'x-peanut-contract-generator'}->release_source ?? null) === 'release-versions.json#source_product_version') {
+            $doc->info->version = $binding['version'];
+        }
+        return $encode($doc);
     }
 
     /** Ignore only non-functional upstream differences; keep the application's composed bytes. */
@@ -2947,6 +3007,9 @@ final class ScaffoldUpgradeRunner
         $apiOutputs = array_intersect([
             'server/generated/api-catalog.json', 'server/generated/openapi.json', 'web/src/generated/openapi.d.ts',
         ], $affected);
+        if (in_array('release-versions.json', $affected, true) && !in_array('server/generated/api-catalog.json', $apiOutputs, true)) {
+            $apiOutputs[] = 'server/generated/api-catalog.json';
+        }
         if ($apiOutputs !== []) {
             $impact['api_contracts'] = [
                 'paths' => array_values($apiOutputs),
