@@ -46,6 +46,10 @@ export default defineNuxtConfig({
 
   app: {
     baseURL: '/',
+    // PHP serves generated assets from public/pc. Keep page routes at the site root.
+    ...(process.env.PEANUT_PC_RELEASE_STATIC === '1'
+      ? { cdnURL: process.env.NUXT_APP_CDN_URL || '/pc/' }
+      : {}),
     head: {
       title: defaultBrand.website.pc_title,
       meta: [
