@@ -2,6 +2,12 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.36] - 2026-12-13
+
+- Forward the password policy request from the platform development server to the configured API.
+- Preserve application API operations when refreshing the catalog and OpenAPI version during a scaffold upgrade.
+- Keep incremental generator operations, clear stale selections and allow saving a generated ZIP again without replaying the download token.
+
 ## [5.1.35] - 2026-12-13
 
 - Report stale exact workspace pins between modules before source adoption or a scaffold upgrade. Diagnostics identify the consuming package, required version and selected version.
