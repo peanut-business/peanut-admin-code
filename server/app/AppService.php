@@ -564,7 +564,7 @@ class AppService extends Service
             ));
     }
 
-    private function registerPlatformOps(): void
+    private function registerPlatformOps(bool $taskSelected): void
     {
         $this->app->bind(InstanceSafetyQueries::class, fn(): InstanceSafetyQueries => new InstanceSafetyQueries(dirname(__DIR__)));
         $this->app->bind(PlatformPermissionChecker::class, PlatformOpsPermissionChecker::class);
@@ -602,7 +602,7 @@ class AppService extends Service
                 $this->app->make(ThinkPhpModuleGovernanceProvider::class),
             ));
         $this->app->bind(RuntimeStatusProvider::class, ApplicationRuntimeStatusProvider::class);
-        $this->app->bind(PlatformDiagnosticBundleService::class, function (): PlatformDiagnosticBundleService {
+        $this->app->bind(PlatformDiagnosticBundleService::class, function () use ($taskSelected): PlatformDiagnosticBundleService {
             $permissions = $this->app->make(PlatformPermissionChecker::class);
             return new PlatformDiagnosticBundleService(
                 $permissions,
@@ -618,7 +618,7 @@ class AppService extends Service
                 ),
                 $this->app->make(OpsStatusService::class),
                 $this->app->make(ThinkPhpModuleGovernanceProvider::class),
-                $this->app->make(TaskDiagnosticQuery::class),
+                $taskSelected ? $this->app->make(TaskDiagnosticQuery::class) : null,
                 $this->app->make(TenantAuditDiagnosticQuery::class),
                 (string) Config::get('deployment.mode', ''),
                 (bool) Config::get('app.app_debug', false),
@@ -794,7 +794,7 @@ class AppService extends Service
         $this->app->instance(CompiledModuleRegistry::class, $registry);
         $selected = array_fill_keys($registry->moduleKeys(), true);
         if (isset($selected['peanut.ops'])) {
-            $this->registerPlatformOps();
+            $this->registerPlatformOps(isset($selected['peanut.task']));
         }
         if (isset($selected['peanut.integration'])) {
             $this->app->bind(ExternalIntegrationBootstrapCommands::class,
