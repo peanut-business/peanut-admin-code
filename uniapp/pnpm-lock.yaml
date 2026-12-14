@@ -21,11 +21,11 @@ importers:
         specifier: 3.0.0-alpha-5030820261124002
         version: 3.0.0-alpha-5030820261124002(postcss@8.5.34)(rollup@4.69.3)(vue@3.4.21)
       '@peanut-admin/client':
-        specifier: 5.1.5
-        version: 5.1.5
+        specifier: 5.1.6
+        version: 5.1.6
       '@peanut-admin/uniapp':
-        specifier: 5.1.5
-        version: 5.1.5(@peanut-admin/client@5.1.5)
+        specifier: 5.1.6
+        version: 5.1.6(@peanut-admin/client@5.1.6)
       vue:
         specifier: 3.4.21
         version: 3.4.21
@@ -1066,15 +1066,15 @@ packages:
     resolution: {integrity: sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg==}
     engines: {node: '>= 8'}
 
-  '@peanut-admin/client@5.1.5':
-    resolution: {integrity: sha512-NRek0tn+69LxL1TatNiugNpxNTAk4R0V+/nV5ZzaEUewC1fpra8gga8zwhhlE9wSBKj/3fH5i8rv74BZRP8sjA==}
+  '@peanut-admin/client@5.1.6':
+    resolution: {integrity: sha512-gmtPYSkHrC/flJpTuW5HNcHASx6OkRdIGMnBam78IoZRpIVldWeLc1WONlUJVkvwchqzF+5guYJi9emmYoZW3A==}
     engines: {node: '>=22.12.0 <23'}
 
-  '@peanut-admin/uniapp@5.1.5':
-    resolution: {integrity: sha512-Rm2ZCS1acnJDC/LgV1fOQFRzW4iZrRSsJJTj2p+7wtg7xHCHt0gEprZfWIhoxwRUN34+nm1C7jZj5cQvQmJmtQ==}
+  '@peanut-admin/uniapp@5.1.6':
+    resolution: {integrity: sha512-KCTm0VB8kJ95Kenn2BSKFZhS4Wd2b/eIsTm84Bc20Wj4K01kG76Jn4daamMmoHRKEmK1u4xEJTDY87WzMRRsJg==}
     engines: {node: '>=22.12.0 <23'}
     peerDependencies:
-      '@peanut-admin/client': 5.1.5
+      '@peanut-admin/client': 5.1.6
 
   '@rolldown/pluginutils@1.1.1':
     resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
@@ -4111,11 +4111,11 @@ snapshots:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.3
 
-  '@peanut-admin/client@5.1.5': {}
+  '@peanut-admin/client@5.1.6': {}
 
-  '@peanut-admin/uniapp@5.1.5(@peanut-admin/client@5.1.5)':
+  '@peanut-admin/uniapp@5.1.6(@peanut-admin/client@5.1.6)':
     dependencies:
-      '@peanut-admin/client': 5.1.5
+      '@peanut-admin/client': 5.1.6
 
   '@rolldown/pluginutils@1.1.1': {}
 
