@@ -751,7 +751,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f30ee29b4b85aeac57d73f87d9214514e9d96157eeeb787eb7aeaae02c03ae89"
+            "source_sha256": "7ae79e80c54bf23ebabd0eb147934b8e6d3f649e129d3c491c328958884edca0"
         },
         {
             "path": "docs/architecture/module-composition.md",
@@ -765,7 +765,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "750eb0492429c4000a7d36a3d3916c6bf75802695db6aea81cd5eb1b9c2ca1cb"
+            "source_sha256": "30765ea987a7acac05a5d089f84c87812505a25dad2d53d9c63c65952c2f058e"
         },
         {
             "path": "docs/architecture/module-development-delivery.md",
@@ -1194,6 +1194,19 @@
                 "full"
             ],
             "source_sha256": "2e76fcb7a2f8c13f94a39232a0ac802215d69f144eacd65f982f9f88d2b1db4f"
+        },
+        {
+            "path": "docs/research/composer-host-capability-vs-module-adoption-20261210.md",
+            "target": "docs/research/composer-host-capability-vs-module-adoption-20261210.md",
+            "classification": "excluded",
+            "owner": "template-source-only",
+            "transform": "copy",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ]
         },
         {
             "path": "modules.lock",
@@ -1880,7 +1893,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "11425f96ead780401937b82cedc7a18d340a1d6f050b1b36960f6d817e705120"
+            "source_sha256": "bc559b44fcfade3fd3101e6d2232bd0bb417a0c553874956058ebd905d87f30d"
         },
         {
             "path": "platform/src/api/role-authorization-preview.ts",
@@ -3332,7 +3345,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "de28393187043fad2e079837464a5befa27dd9bb432f569555df2fc819876231"
+            "source_sha256": "5fb960c3598ce7961af130ae38eea4a03e79795acbe0880a56f4bd2e1a6651b7"
         },
         {
             "path": "scripts/scaffold-runtime/Semver.php",
@@ -4093,7 +4106,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1f5b471904d241c9a2f61b3357b6be35c4726f21e44b5af5221ef270d1999a01"
+            "source_sha256": "41e7c76b221a73fb39b096a6dbaebd6b8d04c729feeaffeb078500b96d8a3ccd"
         },
         {
             "path": "server/.gitignore",
@@ -4177,7 +4190,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "85deab993735538f0f83c4a259871199b3050987a0ab1a22000ab84c45a133a4"
+            "source_sha256": "5642dd2023e629d53cb77fb9af03c8e4cb255173cd757f0b7441eabc1578e0dc"
         },
         {
             "path": "server/app/BaseController.php",
@@ -5199,7 +5212,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "60ad48ed92211dd5734fc46a03e14a2fa1c69b2ed3c01d8935a0481c7641b29f"
+            "source_sha256": "4b28928ccd4b1a0cab950ab699146078ff90e75ca26bd33efa4ceb0161306335"
         },
         {
             "path": "server/app/api/metadata/application/menu-api-binding.php",
@@ -6881,7 +6894,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ce77667d673eb5bae410ca877e04eb28fdbd6d804e2bcf010911737dd439a33c"
+            "source_sha256": "71bdc0d9e036a09ced69ea02668fc4875c096ef97e682566e5cae3c020ff1167"
         },
         {
             "path": "server/app/common/http/middleware/RequestGuardMiddleware.php",
@@ -8002,7 +8015,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "19baa9712fdfde82f619faee98f1e6c988b49bdc838d6f81dcd4563d8309ce87"
+            "source_sha256": "7c79113faf21b239b31d0df0cc522d07ef68e168d41dae630b8d6cf551f23fd6"
         },
         {
             "path": "server/app/common/services/installation/InstallationPreflightHost.php",
@@ -8045,7 +8058,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f2b340047b2e5d0826aa2d0d1fc15d5ce62c6df9ffcb41107bd479e66dbc549a"
+            "source_sha256": "dcf31251fcd3a8f88a5e67774304e33d423bff80b8def474a10c55dc06da4a79"
         },
         {
             "path": "server/app/common/services/upgrade/MySqlMetadataObservation.php",
@@ -8619,7 +8632,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "3c7c247028716a405f4154175aa8d528cee3d311a8ec43b68895bff0614cf624"
+            "source_sha256": "138179e4978d2112e68ad45555e5161e09225bb356f15923de8c4308c5e662fb"
         },
         {
             "path": "server/app/platform/composition/module/ModuleModuleRegistryFactory.php",
@@ -8773,7 +8786,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "c82c12ec5963045498c49088495e3fe7932541658deb91fda67859361c3ca22b"
+            "source_sha256": "5a8c37241ae6dbf5d60ddfc988b5def72b4077e9ca88adfa96e358e4c0692615"
         },
         {
             "path": "server/app/platform/controller/PlatformRoleAuthorizationController.php",
@@ -8899,7 +8912,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "10c111914445f97e44649ea19a6f0a83cef1c583021b23193cf547bb787c454c"
+            "source_sha256": "57fcc01e7f0e3478eb3a95268a33ecff5c24c3d637132a94308343a8c305d91a"
         },
         {
             "path": "server/app/platform/controller/TenantOwnerInvitationPublicController.php",
@@ -9347,7 +9360,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "c45907e699c80c21889c44a65cacad326da2641fc13817b663ffa73fa4aec19c"
+            "source_sha256": "26e206059c1bb2727ba39f406bd5cfb7ed46c35001abb5200bb8a8304bda4a34"
         },
         {
             "path": "server/app/platform/services/CoreTenantOwnerAdminProvisioner.php",
@@ -9571,7 +9584,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ef26684410819b7918112ea40cc48fe14ae83b740d3c54217b15090d57253c66"
+            "source_sha256": "7f17294970b03d0a80e144b065af73774f820323506e529a0184dbaf60fa6fee"
         },
         {
             "path": "server/app/platform/validate/PlatformAccessValidate.php",
@@ -9921,7 +9934,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ca26af8dfb2742924df4f0e9189f835731dd076b9a1e4a1de5eaa8cd222b291e"
+            "source_sha256": "d5df780933691abf5c29408bef2ad9cde65ab9d03a31e97fa01d382e1be16853"
         },
         {
             "path": "server/config/cookie.php",
@@ -9949,7 +9962,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "469559851f0bcf15983c043a2c29b8a53601dbd12b0283877a857115d9252d4d"
+            "source_sha256": "feb63d228fd938aedb310326c0b5651982497163f66101497171a75fcc8946a8"
         },
         {
             "path": "server/config/deployment.php",
@@ -10061,7 +10074,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "995a1e65df21467aeb07f3e10c5b2fda2792d6e9208a67b52fe47da0adbc5bff"
+            "source_sha256": "b784433638c1c5bff58943ce60a494b6d23ffeea124d786cf03fc3cd051332ec"
         },
         {
             "path": "server/config/module_packages.php",
@@ -10243,7 +10256,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "15ddb48eedd759c01b8a98ff161594fcd867e9119f003489fe30c9a0f1821d90"
+            "source_sha256": "acd07a8b0902d0ff1b1ff8e6b62263f15f518ca17b6cef2970ddc8068e15d283"
         },
         {
             "path": "server/database/WorkbenchDemoData.php",
@@ -10271,7 +10284,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "64f8d99f55e050746cd52931114bc8db8711909932b00dc6478fb84a5a259439"
+            "source_sha256": "7d3070a265fad9381535e4fb2fa8af2a96b8537de52cba6f190c328ffd65909a"
         },
         {
             "path": "server/database/install.php",
@@ -11683,7 +11696,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "c93d85426972017dd1b124b325dce09960d8a96e8cc9289f567d1cc72341ad54"
+            "source_sha256": "6f13cb40cc913083b8bb7c2f70be832f331223ae080819160af17c48d2c09a3d"
         },
         {
             "path": "server/generated/openapi.json",
@@ -11697,7 +11710,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a7ea922e2f849f37f4104ee57f0a09171fd655a17223dc22525a3856569809bb"
+            "source_sha256": "4c3fed578966266c4de95b0f0c2b5572a0a1cde659ec443fb37d5836464387ca"
         },
         {
             "path": "server/generated/platform-role-source.json",
@@ -11977,7 +11990,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1b79b65c237b62a9f555f90ee11370cc47e544c8f30ad526ac983d7405523946"
+            "source_sha256": "e10fcff0f08599c60082278844cd511204d7a28ae3ebb4f3fc7b06a534d5b650"
         },
         {
             "path": "server/public/robots.txt",
@@ -13562,7 +13575,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "47796560f3146a406208b8b471ecd41de32938cbc8ddecb3f7d0ca2432bd7901"
+            "source_sha256": "33986ac91b37177829faa530356ce61138d7364a7304fdf477a12ef8816141c7"
         },
         {
             "path": "server/tests/Productization/InitialInstallComposerMirrorTest.php",
@@ -17132,7 +17145,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f564dc0adafd78eec4a3410d2a112a5b56f8556ae0a18afce2d208ac112833a7"
+            "source_sha256": "d2a6a6a43324cde66593d8aeef89fe6a74ba9f94ef665efa3f3dd5fb07983cd3"
         },
         {
             "path": "web/src/api/file-provider.ts",
@@ -17160,7 +17173,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "9f11772ac2134f3b416afcdf298b8deb1e22f0bf5b312220e643e7a1c7c76505"
+            "source_sha256": "f4802c4472776a7b734843054a59752bcec90b969524435f3a8b49f5b33888f1"
         },
         {
             "path": "web/src/api/interceptor.ts",
@@ -17174,7 +17187,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "9d94f6da090f77a32b6cdd5eb5729a692faf1b7f36e9a7a5b49ce5803bc5c370"
+            "source_sha256": "8473c375379188b3fd8ff1ac95be7f4e8abd277923ca5962fd3c71041304c52d"
         },
         {
             "path": "web/src/api/password-policy.ts",
@@ -18211,7 +18224,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ea4ff4d1c5e719396d3219f3e3259194989f87b78a144e7ce2b9e0a6820b8858"
+            "source_sha256": "4f7ef66b527045fc0680cc06dd7942d348bc7c3b052891db3bf879483b6edb25"
         },
         {
             "path": "web/src/hooks/loading.ts",
@@ -20129,7 +20142,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "56914a6508c4a8271f0de4175f479495f0237706c6cb728b9a61ddd3d39f0424"
+            "source_sha256": "804085208169dc07b27a1aad34a3fba62254771e9623e6d20d589b2d68112e20"
         },
         {
             "path": "web/tests/Productization/department-parent-options.test.ts",
