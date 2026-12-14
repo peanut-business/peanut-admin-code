@@ -1267,11 +1267,11 @@
           >
             <p class="eyebrow">ADMINISTRATOR</p
             ><h1 id="executionTitle">创建你的管理员账号。</h1
-            ><p class="intro"
+            ><p class="intro" id="executionIntro"
               >使用以下账号登录管理后台。请妥善保存密码，安装完成后不会再次展示。</p
             >
             <form id="executionForm" class="section">
-              <div class="account-card"
+              <div class="account-card" id="adminAccount"
                 ><div class="account-title"
                   ><h2>应用管理员</h2><span>管理后台</span></div
                 ><div class="form-grid"
@@ -1345,8 +1345,8 @@
                 >重新读取密码要求</button
               >
               <details class="details" id="moduleDetails" hidden
-                ><summary>选择初始启用的功能模块</summary
-                ><p class="help"
+                ><summary id="moduleTitle">选择初始启用的功能模块</summary
+                ><p class="help" id="moduleHelp"
                   >默认启用推荐模块，基础模块必须保留。安装后可在后台继续管理。</p
                 ><div class="module-options" id="moduleOptions"></div
               ></details>
@@ -1865,9 +1865,24 @@
           ? '请使用一个尚未存放业务数据的数据库。'
           : '可留空，由实例配置器生成数据库名称。';
       }
+      function resuming() {
+        return installation?.code === 'INSTALL_RESUME_READY';
+      }
       function modules() {
+        const resume = resuming();
+        const selected = installation?.official_module_selection;
+        const options = installation?.official_modules || [];
+        if (resume && (!Array.isArray(selected) || !selected.length ||
+            !selected.every((key) => options.some((option) => option.key === key)))) {
+          databaseReady = false;
+          throw new Error('原模块选择无法核对，请保留安装记录并检查应用版本。');
+        }
+        $('moduleTitle').textContent = resume ? '上次安装选择的模块' : '选择初始启用的功能模块';
+        $('moduleHelp').textContent = resume
+          ? '续装会保留原模块选择。安装完成后可在后台管理。'
+          : '基础模块必须保留，选装模块会带上所需的依赖。';
         $('moduleOptions').replaceChildren();
-        for (const module of installation?.official_modules || []) {
+        for (const module of options) {
           const option =
             typeof module === 'string'
               ? { key: module, label: module, default: true }
@@ -1877,13 +1892,15 @@
           const input = document.createElement('input');
           input.type = 'checkbox';
           input.value = option.key;
-          input.checked = option.default !== false || option.required === true;
-          input.disabled = option.required === true;
+          input.checked = resume
+            ? selected.includes(option.key)
+            : option.default !== false || option.required === true;
+          input.disabled = resume || option.required === true;
           const text = document.createElement('span');
           text.textContent = option.label || option.key;
-          if (option.required) {
+          if (resume || option.required) {
             const note = document.createElement('small');
-            note.textContent = '基础模块 · 必选';
+            note.textContent = resume ? (input.checked ? '上次已选' : '上次未选') : '基础模块 · 必选';
             text.append(note);
           }
           label.append(input, text);
@@ -2090,7 +2107,34 @@
         $('executionUnknown').hidden = true;
         $('executionRefresh').hidden = true;
         $('executionDatabaseRecheck').hidden = true;
-        await policy();
+        const resume = resuming();
+        const stageLabels = {
+          install_modules: '安装模块',
+          tenant_application_bootstrap: '配置应用',
+          platform_authorization_bootstrap: '配置平台权限',
+          health: '检查安装结果',
+          completion_marker: '写入完成回执',
+        };
+        $('executionTitle').textContent = resume ? '继续上次安装' : '创建你的管理员账号。';
+        $('executionIntro').textContent = resume
+          ? '接下来将' + (stageLabels[installation.resume_stage] || '核对安装进度') +
+            '。原管理员账号和密码保持不变，请使用本实例的安装验证密钥继续。'
+          : '使用以下账号登录管理后台。请妥善保存密码，安装完成后不会再次展示。';
+        $('adminAccount').hidden = resume;
+        $('platformAccount').hidden = resume || !multiTenant;
+        $('passwordHint').hidden = resume;
+        $('policyRetry').hidden = true;
+        $('install').textContent = resume ? '继续安装 →' : '确认并安装 →';
+        for (const id of ['adminEmail', 'adminPassword', 'platformEmail', 'platformPassword']) {
+          $(id).disabled = resume || (!multiTenant && id.startsWith('platform'));
+          if (resume) $(id).value = '';
+        }
+        if (resume) {
+          passwordPolicy = null;
+          $('install').disabled = false;
+        } else {
+          await policy();
+        }
       });
       $('policyRetry').addEventListener('click', policy);
       $('executionRefresh').addEventListener('click', refreshExecution);
@@ -2161,11 +2205,11 @@
           busy ||
           attempted ||
           !databaseReady ||
-          !passwordPolicy ||
+          (!resuming() && !passwordPolicy) ||
           !validToken()
         )
           return;
-        for (const id of multiTenant
+        for (const id of resuming() ? [] : multiTenant
           ? ['adminPassword', 'platformPassword']
           : ['adminPassword']) {
           const length = new TextEncoder().encode($(id).value).length;
@@ -2199,13 +2243,16 @@
           });
         try {
           const body = {
-            admin_email: $('adminEmail').value.trim(),
-            admin_password: $('adminPassword').value,
-            official_modules: [
-              ...$('moduleOptions').querySelectorAll('input:checked'),
-            ].map((input) => input.value),
+            official_modules: resuming()
+              ? [...installation.official_module_selection]
+              : [...$('moduleOptions').querySelectorAll('input:checked')].map((input) => input.value),
           };
-          if (multiTenant)
+          if (!resuming())
+            Object.assign(body, {
+              admin_email: $('adminEmail').value.trim(),
+              admin_password: $('adminPassword').value,
+            });
+          if (!resuming() && multiTenant)
             Object.assign(body, {
               platform_email: $('platformEmail').value.trim(),
               platform_password: $('platformPassword').value,
@@ -2232,7 +2279,7 @@
           $('executionForm')
             .querySelectorAll('input, button')
             .forEach((input) => {
-              input.disabled = false;
+              input.disabled = Boolean(input.closest('.account-card[hidden]'));
             });
           $('moduleOptions')
             .querySelectorAll('input')

@@ -535,7 +535,9 @@ try {
     createApplicationExpect(
         $composition['protocol'] === 'peanut.application-module-composition.v1'
             && in_array('peanut.identity', $composition['mandatory'], true)
-            && in_array('peanut.ops', $composition['mandatory'], true),
+            && $composition['mandatory'] === ['peanut.identity', 'peanut.file', 'peanut.settings', 'peanut.reference-codes']
+            && $composition['default'] === []
+            && $composition['optional'] === ['peanut.integration', 'peanut.ops', 'peanut.task'],
         'thin Host lost the authoritative mandatory Module composition',
     );
     $generatedProductionDockerfile = (string) file_get_contents($first . '/deploy/docker/production.Dockerfile');

@@ -11,11 +11,12 @@ $operation = $h['operation'];
 
 $dynamicMap = ['type' => 'object', 'additionalProperties' => $ref('ApplicationDynamicValue')];
 $nullableDynamicMap = ['type' => 'object', 'additionalProperties' => $ref('ApplicationDynamicValue'), 'nullable' => true];
+$moduleKey = ['type' => 'string', 'pattern' => '^peanut\.[a-z][a-z0-9-]*$'];
 $officialModule = [
     'type' => 'object', 'additionalProperties' => false,
     'required' => ['key', 'label', 'description', 'required', 'default'],
     'properties' => [
-        'key' => ['type' => 'string', 'pattern' => '^official\.[a-z][a-z0-9_-]*$'],
+        'key' => $moduleKey,
         'label' => ['type' => 'string'], 'description' => ['type' => 'string'],
         'required' => ['type' => 'boolean'], 'default' => ['type' => 'boolean'],
     ],
@@ -101,6 +102,11 @@ $schemas = [
                 ],
             ],
             'official_modules' => ['type' => 'array', 'items' => $officialModule],
+            'official_module_selection' => ['type' => 'array', 'uniqueItems' => true, 'items' => $moduleKey],
+            'resume_stage' => ['type' => 'string', 'enum' => [
+                'install_modules', 'tenant_application_bootstrap', 'platform_authorization_bootstrap', 'health', 'completion_marker',
+            ]],
+            'resume_blocker' => ['type' => 'string'],
             'state' => ['type' => 'string', 'enum' => ['blocked', 'uninstalled', 'installed']],
             'code' => ['type' => 'string'], 'retryable' => ['type' => 'boolean'],
             'health' => $nullableDynamicMap,
@@ -123,30 +129,37 @@ $schemas = [
     ],
     'InstallationExecuteRequest' => [
         'type' => 'object', 'additionalProperties' => false,
-        'required' => ['admin_email', 'admin_password'],
+        'anyOf' => [['required' => ['admin_email', 'admin_password']], ['required' => ['official_modules']]],
         'properties' => [
             'admin_email' => ['type' => 'string', 'format' => 'email'],
             'admin_password' => ['type' => 'string', 'description' => 'New password: effective UTF-8 byte bounds from getPasswordPolicy.'],
             'platform_email' => ['type' => 'string', 'format' => 'email'],
             'platform_password' => ['type' => 'string', 'description' => 'New password: effective UTF-8 byte bounds from getPasswordPolicy.'],
-            'official_modules' => ['type' => 'array', 'uniqueItems' => true, 'items' => ['type' => 'string', 'pattern' => '^official\.[a-z][a-z0-9_-]*$']],
+            'official_modules' => ['type' => 'array', 'uniqueItems' => true, 'items' => $moduleKey],
         ],
-        'description' => 'multi-tenant 部署还要求 platform_email/platform_password；standalone 部署禁止提供这两个字段。',
+        'description' => '首次安装要求 admin_email 和 admin_password。多租户另需平台凭据，单租户不传平台凭据。仅 INSTALL_RESUME_READY 时可只传原 official_module_selection 对应的 official_modules，续装不修改账号。',
     ],
     'InstallationResult' => [
         'type' => 'object', 'additionalProperties' => false,
-        'required' => ['state', 'code', 'deployment_mode', 'baseline', 'migration', 'modules', 'health'],
+        'required' => ['state', 'code', 'deployment_mode', 'installation_receipt', 'migration', 'modules', 'health'],
         'properties' => [
             'state' => ['type' => 'string', 'enum' => ['installed']],
             'code' => ['type' => 'string', 'enum' => ['INSTALL_COMPLETED']],
             'deployment_mode' => ['type' => 'string', 'enum' => ['standalone', 'multi-tenant']],
-            'baseline' => $dynamicMap, 'migration' => $dynamicMap,
+            'installation_receipt' => [
+                'type' => 'object', 'required' => ['path', 'sha256', 'database'],
+                'properties' => [
+                    'path' => ['type' => 'string'], 'sha256' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'],
+                    'database' => $dynamicMap,
+                ],
+            ],
+            'migration' => $dynamicMap,
             'modules' => [
                 'type' => 'object', 'additionalProperties' => $ref('ApplicationDynamicValue'),
-                'required' => ['operations', 'profile'],
+                'required' => ['operations', 'license'],
                 'properties' => [
                     'operations' => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['key', 'operation'], 'properties' => ['key' => ['type' => 'string'], 'operation' => ['type' => 'string']]]],
-                    'profile' => $dynamicMap,
+                    'license' => $dynamicMap,
                 ],
             ],
             'health' => $dynamicMap,
@@ -234,7 +247,7 @@ $paths = [
             'INSTALL_STATE_MIGRATION_PENDING', 'INSTALL_STATE_MIGRATION_REQUIRED',
             'INSTALL_PARTIAL_STATE_REQUIRES_REBUILD', 'INSTALL_EXECUTION_FAILED', 'INSTALL_STATE_UNAVAILABLE',
             'INSTALL_EXECUTION_IN_PROGRESS', 'INSTALL_INPUT_INVALID', 'INSTALL_MODULE_SELECTION_INVALID',
-            'INSTALL_IDENTITY_INVALID',
+            'INSTALL_IDENTITY_INVALID', 'INSTALL_RESUME_SELECTION_MISMATCH',
         ],
         description: '仅同源 guided 安装；Authorization Bearer 是一次性部署 setup token，不是 Platform/Tenant 会话。',
     )],

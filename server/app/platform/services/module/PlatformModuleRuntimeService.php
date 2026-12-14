@@ -32,8 +32,8 @@ final readonly class PlatformModuleRuntimeService
         private ModuleCatalogSyncService $catalog,
         private ModuleCatalogApplier $catalogs,
         private TenantModuleStateQueries $tenantStates,
-        private DeploymentModuleRequestService $deliveryRequests,
-        private PlatformModuleOperationExecutionService $moduleOperations,
+        private ?DeploymentModuleRequestService $deliveryRequests,
+        private ?PlatformModuleOperationExecutionService $moduleOperations,
         private \PeanutAdmin\Kernel\Module\CompiledModuleRegistry $definitions,
     ) {}
 
@@ -204,9 +204,17 @@ final readonly class PlatformModuleRuntimeService
         return $result;
     }
 
+    private function requireModuleWorker(): void
+    {
+        if ($this->deliveryRequests === null || $this->moduleOperations === null) {
+            throw new ModuleLifecycleException('OPS_MODULE_WORKER_UNAVAILABLE', 'Install Ops with the native CLI to enable platform module operations.');
+        }
+    }
+
     private function submitPackage(PlatformContext $context, string $operation, string $path, ?string $sha256,
         ?string $keyId, ?string $idempotencyKey): array
     {
+        $this->requireModuleWorker();
         if ($sha256 === null || preg_match('/^[a-f0-9]{64}$/D', $sha256) !== 1
             || $idempotencyKey === null || strlen($idempotencyKey) < 8 || strlen($idempotencyKey) > 200
             || preg_match('/^[\x21-\x7e]+$/D', $idempotencyKey) !== 1) {
@@ -254,6 +262,7 @@ final readonly class PlatformModuleRuntimeService
 
     public function task(PlatformContext $context, string $taskKey): array
     {
+        $this->requireModuleWorker();
         return $this->moduleOperations->taskIfModuleOperation($context, $taskKey)
             ?? throw new ModuleLifecycleException('MODULE_TASK_NOT_FOUND', 'Module operation was not found.');
     }
@@ -275,6 +284,7 @@ final readonly class PlatformModuleRuntimeService
         ?PlatformContext $context = null, ?string $idempotencyKey = null): array
     {
         if ($context !== null) {
+            $this->requireModuleWorker();
             if ($idempotencyKey === null || strlen($idempotencyKey) < 8 || strlen($idempotencyKey) > 200
                 || preg_match('/^[\x21-\x7e]+$/D', $idempotencyKey) !== 1) {
                 throw new ModuleLifecycleException('MODULE_UNINSTALL_REQUEST_INVALID', 'An Idempotency-Key is required.');

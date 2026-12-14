@@ -229,7 +229,7 @@ final readonly class ModuleDefinitionRegistryFactory
         }
 
         $kernelRoot = dirname((new \ReflectionClass(ModuleProvider::class))->getFileName(), 3);
-        $reservedTableOwners = $documents === [] ? [] : $this->historicalBusinessTableOwners();
+        $reservedTableOwners = $documents === [] ? [] : $this->historicalBusinessTableOwners($documents);
         $corePermissions = [];
         if ($documents !== []) {
             if (!class_exists(\PeanutAdmin\Modules\Identity\Authorization\CorePermissionCatalog::class)) {
@@ -267,20 +267,41 @@ final readonly class ModuleDefinitionRegistryFactory
      * Core may still provide bootstrap DDL for tables whose runtime/business ownership
      * has moved to a protected shipped Module. Keep that transfer explicit and narrow:
      * Active technical tables remain Core-owned/reserved.
+     * @param list<\PeanutAdmin\Kernel\Module\ManifestDocument> $documents
      * @return array<string,string>
      */
-    private function historicalBusinessTableOwners(): array
+    private function historicalBusinessTableOwners(array $documents): array
     {
         $technical = [...array_diff(ModuleSchema::tableNames(), ['pa_module_migration']), ...IdempotencySchema::tableNames()];
         $transferredTechnicalOwners = [
             'peanut.identity' => ['pa_system_menu', 'pa_module_installation'],
         ];
         $owners = [];
+        $protected = [];
         $layout = ModuleHostLayoutFactory::pathLayout();
-        $loader = new ManifestLoader();
+        foreach ($documents as $document) {
+            $key = $document->data['key'];
+            if (in_array($key, ['peanut.identity', 'peanut.ops'], true)) {
+                $path = $layout->backendRelativePath(ModuleKey::fromString($key));
+                if ($document->root !== realpath($this->serverRoot . '/' . substr($path, strlen('server/')))) {
+                    throw new ModuleException('MODULE_MANIFEST_INVALID', "The protected {$key} source is misplaced.");
+                }
+                $protected[$key] = $document->data;
+            }
+            // A minimal deployment must not free the historical Ops namespace.
+            if ($key !== 'peanut.ops') {
+                foreach ($document->data['database']['owned_tables'] ?? [] as $table) {
+                    if (is_string($table) && str_starts_with($table, 'pa_ops_')) {
+                        throw new ModuleException('MODULE_REGISTRY_CONFLICT', 'Ops tables are reserved.');
+                    }
+                }
+            }
+        }
         foreach (['peanut.identity', 'peanut.ops'] as $key) {
-            $root = dirname($this->serverRoot) . '/' . $layout->backendRelativePath(ModuleKey::fromString($key));
-            $manifest = $loader->load($root)->data;
+            if ($key === 'peanut.ops' && !isset($protected[$key])) {
+                continue;
+            }
+            $manifest = $protected[$key] ?? [];
             if (($manifest['key'] ?? null) !== $key
                 || ($manifest['lifecycle']['protected'] ?? false) !== true) {
                 throw new ModuleException('MODULE_MANIFEST_INVALID', "The protected {$key} manifest is unavailable.");

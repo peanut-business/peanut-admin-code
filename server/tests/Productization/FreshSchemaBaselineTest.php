@@ -80,14 +80,14 @@ $composition = InitialInstallationSource::composition($serverRoot);
 $mandatory = InitialInstallationSource::modules($serverRoot, false);
 freshSchemaExpect(!in_array('peanut.task', $composition['mandatory'], true)
     && !in_array('peanut.content-tools', $composition['mandatory'], true), 'transitive Modules must not become duplicate composition roots');
-freshSchemaExpect(in_array('peanut.task', $mandatory, true)
+freshSchemaExpect(count($mandatory) === 5 && !array_intersect(['peanut.task', 'peanut.integration', 'peanut.ops'], $mandatory)
     && in_array('peanut.content-tools', $mandatory, true), 'mandatory composition must include its transitive dependencies');
 freshSchemaExpect(!in_array('peanut.article', $mandatory, true), 'optional business Modules must not enter the bootstrap composition');
 $selectedTables = InitialInstallationSource::tables($serverRoot, InitialInstallationSource::modules($serverRoot));
+freshSchemaExpect(array_intersect(['pa_crontab', 'pa_task_job', 'pa_external_channel_binding', 'pa_ops_maintenance_window'],
+    $selectedTables) === [], 'Optional module tables leaked into the minimum schema');
 $owners = [
     'identity' => ['pa_job', 'pa_module_installation', 'pa_tenant_entry_binding', 'pa_tenant_owner_invitation'],
-    'task' => ['pa_task_job'],
-    'integration' => ['pa_external_channel_binding'],
     'settings' => ['pa_tenant_setting'],
     'reference_codes' => ['pa_system_dict_type', 'pa_system_dict_data'],
 ];

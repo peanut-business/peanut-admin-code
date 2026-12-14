@@ -97,6 +97,11 @@ try {
         'server/generated/openapi.json' => "{}\n",
         'server/docker/compose.yaml' => "services: {}\n",
     ]);
+    scaffoldWrite($project . '/' . $local, "<?php return [;");
+    scaffoldFails(fn() => $runner->preflight($project, $from, $configTarget), 'SCAFFOLD_CONFIG_SYNTAX: ' . $local);
+    scaffoldWrite($project . '/' . $local, "<?php throw new RuntimeException(__DIR__);");
+    $runner->preflight($project, $from, $configTarget);
+    unlink($project . '/' . $local);
     scaffoldWrite($project . '/' . $legacy, "<?php return require __DIR__ . '/other.php';");
     scaffoldFails(fn() => $runner->preflight($project, $from, $configTarget), 'SCAFFOLD_CONFIG_RELOCATION_REVIEW: ' . $legacy);
     scaffoldWrite($project . '/server/app/provider.php', "<?php return [];\n");

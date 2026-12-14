@@ -64,13 +64,13 @@ final class ProvisionedOwnerBoundaryTest extends TestCase
         $tasks = $this->createStub(TaskBootstrapCommands::class);
         // Without the application-owned schema, the existing native bootstrap deliberately returns before seeding.
         $bootstrap = new ApplicationTenantBootstrapService(
-            $tasks,
             $contexts,
             $this->createStub(TenantSettingsQuery::class),
             $this->createStub(TenantSettingsCommands::class),
-            (new ReflectionClass(ExternalIntegrationBootstrapCommands::class))->newInstanceWithoutConstructor(),
             $app->make(DbManager::class),
             new \app\common\services\decoration\DecorationPageDefaultsService($app->make(DbManager::class)),
+            $tasks,
+            (new ReflectionClass(ExternalIntegrationBootstrapCommands::class))->newInstanceWithoutConstructor(),
         );
         $this->host = new CoreTenantOwnerAdminProvisioner($bootstrap, $this->directory);
     }
@@ -89,6 +89,32 @@ final class ProvisionedOwnerBoundaryTest extends TestCase
         self::assertSame(11, $this->host->provision(1, 101, 11, 31, 'alpha', 'Alpha'));
         self::assertSame(22, $this->host->provision(2, 202, 22, 32, 'beta', 'Beta'));
         self::assertSame(2, (int) $this->database->query('SELECT COUNT(*) FROM pa_tenant_member')->fetchColumn());
+    }
+
+    public function testResumeDetectsReplacementEvenWhenAccountCountsAndIdsMatch(): void
+    {
+        $this->database->exec(<<<'SQL'
+            ALTER TABLE pa_tenant ADD COLUMN code TEXT;
+            ALTER TABLE pa_tenant ADD COLUMN name TEXT;
+            UPDATE pa_tenant SET code='beta', name='Beta' WHERE id=2;
+            CREATE TABLE pa_platform_operator (id INTEGER, account_id INTEGER, status TEXT, created_at TEXT);
+            CREATE TABLE pa_credential (account_id INTEGER, identifier_normalized TEXT, created_at TEXT, status TEXT, kind TEXT);
+            INSERT INTO pa_platform_operator VALUES (1,101,'active','2031-01-01');
+            INSERT INTO pa_credential VALUES (101,'platform@example.test','2031-01-01','active','email_password'),
+                                             (202,'owner@example.test','2031-01-01','active','email_password');
+            SQL);
+        // The native status query opens the master before the installer reads its PDO.
+        \think\facade\Db::connect()->query('SELECT 1', [], true);
+        $installer = (new ReflectionClass(\app\common\services\installation\InstallationExecutionHost::class))
+            ->newInstanceWithoutConstructor();
+        $read = new \ReflectionMethod($installer, 'initialIdentity');
+        $original = $read->invoke($installer, 'beta');
+        self::assertSame($original, $read->invoke($installer, 'beta'));
+        $this->database->exec("UPDATE pa_credential SET identifier_normalized='other@example.test' WHERE account_id=202");
+        self::assertNotSame($original, $read->invoke($installer, 'beta'));
+        $this->database->exec("UPDATE pa_credential SET identifier_normalized='owner@example.test' WHERE account_id=202");
+        $this->database->exec("UPDATE pa_platform_operator SET account_id=202");
+        self::assertNotSame($original, $read->invoke($installer, 'beta'));
     }
 
     public static function brokenRelationships(): array

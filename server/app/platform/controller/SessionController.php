@@ -81,6 +81,12 @@ final class SessionController extends BasePlatformController
             app(\PeanutAdmin\Kernel\Module\ModuleAvailability::class),
             app(\PeanutAdmin\Modules\Identity\Policy\DemoAccountPolicy::class)->platformMutationLocked($this->platformContext->core->accountId),
         );
+        if (!$this->app->bound(\PeanutAdmin\Modules\Ops\Contract\InstanceSafetyQueries::class)) {
+            $apiAccess = array_values(array_filter($apiAccess, static fn(array $api): bool =>
+                !str_starts_with($api['path'], '/platformapi/v1/platform-ops/')
+                && !preg_match('#^/platformapi/v1/platform-module-lifecycle/(?:official-install|official-update|install|update|uninstall|task)(?:/|$)#D', $api['path'])
+            ));
+        }
         $readable = array_column(array_filter($apiAccess, static fn(array $api): bool => $api['method'] === 'GET'), 'path');
         $authorizationSource = $this->sessions->authorizationSource();
         $navigation = [

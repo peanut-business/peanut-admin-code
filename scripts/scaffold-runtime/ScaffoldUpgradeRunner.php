@@ -3343,19 +3343,23 @@ final class ScaffoldUpgradeRunner
         }
         $old = $state[self::OLD_CONFIG];
         $new = $state[self::LOCAL_CONFIG];
-        if ($old['present']) {
-            if ($new['present'] && $new !== $old) {
-                throw new RuntimeException('SCAFFOLD_CONFIG_CONFLICT: ' . self::OLD_CONFIG . ' / ' . self::LOCAL_CONFIG);
-            }
-            // Never execute application PHP during planning. Relative dependencies require review.
-            $source = file_get_contents($root . '/' . self::OLD_CONFIG);
+        if ($old['present'] && $new['present'] && $new !== $old) {
+            throw new RuntimeException('SCAFFOLD_CONFIG_CONFLICT: ' . self::OLD_CONFIG . ' / ' . self::LOCAL_CONFIG);
+        }
+        // Never execute application PHP during planning. Identical copies need only one parse.
+        if ($old['present'] || $new['present']) {
+            $path = $old['present'] ? self::OLD_CONFIG : self::LOCAL_CONFIG;
+            $source = file_get_contents($root . '/' . $path);
             if ($source === false) {
-                throw new RuntimeException('SCAFFOLD_CONFIG_UNREADABLE: ' . self::OLD_CONFIG);
+                throw new RuntimeException('SCAFFOLD_CONFIG_UNREADABLE: ' . $path);
             }
             try {
                 $tokens = token_get_all($source, TOKEN_PARSE);
             } catch (\ParseError $error) {
-                throw new RuntimeException('SCAFFOLD_CONFIG_SYNTAX: ' . self::OLD_CONFIG, 0, $error);
+                throw new RuntimeException('SCAFFOLD_CONFIG_SYNTAX: ' . $path, 0, $error);
+            }
+            if (!$old['present']) {
+                return $state;
             }
             foreach ($tokens as $token) {
                 if (is_array($token) && in_array($token[0], [T_DIR, T_FILE, T_REQUIRE, T_REQUIRE_ONCE, T_INCLUDE, T_INCLUDE_ONCE], true)) {

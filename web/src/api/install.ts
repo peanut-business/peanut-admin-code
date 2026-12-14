@@ -57,6 +57,9 @@ export interface InstallationStatus {
   remedy?: string;
   writes?: Record<string, unknown>;
   safe_retry?: boolean;
+  resume_stage?: string;
+  resume_blocker?: string;
+  official_module_selection?: string[];
   permissions_verified?: boolean;
   permissions_missing_or_unconfirmed?: string[];
 }
@@ -95,13 +98,15 @@ export interface InstallationEntryStatus {
   deployment_mode: InstallationDeploymentMode;
 }
 
-export interface InstallationExecutePayload {
-  admin_email: string;
-  admin_password: string;
-  platform_email: string;
-  platform_password: string;
-  official_modules: string[];
-}
+export type InstallationExecutePayload =
+  | {
+      admin_email: string;
+      admin_password: string;
+      platform_email?: string;
+      platform_password?: string;
+      official_modules: string[];
+    }
+  | { official_modules: string[] };
 
 export interface InstallationExecuteResult {
   state: 'installed';
@@ -263,6 +268,11 @@ function normalizeStatus(value: unknown): InstallationStatus {
   }
   if (
     (officialModules !== undefined && !isModuleOptions(officialModules)) ||
+    (value.official_module_selection !== undefined &&
+      (!Array.isArray(value.official_module_selection) ||
+        !value.official_module_selection.every((key) => typeof key === 'string'))) ||
+    (value.resume_stage !== undefined && typeof value.resume_stage !== 'string') ||
+    (value.resume_blocker !== undefined && typeof value.resume_blocker !== 'string') ||
     (code !== undefined && typeof code !== 'string') ||
     (retryable !== undefined && typeof retryable !== 'boolean') ||
     (health !== undefined && health !== null && !isRecord(health))
@@ -331,10 +341,14 @@ export async function executeInstallation(
     throw new Error('A setup token is required to start installation.');
   }
   const requestPayload: InstallationExecutePayload = {
-    admin_email: payload.admin_email,
-    admin_password: payload.admin_password,
-    platform_email: payload.platform_email,
-    platform_password: payload.platform_password,
+    ...('admin_email' in payload
+      ? {
+          admin_email: payload.admin_email,
+          admin_password: payload.admin_password,
+          platform_email: payload.platform_email,
+          platform_password: payload.platform_password,
+        }
+      : {}),
     official_modules: [...payload.official_modules],
   };
   const response = await installationClient.post<unknown>(

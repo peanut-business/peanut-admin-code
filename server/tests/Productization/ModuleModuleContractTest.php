@@ -169,6 +169,9 @@ $frontendComponents = array_values(array_unique($frontendComponents));
 sort($frontendComponents, SORT_STRING);
 $historicalTableOwners = [];
 foreach (['peanut.identity', 'peanut.ops'] as $protectedKey) {
+    if ($protectedKey === 'peanut.ops' && !isset($moduleRootsByKey[$protectedKey])) {
+        continue;
+    }
     $protected = json_decode(
         (string) file_get_contents($moduleRootsByKey[$protectedKey] . '/module.json'),
         true,

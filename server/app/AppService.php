@@ -66,7 +66,8 @@ use app\common\tenancy\MultiTenantDataScopePolicy;
 use PeanutAdmin\Modules\Identity\Invitation\OwnerInvitationDeliveryPort;
 use PeanutAdmin\Modules\Identity\Invitation\OwnerInvitationRuntimePolicy;
 use PeanutAdmin\Modules\Identity\Invitation\UnavailableOwnerInvitationDeliveryPort;
-use app\platform\services\ApplicationTenantBootstrapService;
+use PeanutAdmin\Modules\Integration\Contract\ExternalIntegrationBootstrapCommands;
+use PeanutAdmin\Modules\Ops\Contract\InstanceSafetyQueries;
 use app\platform\services\CoreTenantOwnerAdminProvisioner;
 use app\platform\services\PlatformOperatorSessionService;
 use app\platform\services\TenantGovernanceService;
@@ -537,22 +538,12 @@ class AppService extends Service
                 $this->app->make(ModuleCatalogSyncService::class),
                 $this->app->make(ModuleCatalogApplier::class),
                 $this->app->make(\PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries::class),
-                $this->app->make(DeploymentModuleRequestService::class),
-                $this->app->make(PlatformModuleOperationExecutionService::class),
+                $this->app->bound(DeploymentModuleRequestService::class)
+                    ? $this->app->make(DeploymentModuleRequestService::class) : null,
+                $this->app->bound(PlatformModuleOperationExecutionService::class)
+                    ? $this->app->make(PlatformModuleOperationExecutionService::class) : null,
                 $this->app->make(CompiledModuleRegistry::class),
             ));
-        $this->app->bind(PlatformPermissionChecker::class, PlatformOpsPermissionChecker::class);
-        $this->app->bind(OpsTaskDispatcher::class, ThinkPhpOpsTaskDispatcher::class);
-        $this->app->bind(MaintenanceWindowStore::class, ThinkPhpMaintenanceWindowStore::class);
-        $this->app->bind(BackupRestoreProviderRegistry::class, fn(): BackupRestoreProviderRegistry =>
-            new BackupRestoreProviderRegistry([new PairedBackupProvider()]));
-        $this->app->bind(MaintenanceReasonRegistry::class, fn(): MaintenanceReasonRegistry =>
-            new MaintenanceReasonRegistry([
-                'planned-upgrade',
-                'database-maintenance',
-                'security-maintenance',
-                'module-lifecycle',
-            ]));
         $this->app->bind(ThinkPhpModuleGovernanceProvider::class, fn(): ThinkPhpModuleGovernanceProvider =>
             new ThinkPhpModuleGovernanceProvider(
                 dirname(__DIR__),
@@ -571,6 +562,23 @@ class AppService extends Service
                 $this->app->make(ModuleCatalogApplier::class),
                 $this->app->make(\PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries::class),
             ));
+    }
+
+    private function registerPlatformOps(): void
+    {
+        $this->app->bind(InstanceSafetyQueries::class, fn(): InstanceSafetyQueries => new InstanceSafetyQueries(dirname(__DIR__)));
+        $this->app->bind(PlatformPermissionChecker::class, PlatformOpsPermissionChecker::class);
+        $this->app->bind(OpsTaskDispatcher::class, ThinkPhpOpsTaskDispatcher::class);
+        $this->app->bind(MaintenanceWindowStore::class, ThinkPhpMaintenanceWindowStore::class);
+        $this->app->bind(BackupRestoreProviderRegistry::class, fn(): BackupRestoreProviderRegistry =>
+            new BackupRestoreProviderRegistry([new PairedBackupProvider()]));
+        $this->app->bind(MaintenanceReasonRegistry::class, fn(): MaintenanceReasonRegistry =>
+            new MaintenanceReasonRegistry([
+                'planned-upgrade',
+                'database-maintenance',
+                'security-maintenance',
+                'module-lifecycle',
+            ]));
         $this->app->bind(DeploymentModuleRequestService::class, fn(): DeploymentModuleRequestService =>
             new DeploymentModuleRequestService(
                 dirname(__DIR__, 2),
@@ -650,10 +658,6 @@ class AppService extends Service
                 $this->app->make(PlatformOperatorIdentityQuery::class),
                 $this->app->make(PlatformPermissionChecker::class),
             ));
-        $this->app->bind(CrontabCommandService::class, fn(): CrontabCommandService => new CrontabCommandService(
-            (array) Config::get('console.commands', []) + $this->app->make(ModuleConsoleCommands::class)->contributions(),
-            (array) Config::get('console.module_commands', []),
-        ));
     }
 
     private function registerApplicationServices(): void
@@ -782,7 +786,33 @@ class AppService extends Service
                 $factory->publishCompiled($registry, $config, $resolver->all());
             }
         }
+        $this->registerModuleCapabilities($registry);
+    }
+
+    private function registerModuleCapabilities(CompiledModuleRegistry $registry): void
+    {
         $this->app->instance(CompiledModuleRegistry::class, $registry);
+        $selected = array_fill_keys($registry->moduleKeys(), true);
+        if (isset($selected['peanut.ops'])) {
+            $this->registerPlatformOps();
+        }
+        if (isset($selected['peanut.integration'])) {
+            $this->app->bind(ExternalIntegrationBootstrapCommands::class,
+                fn(): ExternalIntegrationBootstrapCommands => $this->app->invokeClass(ExternalIntegrationBootstrapCommands::class));
+        }
+        $commands = (array) Config::get('console.commands', []);
+        foreach (Config::get('console.optional_commands', []) as $key => $contribution) {
+            if (isset($selected[$key])) {
+                $commands += $contribution;
+            }
+        }
+        Config::set(['commands' => $commands], 'console');
+        if (isset($selected['peanut.task'])) {
+            $this->app->bind(CrontabCommandService::class, fn(): CrontabCommandService => new CrontabCommandService(
+                (array) Config::get('console.commands', []) + $this->app->make(ModuleConsoleCommands::class)->contributions(),
+                (array) Config::get('console.module_commands', []),
+            ));
+        }
         $this->app->make(ModuleComposition::class)->register($registry);
     }
 

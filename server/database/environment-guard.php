@@ -787,6 +787,10 @@ function assertRequiredIndexes(PDO $pdo, array $requirements): void
 /** @return array{baseline_table_count:int,installed_table_count:int,application_migration_count:int,management_member_count:int,menu_count:int,config_count:int,permission_count:int,tenant_count:int,owner_count:int,operator_count:int} */
 function assertCurrentDatabase(PDO $pdo, bool $requireModuleCatalogs = true): array
 {
+    if (is_file(dirname(__DIR__) . '/private/installation/installed.json')
+        && \think\facade\Db::connect()->getPdo() !== $pdo) {
+        throw new RuntimeException('INSTALL_DATABASE_CONNECTION_MISMATCH');
+    }
     $expected = canonicalBaselineTables();
     // The native command defaults to "migrations"; this application's database
     // configuration sets only DB_PREFIX and does not override migration_table.
@@ -910,11 +914,28 @@ function environmentGuardMain(array $arguments): int
             'status' => 'validated',
         ];
         if (!$validateConfigOnly) {
-            $pdo = $wait > 0 ? waitForDatabase($config, $wait) : guardedConnection($config);
-            $result['status'] = 'connected';
             if (in_array('--current', $arguments, true)) {
-                $result += assertCurrentDatabase($pdo);
+                // The live Identity projection and schema inspection must share one registered master.
+                if ($wait > 0) {
+                    waitForDatabase($config, $wait);
+                }
+                require_once __DIR__ . '/install.php';
+                ensureThinkPhpApplication(dirname(__DIR__));
+                $connection = \think\facade\Db::connect();
+                foreach (['hostname' => 'host', 'hostport' => 'port', 'database' => 'database'] as $field => $key) {
+                    if ((string) $connection->getConfig($field) !== (string) $config[$key]) {
+                        throw new RuntimeException('INSTALL_NATIVE_DATABASE_CONFIG_CONFLICT');
+                    }
+                }
+                $identity = $connection->query('SELECT DATABASE() AS database_name', [], true);
+                if (($identity[0]['database_name'] ?? null) !== $config['database']) {
+                    throw new RuntimeException('INSTALL_NATIVE_DATABASE_IDENTITY_CHANGED');
+                }
+                $result += assertCurrentDatabase($connection->getPdo());
                 $result['status'] = 'current';
+            } else {
+                $wait > 0 ? waitForDatabase($config, $wait) : guardedConnection($config);
+                $result['status'] = 'connected';
             }
         }
         echo json_encode($result, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), PHP_EOL;

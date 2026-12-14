@@ -157,7 +157,11 @@ async function unwrap<T>(
     response = errorResponse;
   }
   const snapshot = (response.config as SessionConfig).platformSession;
-  if (snapshot && !sessionState.matches(snapshot))
+  if (snapshot && !sessionState.matches(snapshot) && !(
+    response.data.code === 20000 && snapshot.generation && snapshot.token &&
+    sessionState.sameIdentity(snapshot) && sessionState.current().token &&
+    !response.config.url?.startsWith('/platformapi/v1/session/')
+  ))
     throw new Error('The platform session has changed.');
   if (response.data.code !== 20000) {
     if (
