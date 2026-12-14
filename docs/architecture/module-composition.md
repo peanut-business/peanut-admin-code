@@ -1,8 +1,8 @@
 # 应用默认模块组合
 
-`server/config/module_composition.json` 是宿主默认组合的唯一版本化清单。协议为 `peanut.application-module-composition.v1`，`schema_version` 为 1，`version` 标识组合契约版本，独立于模块版本。`mandatory` 是运行必需的根模块，`default` 是默认推荐的额外根模块，`optional` 是允许用户显式添加的根模块；三者必须是无重复、互不重叠的模块 key 数组，不能省略 `optional`。当前 `default`、`optional` 均明确为空；未声明的根不因出现在发行目录中而获准。依赖可以来自这些根分类以外，默认不安装 Demo 或整个目录。
+`server/config/module_composition.json` 是宿主默认组合的唯一版本化清单。协议为 `peanut.application-module-composition.v1`，`schema_version` 为 1，`version` 标识组合契约版本，独立于模块版本。`mandatory` 是运行必需的根模块，`default` 是默认推荐的额外根模块，`optional` 是允许用户显式添加的根模块；三者必须是无重复、互不重叠的模块 key 数组，不能省略 `optional`。当前 `default` 为空，`optional` 允许显式选择外部集成、平台运维和任务调度；未声明的根不因出现在发行目录中而获准。依赖可以来自这些根分类以外，默认不安装 Demo 或整个目录。
 
-ST/MT 当前必选根来自宿主消费者：Identity 提供身份、权限和租户生命周期；File 提供公共资源和存储；Settings、ReferenceCodes 提供配置和目录同步；Integration 参与租户初始化；Ops 提供维护门禁。Task 和 ContentTools 通过模块依赖进入闭包，不在宿主再列一份。当前没有额外推荐根，因此 minimal 和 standard 的模块闭包相同；客户端交付 profile 仍由原有生成器决定。
+ST 和 MT 的必选根为 Identity（身份和租户）、File（资源和存储）、Settings（设置）、ReferenceCodes（字典）。File 引入 ContentTools，因此 minimal 和 standard 首装均为 5 个模块。需要平台运维时显式选择 peanut.ops，它会引入 peanut.task。外部集成 peanut.integration 可独立选择。首装选择不改变在用应用的模块锁、停用状态或数据库记录。
 
 `InitialInstallationSource::modules($serverRoot, $includeDefaults)` 按 Module manifest 递归收集闭包，然后调用现有 `PackageCheck::dependencyOrder()` 校验版本、循环及依赖顺序。生成器、首装默认/必选选择、初始 SQL 投影、无实例快照时的安装输入和默认模块 reconcile 共用此入口。缺少源码时返回 `INSTALL_MODULE_SOURCE_MISSING: <key>`，不静默退回固定名单。安装器仍以已有实例的 `official_modules` 快照维护其安装历史，后续组合变化不改写旧快照。
 
@@ -61,7 +61,7 @@ CLI create 的 ST/MT staged/approval 流程复用以下原生源码计划/准备
 | --- | --- | --- |
 | 必需身份、租户与管理合同 | `AppService`、`InstallationExecutionHost`、`AdminAuthorizationService`、平台租户/会话/权限入口、adminapi auth/dept | 先取得 Identity；保留真实租户/RBAC合同，逐符号核 exports |
 | 必需文件、配置与目录合同 | `StorageController`、`PlatformStorageController`、`ProductAssetReferenceService`、`ModuleCatalogApplier`、配置/工作台入口 | File、Settings、ReferenceCodes 从发行源采用；不能用空实现放行 |
-| 必需初始化与维护合同 | `ApplicationTenantBootstrapService`、`NoticeChannelService`、`PaymentServiceFactory`、Ops 命令与维护中间件 | Integration、Ops 从发行源采用，Task/ContentTools 按依赖进入；业务授权仍由原入口承担 |
+| 按需初始化与维护 | 应用租户初始化、平台运维命令和维护写保护 | 应用基础初始化不依赖外部渠道和调度表。支付及 OAuth 通过模块声明带入所需能力。未安装 Ops 时仍执行原生升级文件写保护，已安装但运维不可用时拒绝写入。完整运维、备份、诊断和平台模块任务须安装 Ops，缺少时使用原生 CLI 安装。 |
 | 可选能力的条件消费者 | `ModuleComposition` 的 Document/File/Task 扩展、`ApplicationNoticeSmsSender`、`FirstRunReadinessHost`、`ModuleLifecyclePolicy`、`ModuleCheck` | 核未选择 Document/Notification/Workflow 时的条件注册及类加载；不能把可选业务变成 mandatory 来掩盖引用 |
 | 宿主遗留业务消费者 | Member token/tenant resolver、Article decoration 服务、搜索/热搜/装修与通知服务 | 按真实业务归属逐项处理，保留已有合同；本批未迁移、未删源码 |
 

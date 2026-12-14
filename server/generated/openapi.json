@@ -21208,7 +21208,8 @@
                     "INSTALL_EXECUTION_IN_PROGRESS",
                     "INSTALL_INPUT_INVALID",
                     "INSTALL_MODULE_SELECTION_INVALID",
-                    "INSTALL_IDENTITY_INVALID"
+                    "INSTALL_IDENTITY_INVALID",
+                    "INSTALL_RESUME_SELECTION_MISMATCH"
                 ],
                 "description": "仅同源 guided 安装；Authorization Bearer 是一次性部署 setup token，不是 Platform/Tenant 会话。",
                 "security": [
@@ -31011,7 +31012,7 @@
                             "properties": {
                                 "key": {
                                     "type": "string",
-                                    "pattern": "^official\\.[a-z][a-z0-9_-]*$"
+                                    "pattern": "^peanut\\.[a-z][a-z0-9-]*$"
                                 },
                                 "label": {
                                     "type": "string"
@@ -31027,6 +31028,27 @@
                                 }
                             }
                         }
+                    },
+                    "official_module_selection": {
+                        "type": "array",
+                        "uniqueItems": true,
+                        "items": {
+                            "type": "string",
+                            "pattern": "^peanut\\.[a-z][a-z0-9-]*$"
+                        }
+                    },
+                    "resume_stage": {
+                        "type": "string",
+                        "enum": [
+                            "install_modules",
+                            "tenant_application_bootstrap",
+                            "platform_authorization_bootstrap",
+                            "health",
+                            "completion_marker"
+                        ]
+                    },
+                    "resume_blocker": {
+                        "type": "string"
                     },
                     "state": {
                         "type": "string",
@@ -31121,9 +31143,18 @@
             "InstallationExecuteRequest": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                    "admin_email",
-                    "admin_password"
+                "anyOf": [
+                    {
+                        "required": [
+                            "admin_email",
+                            "admin_password"
+                        ]
+                    },
+                    {
+                        "required": [
+                            "official_modules"
+                        ]
+                    }
                 ],
                 "properties": {
                     "admin_email": {
@@ -31147,11 +31178,11 @@
                         "uniqueItems": true,
                         "items": {
                             "type": "string",
-                            "pattern": "^official\\.[a-z][a-z0-9_-]*$"
+                            "pattern": "^peanut\\.[a-z][a-z0-9-]*$"
                         }
                     }
                 },
-                "description": "multi-tenant 部署还要求 platform_email/platform_password；standalone 部署禁止提供这两个字段。"
+                "description": "首次安装要求 admin_email 和 admin_password。多租户另需平台凭据，单租户不传平台凭据。仅 INSTALL_RESUME_READY 时可只传原 official_module_selection 对应的 official_modules，续装不修改账号。"
             },
             "InstallationResult": {
                 "type": "object",
@@ -31160,7 +31191,7 @@
                     "state",
                     "code",
                     "deployment_mode",
-                    "baseline",
+                    "installation_receipt",
                     "migration",
                     "modules",
                     "health"
@@ -31185,10 +31216,27 @@
                             "multi-tenant"
                         ]
                     },
-                    "baseline": {
+                    "installation_receipt": {
                         "type": "object",
-                        "additionalProperties": {
-                            "$ref": "#/components/schemas/ApplicationDynamicValue"
+                        "required": [
+                            "path",
+                            "sha256",
+                            "database"
+                        ],
+                        "properties": {
+                            "path": {
+                                "type": "string"
+                            },
+                            "sha256": {
+                                "type": "string",
+                                "pattern": "^[a-f0-9]{64}$"
+                            },
+                            "database": {
+                                "type": "object",
+                                "additionalProperties": {
+                                    "$ref": "#/components/schemas/ApplicationDynamicValue"
+                                }
+                            }
                         }
                     },
                     "migration": {
@@ -31204,7 +31252,7 @@
                         },
                         "required": [
                             "operations",
-                            "profile"
+                            "license"
                         ],
                         "properties": {
                             "operations": {
@@ -31226,7 +31274,7 @@
                                     }
                                 }
                             },
-                            "profile": {
+                            "license": {
                                 "type": "object",
                                 "additionalProperties": {
                                     "$ref": "#/components/schemas/ApplicationDynamicValue"

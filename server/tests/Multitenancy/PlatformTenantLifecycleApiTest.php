@@ -98,13 +98,13 @@ function lifecycleApplicationBootstrap(): ApplicationTenantBootstrapService
     $registry = new CompiledModuleRegistry([], [], [], [], 'lifecycle-required');
     \think\Container::getInstance()->instance(TenantEntitlementService::class, new TenantEntitlementService($registry));
     return new ApplicationTenantBootstrapService(
-        new TaskBootstrapService(),
         $contexts,
         $settings,
         $settings,
-        new ExternalIntegrationBootstrapCommands(new ThinkPhpExternalTenantBindingRepository($directory), $current, $directory),
         \think\Container::getInstance()->make(\think\DbManager::class),
         new \app\common\services\decoration\DecorationPageDefaultsService(\think\Container::getInstance()->make(\think\DbManager::class)),
+        new TaskBootstrapService(),
+        new ExternalIntegrationBootstrapCommands(new ThinkPhpExternalTenantBindingRepository($directory), $current, $directory),
     );
 }
 

@@ -17,20 +17,28 @@ return [
             'liveRoleGrantsBatch') ? [
             'identity:platform-access-source' => \app\command\PlatformDirectAccessSource::class,
         ] : []),
-        // 平台系统维护仅允许顶层CLI执行，不登记为租户调度命令。
-        'integration:purge-expired' => \PeanutAdmin\Modules\Integration\Console\PurgeExpiredDeliveriesCommand::class,
-        'integration:webhook:dispatch' => \PeanutAdmin\Modules\Integration\Console\DispatchWebhooksCommand::class,
-        'crontab'         => \app\command\Crontab::class,
         'module:generate-crud' => \app\command\ModuleGenerateCrud::class,
         'tenant:data-inventory' => \app\command\TenantDataInventory::class,
         'generator:cleanup' => \app\command\GeneratorCleanup::class,
-        'tenant-task:work' => \app\command\TenantTaskWorker::class,
-        'ops-backup:task' => \app\command\OpsBackupTask::class,
-        'ops-restore:task' => \app\command\OpsRestoreTask::class,
-        'ops-upgrade:task' => \app\command\OpsUpgradeTask::class,
-        'ops-module:request' => \app\command\OpsModuleRequest::class,
-        'ops-module:task' => \app\command\OpsModuleTask::class,
         'developer:center' => \app\command\DeveloperCenterCatalog::class,
+    ],
+    // The Host admits commands only from the compiled source selection.
+    'optional_commands' => [
+        'peanut.integration' => [
+            'integration:purge-expired' => \PeanutAdmin\Modules\Integration\Console\PurgeExpiredDeliveriesCommand::class,
+            'integration:webhook:dispatch' => \PeanutAdmin\Modules\Integration\Console\DispatchWebhooksCommand::class,
+        ],
+        'peanut.task' => [
+            'crontab' => \app\command\Crontab::class,
+            'tenant-task:work' => \app\command\TenantTaskWorker::class,
+        ],
+        'peanut.ops' => [
+            'ops-backup:task' => \app\command\OpsBackupTask::class,
+            'ops-restore:task' => \app\command\OpsRestoreTask::class,
+            'ops-upgrade:task' => \app\command\OpsUpgradeTask::class,
+            'ops-module:request' => \app\command\OpsModuleRequest::class,
+            'ops-module:task' => \app\command\OpsModuleTask::class,
+        ],
     ],
     // Every command that may run from the Tenant scheduler must declare its owning Module.
     // Core commands use the built-in `core` capability; application Modules register their key.

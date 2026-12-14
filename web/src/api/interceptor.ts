@@ -37,8 +37,8 @@ axios.interceptors.request.use(
     const requestConfig = config as SessionRequestConfig;
     const snapshot = requestConfig.tenantSession ?? getSessionSnapshot();
     assertSessionGeneration(snapshot.generation);
-    requestConfig.tenantSession = snapshot;
     const token = getToken();
+    requestConfig.tenantSession = { ...snapshot, token };
     if (token) {
       if (!config.headers) {
         config.headers = {};
@@ -68,11 +68,19 @@ const handleResponse = async (response: AxiosResponse<HttpResponse>) => {
     !retryConfig.tenantRefreshRetried &&
     retryConfig.url !== '/adminapi/v1/auth/tenant-session/refresh' &&
     retryConfig.url !== '/adminapi/v1/auth/tenant-session/logout';
-  if (snapshot.token !== currentSession.token && !canRefresh) {
+  // Preserve ordinary successful responses across a renewal, never a stale
+  // identity/profile response or a rejection of a superseded credential.
+  const successful = [20000, 2].includes(res.code);
+  if (snapshot.token !== currentSession.token && !canRefresh && !(
+    successful &&
+    !retryConfig.url?.includes('/auth/tenant-session/') &&
+    tenantSessionRecovery.isRefreshable(snapshot.token) &&
+    tenantSessionRecovery.isRefreshable(currentSession.token)
+  )) {
     return Promise.reject(new Error('The request session has changed.'));
   }
   // The legacy export endpoint uses code 2 to signal a generated file response.
-  if (![20000, 2].includes(res.code)) {
+  if (!successful) {
     if (canRefresh) {
       retryConfig.tenantRefreshRetried = true;
       try {

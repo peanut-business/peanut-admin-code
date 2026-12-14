@@ -25,8 +25,8 @@ final class FirstRunReadinessHost
         private readonly CoreTenantModuleAdminBridge $modules,
         private readonly StorageConfiguration $storage,
         private readonly WebsiteConfigService $website,
-        private readonly InstanceSafetyQueries $instanceSafety,
         private readonly PasswordPolicy $passwords,
+        private readonly ?InstanceSafetyQueries $instanceSafety = null,
         private readonly ?NotificationQueries $notifications = null,
     ) {}
 
@@ -160,8 +160,8 @@ final class FirstRunReadinessHost
         $ledgerAvailable = false;
         $verifiedAt = null;
         try {
-            $value = $this->instanceSafety->lastVerifiedBackupAt();
-            $ledgerAvailable = true;
+            $value = $this->instanceSafety?->lastVerifiedBackupAt();
+            $ledgerAvailable = $this->instanceSafety !== null;
             $verifiedAt = is_string($value) && $value !== ''
                 ? (new \DateTimeImmutable($value, new \DateTimeZone('UTC')))
                     ->format('Y-m-d\TH:i:s.v\Z')

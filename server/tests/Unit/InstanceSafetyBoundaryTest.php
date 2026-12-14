@@ -50,6 +50,8 @@ final class InstanceSafetyBoundaryTest extends TestCase
         $this->database->sqliteCreateFunction('UTC_TIMESTAMP', fn(int $precision): string => $this->databaseClock, 1);
         \ThinkPhpTestConnection::fromPdo($this->database);
         $this->database->exec(<<<'SQL'
+            CREATE TABLE pa_module_installation (module_key TEXT PRIMARY KEY, status TEXT);
+            INSERT INTO pa_module_installation VALUES ('peanut.ops', 'active');
             CREATE TABLE pa_ops_maintenance_window (id INTEGER PRIMARY KEY, maintenance_key TEXT, reason_key TEXT, state TEXT, starts_at TEXT, ends_at TEXT, private_payload TEXT);
             CREATE TABLE pa_ops_backup_evidence (id INTEGER PRIMARY KEY, verified_at TEXT, secret_path TEXT);
             CREATE TABLE pa_platform_audit_event (id INTEGER PRIMARY KEY AUTOINCREMENT, event_type TEXT, action TEXT, outcome TEXT, reason_code TEXT, operator_id INTEGER, account_id INTEGER, target_type TEXT, target_id TEXT, request_id TEXT, operation_id TEXT, ip_address TEXT, user_agent_hash TEXT, before_json TEXT, after_json TEXT, metadata_json TEXT, occurred_at TEXT);
@@ -92,12 +94,62 @@ final class InstanceSafetyBoundaryTest extends TestCase
 
     public function testHostDependenciesUseOnlyThePublishedQuery(): void
     {
-        $manifest = json_decode(file_get_contents(((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server') . '/app/modules/peanut/ops/module.json'), true, 512, JSON_THROW_ON_ERROR);
+        $module = dirname((new ReflectionClass(InstanceSafetyQueries::class))->getFileName(), 3);
+        $manifest = json_decode(file_get_contents($module . '/module.json'), true, 512, JSON_THROW_ON_ERROR);
         self::assertContains(InstanceSafetyQueries::class, $manifest['contracts']['exports']);
         foreach ([MaintenanceWriteGateMiddleware::class, FirstRunReadinessHost::class] as $type) {
             $source = file_get_contents((new ReflectionClass($type))->getFileName());
             self::assertStringContainsString(InstanceSafetyQueries::class, $source);
             self::assertStringNotContainsString('Db::name(', $source);
+        }
+    }
+
+    public function testPreparedButUnselectedOpsDoesNotRequireItsTables(): void
+    {
+        $this->database->exec('DROP TABLE pa_ops_maintenance_window; DELETE FROM pa_module_installation');
+        self::assertTrue(app()->bound(InstanceSafetyQueries::class));
+        self::assertSame('continued', $this->invoke());
+    }
+
+    private function withoutOps(): void
+    {
+        app()->delete(InstanceSafetyQueries::class);
+        self::assertFalse(app()->bound(InstanceSafetyQueries::class));
+        $this->database->exec('DROP TABLE pa_ops_maintenance_window; DELETE FROM pa_module_installation');
+    }
+
+    public function testMinimalHostCanWriteWithoutOpsTablesButCannotSilentlyLoseInstalledOps(): void
+    {
+        $this->withoutOps();
+        self::assertSame('continued', $this->invoke());
+        $this->continued = false;
+        $this->database->exec("INSERT INTO pa_module_installation VALUES ('peanut.ops','active')");
+        $this->failure('MAINTENANCE_GATE_UNAVAILABLE');
+    }
+
+    public function testMinimalHostRetainsNativeMaintenanceFreezeAndDeniesMalformedMarkers(): void
+    {
+        $this->withoutOps();
+        $directory = app()->getRootPath() . 'runtime/upgrade';
+        self::assertTrue(mkdir($directory, 0700, true));
+        $path = $directory . '/maintenance.json';
+        try {
+            file_put_contents($path, json_encode([
+                'schema_version' => 1, 'protocol' => 'peanut.server-update-maintenance.v1',
+                'status' => 'active', 'maintenance_key' => 'maintenance_' . str_repeat('1', 32),
+                'reason_key' => 'update',
+            ], JSON_THROW_ON_ERROR));
+            $this->failure('MAINTENANCE_WRITE_BLOCKED');
+            self::assertSame(1, (int) $this->database->query('SELECT COUNT(*) FROM pa_platform_audit_event')->fetchColumn());
+            file_put_contents($path, '{');
+            $this->failure('MAINTENANCE_GATE_UNAVAILABLE');
+        } finally {
+            if (is_file($path)) {
+                unlink($path);
+            }
+            rmdir($directory);
+            rmdir(dirname($directory));
+            rmdir(dirname($directory, 2));
         }
     }
 

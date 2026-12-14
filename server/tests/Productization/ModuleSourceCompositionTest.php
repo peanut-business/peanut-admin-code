@@ -114,17 +114,48 @@ try {
     ];
     $mandatory = InitialInstallationSource::composition($host . '/server')['mandatory'];
     compositionExpect(array_diff($mandatory, $selected) === [], 'Required Host Modules are absent from the fixture');
+    $documents = [];
     $definitions = [];
     foreach ($selected as $key) {
         $manifestPath = $authorServer . '/app/modules/' . str_replace(['.', '-'], ['/', '_'], $key) . '/module.json';
         compositionExpect(is_file($manifestPath), 'Author Module source missing: ' . $key);
-        $manifest = json_decode((string) file_get_contents($manifestPath), true, 512, JSON_THROW_ON_ERROR);
+        $document = (new \PeanutAdmin\Kernel\Module\ManifestLoader())->load(dirname($manifestPath));
+        $documents[] = $document;
+        $manifest = $document->data;
         $definitions[$key] = ['version' => $manifest['version'], 'dependencies' => $manifest['dependencies'] ?? []];
     }
-    $keys = (new \app\common\module\PackageCheck($authorRoot))->dependencyOrder($definitions, []);
+    $packages = new \app\common\module\PackageCheck($authorRoot);
+    $allKeys = $packages->dependencyOrder($definitions, []);
+    $keys = $packages->dependencyOrder(array_diff_key($definitions, array_flip([
+        'peanut.integration', 'peanut.ops', 'peanut.task',
+    ])), []);
+    compositionExpect(count($keys) === 5, 'Minimal composition must contain exactly five modules');
+    // The wizard can see sources that were prepared but not selected for first installation.
+    $wizard = (new ReflectionClass(\app\common\services\installation\InstallationExecutionHost::class))
+        ->newInstanceWithoutConstructor();
+    (new ReflectionProperty($wizard, 'serverRoot'))->setValue($wizard, $host . '/server');
+    (new ReflectionProperty($wizard, 'definitions'))->setValue($wizard,
+        new \PeanutAdmin\Kernel\Module\CompiledModuleRegistry($documents, [], [], [], 'wizard-fixture'));
+    $choices = (new ReflectionMethod($wizard, 'officialModules'))->invoke($wizard);
+    foreach ($choices as $choice) {
+        $required = in_array($choice['key'], $keys, true);
+        compositionExpect($choice['required'] === $required && $choice['default'] === $required,
+            'Unexpected wizard selection for ' . $choice['key']);
+    }
+    $normalize = new ReflectionMethod($wizard, 'normalizeModuleSelection');
+    foreach ([
+        [[], $keys],
+        [['peanut.ops'], [...$keys, 'peanut.ops', 'peanut.task']],
+        [['peanut.integration'], [...$keys, 'peanut.integration']],
+    ] as [$selection, $expected]) {
+        $actual = $normalize->invoke($wizard, ['official_modules' => $selection], true);
+        sort($actual);
+        sort($expected);
+        compositionExpect($actual === $expected, 'Submitted wizard selection changed its dependency closure');
+    }
     $rows = [];
     $archives = [];
-    foreach ($keys as $key) {
+    foreach ($allKeys as $key) {
         $path = $temporary . '/' . $key . '.tar';
         $packed = $archive->packModule($key, $path);
         $source = $authorServer . '/app/modules/' . str_replace(['.', '-'], ['/', '_'], $key);
@@ -167,6 +198,15 @@ try {
         'Standalone composition did not preserve the full dependency graph');
     $app->config->set(['mode' => 'multi-tenant'], 'deployment');
     compositionRejected(fn() => $service->compose($stRequest), 'MODULE_COMPOSITION_REQUEST_INVALID');
+    $enhanced = $service->compose(array_replace($request, ['optional' => ['peanut.integration', 'peanut.ops']]));
+    compositionExpect($enhanced['plan']['status'] === 'ready'
+        && $enhanced['plan']['dependency_order'] === $allKeys,
+        'Explicit Ops must include Task and preserve the full enhanced graph');
+    $opsOnly = $service->compose(array_replace($request, ['optional' => ['peanut.ops']]));
+    compositionExpect($opsOnly['plan']['status'] === 'ready'
+        && in_array('peanut.task', $opsOnly['plan']['dependency_order'], true)
+        && !in_array('peanut.integration', $opsOnly['plan']['dependency_order'], true),
+        'Ops must not require external integration');
     $plan = $service->compose($request);
     compositionExpect($plan['plan']['status'] === 'ready', json_encode($plan['plan']['diagnostics']));
     compositionExpect($plan['plan']['edition'] === 'multi-tenant'
@@ -338,6 +378,38 @@ try {
     compositionExpect($applied['status'] === 'source-prepared' && $applied['plan']['runtime_database_mutated'] === false
         && !$applied['plan']['tenant_modules_enabled'] && !$applied['plan']['rbac_granted'], 'Source preparation crossed runtime boundary');
     compositionExpect(count((new ModuleLockResolver($host . '/server', '../modules.lock'))->all()) === count($keys), 'Final lock is incomplete');
+    // Compile the real prepared sources without using any of the module author's autoload mappings.
+    $fixtureServer = $host . '/server';
+    mkdir($fixtureServer . '/vendor', 0700);
+    $fixtureLoader = new \Composer\Autoload\ClassLoader($fixtureServer . '/vendor');
+    $fixtureLoader->register(true);
+    try {
+        $configuration = require $fixtureServer . '/config/modules.php';
+        $resolver = new ModuleLockResolver($fixtureServer, '../modules.lock');
+        $registry = (new \app\platform\composition\module\ModuleDefinitionRegistryFactory($fixtureServer))
+            ->fromModuleLock($resolver, $configuration, false);
+        $app->config->set(require $server . '/config/console.php', 'console');
+        (new ReflectionMethod(\app\AppService::class, 'registerModuleCapabilities'))->invoke(new \app\AppService($app), $registry);
+        compositionExpect(count($registry->modules) === 5
+            && array_diff($keys, $registry->moduleKeys()) === []
+            && InitialInstallationSource::modules($fixtureServer) === $keys, 'The live registry differs from the selected five modules');
+        compositionExpect(!$app->bound(\PeanutAdmin\Modules\Ops\Contract\InstanceSafetyQueries::class)
+            && !$app->bound(\PeanutAdmin\Modules\Task\Contract\TaskBootstrapCommands::class)
+            && !$app->bound(\PeanutAdmin\Modules\Integration\Contract\ExternalIntegrationBootstrapCommands::class),
+            'A minimal application registered optional boot services');
+        compositionExpect(array_intersect(['ops-upgrade:task', 'crontab', 'tenant-task:work', 'integration:webhook:dispatch'],
+            array_keys($app->config->get('console.commands'))) === [], 'A command requires a missing module');
+        // Supply only the native manager, with no connections or application cache driver.
+        $app->instance(\think\DbManager::class, new \think\DbManager());
+        $bootstrap = $app->make(\app\platform\services\ApplicationTenantBootstrapService::class);
+        foreach (['tasks', 'externalBindings'] as $property) {
+            compositionExpect((new ReflectionProperty($bootstrap, $property))->getValue($bootstrap) === null,
+                'The minimal tenant bootstrap instantiated an optional service');
+        }
+    } finally {
+        $fixtureLoader->unregister();
+    }
+
     $receipts = glob($host . '/.local/module-source-adoption/*/transaction.json');
     compositionExpect(count($receipts) === 1, 'Graph was split into per-package transactions');
     $receiptPath = $receipts[0];

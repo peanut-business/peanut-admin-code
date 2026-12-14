@@ -5654,6 +5654,10 @@ export interface components {
                 required: boolean;
                 default: boolean;
             }[];
+            official_module_selection?: string[];
+            /** @enum {string} */
+            resume_stage?: "install_modules" | "tenant_application_bootstrap" | "platform_authorization_bootstrap" | "health" | "completion_marker";
+            resume_blocker?: string;
             /** @enum {string} */
             state: "blocked" | "uninstalled" | "installed";
             code: string;
@@ -5681,18 +5685,18 @@ export interface components {
             /** @enum {string} */
             deployment_mode: "standalone" | "multi-tenant";
         };
-        /** @description multi-tenant 部署还要求 platform_email/platform_password；standalone 部署禁止提供这两个字段。 */
+        /** @description 首次安装要求 admin_email 和 admin_password。多租户另需平台凭据，单租户不传平台凭据。仅 INSTALL_RESUME_READY 时可只传原 official_module_selection 对应的 official_modules，续装不修改账号。 */
         InstallationExecuteRequest: {
             /** Format: email */
-            admin_email: string;
+            admin_email?: string;
             /** @description New password: effective UTF-8 byte bounds from getPasswordPolicy. */
-            admin_password: string;
+            admin_password?: string;
             /** Format: email */
             platform_email?: string;
             /** @description New password: effective UTF-8 byte bounds from getPasswordPolicy. */
             platform_password?: string;
             official_modules?: string[];
-        };
+        } | unknown | unknown;
         InstallationResult: {
             /** @enum {string} */
             state: "installed";
@@ -5700,8 +5704,12 @@ export interface components {
             code: "INSTALL_COMPLETED";
             /** @enum {string} */
             deployment_mode: "standalone" | "multi-tenant";
-            baseline: {
-                [key: string]: components["schemas"]["ApplicationDynamicValue"];
+            installation_receipt: {
+                path: string;
+                sha256: string;
+                database: {
+                    [key: string]: components["schemas"]["ApplicationDynamicValue"];
+                };
             };
             migration: {
                 [key: string]: components["schemas"]["ApplicationDynamicValue"];
@@ -5711,7 +5719,7 @@ export interface components {
                     key: string;
                     operation: string;
                 }[];
-                profile: {
+                license: {
                     [key: string]: components["schemas"]["ApplicationDynamicValue"];
                 };
             } & {

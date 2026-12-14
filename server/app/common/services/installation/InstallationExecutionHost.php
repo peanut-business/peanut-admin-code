@@ -8,6 +8,7 @@ use app\common\module\ModuleMigrationRun;
 use app\common\exception\installation\InstallationExecutionException;
 use app\common\value\installation\ApplicationSourceIdentity;
 use app\common\value\installation\ServerReleaseIdentity;
+use app\platform\infrastructure\module\DeployedTenantModuleRegistry;
 use app\platform\infrastructure\module\ThinkPhpModuleGovernanceProvider;
 use app\platform\infrastructure\module\ModuleCatalogApplier;
 use PeanutAdmin\Kernel\Module\CompiledModuleRegistry;
@@ -24,6 +25,10 @@ use Throwable;
 final class InstallationExecutionHost
 {
     private const MODES = ['guided', 'automatic'];
+    private const STAGES = [
+        'fresh_database', 'install_modules', 'tenant_application_bootstrap',
+        'platform_authorization_bootstrap', 'health', 'completion_marker',
+    ];
     private ?string $currentInstallationModule = null;
     private readonly string $serverRoot;
 
@@ -118,7 +123,7 @@ final class InstallationExecutionHost
             : ($existingInstallation ? 'installed_fault' : ($unknown ? 'unknown' : ($partial ? 'partial' : 'prerequisite')));
         return $status + [
             'category' => $category,
-            'stage' => $existingInstallation ? 'runtime' : ($resume ? 'install_modules' : ($partial ? 'execution'
+            'stage' => $existingInstallation ? 'runtime' : ($resume ? $status['resume_stage'] : ($partial ? 'execution'
                 : ($code === 'INSTALL_PREFLIGHT_BLOCKED' ? 'environment' : 'database_check'))),
             'reason' => $code,
             'remedy' => $existingInstallation
@@ -180,7 +185,7 @@ final class InstallationExecutionHost
             ];
         }
 
-        $progress = is_file($this->progressMarker());
+        $progress = file_exists($this->progressMarker()) || is_link($this->progressMarker());
         if ($complete) {
             if ($database['state'] !== 'installed') {
                 return [
@@ -199,12 +204,16 @@ final class InstallationExecutionHost
                 'health' => $database['health'],
             ];
         }
-        if ($progress && $database['state'] !== 'uninstalled') {
+        if ($progress) {
             try {
+                if ($database['state'] === 'uninstalled') {
+                    throw new RuntimeException('INSTALL_RESUME_DATABASE_EMPTY');
+                }
                 $checkpoint = $this->initializedCheckpoint();
                 return [...$base, 'state' => 'uninstalled', 'code' => 'INSTALL_RESUME_READY',
                     'retryable' => true, 'health' => $checkpoint['health'],
-                    'resume_stage' => 'install_modules', 'official_module_selection' => $checkpoint['official_modules']];
+                    'resume_stage' => $checkpoint['stage'], 'official_module_selection' => $checkpoint['official_modules'],
+                    ...($includeModuleChoices ? [] : ['checkpoint' => $checkpoint])];
             } catch (Throwable $exception) {
                 // An unknown source or incomplete native initialization is never replayed.
                 $resumeBlocker = preg_match('/^INSTALL_[A-Z0-9_]+$/D', $exception->getMessage()) === 1
@@ -232,7 +241,7 @@ final class InstallationExecutionHost
             return [
                 ...$base,
                 'state' => 'uninstalled',
-                'code' => $progress ? 'INSTALL_RETRY_READY' : 'INSTALL_READY',
+                'code' => 'INSTALL_READY',
                 'retryable' => true,
                 'health' => null,
             ];
@@ -336,14 +345,24 @@ final class InstallationExecutionHost
             if ($resuming && $moduleKeys !== $status['official_module_selection']) {
                 throw new InstallationExecutionException('INSTALL_RESUME_SELECTION_MISMATCH', '继续安装须保留原模块选择。', 409);
             }
-            $this->installationSource();
-            $stage = $resuming ? 'install_modules' : 'fresh_database';
-            $this->writeProgressMarker($moduleKeys, $stage);
+            $progress = $status['checkpoint'] ?? [
+                'schema_version' => 1, 'state' => 'executing', 'deployment_mode' => $this->deploymentMode(),
+                'official_modules' => $moduleKeys, 'stage' => 'fresh_database', 'started_at' => gmdate(DATE_ATOM),
+                'database' => $this->progressDatabase(), 'source' => $this->installationSource(),
+                'module_revision' => $this->definitions->revision,
+            ];
+            unset($progress['health']);
+            $stage = $progress['stage'];
             try {
-                $migration = $resuming ? ['migration' => 'native', 'status' => 'already-initialized']
-                    : \installFreshDatabase($this->serverRoot, $credentials, $moduleKeys);
-                $this->writeProgressMarker($moduleKeys, 'install_modules');
-                $completion = $this->completeInitializedInstallation($moduleKeys, $stage);
+                if ($resuming) {
+                    $migration = ['migration' => 'native', 'status' => 'already-initialized'];
+                } else {
+                    $this->writeProgressMarker($progress, 'fresh_database');
+                    $migration = \installFreshDatabase($this->serverRoot, $credentials, $moduleKeys);
+                    $progress['initial_identity'] = $this->initialIdentity($migration['tenant_bootstrap']['code']);
+                    $this->writeProgressMarker($progress, 'install_modules');
+                }
+                $completion = $this->completeInitializedInstallation($progress, $stage);
 
                 return [
                     'state' => 'installed',
@@ -368,7 +387,8 @@ final class InstallationExecutionHost
                 \logInstallationFailure($this->serverRoot, $stage, $failure->errorCode, $failure, $this->currentInstallationModule);
                 try {
                     $database = \installationDatabaseState($this->serverRoot);
-                    if ($database['state'] === 'uninstalled') {
+                    if (!$resuming && $stage === 'fresh_database' && $database['state'] === 'uninstalled'
+                        && $progress['database'] === $this->progressDatabase()) {
                         @unlink($this->progressMarker());
                     }
                 } catch (Throwable $cleanupError) {
@@ -386,28 +406,50 @@ final class InstallationExecutionHost
         }
     }
 
-    private function completeInitializedInstallation(array $moduleKeys, string &$stage): array
+    private function completeInitializedInstallation(array $progress, string &$stage): array
     {
         $this->currentInstallationModule = null;
-        $stage = 'install_modules';
+        $moduleKeys = $progress['official_modules'];
         $bootstrap = \installationTenantBootstrapContract($this->serverRoot);
-        $modules = $this->installModules($moduleKeys, $bootstrap);
-        $stage = 'tenant_application_bootstrap';
-        $this->provisionDefaultApplicationTenant($bootstrap['code']);
-        $stage = 'platform_authorization_bootstrap';
-        $platformSource = app(\app\platform\query\PlatformRoleNodeSource::class);
-        app(\PeanutAdmin\Modules\Identity\Platform\Bootstrap\BootstrapService::class)
-            ->initializePlatformAuthorization(
-                fn(): array => $platformSource->authoritativeCandidate(['role_ids' => [], 'role_assignments' => []])['nodes'],
-            );
-        $stage = 'health'; $health = $this->health($moduleKeys);
-        $stage = 'completion_marker'; $receipt = $this->writeCompletionMarker($moduleKeys);
+        $stage = $progress['stage'];
+        if ($stage === 'install_modules') {
+            $modules = $this->installModules($moduleKeys, $bootstrap);
+            // Keep the native operation receipts, never credentials or a copy of the license.
+            $progress['operations'] = $modules['operations'];
+            $this->writeProgressMarker($progress, 'tenant_application_bootstrap');
+        } else {
+            $owner = $this->defaultOwner($bootstrap['code']);
+            $modules = ['operations' => $progress['operations'],
+                'license' => $this->licenses->tenantLicense((int) $owner['tenant_id'])];
+        }
+        if ($progress['stage'] === 'tenant_application_bootstrap') {
+            $stage = 'tenant_application_bootstrap';
+            $this->provisionDefaultApplicationTenant($bootstrap['code']);
+            $this->writeProgressMarker($progress, 'platform_authorization_bootstrap');
+        }
+        if ($progress['stage'] === 'platform_authorization_bootstrap') {
+            $stage = 'platform_authorization_bootstrap';
+            $platformSource = app(\app\platform\query\PlatformRoleNodeSource::class);
+            app(\PeanutAdmin\Modules\Identity\Platform\Bootstrap\BootstrapService::class)
+                ->initializePlatformAuthorization(
+                    fn(): array => $platformSource->authoritativeCandidate(['role_ids' => [], 'role_assignments' => []])['nodes'],
+                );
+            $this->writeProgressMarker($progress, 'health');
+        }
+        // A completion marker always requires a fresh health observation, including a retry.
+        $stage = 'health';
+        $health = $this->health($moduleKeys);
+        if ($progress['stage'] !== 'completion_marker') {
+            $this->writeProgressMarker($progress, 'completion_marker');
+        }
+        $stage = 'completion_marker';
+        $receipt = $this->writeCompletionMarker($moduleKeys);
         @unlink($this->progressMarker());
         return ['modules' => $modules, 'health' => $health, 'installation_receipt' => $receipt];
     }
 
-    /** Reuse normal owner provisioning only after the selected Modules and their license are installed. */
-    private function provisionDefaultApplicationTenant(string $tenantCode): void
+    /** @return array<string,mixed> */
+    private function defaultOwner(string $tenantCode): array
     {
         $statement = $this->pdo()->prepare(<<<'SQL'
 SELECT tenant.id AS tenant_id, tenant.code AS tenant_code, tenant.name AS display_name,
@@ -427,7 +469,12 @@ SQL);
         if (count($owners) !== 1 || (string) $owners[0]['tenant_code'] !== $tenantCode) {
             throw new RuntimeException('INSTALL_DEFAULT_OWNER_UNAVAILABLE');
         }
-        $owner = $owners[0];
+        return $owners[0];
+    }
+
+    private function provisionDefaultApplicationTenant(string $tenantCode): void
+    {
+        $owner = $this->defaultOwner($tenantCode);
         \think\Container::getInstance()->make(\app\platform\services\CoreTenantOwnerAdminProvisioner::class)->provision(
             (int) $owner['tenant_id'],
             (int) $owner['account_id'],
@@ -501,6 +548,25 @@ SQL);
                 422,
             );
         }
+        $modules = $this->normalizeModuleSelection($input, $applyComposition);
+        $credentials = array_intersect_key($input, array_flip([
+            'admin_email', 'admin_password', 'platform_email', 'platform_password',
+        ]));
+        if (!$applyComposition) {
+            // The existing native bootstrap owns the accounts. Never replace them on resume.
+            return [[], $modules];
+        }
+        try {
+            \normalizeInstallationCredentials($credentials);
+        } catch (Throwable) {
+            throw new InstallationExecutionException('INSTALL_IDENTITY_INVALID', '初始身份不符合安装要求。', 422);
+        }
+        return [$credentials, $modules];
+    }
+
+    /** @return list<string> */
+    private function normalizeModuleSelection(array $input, bool $applyComposition): array
+    {
         $options = $this->officialModules($applyComposition);
         $modules = $input['official_modules'] ?? array_column(array_filter($options, static fn(array $module): bool => $module['default']), 'key');
         if (!is_array($modules)
@@ -519,16 +585,9 @@ SQL);
             }
         }
         $modules = array_values(array_unique($modules));
-        $selected = array_fill_keys($modules, true);
-        $definitions = [];
-        foreach ($this->definitionRegistry()->modules as $manifest) {
-            $key = (string) $manifest->data['key'];
-            if (isset($selected[$key])) {
-                $definitions[$key] = [
-                    'version' => (string) $manifest->data['version'],
-                    'dependencies' => $manifest->data['dependencies'] ?? [],
-                ];
-            }
+        $definitions = $this->selectedDefinitions($modules);
+        if (!$applyComposition && array_diff(array_keys($definitions), $modules) !== []) {
+            throw new InstallationExecutionException('INSTALL_RESUME_SELECTION_MISMATCH', '继续安装须保留原模块选择。', 409);
         }
         // 与独立模块包使用同一依赖/版本规则，且在创建数据库之前完成校验。
         $serverIdentity = $this->serverRoot . '/.peanut/release-identity.json';
@@ -539,7 +598,7 @@ SQL);
             $packageRoot = $this->serverRoot;
         } elseif (file_exists($serverIdentity) || is_link($serverIdentity)) {
             $packageRoot = $this->serverRoot;
-        } elseif (\installationSourceDevelopmentMode($this->serverRoot)) {
+        } elseif (\InitialInstallationSource::sourceDevelopmentMode($this->serverRoot)) {
             $packageRoot = $projectRoot;
         } elseif (file_exists($applicationManifest) || is_link($applicationManifest)) {
             if (!is_file($applicationManifest) || is_link($applicationManifest)) {
@@ -549,17 +608,20 @@ SQL);
         } else {
             throw new RuntimeException('INSTALL_RELEASE_IDENTITY_UNAVAILABLE');
         }
-        $modules = (new \app\common\module\PackageCheck($packageRoot))
+        return (new \app\common\module\PackageCheck($packageRoot))
             ->dependencyOrder($definitions, []);
-        $credentials = array_intersect_key($input, array_flip([
-            'admin_email', 'admin_password', 'platform_email', 'platform_password',
-        ]));
-        try {
-            \normalizeInstallationCredentials($credentials);
-        } catch (Throwable) {
-            throw new InstallationExecutionException('INSTALL_IDENTITY_INVALID', '初始身份不符合安装要求。', 422);
+    }
+
+    /** @param list<string> $roots */
+    private function selectedDefinitions(array $roots): array
+    {
+        $manifests = [];
+        foreach ($this->definitions->modules as $manifest) {
+            $manifests[$manifest->data['key']] = $manifest->data;
         }
-        return [$credentials, $modules];
+        return \InitialInstallationSource::dependencyDefinitions($roots,
+            static fn(string $key): array => $manifests[$key]
+                ?? throw new RuntimeException('INSTALL_MODULE_SOURCE_MISSING: ' . $key));
     }
 
     /** @return list<array{key:string,label:string,description:string,required:bool,default:bool}> */
@@ -567,18 +629,22 @@ SQL);
     {
         $modules = [];
         $registry = $this->definitionRegistry();
-        $requiredModules = $applyComposition ? \InitialInstallationSource::modules($this->serverRoot, false) : [];
-        $defaultModules = $applyComposition ? \InitialInstallationSource::modules($this->serverRoot) : [];
+        $requiredModules = $defaultModules = [];
+        if ($applyComposition) {
+            $composition = \InitialInstallationSource::composition($this->serverRoot);
+            $requiredModules = $this->selectedDefinitions($composition['mandatory']);
+            $defaultModules = $requiredModules + $this->selectedDefinitions($composition['default']);
+        }
         foreach ($registry->modules as $manifest) {
             $key = $manifest->data['key'] ?? null;
             if (is_string($key) && str_starts_with($key, 'peanut.')) {
-                $required = $registry->isRequiredTenantFoundation($key) || in_array($key, $requiredModules, true);
+                $required = isset($requiredModules[$key]);
                 $modules[] = [
                     'key' => $key,
-                    'label' => (string) ($manifest->data['name'] ?? substr($key, strlen('official.'))),
+                    'label' => (string) ($manifest->data['name'] ?? substr($key, strlen('peanut.'))),
                     'description' => (string) ($manifest->data['description'] ?? ''),
                     'required' => $required,
-                    'default' => in_array($key, $defaultModules, true),
+                    'default' => isset($defaultModules[$key]),
                 ];
             }
         }
@@ -626,26 +692,7 @@ SQL);
             if ($this->moduleStates->activeInstallationCount($moduleKeys) !== count($moduleKeys)) {
                 throw new RuntimeException('Official Module installation is incomplete.');
             }
-            $definitions = $this->definitionRegistry();
-            $ownedTables = [];
-            foreach ($moduleKeys as $moduleKey) {
-                foreach ($definitions->requireManifest($moduleKey)->data['database']['owned_tables'] ?? [] as $table) {
-                    $ownedTables[$table] = true;
-                }
-            }
-            if ($ownedTables !== []) {
-                $names = array_keys($ownedTables);
-                $placeholders = implode(',', array_fill(0, count($names), '?'));
-                $query = $pdo->prepare(
-                    "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ({$placeholders})",
-                );
-                $query->execute($names);
-                $present = $query->fetchAll(PDO::FETCH_COLUMN);
-                $missing = array_diff($names, $present);
-                if ($missing !== []) {
-                    throw new RuntimeException('Installed Module tables are missing: ' . implode(', ', $missing));
-                }
-            }
+            // assertCurrentDatabase already checked the exact executing selection's declared tables.
         }
         $health['selected_module_count'] = count($moduleKeys);
         return $health;
@@ -699,45 +746,107 @@ SQL);
         return $mode;
     }
 
-    /** @param list<string> $moduleKeys */
-    private function writeProgressMarker(array $moduleKeys, string $stage): void
+    /** @return array{server_uuid:string,database:string} */
+    private function progressDatabase(): array
     {
-        $previous = is_file($this->progressMarker())
-            ? json_decode((string) file_get_contents($this->progressMarker()), true) : null;
-        $this->writeMarker($this->progressMarker(), [
-            'schema_version' => 1,
-            'state' => 'executing',
-            'deployment_mode' => $this->deploymentMode(),
-            'official_modules' => $moduleKeys,
-            'stage' => $stage,
-            'started_at' => is_string($previous['started_at'] ?? null) ? $previous['started_at'] : gmdate(DATE_ATOM),
-        ]);
+        $identity = self::migrationDatabaseIdentity($this->pdo());
+        return ['server_uuid' => $identity['server_uuid'], 'database' => $identity['database']];
+    }
+
+    private function writeProgressMarker(array &$progress, string $stage): void
+    {
+        $progress['stage'] = $stage;
+        $this->writeMarker($this->progressMarker(), $progress);
+    }
+
+    private function initialIdentity(string $tenantCode): string
+    {
+        $owner = $this->defaultOwner($tenantCode);
+        // Numeric IDs may repeat after restoring another installation into the same database.
+        $statement = $this->pdo()->prepare(<<<'SQL'
+SELECT op.id, op.account_id, op.created_at, admin.identifier_normalized, admin.created_at,
+       tenant_admin.identifier_normalized, tenant_admin.created_at
+FROM pa_platform_operator op
+JOIN pa_credential admin ON admin.account_id = op.account_id
+JOIN pa_credential tenant_admin ON tenant_admin.account_id = ?
+WHERE op.status = 'active' AND admin.status = 'active' AND tenant_admin.status = 'active'
+  AND admin.kind = 'email_password' AND tenant_admin.kind = 'email_password'
+LIMIT 2
+SQL);
+        $statement->execute([$owner['account_id']]);
+        $rows = $statement->fetchAll(PDO::FETCH_NUM);
+        if (count($rows) !== 1) {
+            throw new RuntimeException('INSTALL_RESUME_IDENTITY_INCOMPLETE');
+        }
+        return hash('sha256', json_encode([
+            $owner['tenant_id'], $owner['tenant_code'], $owner['account_id'],
+            $owner['member_id'], $owner['role_id'], ...$rows[0],
+        ], JSON_THROW_ON_ERROR));
+    }
+
+    private function assertInitialIdentity(array $progress, string $current): void
+    {
+        if (($progress['initial_identity'] ?? null) !== $current) {
+            throw new RuntimeException('INSTALL_RESUME_IDENTITY_MISMATCH');
+        }
     }
 
     /** Reconcile the native initialization result; this path never initializes or seeds. */
     private function initializedCheckpoint(): array
     {
         $path = $this->progressMarker();
+        if (!is_file($path) || is_link($path)) {
+            throw new RuntimeException('INSTALL_PROGRESS_INVALID');
+        }
         $progress = json_decode((string) file_get_contents($path), true, 32, JSON_THROW_ON_ERROR);
+        $this->validateProgress($progress, $this->progressDatabase(), $this->installationSource());
+        $pdo = $this->pdo();
+        $progress['health'] = \assertCurrentDatabase($pdo, requireModuleCatalogs: false);
+        $tenantCode = \installationTenantBootstrapContract($this->serverRoot)['code'];
+        if (\coreIdentityCounts($pdo, $tenantCode)
+            !== ['tenant_count' => 1, 'owner_count' => 1, 'operator_count' => 1]) {
+            throw new RuntimeException('INSTALL_RESUME_IDENTITY_INCOMPLETE');
+        }
+        $this->assertInitialIdentity($progress, $this->initialIdentity($tenantCode));
+        if ($progress['stage'] !== 'install_modules') {
+            try {
+                (new DeployedTenantModuleRegistry($this->definitions, $this->moduleStates))
+                    ->requireInstalledMany($progress['official_modules'], false);
+            } catch (\PeanutAdmin\Kernel\Module\ModuleException $error) {
+                throw new RuntimeException('INSTALL_RESUME_MODULE_MISMATCH', 0, $error);
+            }
+        }
+        return $progress;
+    }
+
+    private function validateProgress(mixed $progress, array $database, array $source): void
+    {
         if (($progress['schema_version'] ?? null) !== 1 || ($progress['state'] ?? null) !== 'executing'
             || ($progress['deployment_mode'] ?? null) !== $this->deploymentMode()
+            || !in_array($progress['stage'] ?? null, self::STAGES, true)
             || !is_array($progress['official_modules'] ?? null) || !array_is_list($progress['official_modules'])
             || $progress['official_modules'] === []
             || array_filter($progress['official_modules'], static fn(mixed $key): bool => !is_string($key)) !== []
             || count(array_unique($progress['official_modules'])) !== count($progress['official_modules'])
-            || array_diff($progress['official_modules'], array_column($this->officialModules(false), 'key')) !== []) {
+            || array_diff($progress['official_modules'], $this->definitions->moduleKeys()) !== []) {
             throw new RuntimeException('INSTALL_PROGRESS_INVALID');
         }
-        $modules = $progress['official_modules'];
-        $this->installationSource();
-        $pdo = $this->pdo();
-        // Module activation synchronizes its catalogs after the native schema and Host seed.
-        $health = \assertCurrentDatabase($pdo, requireModuleCatalogs: false);
-        if (\coreIdentityCounts($pdo, \installationTenantBootstrapContract($this->serverRoot)['code'])
-            !== ['tenant_count' => 1, 'owner_count' => 1, 'operator_count' => 1]) {
-            throw new RuntimeException('INSTALL_RESUME_IDENTITY_INCOMPLETE');
+        if (($progress['database'] ?? null) !== $database) {
+            throw new RuntimeException('INSTALL_RESUME_DATABASE_MISMATCH');
         }
-        return ['official_modules' => $modules, 'health' => $health];
+        if (($progress['source'] ?? null) !== $source
+            || ($progress['module_revision'] ?? null) !== $this->definitions->revision) {
+            throw new RuntimeException('INSTALL_RESUME_SOURCE_MISMATCH');
+        }
+        // Tables and a first administrator alone do not prove that the native seeder finished.
+        if ($progress['stage'] === 'fresh_database') {
+            throw new RuntimeException('INSTALL_RESUME_INITIALIZATION_UNCONFIRMED');
+        }
+        if ($progress['stage'] !== 'install_modules'
+            && (!is_array($progress['operations'] ?? null)
+                || array_column($progress['operations'], 'key') !== $progress['official_modules'])) {
+            throw new RuntimeException('INSTALL_RESUME_OPERATIONS_MISMATCH');
+        }
     }
 
     /** @param list<string> $moduleKeys @return array<string,mixed> */

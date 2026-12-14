@@ -827,6 +827,19 @@ client.interceptors.request.use((config) => {
   return config;
 });
 
+const isSessionEndpoint = (url = '') => url.startsWith('/platformapi/v1/session/');
+
+function isPlatformResponseCurrent(
+  config: SessionRequestConfig,
+  code: number
+): boolean {
+  const snapshot = config.platformSession;
+  if (!snapshot || isPlatformSessionCurrent(snapshot)) return true;
+  return code === 20000 && !isSessionEndpoint(config.url) &&
+    !config.platformSkipSessionRecovery && !!snapshot.generation && !!snapshot.token &&
+    isPlatformIdentityCurrent(snapshot) && !!getPlatformSessionSnapshot().token;
+}
+
 const handleResponse = async (response: AxiosResponse<Envelope<unknown>>) => {
   const envelope = response.data as Envelope<unknown>;
   const config = response.config as SessionRequestConfig;
@@ -848,7 +861,7 @@ const handleResponse = async (response: AxiosResponse<Envelope<unknown>>) => {
     !!navigator.locks;
   if (
     !isPlatformIdentityCurrent(snapshot) ||
-    (!canRefresh && !isPlatformSessionCurrent(snapshot))
+    (!canRefresh && !isPlatformResponseCurrent(config, envelope?.code))
   )
     throw new Error('The platform session has changed.');
   if (canRefresh) {
@@ -963,8 +976,7 @@ async function unwrap<T>(
   operationErrors?: ReadonlyMap<string, string>
 ): Promise<T> {
   const result = await request;
-  const snapshot = (result.config as SessionRequestConfig).platformSession;
-  if (snapshot && !isPlatformSessionCurrent(snapshot))
+  if (!isPlatformResponseCurrent(result.config as SessionRequestConfig, result.data.code))
     throw new Error('The platform session has changed.');
   if (result.data.code !== 20000) {
     const details = result.data.data as { error_code?: string } | null;

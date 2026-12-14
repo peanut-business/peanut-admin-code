@@ -101,20 +101,29 @@ final class InitialInstallationSource
     {
         $composition = self::composition($serverRoot);
         $pending = [...$composition['mandatory'], ...($includeDefaults ? $composition['default'] : [])];
-        $definitions = [];
         $layout = \app\common\infrastructure\module\ModuleHostLayoutFactory::pathLayout();
         $loader = new \PeanutAdmin\Kernel\Module\ManifestLoader();
-        while ($pending !== []) {
-            $key = array_pop($pending);
-            if (isset($definitions[$key])) {
-                continue;
-            }
+        $definitions = self::dependencyDefinitions($pending, static function (string $key) use ($layout, $loader, $serverRoot): array {
             $relative = $layout->backendRelativePath(\PeanutAdmin\Kernel\Module\ModuleKey::fromString($key));
             $root = $serverRoot . '/' . substr($relative, strlen('server/'));
             if (!is_file($root . '/module.json')) {
                 throw new RuntimeException('INSTALL_MODULE_SOURCE_MISSING: ' . $key);
             }
-            $manifest = $loader->load($root)->data;
+            return $loader->load($root)->data;
+        });
+        return (new \app\common\module\PackageCheck(dirname($serverRoot)))->dependencyOrder($definitions, []);
+    }
+
+    /** @param list<string> $pending @param callable(string):array $load */
+    public static function dependencyDefinitions(array $pending, callable $load): array
+    {
+        $definitions = [];
+        while ($pending !== []) {
+            $key = array_pop($pending);
+            if (isset($definitions[$key])) {
+                continue;
+            }
+            $manifest = $load($key);
             if ($manifest['key'] !== $key) {
                 throw new RuntimeException('INSTALL_MODULE_COMPOSITION_IDENTITY_MISMATCH: ' . $key);
             }
@@ -126,7 +135,7 @@ final class InitialInstallationSource
                 $pending[] = $dependency['module_key'];
             }
         }
-        return (new \app\common\module\PackageCheck(dirname($serverRoot)))->dependencyOrder($definitions, []);
+        return $definitions;
     }
 
     // Module tables are declared by their respective manifests.
@@ -142,8 +151,13 @@ final class InitialInstallationSource
     {
         $tables = array_fill_keys(self::HOST_TABLES, true);
         foreach ($modules as $key) {
-            $path = $serverRoot . '/app/modules/' . str_replace(['.', '-'], ['/', '_'], $key) . '/module.json';
+            $relative = \app\common\infrastructure\module\ModuleHostLayoutFactory::pathLayout()
+                ->backendRelativePath(\PeanutAdmin\Kernel\Module\ModuleKey::fromString($key));
+            $path = $serverRoot . '/' . rtrim(substr($relative, strlen('server/')), '/') . '/module.json';
             $manifest = json_decode(self::read($path), true, 128, JSON_THROW_ON_ERROR);
+            if (($manifest['key'] ?? null) !== $key) {
+                throw new RuntimeException('INSTALL_MODULE_COMPOSITION_IDENTITY_MISMATCH: ' . $key);
+            }
             foreach ($manifest['database']['owned_tables'] ?? [] as $table) {
                 $tables[$table] = true;
             }
@@ -154,14 +168,24 @@ final class InitialInstallationSource
     /** @return list<string> */
     public static function installedModules(string $serverRoot): array
     {
-        foreach (['installed.json', 'executing.json'] as $name) {
-            $path = $serverRoot . '/private/installation/' . $name;
-            if (is_file($path)) {
-                $marker = json_decode(self::read($path), true, 128, JSON_THROW_ON_ERROR);
-                if (is_array($marker['official_modules'] ?? null)) {
-                    return $marker['official_modules'];
-                }
+        $directory = $serverRoot . '/private/installation/';
+        if (is_file($directory . 'installed.json')) {
+            // The original receipt is immutable. Later installs and retirements live in Identity.
+            $states = app(\PeanutAdmin\Modules\Identity\Contract\TenantModuleStateQueries::class);
+            $keys = $states->installedModuleKeys();
+            $required = self::modules($serverRoot, false);
+            if (array_diff($required, $keys) !== [] || $states->activeInstallationCount($required) !== count($required)) {
+                throw new RuntimeException('INSTALL_REQUIRED_MODULE_UNAVAILABLE');
             }
+            return $keys;
+        }
+        if (is_file($directory . 'executing.json')) {
+            $marker = json_decode(self::read($directory . 'executing.json'), true, 128, JSON_THROW_ON_ERROR);
+            if (!is_array($marker['official_modules'] ?? null) || !array_is_list($marker['official_modules'])
+                || $marker['official_modules'] === []) {
+                throw new RuntimeException('INSTALL_PROGRESS_INVALID');
+            }
+            return $marker['official_modules'];
         }
         return self::modules($serverRoot);
     }

@@ -17,9 +17,16 @@ use think\response\Json;
  */
 final class PlatformOpsController extends BasePlatformController
 {
-    public function __construct(App $app, protected readonly PlatformOpsApplicationService $operations)
+    private readonly PlatformOpsApplicationService $operations;
+
+    public function __construct(App $app)
     {
         parent::__construct($app);
+        if (!$app->bound(\PeanutAdmin\Modules\Ops\Contract\InstanceSafetyQueries::class)) {
+            throw new \app\common\http\ApiProblem('MODULE_NOT_INSTALLED', 404, '当前应用未安装平台运维模块。');
+        }
+        $app->make(\PeanutAdmin\Kernel\Module\ModuleAvailability::class)->assertDeployment('peanut.ops');
+        $this->operations = $app->make(PlatformOpsApplicationService::class);
     }
     public function status(): Json
     {

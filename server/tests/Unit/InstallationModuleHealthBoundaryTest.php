@@ -104,12 +104,15 @@ final class InstallationModuleHealthBoundaryTest extends TestCase
         self::assertStringNotContainsString('FROM pa_module_installation', $source);
         self::assertStringNotContainsString('FROM pa_tenant_module', $source);
         self::assertStringContainsString('Official Module installation is incomplete.', $source);
-        self::assertStringContainsString("['database']['owned_tables']", $source);
-        self::assertStringContainsString('Installed Module tables are missing:', $source);
+        self::assertStringNotContainsString('SELECT TABLE_NAME FROM information_schema.TABLES', $source);
+        $initial = file_get_contents(dirname(__DIR__, 2) . '/database/InitialInstallationSource.php');
+        self::assertStringContainsString("['database']['owned_tables']", $initial);
+        self::assertStringContainsString('->installedModuleKeys()', $initial);
         self::assertStringContainsString('\\assertCurrentDatabase($pdo)', $source);
         $composition = file_get_contents((new ReflectionClass(AppService::class))->getFileName());
         self::assertStringContainsString('$this->app->make(\\PeanutAdmin\\Modules\\Identity\\Contract\\TenantModuleStateQueries::class)', $composition);
-        $manifest = json_decode(file_get_contents(((getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3)) . '/server') . '/app/modules/peanut/identity/module.json'), true, 512, JSON_THROW_ON_ERROR);
+        $module = dirname((new ReflectionClass(TenantModuleStateQueries::class))->getFileName(), 3);
+        $manifest = json_decode(file_get_contents($module . '/module.json'), true, 512, JSON_THROW_ON_ERROR);
         self::assertContains(TenantModuleStateQueries::class, $manifest['contracts']['exports']);
         $parameter = (new ReflectionMethod(InstallationExecutionHost::class, '__construct'))->getParameters()[2];
         self::assertSame('moduleStates', $parameter->getName());

@@ -490,6 +490,23 @@ test('Web refresh network failure and forbidden API response do not log out', as
   assert.deepEqual(forbidden.counts(), { cleanups: 0, redirects: 0 });
 });
 
+for (const transition of ['session-refreshed', 'tenant-switched', 'logout']) {
+  test(`Web Axios late write after ${transition} never submits twice`, async () => {
+    const h = tenantHost();
+    let calls = 0;
+    h.client.defaults.adapter = async (config) => {
+      ++calls;
+      if (transition === 'logout') h.auth.clearToken();
+      else h.auth.setToken('pa_tat_next', transition);
+      return { data: envelope('saved'), status: 200, statusText: 'OK', headers: {}, config };
+    };
+    const write = h.client.post('/adminapi/v1/customer/create', {});
+    if (transition === 'session-refreshed') assert.equal((await write).data, 'saved');
+    else await assert.rejects(write, /session has changed/);
+    assert.equal(calls, 1);
+  });
+}
+
 for (const identity of ['session-change', 'token-refresh'])
   for (const code of [20000, 40100]) {
     test(`Platform handles late ${code} after ${identity} without clearing the current token`, async () => {
@@ -507,13 +524,14 @@ for (const identity of ['session-change', 'token-refresh'])
         return response.promise;
       });
       const work = h.api.tenants();
-      const result = canReplay ? work : assert.rejects(work, /session has changed/);
+      const result = identity === 'token-refresh' ? work : assert.rejects(work, /session has changed/);
       await started.promise;
       if (identity === 'session-change') replaceSession(h);
       else h.localStorage.setItem('peanut-platform-token', 'new-token');
       response.resolve(envelope({ lists: [{ id: 'old' }] }, code));
       const page = await result;
       if (canReplay) assert.deepEqual(Array.from(page.lists), ['current']);
+      else if (identity === 'token-refresh') assert.equal(page.lists[0].id, 'old');
       assert.equal(h.localStorage.getItem('peanut-platform-token'), 'new-token');
       assert.equal(calls, canReplay ? 2 : 1);
     });

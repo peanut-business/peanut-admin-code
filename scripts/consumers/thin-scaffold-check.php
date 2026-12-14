@@ -51,7 +51,7 @@ foreach (['qiniu/php-sdk', 'aliyuncs/oss-sdk-php', 'qcloud/cos-sdk-v5', 'aws/aws
     $expect(!file_exists($root . '/server/vendor/' . $package), 'Module SDK is installed in the thin host: ' . $package);
 }
 $composition = $json('server/config/module_composition.json');
-$expect($composition['mandatory'] !== [] && $composition['default'] === [] && $composition['optional'] === [], 'Composition roots were discarded');
+$expect($composition['mandatory'] !== [] && $composition['default'] === [] && in_array('peanut.ops', $composition['optional'], true), 'Composition roots were discarded');
 foreach ($manifest['files'] as $file) {
     $expect(preg_match('#^(?:server/app/modules/peanut/|(?:web|platform|uniapp)/src/modules/peanut-|pc/modules/peanut-)#', $file['path']) !== 1,
         'Author source is scaffold-managed: ' . $file['path']);

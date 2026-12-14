@@ -20,7 +20,7 @@
         },
         {
             "path": "server/app/api/metadata/application/installation.php",
-            "sha256": "60ad48ed92211dd5734fc46a03e14a2fa1c69b2ed3c01d8935a0481c7641b29f"
+            "sha256": "4b28928ccd4b1a0cab950ab699146078ff90e75ca26bd33efa4ceb0161306335"
         },
         {
             "path": "server/app/api/metadata/application/menu-api-binding.php",
