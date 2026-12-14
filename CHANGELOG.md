@@ -2,6 +2,13 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.38] - 2026-12-14
+
+- Install the five required modules by default. Operations and Integration remain optional.
+- Verify the original tenant and administrator identities before resuming an interrupted installation. Stop automatic recovery if an older checkpoint cannot establish those identities.
+- Preserve application database prefixes during upgrades and serve PC release assets under /pc/.
+- Adopt PHP Core 5.1.5 and Web Core 5.1.6 for idempotency and session recovery.
+
 ## [5.1.36] - 2026-12-13
 
 - Forward the password policy request from the platform development server to the configured API.
