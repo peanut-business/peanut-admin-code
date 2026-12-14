@@ -628,14 +628,13 @@ SQL);
     private function officialModules(bool $applyComposition = true): array
     {
         $modules = [];
-        $registry = $this->definitionRegistry();
         $requiredModules = $defaultModules = [];
         if ($applyComposition) {
             $composition = \InitialInstallationSource::composition($this->serverRoot);
             $requiredModules = $this->selectedDefinitions($composition['mandatory']);
             $defaultModules = $requiredModules + $this->selectedDefinitions($composition['default']);
         }
-        foreach ($registry->modules as $manifest) {
+        foreach ($this->definitions->modules as $manifest) {
             $key = $manifest->data['key'] ?? null;
             if (is_string($key) && str_starts_with($key, 'peanut.')) {
                 $required = isset($requiredModules[$key]);
@@ -661,7 +660,7 @@ SQL);
     {
         $this->currentInstallationModule = null;
         $config = $this->moduleConfig();
-        $registry = $this->definitionRegistry();
+        $registry = $this->definitions;
         $governance = new ThinkPhpModuleGovernanceProvider(
             $this->serverRoot,
             $config,
@@ -721,11 +720,6 @@ SQL);
         }
 
         return $config;
-    }
-
-    private function definitionRegistry(): CompiledModuleRegistry
-    {
-        return $this->definitions;
     }
 
     private function mode(): string

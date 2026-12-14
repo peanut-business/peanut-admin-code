@@ -79,18 +79,15 @@ final readonly class ApplicationTenantBootstrapService
             throw new \DomainException('TENANT_APPLICATION_SCHEMA_DRIVER_UNSUPPORTED');
         }
         $available = array_fill_keys($connection->getTables(), true);
-        $expected = self::REQUIRED_TABLES;
-        $tables = array_values(array_filter(
-            $expected,
+        $tables = array_filter(
+            self::REQUIRED_TABLES,
             static fn(string $table): bool => isset($available[$table]),
-        ));
+        );
         if ($tables === []) {
             // Core package tests intentionally exercise this adapter without the application schema.
             return false;
         }
-        sort($tables, SORT_STRING);
-        sort($expected, SORT_STRING);
-        if ($tables !== $expected) {
+        if ($tables !== self::REQUIRED_TABLES) {
             throw new \DomainException('TENANT_APPLICATION_SCHEMA_INCOMPLETE');
         }
         return true;

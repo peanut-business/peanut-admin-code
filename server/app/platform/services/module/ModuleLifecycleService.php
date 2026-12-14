@@ -129,9 +129,7 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
     {
         return $this->withPackageLock($pluginKey, function () use ($pluginKey, $preparedRelease): array {
             $dependencies = $preparedRelease
-                ? (new Dependencies(rtrim(app()->getRootPath(), '/')))->verifyInstalled(
-                    $this->resolver->require($pluginKey), $this->resolver, $this->installedModules(),
-                )
+                ? $this->verifyInstalledDependencies($this->resolver->require($pluginKey))
                 : null;
             return $this->reconcileLocked($pluginKey, $dependencies);
         });
@@ -158,9 +156,7 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
                 return $this->withMigrationLock($target, function (ModuleDescriptor $target) use ($sourceKey, $sourceVersion, $ownerClass, $manifests, $dryRun): array {
                     $this->assertMigrationsComplete($manifests);
                     $this->assertModuleSchema($manifests);
-                    (new Dependencies(rtrim(app()->getRootPath(), '/')))->verifyInstalled(
-                        $target, $this->resolver, $this->installedModules(),
-                    );
+                    $this->verifyInstalledDependencies($target);
                     return Db::transaction(fn(): array => $this->replaceAiInstallation($target, $manifests, $sourceKey, $sourceVersion, $ownerClass, $dryRun));
                 });
             },
@@ -442,9 +438,7 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
         // finish only that transaction for a previously active, fully migrated, identical target.
         if ($current['status'] === 'upgrading' && $current['activated_at'] !== null && $current['last_error_code'] === null
             && $this->sameIdentity($plugin, $current) && hash_equals((string) $current['lock_digest'], $plugin->lockDigest)) {
-            $dependencies = (new Dependencies(rtrim(app()->getRootPath(), '/')))->verifyInstalled(
-                $plugin, $this->resolver, $this->installedModules(),
-            );
+            $dependencies = $this->verifyInstalledDependencies($plugin);
             return $this->withMigrationLock($plugin, function (ModuleDescriptor $plugin) use ($dependencies, $dryRun, $consumePlan, $current, $catalogOwnerScheduled): array {
                 $manifests = $this->pluginManifests($plugin);
                 $this->assertPreflightOwnership($plugin, $manifests, true);
@@ -510,6 +504,13 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
             }
             throw $exception;
         }
+    }
+
+    private function verifyInstalledDependencies(ModuleDescriptor $plugin): array
+    {
+        return (new Dependencies(rtrim(app()->getRootPath(), '/')))->verifyInstalled(
+            $plugin, $this->resolver, $this->installedModules(),
+        );
     }
 
     /** Native dependencies must be ready before registry compilation can load new module providers. */

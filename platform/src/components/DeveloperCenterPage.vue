@@ -463,7 +463,12 @@
           }}</template>
         </el-table-column>
         <el-table-column prop="version" label="源码版本" width="135" show-overflow-tooltip />
-        <el-table-column prop="status" label="安装状态" width="96" />
+        <el-table-column prop="status" label="安装状态" width="108" show-overflow-tooltip>
+          <template #default="{ row }">
+            <el-tag v-if="row.status === 'failed'" type="danger" size="small">安装失败</el-tag>
+            <template v-else>{{ installationStatusLabel(row) }}</template>
+          </template>
+        </el-table-column>
         <el-table-column prop="plan_reference_count" label="引用套餐数" width="104" />
         <el-table-column label="依赖" min-width="210">
           <template #default="{ row }">
@@ -766,6 +771,27 @@
     MODULE_NOT_ACTIVE: '未启用',
     MODULE_VERSION_UNSATISFIED: '版本不满足',
   };
+  const installationStatusLabels = new Map([
+    ['active', '正常'],
+    ['clean', '已卸载'],
+    ['uninstalled', '已卸载'],
+    ['locked', '未安装'],
+    ['disabled', '已停用'],
+    ['installing', '安装中'],
+    ['upgrading', '升级中'],
+  ]);
+
+  function installationStatusLabel(row: RuntimeModuleStatus): string {
+    if (row.status === 'maintenance') {
+      if (row.pending_actions.includes('MODULE_PURGE_IN_PROGRESS')) return '清理中';
+      if (row.pending_actions.includes('MODULE_RETIRE_IN_PROGRESS')) return '卸载中';
+      // Dependency messages include a module key. An unqualified action comes from the lifecycle error code.
+      return row.pending_actions.some((action) => !action.includes(': '))
+        ? '维护中'
+        : '已停用';
+    }
+    return installationStatusLabels.get(row.status) ?? row.status;
+  }
   const runtimePage = ref(1);
   const runtimeTotal = ref(0);
   const packageOperation = ref<'install' | 'update'>(

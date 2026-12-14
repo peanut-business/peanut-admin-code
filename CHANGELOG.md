@@ -2,6 +2,13 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.39] - 2026-12-14
+
+- Allow compatible Operations packages to run without the tenant Task module. Keep task diagnostics when Task is selected.
+- Separate upgrade file backup and recovery from upgrade coordination while preserving existing plans and recovery journals.
+- Simplify installer, tenant provisioning and module dependency checks.
+- Show installation failures and disabled modules separately in the platform developer center.
+
 ## [5.1.38] - 2026-12-14
 
 - Install the five required modules by default. Operations and Integration remain optional.
