@@ -2,18 +2,18 @@
   <section class="crud-page">
     <div v-if="$slots.search || (filters?.length && filterModel)" class="crud-page__search pa-page-query">
       <div v-show="searchExpanded" class="crud-page__search-fields">
-        <el-form
+        <div
           v-if="filters?.length && filterModel"
-          class="pa-page-filters"
-          :model="filterModel"
           @submit.prevent="$emit('search')"
         >
-          <CrudFields
-            :fields="filters"
-            :model="filterModel"
-            :search="() => $emit('search')"
-          />
-        </el-form>
+          <el-form class="pa-page-filters" :model="filterModel">
+            <CrudFields
+              :fields="filters"
+              :model="filterModel"
+              :search="() => $emit('search')"
+            />
+          </el-form>
+        </div>
         <slot name="search" />
       </div>
       <div v-if="!hideSearchActions" class="crud-page__search-actions">

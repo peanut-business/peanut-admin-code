@@ -58,8 +58,8 @@
     model: object;
     fields: readonly CrudControl[];
   }>();
-  function onEnter(event: KeyboardEvent) {
-    if (!props.search || event.isComposing) return;
+  function onEnter(event: Event | KeyboardEvent) {
+    if (!props.search || ('isComposing' in event && event.isComposing)) return;
     event.preventDefault();
     props.search();
   }
