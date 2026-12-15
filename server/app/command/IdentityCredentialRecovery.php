@@ -16,21 +16,25 @@ use think\console\Input;
 use think\console\Output;
 use think\console\input\Option;
 
-/** Local credential recovery with separate initial-grant and current shared-account admission. */
+/** Local credential recovery under initial-grant or current-account admission. */
 final class IdentityCredentialRecovery extends Command
 {
     protected function configure(): void
     {
         $this->setName('identity:credential-recover')
-            ->setDescription('Preflight or recover local Identity credentials with explicit initial or current shared admission')
+            ->setDescription('Preflight or recover local Identity credentials with explicit initial or current account admission')
             ->addOption('target', null, Option::VALUE_REQUIRED, 'tenant-owner or platform-operator')
             ->addOption('run-id', null, Option::VALUE_REQUIRED, 'The initial identity grant run id')
             ->addOption('execute', null, Option::VALUE_NONE, 'Perform the approved credential recovery; default is read-only preflight')
-            ->addOption('approval-ref', null, Option::VALUE_REQUIRED, 'Root approval reference recorded in audit')
+            ->addOption('approval-ref', null, Option::VALUE_REQUIRED, 'Authorization reference recorded in audit')
             ->addOption('password-file', null, Option::VALUE_REQUIRED, 'APP-owned 0600 one-line password file');
-        $this->addOption('mode', null, Option::VALUE_REQUIRED, 'initial or current-existing-shared', 'initial');
+        $this->addOption('mode', null, Option::VALUE_REQUIRED, 'initial, current-existing-shared or current-existing-distinct', 'initial');
+        $this->addOption('scope', null, Option::VALUE_REQUIRED, 'Current distinct admission: source-development or generated-app-development');
+        $this->addOption('subject-id', null, Option::VALUE_REQUIRED, 'Current distinct tenant member or platform operator ID');
+        $this->addOption('resource-id', null, Option::VALUE_REQUIRED, 'Registered database resource ID for current distinct recovery');
+        $this->addOption('endpoint-id', null, Option::VALUE_REQUIRED, 'Registered database endpoint ID for current distinct recovery');
         foreach (['owner', 'thread', 'session', 'operation-id', 'tenant-code', 'account-id', 'credential-id', 'plan-sha256'] as $name) {
-            $this->addOption($name, null, Option::VALUE_REQUIRED, 'Current shared source-maintenance ' . $name);
+            $this->addOption($name, null, Option::VALUE_REQUIRED, 'Current source-maintenance ' . $name);
         }
         $this->addOption('gate', null, Option::VALUE_REQUIRED, 'Registered source-maintenance gate', 'shared-development');
     }
@@ -45,13 +49,33 @@ final class IdentityCredentialRecovery extends Command
         $password = null;
         try {
             $mode = (string) $input->getOption('mode');
-            if ($mode === 'current-existing-shared') {
-                if ((string) $input->getOption('target') !== '' || (string) $input->getOption('run-id') !== '') {
+            if (in_array($mode, ['current-existing-shared', 'current-existing-distinct'], true)) {
+                $target = (string) $input->getOption('target');
+                $tenantCode = (string) $input->getOption('tenant-code');
+                $subject = (string) $input->getOption('subject-id');
+                $resource = (string) $input->getOption('resource-id');
+                $endpoint = (string) $input->getOption('endpoint-id');
+                $scope = (string) $input->getOption('scope');
+                $distinct = $mode === 'current-existing-distinct';
+                if ((string) $input->getOption('run-id') !== ''
+                    || (!$distinct && ($target !== '' || $subject !== '' || $resource !== '' || $endpoint !== '' || $scope !== ''))
+                    || ($distinct && (!in_array($target, ['tenant-owner', 'platform-operator'], true)
+                        || !in_array($scope, ['', 'source-development', 'generated-app-development'], true)
+                        || preg_match('/\A[1-9][0-9]{0,17}\z/D', $subject) !== 1
+                        || $resource === '' || $endpoint === ''
+                        || (($target === 'tenant-owner') !== ($tenantCode !== ''))))) {
                     throw new RuntimeException('IDENTITY_RECOVERY_CURRENT_INPUT_INVALID');
                 }
                 $options = [];
                 foreach (['owner', 'thread', 'session', 'gate', 'operation-id', 'tenant-code', 'account-id', 'credential-id', 'plan-sha256', 'approval-ref', 'password-file'] as $name) {
                     $options[str_replace('-', '_', $name)] = (string) $input->getOption($name);
+                }
+                if ($distinct) {
+                    $options['target'] = $target;
+                    $options['subject_id'] = (int) $subject;
+                    $options['resource_id'] = $resource;
+                    $options['endpoint_id'] = $endpoint;
+                    $options['scope'] = $scope === '' ? 'source-development' : $scope;
                 }
                 foreach (['account_id', 'credential_id'] as $name) {
                     if (preg_match('/\A[1-9][0-9]{0,17}\z/D', $options[$name]) !== 1) { throw new RuntimeException('IDENTITY_RECOVERY_CURRENT_INPUT_INVALID'); }
@@ -63,6 +87,7 @@ final class IdentityCredentialRecovery extends Command
                 return 0;
             }
             if ($mode !== 'initial') { throw new RuntimeException('IDENTITY_RECOVERY_MODE_INVALID'); }
+            if ((string) $input->getOption('scope') !== '') { throw new RuntimeException('IDENTITY_RECOVERY_CURRENT_INPUT_INVALID'); }
             $target = (string) $input->getOption('target');
             $runId = (string) $input->getOption('run-id');
             if (!in_array($target, ['tenant-owner', 'platform-operator'], true)) {
@@ -175,14 +200,20 @@ final class IdentityCredentialRecovery extends Command
             return 0;
         } catch (\Throwable $exception) {
             $code = $exception instanceof RuntimeException ? $exception->getMessage() : '';
-            if (preg_match('/^IDENTITY_(?:RECOVERY|CURRENT_RECOVERY)_[A-Z0-9_]+$/D', $code) !== 1) {
+            $nativeAdmissionError = ($mode ?? null) === 'current-existing-distinct' && in_array($code, [
+                'APPLICATION_SCHEMA_NATIVE_ACTOR_REQUIRED', 'APPLICATION_SCHEMA_SOURCE_CONTEXT_REQUIRED',
+                'APPLICATION_SCHEMA_SOURCE_OWNER_REQUIRED', 'APPLICATION_SCHEMA_SOURCE_DIRTY', 'APPLICATION_SCHEMA_SOURCE_RESOURCE_REQUIRED',
+            ], true);
+            if (!$nativeAdmissionError && preg_match('/^IDENTITY_(?:RECOVERY|CURRENT_RECOVERY)_[A-Z0-9_]+$/D', $code) !== 1) {
                 $code = 'IDENTITY_RECOVERY_FAILED';
             }
             $failure = ['error' => $code];
-            if (($mode ?? null) === 'current-existing-shared') {
+            if (in_array($mode ?? null, ['current-existing-shared', 'current-existing-distinct'], true)) {
                 $failure['diagnostic'] = ['class' => get_class($exception), 'file' => basename($exception->getFile()),
                     'line' => $exception->getLine(), 'reason_sha256' => hash('sha256', $exception->getMessage())];
-                $failure['recovery'] = 'If an attempt exists, reconcile its operation ID and both audit streams; never replay an unknown outcome.';
+                $failure['recovery'] = $mode === 'current-existing-shared'
+                    ? 'If an attempt exists, reconcile its operation ID and both audit streams; never replay an unknown outcome.'
+                    : 'If an attempt exists, reconcile its operation ID and the affected audit streams; never replay an unknown outcome.';
             }
             $output->writeln(json_encode($failure, JSON_THROW_ON_ERROR));
             return 1;

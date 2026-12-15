@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace app\common\services\upgrade;
 
+use app\common\value\installation\ApplicationSourceIdentity;
 use RuntimeException;
 
-/** Shared native source/actor/lease facts; owns no PDO, migration or recovery window. */
+/** Native source, resource, and caller facts; owns no PDO or database lock. */
 final readonly class SourceDevelopmentMaintenanceAdmission
 {
     public function __construct(private string $serverRoot)
@@ -18,23 +19,39 @@ final readonly class SourceDevelopmentMaintenanceAdmission
 
     public function capture(array $actor, bool $ddl, array $writeTables = []): array
     {
+        return $this->captureDevelopment($actor, false);
+    }
+
+    public function captureGeneratedAppCredentialRecovery(array $actor): array
+    {
+        return $this->captureDevelopment($actor, true);
+    }
+
+    private function captureDevelopment(array $actor, bool $generatedApp): array
+    {
         foreach (['owner', 'thread', 'session', 'gate'] as $key) {
             if (!is_string($actor[$key] ?? null) || trim($actor[$key]) === '' || preg_match('/[\x00-\x1f]/', $actor[$key])) {
                 throw new RuntimeException('APPLICATION_SCHEMA_NATIVE_ACTOR_REQUIRED');
             }
         }
         $root = dirname($this->serverRoot);
-        if (($actor['scope'] ?? 'source-development') !== 'source-development') {
+        $expectedScope = $generatedApp ? 'generated-app-development' : 'source-development';
+        if (($actor['scope'] ?? 'source-development') !== $expectedScope) {
             throw new RuntimeException('APPLICATION_SCHEMA_SOURCE_CONTEXT_REQUIRED');
         }
-        foreach ([$root . '/.peanut/application-manifest.json', $root . '/.peanut/release-identity.json',
-            $root . '/.peanut/development-runtime.json', $this->serverRoot . '/.peanut/release-identity.json',
-            $this->serverRoot . '/.peanut/development-runtime.json'] as $marker) {
-            if (file_exists($marker) || is_link($marker)) { throw new RuntimeException('APPLICATION_SCHEMA_SOURCE_CONTEXT_REQUIRED'); }
+        $markers = ['.peanut/release-identity.json', '.peanut/development-runtime.json',
+            'server/.peanut/release-identity.json', 'server/.peanut/development-runtime.json'];
+        if (!$generatedApp) { $markers[] = '.peanut/application-manifest.json'; }
+        foreach ($markers as $marker) {
+            $path = $root . '/' . $marker;
+            if (file_exists($path) || is_link($path)) { throw new RuntimeException('APPLICATION_SCHEMA_SOURCE_CONTEXT_REQUIRED'); }
         }
         if (!\installationSourceDevelopmentMode($this->serverRoot)) { throw new RuntimeException('APPLICATION_SCHEMA_SOURCE_CONTEXT_REQUIRED'); }
         $owner = fileowner($root);
-        if (!is_int($owner) || !function_exists('posix_geteuid') || !in_array(posix_geteuid(), [0, $owner], true)) { throw new RuntimeException('APPLICATION_SCHEMA_SOURCE_OWNER_REQUIRED'); }
+        if (!is_int($owner) || !function_exists('posix_geteuid')
+            || !in_array(posix_geteuid(), $generatedApp ? [$owner] : [0, $owner], true)) {
+            throw new RuntimeException('APPLICATION_SCHEMA_SOURCE_OWNER_REQUIRED');
+        }
         $head = $this->git($root, ['rev-parse', 'HEAD^{commit}']);
         $dirty = $this->git($root, ['status', '--porcelain', '--untracked-files=normal']);
         if ($dirty !== '') { throw new RuntimeException('APPLICATION_SCHEMA_SOURCE_DIRTY'); }
@@ -44,6 +61,17 @@ final readonly class SourceDevelopmentMaintenanceAdmission
         if ($config['environment'] !== 'development' || str_contains($config['deployment_target'], 'production')
             || !in_array($deployment['resource_environment'], ['development', 'development-test', 'local-multi-tenant-demo', 'local-standalone-demo'], true)) {
             throw new RuntimeException('APPLICATION_SCHEMA_SOURCE_RESOURCE_REQUIRED');
+        }
+        $generatedIdentity = [];
+        if ($generatedApp) {
+            $application = ApplicationSourceIdentity::loadGeneratedApp($this->serverRoot);
+            if ($config['deployment_target'] !== 'local-development' || $config['consumer'] !== 'host'
+                || $registry['authority']['role'] !== 'application' || $registry['project_id'] !== $application->applicationSlug()
+                || \requiredEnvironment('DEPLOYMENT_MODE') !== $application->applicationIdentity()['edition']) {
+                throw new RuntimeException('APPLICATION_SCHEMA_SOURCE_RESOURCE_REQUIRED');
+            }
+            $generatedIdentity = ['generated_application' => $application->applicationIdentity(),
+                'generated_identity_sha256' => $application->identitySha256()];
         }
         $database = \registeredDatabase($registry, $config['resource_id']);
         \registeredDatabaseEndpoint($database, $config['consumer']);
@@ -69,13 +97,13 @@ final readonly class SourceDevelopmentMaintenanceAdmission
         $environmentName = (string) env('env_name', '');
         $environmentPath = $this->serverRoot . '/.env' . ($environmentName !== '' ? '.' . $environmentName : '');
         return ['source' => ['root' => $root, 'head' => $head, 'tree' => $this->git($root, ['rev-parse', 'HEAD^{tree}']),
-                'files_sha256' => $sourceDigest, 'php_binary_sha256' => $this->fileDigest(PHP_BINARY)],
+                'files_sha256' => $sourceDigest, 'php_binary_sha256' => $this->fileDigest(PHP_BINARY), ...$generatedIdentity],
             'environment_sha256' => $this->fileDigest($environmentPath),
             'installation_originals' => $originals, 'registry_sha256' => $registrySha,
             'resource_id' => $config['resource_id'], 'endpoint_id' => $config['endpoint_id'],
             'validation_only' => ($database['lease_gate'] ?? null) === 'migration-validation',
             'authority' => ['owner' => $actor['owner'], 'thread' => $actor['thread'], 'gate' => $actor['gate'],
-                'session' => $actor['session'], 'operation' => 'exclusive']];
+                'session' => $actor['session']]];
     }
 
     private function git(string $root, array $arguments): string
