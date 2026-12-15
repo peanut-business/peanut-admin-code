@@ -1,52 +1,52 @@
 {
   "schema_version": 3,
   "protocol": "peanut.release-versions.v3",
-  "source_product_version": "5.1.41",
+  "source_product_version": "5.1.42",
   "instance_version": null,
-  "scaffold_template": "5.1.41",
+  "scaffold_template": "5.1.42",
   "generated_instance_default": "0.1.0",
   "core_php": {
     "package": "peanut-admin/core",
-    "constraint": "5.1.5",
-    "resolved_version": "v5.1.5",
+    "constraint": "5.1.6",
+    "resolved_version": "v5.1.6",
     "source_type": "git",
     "source_url": "https://github.com/peanut-business/peanut-admin-core-php.git",
-    "source_reference": "a7d9a9a1d4ddf7739ed293d47928228a4f19fe11"
+    "source_reference": "dd7ea432385c8546526f2c49e1d44d2d36cf5ab5"
   },
   "core_web": {
     "source_type": "git",
     "source_url": "https://github.com/peanut-business/peanut-admin-core-web.git",
-    "source_reference": "0816fb8f4010cb24966bf65e09e92c24555152f1",
+    "source_reference": "9df4c4cd6ccd55106323885976ca5ec11819f748",
     "packages": {
       "@peanut-admin/client": {
-        "version": "5.1.6",
-        "resolved": "https://registry.npmjs.org/@peanut-admin/client/-/client-5.1.6.tgz",
-        "integrity": "sha512-gmtPYSkHrC/flJpTuW5HNcHASx6OkRdIGMnBam78IoZRpIVldWeLc1WONlUJVkvwchqzF+5guYJi9emmYoZW3A=="
+        "version": "5.1.7",
+        "resolved": "https://registry.npmjs.org/@peanut-admin/client/-/client-5.1.7.tgz",
+        "integrity": "sha512-pXTNYf1F017rt27eC8sWJrJvs1LHyBGnrXUMTGBjzABwnMjmyj8YhME5bZCwmZrV8B4z5g5+yr7ZmJEiZT9X6Q=="
       },
       "@peanut-admin/vue": {
-        "version": "5.1.6",
-        "resolved": "https://registry.npmjs.org/@peanut-admin/vue/-/vue-5.1.6.tgz",
-        "integrity": "sha512-mJtY5Gg8iKeNH1rlSIlCDgM6OMpBMaxu8TJiy9yQjX3E7vC4QhrLplt24fc38NSgdhqjobInAL+o8Z3RvI+VNA=="
+        "version": "5.1.7",
+        "resolved": "https://registry.npmjs.org/@peanut-admin/vue/-/vue-5.1.7.tgz",
+        "integrity": "sha512-26DWQhaJRgPoqUUlVU3n2jR1Ps33O8oOIMwEuJQtYb6UoK/oezCQRZwjQQ1IBZPPuQbVbACV1W2QZwJpd9ccCg=="
       },
       "@peanut-admin/ui-vue": {
-        "version": "5.1.6",
-        "resolved": "https://registry.npmjs.org/@peanut-admin/ui-vue/-/ui-vue-5.1.6.tgz",
-        "integrity": "sha512-Y/hpysPyzoOT3KQ3gfeSX/qRNM80dUi3/dQFu6gdJHWaXwfmpuv7b94/lfHXdwc+7bc1PkQeIDSn6ZZaHZVZ0g=="
+        "version": "5.1.7",
+        "resolved": "https://registry.npmjs.org/@peanut-admin/ui-vue/-/ui-vue-5.1.7.tgz",
+        "integrity": "sha512-OZO3smFDGr8uJ8+cGDpWd+Ii/KtM65R0q8N2mCg1KhjVRh4UPb2V03xfVAZ5XiEr/CCy8H58WFD4bv3rzCfCOQ=="
       },
       "@peanut-admin/nuxt": {
-        "version": "5.1.6",
-        "resolved": "https://registry.npmjs.org/@peanut-admin/nuxt/-/nuxt-5.1.6.tgz",
-        "integrity": "sha512-/uPOhhGFSjIL7opoXu8+uGObCChQOB7YxQs7SWB2cXrJZyG+ov0+PxIy1gd7UuE1ih7db8Hxf7dpGkuaWYDFJw=="
+        "version": "5.1.7",
+        "resolved": "https://registry.npmjs.org/@peanut-admin/nuxt/-/nuxt-5.1.7.tgz",
+        "integrity": "sha512-x4HTNOe9FHuTCtcSiq/rjXQspS+xqGhIi3jY0d8c9fZHd65OIc1eYM8aBDL3qUt0lZNflZfSBPDs6AHxG5jvCA=="
       },
       "@peanut-admin/uniapp": {
-        "version": "5.1.6",
-        "resolved": "https://registry.npmjs.org/@peanut-admin/uniapp/-/uniapp-5.1.6.tgz",
-        "integrity": "sha512-KCTm0VB8kJ95Kenn2BSKFZhS4Wd2b/eIsTm84Bc20Wj4K01kG76Jn4daamMmoHRKEmK1u4xEJTDY87WzMRRsJg=="
+        "version": "5.1.7",
+        "resolved": "https://registry.npmjs.org/@peanut-admin/uniapp/-/uniapp-5.1.7.tgz",
+        "integrity": "sha512-5BQxpCrssWIvFO7/WCEGVN67WUuIo7kXGhJvhOtAchiePmiRc+yaEysFGnOvXILiu+J7l8miSkZW7jsDtMudmw=="
       },
       "@peanut-admin/testing": {
-        "version": "5.1.6",
-        "resolved": "https://registry.npmjs.org/@peanut-admin/testing/-/testing-5.1.6.tgz",
-        "integrity": "sha512-+uzpgEeO+9XXf8m9VtPTP5b3F046AMU1FCJOyW9mBPdrMOUse9Erwj+lP8LXKwqjGywHNyhl7j6Snfqe2f4Zfw=="
+        "version": "5.1.7",
+        "resolved": "https://registry.npmjs.org/@peanut-admin/testing/-/testing-5.1.7.tgz",
+        "integrity": "sha512-wILRXRQDM/pW/j7G6sA2qLyxlCDfxm5VO77uyYRj8YO5JvobRgmHK+Omb29RxlnfPWqgmUftpk7AjM99jVqCFQ=="
       }
     }
   }

@@ -1,9 +1,21 @@
 <template>
   <section class="crud-page">
-    <div v-if="$slots.search" class="crud-page__search pa-page-query">
-      <div v-show="searchExpanded" class="crud-page__search-fields"
-        ><slot name="search"
-      /></div>
+    <div v-if="$slots.search || (filters?.length && filterModel)" class="crud-page__search pa-page-query">
+      <div v-show="searchExpanded" class="crud-page__search-fields">
+        <div
+          v-if="filters?.length && filterModel"
+          @submit.prevent="$emit('search')"
+        >
+          <el-form class="pa-page-filters" :model="filterModel">
+            <CrudFields
+              :fields="filters"
+              :model="filterModel"
+              :search="() => $emit('search')"
+            />
+          </el-form>
+        </div>
+        <slot name="search" />
+      </div>
       <div v-if="!hideSearchActions" class="crud-page__search-actions">
         <el-button @click="$emit('search')">查询</el-button>
         <el-button @click="$emit('reset')">重置</el-button>
@@ -156,7 +168,7 @@
             v-if="editing === row && field.editable"
             v-model="draft[field.key]"
           />
-          <template v-else>{{ row[field.key] }}</template>
+          <slot v-else :name="'cell-' + field.key" :row="row">{{ row[field.key] }}</slot>
         </template>
       </el-table-column>
       <el-table-column
@@ -187,9 +199,26 @@
           >
         </template>
       </el-table-column>
+      <el-table-column v-if="visibleActions.length" :label="actionLabel ?? '操作'" width="160">
+        <template #default="{ row }">
+          <el-space>
+            <template v-for="action in visibleActions" :key="action.key">
+              <el-popconfirm v-if="action.confirm" :title="action.confirm" @confirm="action.run(row)">
+                <template #reference>
+                  <el-button link type="danger" :disabled="action.disabled">{{ action.label }}</el-button>
+                </template>
+              </el-popconfirm>
+              <el-button v-else link :disabled="action.disabled" @click="action.run(row)">{{ action.label }}</el-button>
+            </template>
+          </el-space>
+        </template>
+      </el-table-column>
       <slot name="columns" />
       <template #empty>
-        <slot name="empty"><el-empty :image-size="64" /></slot>
+        <slot name="empty">
+          <span v-if="loading">正在加载</span>
+          <el-empty v-else :image-size="64" description="暂无数据" />
+        </slot>
       </template>
       <slot />
     </el-table>
@@ -197,6 +226,7 @@
       class="pa-page-pagination"
       :current-page="pagination.page"
       :page-size="pagination.pageSize"
+      :page-sizes="pageSizes"
       :total="pagination.total"
       :disabled="paginationDisabled"
       :layout="paginationLayout ?? 'total, sizes, prev, pager, next, jumper'"
@@ -217,6 +247,7 @@
   import { computed, ref, shallowRef, watch } from 'vue';
   import { ElLoadingDirective as vLoading } from 'element-plus';
   import useCrudTab from '@/hooks/useCrudTab';
+  import CrudFields, { type CrudControl } from './CrudFields.vue';
   import TableColumnSetting from './TableColumnSetting.vue';
   import TableResultsToolbar from './TableResultsToolbar.vue';
 
@@ -239,6 +270,18 @@
     border?: boolean;
     tableClass?: string;
     hideSearchActions?: boolean;
+    pageSizes?: number[];
+    filters?: readonly CrudControl[];
+    filterModel?: TFilters;
+    actionLabel?: string;
+    actions?: readonly {
+      key: string;
+      label: string;
+      visible?: boolean;
+      disabled?: boolean;
+      confirm?: string;
+      run: (row: TRow) => unknown;
+    }[];
     paginationLayout?: string;
     paginationDisabled?: boolean;
     treeProps?: { children?: string; hasChildren?: string };
@@ -273,6 +316,7 @@
       value: { prop: string; order: 'ascending' | 'descending' | null }
     ): void;
   }>();
+  const visibleActions = computed(() => props.actions?.filter((action) => action.visible !== false) ?? []);
   const viewName = ref('');
   const saveView = () => {
     const name = viewName.value.trim();

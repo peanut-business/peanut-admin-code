@@ -12,8 +12,10 @@ use app\common\contract\audit\AuditResource;
 use app\common\contract\audit\AuditTrace;
 use app\common\execution\CurrentExecutionContext;
 use PeanutAdmin\Kernel\Audit\AuditOutcome;
+use PeanutAdmin\Kernel\Support\FieldDiffCalculator;
 use PeanutAdmin\Modules\Identity\Audit\AuditService;
 use PeanutAdmin\Modules\Identity\Audit\Model\TenantAuditEventRecord;
+use PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery;
 use PeanutAdmin\Kernel\Auth\TenantContext;
 use think\facade\Db;
 
@@ -48,15 +50,38 @@ final class AuditContractHost
     /** @param array<string, array{before: mixed, after: mixed}> $diff */
     public function recordCrudFieldDiff(TenantContext $context, AuditResource $resource, array $diff): void
     {
-        // ORM JSON attributes can contain objects. Redaction works on associative JSON trees.
-        $normalized = json_decode(
-            json_encode($diff, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE),
-            true,
-            512,
-            JSON_THROW_ON_ERROR,
+        $this->recordBusinessChange($context, $resource, $diff);
+    }
+
+    /**
+     * Pass two allowlisted snapshots, or one explicit field => {before, after} map.
+     * Call inside the mutation transaction after authorizing the resource.
+     */
+    public function recordBusinessChange(
+        TenantContext $context,
+        AuditResource $resource,
+        array $before,
+        ?array $after = null,
+    ): void {
+        // Normalize ORM objects before comparison and recursive redaction.
+        [$before, $after] = json_decode(
+            json_encode([$before, $after], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE),
+            true, 512, JSON_THROW_ON_ERROR,
         );
-        $before = RedactionPolicy::sanitize(array_map(static fn(array $change): mixed => $change['before'], $normalized));
-        $after = RedactionPolicy::sanitize(array_map(static fn(array $change): mixed => $change['after'], $normalized));
+        if ($after === null) {
+            $diff = $before;
+            $before = $after = [];
+            foreach ($diff as $field => $pair) {
+                if (!is_array($pair) || !array_key_exists('before', $pair) || !array_key_exists('after', $pair)) {
+                    throw new \InvalidArgumentException('AUDIT_FIELD_DIFF_INVALID');
+                }
+                $before[$field] = $pair['before'];
+                $after[$field] = $pair['after'];
+            }
+        }
+        $changes = (new FieldDiffCalculator())->calculate($before, $after);
+        $before = RedactionPolicy::sanitize(array_intersect_key($before, $changes));
+        $after = RedactionPolicy::sanitize(array_intersect_key($after, $changes));
         if ($before === $after) {
             return;
         }
@@ -79,6 +104,20 @@ final class AuditContractHost
     /** Read the latest changes for an already authorized resource and its current field allowlist. */
     public function crudFieldHistory(TenantContext $context, AuditResource $resource, array $fields): array
     {
+        return $this->businessFieldHistory($context, $resource, $fields);
+    }
+
+    /** The caller owns object authorization and the current readable field allowlist.
+     * @param list<string>|array<string,mixed> $fields
+     */
+    public function businessFieldHistory(TenantContext $context, AuditResource $resource, array $fields): array
+    {
+        if (array_is_list($fields)) {
+            $fields = array_fill_keys($fields, true);
+        }
+        if ($fields === []) {
+            return [];
+        }
         $rows = TenantAuditEventRecord::where('tenant_id', $context->tenantId)
             ->where('event_type', self::CRUD_FIELD_DIFF)
             ->where('target_resource_type', $resource->type)
@@ -87,7 +126,7 @@ final class AuditContractHost
             ->whereRaw('HEX(target_resource_type) = ? AND HEX(target_resource_id) = ?', [
                 strtoupper(bin2hex($resource->type)), strtoupper(bin2hex($resource->id)),
             ])
-            ->field('id, occurred_at, before_json, after_json')
+            ->field('id, occurred_at, before_json, after_json, actor_tenant_id, actor_tenant_member_id')
             ->order('occurred_at', 'desc')->order('id', 'desc')->limit(30)->select();
         $history = [];
         foreach ($rows as $row) {
@@ -102,11 +141,21 @@ final class AuditContractHost
                 $history[] = [
                     'id' => (string) $row->getAttr('id'),
                     'occurred_at' => (string) $row->getAttr('occurred_at'),
+                    'actor_member_id' => (int) $row->getAttr('actor_tenant_id') === $context->tenantId
+                        && (int) $row->getAttr('actor_tenant_member_id') > 0
+                        ? (int) $row->getAttr('actor_tenant_member_id') : null,
                     'before' => $before,
                     'after' => $after,
                 ];
             }
         }
+        $actorIds = array_values(array_unique(array_filter(array_column($history, 'actor_member_id'))));
+        // Current display names, not historical snapshots. One bounded tenant-scoped lookup.
+        $names = $actorIds === [] ? [] : app(AdminDirectoryQuery::class)->memberDisplayNames($context, $actorIds);
+        foreach ($history as &$entry) {
+            $entry['actor_name'] = $names[$entry['actor_member_id']] ?? null;
+        }
+        unset($entry);
         return $history;
     }
 

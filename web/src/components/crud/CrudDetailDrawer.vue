@@ -2,7 +2,8 @@
   <el-drawer
     :model-value="modelValue"
     :title="title"
-    size="60%"
+    :size="size ?? '60%'"
+    :destroy-on-close="destroyOnClose"
     @update:model-value="$emit('update:modelValue', $event)"
   >
     <div class="detail-actions">
@@ -22,7 +23,7 @@
           v-for="entry in auditHistory"
           :key="entry.id"
           :name="entry.id"
-          :title="entry.occurred_at + ' UTC'"
+          :title="historyTitle(entry)"
         >
           <el-table :data="compareFields(entry.before, entry.after)">
             <el-table-column prop="field" label="字段" />
@@ -55,13 +56,30 @@
     title: string;
     before?: Record<string, unknown>;
     after?: Record<string, unknown>;
+    size?: string | number;
+    destroyOnClose?: boolean;
+    fieldLabels?: Record<string, string>;
     auditHistory?: readonly {
       id: string;
       occurred_at: string;
+      actor_member_id?: number | null;
+      actor_name?: string | null;
       before: Record<string, unknown>;
       after: Record<string, unknown>;
     }[];
   }>();
+  const historyTitle = (entry: NonNullable<typeof props.auditHistory>[number]) => {
+    const timestamp = entry.occurred_at.replace(' ', 'T');
+    const date = new Date(
+      /(?:Z|[+-]\d{2}:?\d{2})$/i.test(timestamp) ? timestamp : timestamp + 'Z'
+    );
+    const localTime = Number.isNaN(date.getTime())
+      ? entry.occurred_at
+      : date.toLocaleString();
+    const actor = entry.actor_name ||
+      (entry.actor_member_id ? '#' + entry.actor_member_id : '');
+    return actor ? localTime + ' · ' + actor : localTime;
+  };
   const showValue = (value: unknown) =>
     typeof value === 'string' ? value : JSON.stringify(value) ?? '';
   const compareFields = (
@@ -71,7 +89,7 @@
     const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
     return [...keys]
       .map((field) => ({
-        field,
+        field: props.fieldLabels?.[field] ?? field,
         before: showValue(before[field]),
         after: showValue(after[field]),
       }))

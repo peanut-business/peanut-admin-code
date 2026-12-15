@@ -7,6 +7,7 @@
 - **Edition、首装前置与原生入口**：首装前按 [安装规范](docs/public/installation.md) 完成固定模块组合与源码采用，保持模板、staged APP 与模块声明的 Composer editions 一致，拒绝不兼容模块；缺少必选模块源码时先补齐安装前置条件，不直接执行数据库安装，不从其他应用拷贝作者源码树或 `vendor/`。首次安装准备使用原生入口 `scripts/deploy-update.sh --prepare-first-install`（无需 Git），数据库安装与运行验收分开处理。
 - **变更、升级与失败恢复**：跨层修改仅在真实变化层按 Core → Scaffold → Module → 应用顺序推进；显式源码链接仅用于开发联调，不代表正式包采用，不覆盖已发行版本内容。安装、升级或生成部分失败时，先核对已完成写入与原生恢复入口，保留可恢复的应用定制，不盲目重跑或覆盖。
 - **最小验证**：优先使用原生入口完成依赖、API 生成与构建，不重复执行原生入口已包含的步骤；普通代码修改只验证受影响范围。
+- **开发期后台任务**：按[后台任务消费](docs/public/module-development.md#开发期后台任务消费)运行实例级调度，先核对影响范围，避免重复启动。
 - **开发与测试凭据**：仅在实例维护者需要保留开发或测试登录凭据时，按 [安装规范](docs/public/installation.md) 使用 `server/private/credentials/initial-administrators.json`（权限 `0600`，排除 Git）；生产凭据按部署环境管理，模板与发行物不携带秘密。
 
 ## 项目文档入口

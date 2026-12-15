@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "51300a8da201fa23a704398bb3369ba8",
+    "content-hash": "851a3a6de2b4caf4e5c97b6998d5eca7",
     "packages": [
         {
             "name": "composer/semver",
@@ -1138,16 +1138,16 @@
         },
         {
             "name": "peanut-admin/core",
-            "version": "v5.1.5",
+            "version": "v5.1.6",
             "source": {
                 "type": "git",
                 "url": "https://github.com/peanut-business/peanut-admin-core-php.git",
-                "reference": "a7d9a9a1d4ddf7739ed293d47928228a4f19fe11"
+                "reference": "dd7ea432385c8546526f2c49e1d44d2d36cf5ab5"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/peanut-business/peanut-admin-core-php/zipball/a7d9a9a1d4ddf7739ed293d47928228a4f19fe11",
-                "reference": "a7d9a9a1d4ddf7739ed293d47928228a4f19fe11",
+                "url": "https://api.github.com/repos/peanut-business/peanut-admin-core-php/zipball/dd7ea432385c8546526f2c49e1d44d2d36cf5ab5",
+                "reference": "dd7ea432385c8546526f2c49e1d44d2d36cf5ab5",
                 "shasum": ""
             },
             "require": {
@@ -1197,7 +1197,7 @@
                 "issues": "https://github.com/peanut-business/peanut-admin-core-php/issues",
                 "source": "https://github.com/peanut-business/peanut-admin-core-php"
             },
-            "time": "2026-12-14T08:19:35+00:00"
+            "time": "2026-12-15T14:14:23+00:00"
         },
         {
             "name": "psr/container",
@@ -4406,5 +4406,5 @@
         "php": "^8.3"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.6.0"
+    "plugin-api-version": "2.9.0"
 }

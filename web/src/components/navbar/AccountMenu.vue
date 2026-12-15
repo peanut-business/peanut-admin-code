@@ -143,7 +143,7 @@
     Switch,
     SwitchButton,
   } from '@element-plus/icons-vue';
-  import { useAppStore, useUserStore } from '@/store';
+  import { useAppStore, useTabBarStore, useUserStore } from '@/store';
   import useUser from '@/hooks/user';
   import { canClearSystemCache } from '@/hooks/permission';
   import { clearSystemCache } from '@/api/system/system';
@@ -169,6 +169,7 @@
   const userStore = useUserStore();
   const sidebarPosition = { modifiers: [{ name: 'flip', enabled: false }] };
   const appStore = useAppStore();
+  const tabBarStore = useTabBarStore();
   const { t } = useI18n();
   const router = useRouter();
   const { logout } = useUser();
@@ -247,6 +248,7 @@
       tenantSwitchVisible.value = false;
       userStore.resetInfo();
       appStore.clearServerMenu();
+      tabBarStore.resetTabList();
       await userStore.info();
       if (getSessionSnapshot().generation !== generation) return;
       window.location.reload();

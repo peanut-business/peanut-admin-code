@@ -8,6 +8,7 @@ use think\App;
 
 use app\adminapi\controller\BaseAdminController;
 use app\common\services\authorization\AdminAuthorizationService;
+use app\common\services\authorization\DevelopmentGrantDelta;
 use PeanutAdmin\Kernel\Auth\TenantContext;
 use PeanutAdmin\Kernel\Authorization\Application\AdminAccessException;
 use PeanutAdmin\Kernel\Authorization\Application\PageRequest;
@@ -36,6 +37,10 @@ final class RolePermissionController extends BaseAdminController
     public function replace()
     {
         $actor = $this->tenantAdminContext();
+        $raw = $this->request->put();
+        if (array_key_exists('development_delta', $raw)) {
+            return $this->data($this->developmentDelta($actor, $raw));
+        }
         if (app(AdminAuthorizationService::class)->directRoleAuthorization($actor) !== null) {
             return $this->replaceNodes($actor);
         }
@@ -54,6 +59,50 @@ final class RolePermissionController extends BaseAdminController
             $keys,
             $this->positive($input['expected_revision']),
         )));
+    }
+
+    private function developmentDelta(TenantContext $actor, array $input): array
+    {
+        DevelopmentGrantDelta::enabled();
+        DevelopmentGrantDelta::assertRequest($input, ['development_delta', 'role_id', 'node_keys', 'api_ids', 'permission_keys', 'confirm_sha256', 'change_reason']);
+        $tenant = DevelopmentGrantDelta::target($actor->tenantId, env('PEANUT_DEV_GRANT_TENANT_ID', ''));
+        $id = DevelopmentGrantDelta::target($input['role_id'] ?? null, env('PEANUT_DEV_GRANT_ROLE_ID', ''));
+        $role = $this->roles->get($tenant, $id);
+        $key = (string) env('PEANUT_DEV_GRANT_ROLE_KEY', '');
+        if ($key === '' || $role['key'] !== $key || $role['is_builtin'] || $role['status'] !== 'active') {
+            throw new AdminAccessException('DEV_GRANT_TARGET_DENIED', 403, 'An explicitly configured non-built-in active test role is required.');
+        }
+        $direct = app(AdminAuthorizationService::class)->directRoleAuthorization($actor) !== null;
+        if ($direct) {
+            if (array_key_exists('permission_keys', $input)) {
+                throw AdminAccessException::invalid('DEV_GRANT_INPUT_INVALID', 'Select direct node/API identifiers.');
+            }
+            $snapshot = $this->roles->nodes($actor, $id);
+            if ($snapshot['mode'] !== 'direct' || $snapshot['key'] !== $key
+                || (int) $snapshot['revision'] !== (int) $role['revision']) {
+                throw AdminAccessException::revisionMismatch();
+            }
+            $wanted = ['node_keys' => DevelopmentGrantDelta::keys($input['node_keys'] ?? []),
+                'api_ids' => DevelopmentGrantDelta::keys($input['api_ids'] ?? [])];
+            $preview = DevelopmentGrantDelta::preview('role_direct', $tenant, $id, $key, (int) $snapshot['revision'],
+                'member:' . $actor->memberId,
+                ['node_keys' => $snapshot['node_keys'], 'api_ids' => $snapshot['api_ids']], $wanted,
+                ['node_keys' => array_column(array_filter($snapshot['nodes'], static fn(array $row): bool => $row['assignable']), 'key'),
+                    'api_ids' => array_column(array_filter($snapshot['api_options'], static fn(array $row): bool => $row['assignable']), 'id')]);
+            return DevelopmentGrantDelta::execute($input, $preview, function (array $next) use ($actor, $id, $snapshot, $input): void {
+                $this->roles->replaceNodes($actor, $id, $next['node_keys'], (int) $snapshot['revision'], $input['change_reason'], $next['api_ids']);
+            });
+        }
+        if (array_key_exists('node_keys', $input) || array_key_exists('api_ids', $input)) {
+            throw AdminAccessException::invalid('DEV_GRANT_INPUT_INVALID', 'Select legacy permission identifiers.');
+        }
+        $wanted = DevelopmentGrantDelta::keys($input['permission_keys'] ?? null);
+        $preview = DevelopmentGrantDelta::preview('role_legacy', $tenant, $id, $key, (int) $role['revision'],
+            'member:' . $actor->memberId, ['permission_keys' => $role['permission_keys']],
+            ['permission_keys' => $wanted], ['permission_keys' => $this->roles->assignableDevelopmentPermissionKeys($tenant, $wanted)]);
+        return DevelopmentGrantDelta::execute($input, $preview, function (array $next) use ($actor, $id, $role): void {
+            $this->roles->replacePermissions($actor, $id, $next['permission_keys'], (int) $role['revision']);
+        });
     }
 
     private function replaceNodes(TenantContext $actor)

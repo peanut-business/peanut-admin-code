@@ -45,6 +45,8 @@ final class CrudFieldAuditTest extends TestCase
         $database->exec(<<<'SQL'
             CREATE TABLE pa_crud_audit_fixture (id INTEGER PRIMARY KEY, tenant_id INTEGER, label TEXT, email TEXT, secret TEXT);
             INSERT INTO pa_crud_audit_fixture VALUES (42, 1, 'old', 'old@example.test', 'old-secret'), (43, 2, 'other', '', '');
+            CREATE TABLE pa_tenant_member (id INTEGER, tenant_id INTEGER, display_name TEXT);
+            INSERT INTO pa_tenant_member VALUES (3, 1, 'Operator Alice'), (3, 2, 'Foreign name');
             CREATE TABLE pa_tenant_audit_event (id INTEGER PRIMARY KEY AUTOINCREMENT, tenant_id INTEGER, event_type TEXT, action TEXT, outcome TEXT, reason_code TEXT, actor_tenant_id INTEGER, actor_tenant_member_id INTEGER, actor_account_id INTEGER, actor_platform_operator_id INTEGER, actor_type TEXT, target_resource_type TEXT COLLATE NOCASE, target_resource_id TEXT COLLATE NOCASE, boundary_target_type TEXT, boundary_target_id TEXT, target_count INTEGER, target_set_digest TEXT, authorization_basis_json TEXT, request_id TEXT, operation_id TEXT, ip_address TEXT, user_agent_hash TEXT, before_json TEXT, after_json TEXT, metadata_json TEXT, occurred_at TEXT);
             SQL);
         $service = new class extends AbstractCrudService {
@@ -91,6 +93,26 @@ final class CrudFieldAuditTest extends TestCase
         self::assertCount(1, $history);
         self::assertSame(['label' => 'old', 'secret' => '******'], $history[0]['before']);
         self::assertSame(['label' => 'new', 'secret' => '******'], $history[0]['after']);
+        self::assertSame(3, $history[0]['actor_member_id']);
+        self::assertSame('Operator Alice', $history[0]['actor_name']);
+
+        $resource = new AuditResource('fixture.approval', '42');
+        $before = ['state' => 'pending', 'same' => 1, 'password' => 'old-value'];
+        $after = ['state' => 'approved', 'same' => 1, 'password' => 'new-value'];
+        $audit->recordBusinessChange($context, $resource, $before, $after);
+        $audit->recordBusinessChange($context, $resource, $after, $after);
+        $audit->recordBusinessChange($context, $resource, ['state' => ['before' => 'approved', 'after' => 'closed']]);
+        $rows = $audit->businessFieldHistory($context, $resource, array_fill_keys(array_keys($before), true));
+        self::assertCount(2, $rows);
+        self::assertSame(['state' => 'closed'], $rows[0]['after']);
+        self::assertSame(['state' => 'pending', 'password' => '******'], $rows[1]['before']);
+        self::assertSame(['state' => 'approved', 'password' => '******'], $rows[1]['after']);
+        $listHistory = $audit->businessFieldHistory($context, $resource, ['state']);
+        self::assertCount(2, $listHistory);
+        self::assertSame(['state' => 'approved'], $listHistory[1]['after']);
+        self::assertSame('Operator Alice', $listHistory[1]['actor_name']);
+        self::assertSame([], $audit->businessFieldHistory($context, $resource, []));
+        self::assertSame(2, (int) $database->query("SELECT COUNT(*) FROM pa_tenant_audit_event WHERE target_resource_type='fixture.approval'")->fetchColumn());
 
         $database->exec("CREATE TRIGGER fail_audit BEFORE INSERT ON pa_tenant_audit_event BEGIN SELECT RAISE(ABORT, 'audit_write_failed'); END");
         try {
@@ -100,6 +122,55 @@ final class CrudFieldAuditTest extends TestCase
             self::assertStringContainsString('audit_write_failed', $failure->getMessage());
         }
         self::assertSame('new', $database->query('SELECT label FROM pa_crud_audit_fixture WHERE id=42')->fetchColumn());
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testVersionedEditRejectsStaleAndMissingVersions(): void
+    {
+        $root = getenv('PEANUT_TEST_APPLICATION_ROOT') ?: dirname(__DIR__, 3);
+        require_once $root . '/server/vendor/topthink/framework/src/helper.php';
+        require_once dirname(__DIR__) . '/Support/ThinkPhpTestConnection.php';
+        new App($root . '/.local/tmp/crud-version-unit');
+        $database = new PDO('sqlite::memory:', options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        \ThinkPhpTestConnection::fromPdo($database);
+        $database->exec("CREATE TABLE pa_crud_audit_fixture (id INTEGER PRIMARY KEY, tenant_id INTEGER, label TEXT, revision INTEGER); INSERT INTO pa_crud_audit_fixture VALUES (42,1,'old',0),(43,2,'foreign',0)");
+        $service = new class extends AbstractCrudService {
+            protected function query(TenantContext $context): BaseQuery { return CrudAuditFixtureRecord::where('tenant_id', $context->tenantId); }
+            protected function newModel(TenantContext $context): Model { return new CrudAuditFixtureRecord(); }
+            protected function assertPermission(TenantContext $context, string $action): void {}
+            protected function listFields(): array { return ['id', 'label', 'revision']; }
+            protected function detailFields(): array { return $this->listFields(); }
+            protected function insertFields(): array { return ['label']; }
+            protected function updateFields(): array { return ['label']; }
+            protected function versionField(): ?string { return 'revision'; }
+        };
+        $context = TenantContext::fromValidatedSession(new ValidatedTenantSession(1, 'session', 1, 2, 3, 'web', new DateTimeImmutable(), 1, 1), 'crud-version-unit');
+        $first = $service->detail($context, 42);
+        $second = $service->detail($context, 42);
+        self::assertTrue($service->edit($context, ['id' => 42, 'label' => 'first', 'revision' => $first['revision']]));
+        try {
+            $service->edit($context, ['id' => 42, 'label' => 'second', 'revision' => $second['revision']]);
+            self::fail('Stale write succeeded');
+        } catch (\app\common\exception\BusinessException $failure) {
+            self::assertSame('CRUD_VERSION_CONFLICT', $failure->errorCode);
+            self::assertSame(409, $failure->httpStatus);
+        }
+        try {
+            $service->edit($context, ['id' => 42, 'label' => 'missing version']);
+            self::fail('Missing version accepted');
+        } catch (\InvalidArgumentException $failure) {
+            self::assertSame('版本号无效', $failure->getMessage());
+        }
+        self::assertSame('first', $service->detail($context, 42)['label']);
+        self::assertSame(1, (int) $service->detail($context, 42)['revision']);
+        try {
+            $service->edit($context, ['id' => 43, 'label' => 'foreign changed', 'revision' => 0]);
+            self::fail('Foreign tenant record edited');
+        } catch (\app\common\exception\BusinessException $failure) {
+            self::assertSame(404, $failure->httpStatus);
+        }
+        self::assertSame('foreign', $database->query('SELECT label FROM pa_crud_audit_fixture WHERE id=43')->fetchColumn());
     }
 }
 

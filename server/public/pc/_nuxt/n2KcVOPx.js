@@ -1,0 +1,1 @@
+import{i as e}from"#entry";import{B as t,H as n,U as r,X as i,ht as a,ut as o}from"./CjwbZr5t.js";var s=Object.assign(i({__name:`ModuleSlot`,props:{name:{}},setup(i){let s=i,c=e().moduleSlots,l=t(()=>{let e=c[s.name];return e?a(e):null});return(e,t)=>l.value?(o(),n(a(l.value),{key:0})):r(``,!0)}}),{__name:`ModuleSlot`});export{s as t};

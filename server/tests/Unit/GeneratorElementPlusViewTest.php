@@ -47,30 +47,34 @@ final class GeneratorElementPlusViewTest extends TestCase
         self::assertStringNotContainsString('@arco-design', $view);
         self::assertDoesNotMatchRegularExpression('/<\/?a-/', $view);
         self::assertStringNotContainsString('TableColumnData', $view);
-        foreach (['ElCard', 'CrudPage', 'CrudDetailDrawer', 'ElTableColumn', 'ElAlert', 'ElButton'] as $component) {
+        foreach (['ElCard', 'CrudPage', 'CrudDetailDrawer', 'CrudFields', 'ElAlert', 'ElButton'] as $component) {
             self::assertStringContainsString('<' . $component, $view);
         }
         self::assertStringContainsString("from 'element-plus'", $view);
         self::assertStringContainsString('row-key="' . $primary . '"', $view);
-        self::assertStringContainsString(':data="records"', $view);
+        self::assertStringContainsString('v-bind="pageBindings"', $view);
+        self::assertStringContainsString(':filters="filterControls"', $view);
+        self::assertStringContainsString(':actions="actions"', $view);
+        self::assertStringContainsString(':field-labels="fieldLabels"', $view);
+        self::assertStringContainsString('<CrudFields :fields="formFields" :model="form"', $view);
         self::assertStringContainsString(':fields="columns"', $view);
         self::assertStringContainsString(':saved-views="savedViews"', $view);
         self::assertStringContainsString(':can-edit="canEditRow" :save-edit="saveRowEdit"', $view);
         self::assertStringContainsString('column-storage-key="peanut:crud:fixture.delivery-record.' . $resource . ':columns"', $view);
         self::assertStringContainsString(':audit-history="detailRecord?.audit_history"', $view);
-        self::assertStringContainsString(':pagination="pagination"', $view);
-        self::assertStringContainsString('@page-change="fetchData"', $view);
-        self::assertStringContainsString('@size-change="handleSizeChange"', $view);
+        self::assertStringNotContainsString('@page-change="fetchData"', $view);
+        self::assertStringNotContainsString('@size-change="handleSizeChange"', $view);
         self::assertStringContainsString('initialPageSize: 15', $view);
         self::assertStringContainsString('page_no: page, page_size: pageSize', $view);
         self::assertStringContainsString('}, signal)', $view);
-        self::assertStringContainsString('searchForm.title', $view);
+        self::assertStringContainsString('"key":"title"', $view);
+        self::assertStringContainsString('filters.title', $view);
         self::assertStringContainsString('useCrudModal(', $view);
         self::assertStringContainsString("!can('detail')", $view);
         self::assertStringContainsString('detailAction.cancel()', $view);
         self::assertStringContainsString('handleDelete(record)', $view);
         self::assertStringContainsString("v-permission=\"['fixture.delivery-record.{$resource}.add']\"", $view);
-        self::assertStringContainsString("v-permission=\"['fixture.delivery-record.{$resource}.delete']\"", $view);
+        self::assertStringContainsString("can('delete')", $view);
         self::assertStringContainsString('total: response.data.count', $view);
         self::assertStringContainsString('items: response.data.lists', $view);
     }
@@ -86,7 +90,7 @@ final class GeneratorElementPlusViewTest extends TestCase
         }
         self::assertStringNotContainsString('record.api_secret', $view);
         self::assertStringContainsString("...(form.api_secret === '' ? {}", $view);
-        self::assertStringContainsString('v-model="form.api_secret" type="password"', $view);
+        self::assertMatchesRegularExpression('/"key":"api_secret"[^}]*"kind":"password"/', $view);
         self::assertStringContainsString('type ' . $entity . 'ListRecord', $view);
         self::assertStringContainsString("'/adminapi/v1/fixture/delivery-record/{$resource}/lists'", $files[$prefix . 'api.ts']);
         self::assertStringContainsString("'/generated/{$resource}'", $files[$prefix . 'contribution.ts']);
@@ -120,9 +124,9 @@ final class GeneratorElementPlusViewTest extends TestCase
         $view = $files['web/src/modules/fixture-delivery-record/generated/' . $resource . '/index.vue'];
         self::assertStringContainsString("from '@/hooks/useCrudTable'", $view);
         self::assertStringContainsString('useCrudTable<', $view);
-        self::assertStringContainsString(':loading="loading"', $view);
-        self::assertStringContainsString('v-if="error"', $view);
-        self::assertStringContainsString('<template #empty>', $view);
+        self::assertStringContainsString('v-bind="pageBindings"', $view);
+        self::assertStringContainsString("errorMessage: () => '列表加载失败，请重试'", $view);
+        self::assertStringNotContainsString('<template #empty>', $view);
         self::assertStringNotContainsString(' as any', $view);
         self::assertStringNotContainsString(' as unknown as ', $view);
         self::assertStringNotContainsString('@ts-ignore', $view);

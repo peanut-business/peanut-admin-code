@@ -251,6 +251,11 @@ final class GeneratorDeclaredCrudTemplateTest extends TestCase
             self::assertStringContainsString("batch-generated-note.$action", $view);
         }
         self::assertStringContainsString("statusField(): ?string { return 'state'; }", $files[$base . '/src/Service/BatchGeneratedNoteService.php']);
+        self::assertStringNotContainsString('public function updateStatus(', $files[$base . '/src/Service/BatchGeneratedNoteService.php']);
+        self::evaluatePhp($files[$base . '/src/Service/BatchGeneratedNoteService.php']);
+        self::assertSame(\app\common\services\AbstractCrudService::class, (new \ReflectionMethod(
+            \PeanutAdmin\Fixtures\DeliveryRecord\Service\BatchGeneratedNoteService::class, 'updateStatus'
+        ))->getDeclaringClass()->getName());
         self::evaluatePhp($files[$base . '/src/Validation/BatchGeneratedNoteValidate.php']);
         $class = \PeanutAdmin\Fixtures\DeliveryRecord\Validation\BatchGeneratedNoteValidate::class;
         self::assertTrue((new $class())->scene('batchDelete')->check(['ids' => ['a', 'b']]));

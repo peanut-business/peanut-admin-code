@@ -2,6 +2,14 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.42] - 2026-12-15
+
+- Lock PHP Core 5.1.6 and Web Core 5.1.7.
+- Improve CRUD generation, shared paging, field history and resource scope contracts.
+- Add development-only incremental grant tooling and recognize native module source links.
+- Reset tabs across authentication transitions and allow failed menu loads to retry.
+- Provide the persistent task scheduler command.
+
 ## [5.1.41] - 2026-12-15
 
 - Use the installed application’s native migration plan when admitting development credential recovery.

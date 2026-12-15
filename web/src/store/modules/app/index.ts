@@ -340,7 +340,8 @@ const useAppStore = defineStore('app', {
         });
       } catch (error) {
         this.serverMenu = [];
-        this.serverMenuLoaded = true;
+        this.enabledTenantModules = [];
+        this.serverMenuLoaded = false;
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         notifyInstance?.close();
         notifyInstance = ElNotification.error({

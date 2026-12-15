@@ -1,0 +1,1 @@
+import{bb as e}from"./index-C33H4A14.js";function a(){return e.get("/adminapi/v1/system/system/info")}function i(s){return e.post("/adminapi/v1/system/system/clear-cache",void 0,{signal:s})}export{i as c,a as g};

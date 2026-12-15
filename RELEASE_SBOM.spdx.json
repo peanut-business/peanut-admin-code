@@ -2,8 +2,8 @@
   "spdxVersion": "SPDX-2.3",
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
-  "name": "Peanut Admin 5.1.41 dependency SBOM",
-  "documentNamespace": "https://github.com/peanut-business/peanut-admin-code/releases/tag/v5.1.41/sbom",
+  "name": "Peanut Admin 5.1.42 dependency SBOM",
+  "documentNamespace": "https://github.com/peanut-business/peanut-admin-code/releases/tag/v5.1.42/sbom",
   "creationInfo": {
     "created": "2026-12-15T00:00:00Z",
     "creators": [
@@ -34,7 +34,7 @@
     {
       "name": "Peanut Admin",
       "SPDXID": "SPDXRef-Package-Peanut-Admin",
-      "versionInfo": "5.1.41",
+      "versionInfo": "5.1.42",
       "downloadLocation": "https://github.com/peanut-business/peanut-admin-code",
       "filesAnalyzed": false,
       "licenseConcluded": "Apache-2.0",
@@ -45,7 +45,7 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:github/peanut-business/peanut-admin-code@5.1.41"
+          "referenceLocator": "pkg:github/peanut-business/peanut-admin-code@5.1.42"
         }
       ]
     },
@@ -355,8 +355,8 @@
     },
     {
       "name": "peanut-admin/core",
-      "SPDXID": "SPDXRef-Package-composer-2029812f65582cbc1a6e",
-      "versionInfo": "v5.1.5",
+      "SPDXID": "SPDXRef-Package-composer-af39cc154af5f71dee1d",
+      "versionInfo": "v5.1.6",
       "downloadLocation": "https://github.com/peanut-business/peanut-admin-core-php.git",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -368,7 +368,7 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/peanut-admin/core@v5.1.5"
+          "referenceLocator": "pkg:composer/peanut-admin/core@v5.1.6"
         }
       ]
     },
@@ -3718,9 +3718,9 @@
     },
     {
       "name": "@peanut-admin/client",
-      "SPDXID": "SPDXRef-Package-pc-0fe27421c3b58ee29471",
-      "versionInfo": "5.1.6",
-      "downloadLocation": "https://registry.npmjs.org/%40peanut-admin%2Fclient/5.1.6",
+      "SPDXID": "SPDXRef-Package-pc-7e8344014e7682272c1d",
+      "versionInfo": "5.1.7",
+      "downloadLocation": "https://registry.npmjs.org/%40peanut-admin%2Fclient/5.1.7",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "Apache-2.0",
@@ -3731,15 +3731,15 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:npm/%40peanut-admin/client@5.1.6"
+          "referenceLocator": "pkg:npm/%40peanut-admin/client@5.1.7"
         }
       ]
     },
     {
       "name": "@peanut-admin/nuxt",
-      "SPDXID": "SPDXRef-Package-pc-19648040d576107b493d",
-      "versionInfo": "5.1.6",
-      "downloadLocation": "https://registry.npmjs.org/%40peanut-admin%2Fnuxt/5.1.6",
+      "SPDXID": "SPDXRef-Package-pc-715f33c0a9951c2e2361",
+      "versionInfo": "5.1.7",
+      "downloadLocation": "https://registry.npmjs.org/%40peanut-admin%2Fnuxt/5.1.7",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "Apache-2.0",
@@ -3750,7 +3750,7 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:npm/%40peanut-admin/nuxt@5.1.6"
+          "referenceLocator": "pkg:npm/%40peanut-admin/nuxt@5.1.7"
         }
       ]
     },
@@ -17246,9 +17246,9 @@
     },
     {
       "name": "@peanut-admin/client",
-      "SPDXID": "SPDXRef-Package-platform-8e8953514aaf2992a7fc",
-      "versionInfo": "5.1.6",
-      "downloadLocation": "https://registry.npmjs.org/%40peanut-admin%2Fclient/5.1.6",
+      "SPDXID": "SPDXRef-Package-platform-0ce687192a4df10e7d4d",
+      "versionInfo": "5.1.7",
+      "downloadLocation": "https://registry.npmjs.org/%40peanut-admin%2Fclient/5.1.7",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "Apache-2.0",
@@ -17259,15 +17259,15 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:npm/%40peanut-admin/client@5.1.6"
+          "referenceLocator": "pkg:npm/%40peanut-admin/client@5.1.7"
         }
       ]
     },
     {
       "name": "@peanut-admin/ui-vue",
-      "SPDXID": "SPDXRef-Package-platform-d8a3d4d8a0c24f6135ab",
-      "versionInfo": "5.1.6",
-      "downloadLocation": "https://registry.npmjs.org/%40peanut-admin%2Fui-vue/5.1.6",
+      "SPDXID": "SPDXRef-Package-platform-f6bbaa3a4a2147a121d7",
+      "versionInfo": "5.1.7",
+      "downloadLocation": "https://registry.npmjs.org/%40peanut-admin%2Fui-vue/5.1.7",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "Apache-2.0",
@@ -17278,15 +17278,15 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:npm/%40peanut-admin/ui-vue@5.1.6"
+          "referenceLocator": "pkg:npm/%40peanut-admin/ui-vue@5.1.7"
         }
       ]
     },
     {
       "name": "@peanut-admin/vue",
-      "SPDXID": "SPDXRef-Package-platform-d23531a50585211b4f99",
-      "versionInfo": "5.1.6",
-      "downloadLocation": "https://registry.npmjs.org/%40peanut-admin%2Fvue/5.1.6",
+      "SPDXID": "SPDXRef-Package-platform-e6562b1c38270c339f00",
+      "versionInfo": "5.1.7",
+      "downloadLocation": "https://registry.npmjs.org/%40peanut-admin%2Fvue/5.1.7",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "Apache-2.0",
@@ -17297,7 +17297,7 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:npm/%40peanut-admin/vue@5.1.6"
+          "referenceLocator": "pkg:npm/%40peanut-admin/vue@5.1.7"
         }
       ]
     },
@@ -26594,9 +26594,9 @@
     },
     {
       "name": "@peanut-admin/client",
-      "SPDXID": "SPDXRef-Package-uniapp-659d16525ac46cbe41ca",
-      "versionInfo": "5.1.6",
-      "downloadLocation": "https://registry.npmjs.org/%40peanut-admin%2Fclient/5.1.6",
+      "SPDXID": "SPDXRef-Package-uniapp-150c33075e0f79ea5a64",
+      "versionInfo": "5.1.7",
+      "downloadLocation": "https://registry.npmjs.org/%40peanut-admin%2Fclient/5.1.7",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "Apache-2.0",
@@ -26607,15 +26607,15 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:npm/%40peanut-admin/client@5.1.6"
+          "referenceLocator": "pkg:npm/%40peanut-admin/client@5.1.7"
         }
       ]
     },
     {
       "name": "@peanut-admin/uniapp",
-      "SPDXID": "SPDXRef-Package-uniapp-348a0724610ff6813ea9",
-      "versionInfo": "5.1.6",
-      "downloadLocation": "https://registry.npmjs.org/%40peanut-admin%2Funiapp/5.1.6",
+      "SPDXID": "SPDXRef-Package-uniapp-547e23ab13f7063c1bce",
+      "versionInfo": "5.1.7",
+      "downloadLocation": "https://registry.npmjs.org/%40peanut-admin%2Funiapp/5.1.7",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "Apache-2.0",
@@ -26626,7 +26626,7 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:npm/%40peanut-admin/uniapp@5.1.6"
+          "referenceLocator": "pkg:npm/%40peanut-admin/uniapp@5.1.7"
         }
       ]
     },
@@ -35486,9 +35486,9 @@
     },
     {
       "name": "@peanut-admin/client",
-      "SPDXID": "SPDXRef-Package-web-8f9a0efbb816b88743e6",
-      "versionInfo": "5.1.6",
-      "downloadLocation": "https://registry.npmjs.org/%40peanut-admin%2Fclient/5.1.6",
+      "SPDXID": "SPDXRef-Package-web-360df61e58cd3c85998b",
+      "versionInfo": "5.1.7",
+      "downloadLocation": "https://registry.npmjs.org/%40peanut-admin%2Fclient/5.1.7",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "Apache-2.0",
@@ -35499,15 +35499,15 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:npm/%40peanut-admin/client@5.1.6"
+          "referenceLocator": "pkg:npm/%40peanut-admin/client@5.1.7"
         }
       ]
     },
     {
       "name": "@peanut-admin/ui-vue",
-      "SPDXID": "SPDXRef-Package-web-925d856d8d173704233d",
-      "versionInfo": "5.1.6",
-      "downloadLocation": "https://registry.npmjs.org/%40peanut-admin%2Fui-vue/5.1.6",
+      "SPDXID": "SPDXRef-Package-web-fcfee75676eda16d96e9",
+      "versionInfo": "5.1.7",
+      "downloadLocation": "https://registry.npmjs.org/%40peanut-admin%2Fui-vue/5.1.7",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "Apache-2.0",
@@ -35518,15 +35518,15 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:npm/%40peanut-admin/ui-vue@5.1.6"
+          "referenceLocator": "pkg:npm/%40peanut-admin/ui-vue@5.1.7"
         }
       ]
     },
     {
       "name": "@peanut-admin/vue",
-      "SPDXID": "SPDXRef-Package-web-458cadbc9324eda7c5fe",
-      "versionInfo": "5.1.6",
-      "downloadLocation": "https://registry.npmjs.org/%40peanut-admin%2Fvue/5.1.6",
+      "SPDXID": "SPDXRef-Package-web-38169fe0d6920be9f0c0",
+      "versionInfo": "5.1.7",
+      "downloadLocation": "https://registry.npmjs.org/%40peanut-admin%2Fvue/5.1.7",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "Apache-2.0",
@@ -35537,7 +35537,7 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:npm/%40peanut-admin/vue@5.1.6"
+          "referenceLocator": "pkg:npm/%40peanut-admin/vue@5.1.7"
         }
       ]
     },
@@ -48619,7 +48619,7 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-2029812f65582cbc1a6e",
+      "relatedSpdxElement": "SPDXRef-Package-composer-af39cc154af5f71dee1d",
       "comment": "composer; runtime"
     },
     {
@@ -49681,13 +49681,13 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-pc-0fe27421c3b58ee29471",
+      "relatedSpdxElement": "SPDXRef-Package-pc-7e8344014e7682272c1d",
       "comment": "pc; static-build-input"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-pc-19648040d576107b493d",
+      "relatedSpdxElement": "SPDXRef-Package-pc-715f33c0a9951c2e2361",
       "comment": "pc; static-build-input"
     },
     {
@@ -53953,19 +53953,19 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-platform-8e8953514aaf2992a7fc",
+      "relatedSpdxElement": "SPDXRef-Package-platform-0ce687192a4df10e7d4d",
       "comment": "platform; static-build-input"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-platform-d8a3d4d8a0c24f6135ab",
+      "relatedSpdxElement": "SPDXRef-Package-platform-f6bbaa3a4a2147a121d7",
       "comment": "platform; static-build-input"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-platform-d23531a50585211b4f99",
+      "relatedSpdxElement": "SPDXRef-Package-platform-e6562b1c38270c339f00",
       "comment": "platform; static-build-input"
     },
     {
@@ -56905,13 +56905,13 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-uniapp-659d16525ac46cbe41ca",
+      "relatedSpdxElement": "SPDXRef-Package-uniapp-150c33075e0f79ea5a64",
       "comment": "uniapp; static-build-input"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-uniapp-348a0724610ff6813ea9",
+      "relatedSpdxElement": "SPDXRef-Package-uniapp-547e23ab13f7063c1bce",
       "comment": "uniapp; static-build-input"
     },
     {
@@ -59713,19 +59713,19 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-web-8f9a0efbb816b88743e6",
+      "relatedSpdxElement": "SPDXRef-Package-web-360df61e58cd3c85998b",
       "comment": "web; static-build-input"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-web-925d856d8d173704233d",
+      "relatedSpdxElement": "SPDXRef-Package-web-fcfee75676eda16d96e9",
       "comment": "web; static-build-input"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-web-458cadbc9324eda7c5fe",
+      "relatedSpdxElement": "SPDXRef-Package-web-38169fe0d6920be9f0c0",
       "comment": "web; static-build-input"
     },
     {

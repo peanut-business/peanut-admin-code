@@ -8,15 +8,15 @@
         },
         {
             "path": "release-versions.json",
-            "sha256": "2f7f74c452b4d7e877af9a6c0eb119167a2ba99f13d4ef0bd1860c31a1251032"
+            "sha256": "a7268f2bf7de608245bfffb37daa28707f6ef048f39e2802f3240d057015be90"
         },
         {
             "path": "server/app/api/metadata/application/adminapi.php",
-            "sha256": "80c6ccc9508ab09596e1f5f34cf2ebbe3ede5ac38855a138c01eb7860efb6806"
+            "sha256": "e30951e6b3423b4fbaa411b8da32df54f4ff5b744e3105ca678a7b6d5669bf67"
         },
         {
             "path": "server/app/api/metadata/application/common.php",
-            "sha256": "c8c54bcc52055969cec0018f8074339170b0176976021cb0dca4b80e562ec28c"
+            "sha256": "ac56fac6f1a70628f7d032bafaf5766f6f31bb18c1951806279c90a28b8db392"
         },
         {
             "path": "server/app/api/metadata/application/installation.php",
@@ -32,7 +32,7 @@
         },
         {
             "path": "server/app/api/metadata/application/platform.php",
-            "sha256": "264b8a40258f328a1269fcd9a635c452254a58ea1141ef13860e301549fbeaa3"
+            "sha256": "ee1f2a25ee51285fb2fc468553d928999612594bb9f031d358bfb50c5b491ff3"
         },
         {
             "path": "server/app/api/metadata/application/shared.php",

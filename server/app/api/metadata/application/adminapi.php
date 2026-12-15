@@ -789,8 +789,12 @@ $roleGrantsResponse = $success(['oneOf' => [$ref('AdminRolePermissions'), $ref('
 $add($paths, 'GET', '/adminapi/v1/auth/role-permission/detail', $operation('getAdminRolePermissions', 'AdminRoles', ['200' => $roleGrantsResponse, '401' => $error, '403' => $error, '404' => $error, '409' => $error, '422' => $error], [
     ['name' => 'role_id', 'in' => 'query', 'required' => true, 'schema' => $policyId],
 ]));
-$add($paths, 'PUT', '/adminapi/v1/auth/role-permission/replace', $operation('replaceAdminRolePermissions', 'AdminRoles', ['200' => $roleGrantsResponse, '401' => $error, '403' => $error, '404' => $error, '409' => $error, '412' => $error, '422' => $error, '428' => $error], requestBody: $jsonBody([
-    'oneOf' => [$ref('AdminRolePermissionsReplaceRequest'), $ref('AdminRoleNodeGrantsReplaceRequest')],
+$devRoleKeys = ['type' => 'array', 'maxItems' => 1000, 'items' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 160]];
+$devRoleDelta = $m['developmentGrantRequest'](['role_id'], [
+    'role_id' => $policyId, 'node_keys' => $devRoleKeys, 'api_ids' => $devRoleKeys, 'permission_keys' => $devRoleKeys,
+]);
+$add($paths, 'PUT', '/adminapi/v1/auth/role-permission/replace', $operation('replaceAdminRolePermissions', 'AdminRoles', ['200' => $success(['oneOf' => [$ref('AdminRolePermissions'), $ref('AdminRoleNodeGrants'), $m['developmentGrantResult']]]), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '412' => $error, '422' => $error, '428' => $error], requestBody: $jsonBody([
+    'oneOf' => [$ref('AdminRolePermissionsReplaceRequest'), $ref('AdminRoleNodeGrantsReplaceRequest'), $devRoleDelta],
 ])));
 $add($paths, 'GET', '/adminapi/v1/auth/role-permission/catalog', $operation('getAdminRolePermissionCatalog', 'AdminRoles', $ok('AdminRolePermissionCatalogPage') + ['422' => $error], [
     ['name' => 'page_no', 'in' => 'query', 'schema' => ['type' => 'integer', 'minimum' => 1]],

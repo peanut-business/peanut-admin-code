@@ -6,7 +6,7 @@
     },
     "info": {
         "title": "Peanut Admin HTTP API",
-        "version": "5.1.41",
+        "version": "5.1.42",
         "description": "Application HTTP contract for the identity, Tenant, article, file and notification entry points. Runtime authorization and Tenant binding remain enforced by the server middleware.",
         "x-peanut-contract-generator": {
             "name": "scripts/generate-api-contracts.php",
@@ -5316,6 +5316,81 @@
                                                 },
                                                 {
                                                     "$ref": "#/components/schemas/AdminRoleNodeGrants"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "required": [
+                                                        "kind",
+                                                        "tenant_id",
+                                                        "target_id",
+                                                        "target_key",
+                                                        "revision",
+                                                        "missing",
+                                                        "unavailable",
+                                                        "next",
+                                                        "confirm_sha256",
+                                                        "applied"
+                                                    ],
+                                                    "properties": {
+                                                        "kind": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "plan_menu",
+                                                                "role_direct",
+                                                                "role_legacy"
+                                                            ]
+                                                        },
+                                                        "tenant_id": {
+                                                            "type": "integer",
+                                                            "minimum": 1
+                                                        },
+                                                        "target_id": {
+                                                            "type": "integer",
+                                                            "minimum": 1
+                                                        },
+                                                        "target_key": {
+                                                            "type": "string"
+                                                        },
+                                                        "revision": {
+                                                            "type": "integer",
+                                                            "minimum": 1
+                                                        },
+                                                        "missing": {
+                                                            "type": "object",
+                                                            "additionalProperties": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "string"
+                                                                }
+                                                            }
+                                                        },
+                                                        "unavailable": {
+                                                            "type": "object",
+                                                            "additionalProperties": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "string"
+                                                                }
+                                                            }
+                                                        },
+                                                        "next": {
+                                                            "type": "object",
+                                                            "additionalProperties": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "string"
+                                                                }
+                                                            }
+                                                        },
+                                                        "confirm_sha256": {
+                                                            "type": "string",
+                                                            "pattern": "^[a-f0-9]{64}$"
+                                                        },
+                                                        "applied": {
+                                                            "type": "boolean"
+                                                        }
+                                                    }
                                                 }
                                             ]
                                         }
@@ -5357,6 +5432,71 @@
                                     },
                                     {
                                         "$ref": "#/components/schemas/AdminRoleNodeGrantsReplaceRequest"
+                                    },
+                                    {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "development_delta",
+                                            "role_id"
+                                        ],
+                                        "properties": {
+                                            "development_delta": {
+                                                "type": "boolean",
+                                                "enum": [
+                                                    true
+                                                ]
+                                            },
+                                            "confirm_sha256": {
+                                                "type": "string",
+                                                "pattern": "^[a-f0-9]{64}$"
+                                            },
+                                            "change_reason": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 500
+                                            },
+                                            "role_id": {
+                                                "anyOf": [
+                                                    {
+                                                        "type": "integer",
+                                                        "minimum": 1
+                                                    },
+                                                    {
+                                                        "type": "string",
+                                                        "pattern": "^[1-9][0-9]{0,17}$"
+                                                    }
+                                                ]
+                                            },
+                                            "node_keys": {
+                                                "type": "array",
+                                                "maxItems": 1000,
+                                                "items": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 160
+                                                }
+                                            },
+                                            "api_ids": {
+                                                "type": "array",
+                                                "maxItems": 1000,
+                                                "items": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 160
+                                                }
+                                            },
+                                            "permission_keys": {
+                                                "type": "array",
+                                                "maxItems": 1000,
+                                                "items": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 160
+                                                }
+                                            }
+                                        },
+                                        "description": "Development/debug only, explicit local test target. Omit confirmation for read-only preview; repeat the same request with its confirmation and reason to apply missing grants only."
                                     }
                                 ]
                             }
@@ -18086,6 +18226,81 @@
                                                 },
                                                 {
                                                     "$ref": "#/components/schemas/TenantPlanMenus"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "additionalProperties": false,
+                                                    "required": [
+                                                        "kind",
+                                                        "tenant_id",
+                                                        "target_id",
+                                                        "target_key",
+                                                        "revision",
+                                                        "missing",
+                                                        "unavailable",
+                                                        "next",
+                                                        "confirm_sha256",
+                                                        "applied"
+                                                    ],
+                                                    "properties": {
+                                                        "kind": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "plan_menu",
+                                                                "role_direct",
+                                                                "role_legacy"
+                                                            ]
+                                                        },
+                                                        "tenant_id": {
+                                                            "type": "integer",
+                                                            "minimum": 1
+                                                        },
+                                                        "target_id": {
+                                                            "type": "integer",
+                                                            "minimum": 1
+                                                        },
+                                                        "target_key": {
+                                                            "type": "string"
+                                                        },
+                                                        "revision": {
+                                                            "type": "integer",
+                                                            "minimum": 1
+                                                        },
+                                                        "missing": {
+                                                            "type": "object",
+                                                            "additionalProperties": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "string"
+                                                                }
+                                                            }
+                                                        },
+                                                        "unavailable": {
+                                                            "type": "object",
+                                                            "additionalProperties": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "string"
+                                                                }
+                                                            }
+                                                        },
+                                                        "next": {
+                                                            "type": "object",
+                                                            "additionalProperties": {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "string"
+                                                                }
+                                                            }
+                                                        },
+                                                        "confirm_sha256": {
+                                                            "type": "string",
+                                                            "pattern": "^[a-f0-9]{64}$"
+                                                        },
+                                                        "applied": {
+                                                            "type": "boolean"
+                                                        }
+                                                    }
                                                 }
                                             ]
                                         }
@@ -18124,6 +18339,50 @@
                                     },
                                     {
                                         "$ref": "#/components/schemas/TenantPlanMenusWrite"
+                                    },
+                                    {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "development_delta",
+                                            "id",
+                                            "tenant_id",
+                                            "menu_ids"
+                                        ],
+                                        "properties": {
+                                            "development_delta": {
+                                                "type": "boolean",
+                                                "enum": [
+                                                    true
+                                                ]
+                                            },
+                                            "confirm_sha256": {
+                                                "type": "string",
+                                                "pattern": "^[a-f0-9]{64}$"
+                                            },
+                                            "change_reason": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 500
+                                            },
+                                            "id": {
+                                                "type": "integer",
+                                                "minimum": 1
+                                            },
+                                            "tenant_id": {
+                                                "type": "integer",
+                                                "minimum": 1
+                                            },
+                                            "menu_ids": {
+                                                "type": "array",
+                                                "maxItems": 1000,
+                                                "items": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                }
+                                            }
+                                        },
+                                        "description": "Development/debug only, explicit local test target. Omit confirmation for read-only preview; repeat the same request with its confirmation and reason to apply missing grants only."
                                     }
                                 ]
                             }

@@ -1,0 +1,1 @@
+import{c as e,o as t}from"./DzLhQDgo.js";import{t as n}from"./6GmikrRa.js";var r=t(()=>{if(!n().isLoggedIn)return e(`/login`)});export{r as default};

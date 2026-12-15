@@ -700,6 +700,13 @@ PHP, $c + self::controllerFieldPolicies($c) + compact('softDeleteDeclaration', '
         $softMethods = self::renderSoftDeleteService($c, $queryCode, $listBody);
         $withStatement = $relationNames === [] ? '' : '        $query->with(' . var_export($relationNames, true) . ");\n";
         $statusField = $c['capabilities']['batchUpdateStatus'] ? "    protected function statusField(): ?string { return '{$c['capabilities']['statusField']}'; }\n" : '';
+        $statusOverride = $c['capabilities']['batchUpdateStatus'] ? '' : <<<'PHP'
+    public function updateStatus(TenantContext $context, int|string $id, int $status): bool
+    {
+        throw $this->resourceError('statusUnsupported');
+    }
+
+PHP;
         $treeError = $c['tree'] === [] ? '' : "    protected function buildTree(array \$rows): array { return linear_to_tree(\$rows, 'children', '{$c['primary']}', '{$c['tree']['parent']}'); }\n    protected function treeHasChildrenError(): BusinessException\n    {\n        return BusinessException::conflict('{$c['errorPrefix']}_HAS_CHILDREN', '请先删除下级节点');\n    }\n\n";
         return self::replace(<<<'PHP'
 <?php
@@ -769,12 +776,7 @@ class {{entity}}Service extends {{baseService}}
         };
     }
 
-{{treeError}}{{softMethods}}
-
-    public function updateStatus(TenantContext $context, int|string $id, int $status): bool
-    {
-        throw $this->resourceError('statusUnsupported');
-    }
+{{treeError}}{{softMethods}}{{statusOverride}}
 
     /** 公开输出只取声明字段；关联只返回明确摘要。 */
     protected function project(Model|array $record, array $fields): array
@@ -827,6 +829,7 @@ PHP, $c + $policies + [
             'withStatement' => $withStatement,
             'treeError' => $treeError,
             'statusField' => $statusField,
+            'statusOverride' => $statusOverride,
         ]);
     }
 
@@ -1263,6 +1266,8 @@ TS, $c + [
   audit_history?: Array<{
     id: string;
     occurred_at: string;
+    actor_member_id?: number | null;
+    actor_name?: string | null;
     before: Record<string, unknown>;
     after: Record<string, unknown>;
   }>;
@@ -1286,7 +1291,8 @@ TS
         $writable = array_values(array_unique([...$policies['insertFieldsArray'], ...$policies['updateFieldsArray']]));
         $queryFields = array_values(array_diff($policies['listFieldsArray'], ['page_no', 'page_size']));
         $columns = array_column($c['columns'], null, 'name');
-        $formDefaults = $editDefaults = $formItems = $detailItems = $parsers = $createFields = $updateFields = $searchItems = $filterDefaults = $filterFields = $filterParams = '';
+        $formDefaults = $editDefaults = $detailItems = $parsers = $createFields = $updateFields = $filterDefaults = $filterFields = $filterParams = '';
+        $formControls = $filterControls = [];
         foreach ($c['detailFields'] as $name) {
             $label = htmlspecialchars($columns[$name]['comment'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $detailItems .= "        <ElDescriptionsItem label=\"{$label}\">{{ detailRecord?.{$name} }}</ElDescriptionsItem>\n";
@@ -1303,21 +1309,25 @@ TS
                     $cases .= "      case {$literal}: return {$literal};\n";
                 }
                 $parser = "  const parse_{$name} = (value: string): {$type} => {\n    switch (value) {\n{$cases}      default: throw new Error('{$label}值无效');\n    }\n  };\n";
-                $input = '<ElSelect v-model="{{binding}}" clearable><ElOption v-for="option in {{options}}" :key="option" :label="option" :value="option" /></ElSelect>';
-                $input = str_replace('{{options}}', htmlspecialchars(json_encode($enum, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8'), $input);
             } elseif (in_array($column['type'], ['array', 'json'], true)) {
                 $parser = "  const parse_{$name} = (value: string): {$type} => {\n    const parsed: unknown = JSON.parse(value);\n    if (typeof parsed !== 'object' || parsed === null) throw new Error('{$label}必须是 JSON 对象或数组');\n    if (Array.isArray(parsed)) return parsed;\n    return Object.fromEntries(Object.entries(parsed));\n  };\n";
-                $input = '<ElInput v-model="{{binding}}" type="textarea" />';
             } elseif ($type === 'number') {
                 $integer = in_array($column['type'], ['tinyint', 'smallint', 'mediumint', 'int', 'integer', 'bigint'], true);
                 $check = $integer ? '!Number.isSafeInteger(result)' : '!Number.isFinite(result)';
                 $parser = "  const parse_{$name} = (value: string): number => {\n    const result = Number(value);\n    if (value.trim() === '' || {$check}) throw new Error('{$label}必须是有效数字');\n    return result;\n  };\n";
-                $input = '<ElInput v-model="{{binding}}" type="number" />';
             } else {
                 $parser = '';
-                $input = '<ElInput v-model="{{binding}}" />';
             }
             $parsers .= $parser;
+            $control = ['key' => $name, 'label' => $column['comment']];
+            if ($enum !== []) {
+                $control['kind'] = 'select';
+                $control['options'] = array_map(static fn($value) => ['label' => (string) $value, 'value' => $value], $enum);
+            } elseif (in_array($column['type'], ['array', 'json'], true)) {
+                $control['kind'] = 'textarea';
+            } elseif ($type === 'number') {
+                $control['kind'] = 'number';
+            }
             if (in_array($name, $writable, true)) {
                 $default = "''";
                 $formDefaults .= "      {$name}: {$default},\n";
@@ -1327,15 +1337,14 @@ TS
                         ? "      {$name}: record.{$name} == null ? {$default} : JSON.stringify(record.{$name}),\n"
                         : "      {$name}: record.{$name} == null ? {$default} : String(record.{$name}),\n")
                     : "      {$name}: {$default},\n";
-                $mode = [];
-                if ($column['insert']) $mode[] = "mode === 'create'";
-                if ($column['update']) $mode[] = "mode === 'edit'";
-                $binding = str_replace('{{binding}}', "form.{$name}", $input);
+                $formControl = $control;
                 if (!$public && $column['type'] === 'string' && $enum === []) {
-                    $binding = '<ElInput v-model="form.' . $name . '" type="password" show-password />';
+                    $formControl['kind'] = 'password';
                 }
-                $required = $column['required'] && $column['insert'] ? ' :rules="mode === \'create\' ? [{ required: true, message: \'请填写' . $label . '\' }] : []"' : '';
-                $formItems .= "        <ElFormItem v-if=\"" . implode(' || ', $mode) . "\" label=\"{$label}\" prop=\"{$name}\"{$required}>{$binding}</ElFormItem>\n";
+                $formControls[] = $formControl + [
+                    'create' => $column['insert'], 'edit' => $column['update'],
+                    'requiredOnCreate' => $column['required'] && $column['insert'],
+                ];
                 $value = $parser === '' ? "form.{$name}" : "parse_{$name}(form.{$name})";
                 if ($column['insert']) {
                     $createFields .= !$column['required']
@@ -1349,15 +1358,17 @@ TS
                 }
             }
             if (in_array($name, $queryFields, true)) {
+                $filterControls[] = $control;
                 $filterDefaults .= "{$name}: '', ";
                 $filterFields .= "{$name}: string; ";
-                $binding = str_replace('{{binding}}', "searchForm.{$name}", $input);
-                $searchItems .= "        <ElFormItem label=\"{$label}\">{$binding}</ElFormItem>\n";
                 $value = $parser === '' ? "filters.{$name}" : "parse_{$name}(filters.{$name})";
                 $filterParams .= "        ...(filters.{$name} === '' ? {} : { {$name}: {$value} }),\n";
             }
         }
-        return compact('formDefaults', 'editDefaults', 'formItems', 'detailItems', 'parsers', 'createFields', 'updateFields', 'searchItems', 'filterDefaults', 'filterFields', 'filterParams');
+        return compact('formDefaults', 'editDefaults', 'detailItems', 'parsers', 'createFields', 'updateFields', 'filterDefaults', 'filterFields', 'filterParams') + [
+            'formControls' => json_encode($formControls, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG),
+            'filterControls' => json_encode($filterControls, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG),
+        ];
     }
 
     private static function renderView(array $c): string
@@ -1436,7 +1447,7 @@ VUE, $c) : '';
             ? "get{$c['entity']}List, get{$c['entity']}RecycleList, restore{$c['entity']}, purge{$c['entity']}, type {$c['entity']}ListRecord"
             : "get{$c['entity']}List, type {$c['entity']}ListRecord";
         $apiImports .= ", get{$c['entity']}Detail, add{$c['entity']}, edit{$c['entity']}, delete{$c['entity']}, type {$c['entity']}Detail, type {$c['entity']}CreateInput, type {$c['entity']}UpdateInput";
-        $uiImports = 'ElAlert, ElButton, ElCard, ElTableColumn, ElPopconfirm, ElDialog, ElForm, ElFormItem, ElInput, ElSelect, ElOption, ElDescriptions, ElDescriptionsItem'
+        $uiImports = 'ElAlert, ElButton, ElCard, ElTableColumn, ElPopconfirm, ElDialog, ElForm, ElDescriptions, ElDescriptionsItem'
             . ($c['softDelete'] ? ', ElMessage' : '');
         $softImports = '';
         $hasSearch = $controls['filterFields'] !== '';
@@ -1511,51 +1522,33 @@ TS, $c) : '';
         $findRecord = $c['tree'] === []
             ? "    return rows.find(item => item.{$c['primary']} === id);"
             : "    for (const item of rows) {\n      if (item.{$c['primary']} === id) return item;\n      const child = findRecord(item.children ?? [], id);\n      if (child) return child;\n    }\n    return undefined;";
-        $searchSlot = $hasSearch ? "      <template #search><ElForm inline>\n{$controls['searchItems']}      </ElForm></template>\n" : '';
         $normalOnly = $c['softDelete'] ? ' v-if="!showRecycle"' : '';
         $listResult = $c['tree'] === []
-            ? 'return { items: response.data.lists, total: response.data.count, page, pageSize };'
+            ? 'return { items: response.data.lists, total: response.data.count, page: response.data.pageNo, pageSize: response.data.pageSize };'
             : 'return { items: response.data, total: response.data.length, page, pageSize };';
         return self::replace(<<<'VUE'
 <template>
   <ElCard class="general-card" header="{{title}}">
-{{recycleToggle}}{{batchErrorAlert}}    <ElAlert v-if="error" :title="error" type="error" :closable="false" />
-    <ElButton v-if="error" :disabled="loading" @click="fetchData(pagination.page)">重新加载</ElButton>
+{{recycleToggle}}{{batchErrorAlert}}
     <CrudPage
-      :loading="loading"
-      :data="records"
-      :pagination="pagination"
+      v-bind="pageBindings"
       :fields="columns"
+      :filters="filterControls"
+      :actions="actions"
       :saved-views="savedViews"{{inlineProps}}
       column-storage-key="peanut:crud:{{permissionPrefix}}:columns"
       row-key="{{primary}}"{{disabledPagination}}
-      @page-change="fetchData"
-      @size-change="handleSizeChange"
-      @search="handleSearch"
-      @reset="handleReset"
     >
-{{searchSlot}}      <template #toolbar><ElButton{{normalOnly}} v-permission="['{{permissionPrefix}}.add']" type="primary" @click="openCreate">新建</ElButton></template>
+      <template #toolbar><ElButton{{normalOnly}} v-permission="['{{permissionPrefix}}.add']" type="primary" @click="openCreate">新建</ElButton></template>
 {{batchSlot}}      <template #columns>
         {{selectionColumn}}
-        <ElTableColumn{{normalOnly}} label="操作" :width="220">
-          <template #default="{ row }">
-            <ElButton v-permission="['{{permissionPrefix}}.detail']" link @click="openDetail(row, 'view')">详情</ElButton>
-            <ElButton v-permission="['{{permissionPrefix}}.edit']" link @click="openDetail(row, 'edit')">编辑</ElButton>
-            <ElPopconfirm title="确定删除该记录？" @confirm="deleteRow(row)">
-              <template #reference><ElButton v-permission="['{{permissionPrefix}}.delete']" link type="danger">删除</ElButton></template>
-            </ElPopconfirm>
-          </template>
-        </ElTableColumn>
 {{actionSlot}}      </template>
-      <template #empty>
-        <span role="status">{{ loading ? '正在加载…' : error ? '加载失败' : '暂无数据' }}</span>
-      </template>
     </CrudPage>
     <ElAlert v-if="detailError || deleteError" :title="detailError || deleteError || undefined" type="error" :closable="false" />
     <CrudDetailDrawer
       v-if="mode === 'view'"
       v-model="visible"
-      title="详情"{{historyProp}}
+      title="详情" :field-labels="fieldLabels"{{historyProp}}
     >
       <ElDescriptions :column="1" border>
 {{detailItems}}      </ElDescriptions>
@@ -1563,7 +1556,8 @@ TS, $c) : '';
     <ElDialog v-else v-model="visible" :title="mode === 'create' ? '新建' : '编辑'">
       <ElAlert v-if="submitError" :title="submitError" type="error" :closable="false" />
       <ElForm ref="formRef" :model="form" label-width="120px">
-{{formItems}}      </ElForm>
+        <CrudFields :fields="formFields" :model="form" />
+      </ElForm>
       <template #footer>
         <ElButton @click="visible = false">关闭</ElButton>
         <ElButton type="primary" :loading="submitLoading" @click="submit">保存</ElButton>
@@ -1580,6 +1574,7 @@ TS, $c) : '';
   import { hasPermission } from '@/hooks/permission';
   import { useUserStore } from '@/store';
   import CrudPage from '@/components/crud/CrudPage.vue';
+  import CrudFields, { type CrudControl } from '@/components/crud/CrudFields.vue';
   import CrudDetailDrawer from '@/components/crud/CrudDetailDrawer.vue';
   import useCrudModal from '@/hooks/useCrudModal';
   import useCrudTab from '@/hooks/useCrudTab';
@@ -1607,7 +1602,9 @@ TS, $c) : '';
       await delete{{entity}}(record.{{primary}}, signal);
     },
   });
-  const { data, pagination, loading, error, deleteError, fetchList: fetchData, searchForm, handleSearch, handleReset, handleDelete } = list;
+  const { data, pagination, pageBindings, deleteError, fetchList: fetchData, searchForm, handleSearch, handleDelete } = list;
+  const filterControls: CrudControl[] = {{filterControls}};
+  const fieldLabels: Record<string, string> = {{fieldLabels}};
   const user = useUserStore();
   const savedViews = computed(() => {
     const { tenantId, accountId } = user;
@@ -1628,11 +1625,6 @@ TS, $c) : '';
       },
     };
   });
-  const records = computed(() => [...data.value]);
-  const handleSizeChange = (size: number) => {
-    pagination.pageSize = size;
-    void fetchData(1);
-  };
   // Element Plus exposes a generic row slot; validate only the key used by this action.
   const readPrimaryKey = (record: unknown): {{primaryTsType}} => {
     if (typeof record !== 'object' || record === null || Array.isArray(record)
@@ -1677,6 +1669,14 @@ TS, $c) : '';
     errorMessage: () => '保存失败，请检查输入后重试',
   });
   const { visible, mode, form, formRef, submit, submitError, submitLoading } = modal;
+  const formControls: (CrudControl & { create: boolean; edit: boolean; requiredOnCreate: boolean })[] = {{formControls}};
+  const formFields = computed(() => formControls
+    .filter(field => mode.value === 'create' ? field.create : field.edit)
+    .map(field => ({
+      ...field,
+      rules: mode.value === 'create' && field.requiredOnCreate
+        ? [{ required: true, message: '请填写' + field.label }] : [],
+    })));
   const openCreate = () => {
     if (!pageCurrent.value || !can('add')) return;
     detailAction.cancel();
@@ -1701,6 +1701,11 @@ TS, $c) : '';
     const record = findRecord(data.value, readPrimaryKey(row));
     if (record) void handleDelete(record);
   };
+  const actions = computed(() => [
+    { key: 'detail', label: '详情', visible: {{normalActions}}can('detail'), run: (row: {{entity}}ListRecord) => openDetail(row, 'view') },
+    { key: 'edit', label: '编辑', visible: {{normalActions}}can('detail') && can('edit'), run: (row: {{entity}}ListRecord) => openDetail(row, 'edit') },
+    { key: 'delete', label: '删除', visible: {{normalActions}}can('delete'), disabled: list.deleting.value, confirm: '确定删除该记录？', run: deleteRow },
+  ]);
 {{inlineHandlers}}{{softHandlers}}{{batchHandlers}}  void fetchData();
 </script>
 VUE, $c + $controls + compact(
@@ -1718,7 +1723,6 @@ VUE, $c + $controls + compact(
             'inlineProps',
             'inlineHandlers',
             'softHandlers',
-            'searchSlot',
             'normalOnly',
             'findRecord',
             'batchSlot',
@@ -1727,6 +1731,8 @@ VUE, $c + $controls + compact(
         ) + [
             'tableColumns' => $columns,
             'historyProp' => $historyProp,
+            'fieldLabels' => json_encode(array_column(array_filter($c['columns'], static fn($column) => in_array($column['name'], $c['detailFields'], true)), 'comment', 'name'), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG),
+            'normalActions' => $c['softDelete'] ? '!searchForm.value.recycle && ' : '',
             'listResult' => $listResult,
             'batchErrorAlert' => $batchEnabled ? "    <ElAlert v-if=\"batchError\" :title=\"batchError\" type=\"error\" :closable=\"false\" />\n" : '',
         ]);
@@ -1868,6 +1874,8 @@ PHP, $c + compact('softRoutes', 'batchRoutes'));
                     'properties' => [
                         'id' => ['type' => 'string'],
                         'occurred_at' => ['type' => 'string'],
+                        'actor_member_id' => ['type' => 'integer', 'nullable' => true],
+                        'actor_name' => ['type' => 'string', 'nullable' => true],
                         'before' => $snapshot,
                         'after' => $snapshot,
                     ],
