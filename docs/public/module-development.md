@@ -87,6 +87,92 @@ peanut module pack custom.example --prepare-candidate
 
 该入口只支持已登记、已锁、已安装且使用 `src/` PSR-4 的物理路径包，不接受包版本、依赖、autoload 声明或正式锁变化。原镜像暂存于同一 vendor 包的 `.peanut-module-dev/`，遇中断可由同一 key 的 `status`、`reset` 恢复；不覆盖未知路径。正式准备或采用前先 reset，按实际源变化走原生模块准备和发行链，现有 prepared-release 镜像验证仍拒绝链接或陈旧镜像。reset 不是发行，不撤销作者源码修改，不把旧镜像称为新版已采用。禁止在正式部署中使用源码桥。
 
+### 业务模块 PHP 热联调
+
+例如模块键 `custom.stock-entry`、源码目录 `server/app/modules/custom/stock_entry`、Composer 包 `custom/custom-stock-entry`。以实际锁中的键执行，路径和包名由脚本解析。以下命令在已安装的开发应用根目录运行（使用项目 PHP 环境）。
+
+```sh
+php scripts/module-dev status custom.stock-entry
+php scripts/module-dev link custom.stock-entry
+php scripts/module-dev status custom.stock-entry
+# 修改该模块 src/ 的方法，用新请求验证
+php scripts/module-dev reset custom.stock-entry
+php scripts/module-dev status custom.stock-entry
+```
+
+预期依次看到 mirror、linked、mirror。若开发依赖已把整个包链接到源码，先核对 vendor 包的实际指向，已直连时无需叠加源码桥。reset 只恢复原镜像，源码仍有改动时正式镜像检查应拒绝。脚手架维护者可运行 `python3 scripts/tests/module-dev-contract-test.py` 离线复现。
+
+### 开发期复用最小授权
+
+建议在 development 且 debug 开启的专用开发租户一次性准备测试套餐、测试角色和普通测试成员，复用已启用模块及既有数据范围。每次新增功能只处理变化项。先对照模块目录检查安装与租户启用情况，再由平台维护测试套餐的新增权益，由租户管理员给测试角色补对应功能和数据规则。用该成员重新进入页面，同时验证允许和拒绝样本。记录变更前的授权，验后撤回临时增量。禁止给生产环境加调试放行、直接写授权表或把新权限自动授予所有角色。
+
+### 按仓库限制库存单列表
+
+以已依赖 Identity 的 `custom.stock-entry` 为例，先声明单据读取、仓库选择两项功能权限。以下对象的两个数组分别放入模块对应的目标类型、受保护资源目录文件，按模块现有 catalog 引用方式加载。
+
+```json
+{
+  "target_types": [{
+    "key": "custom.warehouse", "name": "仓库", "id_format": "integer-string",
+    "resolver": "Custom\\Modules\\StockEntry\\WarehouseResolver",
+    "catalog_provider": "Custom\\Modules\\StockEntry\\WarehouseCatalog"
+  }],
+  "protected_resources": [{
+    "key": "custom.stock-entry", "name": "库存单", "ownership": "tenant_owned",
+    "provider": "PeanutAdmin\\DataPermission\\Provider\\StandardResourcePolicyProvider",
+    "operations": [{
+      "key": "list", "access_mode": "rule_filtered", "target_cardinality": "many_readable",
+      "permission_match": "all", "audit_level": "deny",
+      "permissions": ["custom.stock-entry.read"],
+      "target_types": [{
+        "target_role": "primary", "target_resource_key": "custom.warehouse",
+        "input_mode": "explicit", "policy_selection_permission": "custom.warehouse.select"
+      }],
+      "conditions": [{"key": "core.specified_objects", "selector_resource_key": "custom.warehouse"}]
+    }]
+  }]
+}
+```
+
+模块 Provider 实现 `DataPermissionModuleProvider`。下例使用 Core 的 Constraint、Provider、Runtime 命名空间。WarehouseResolver 实现 `ResourceTargetResolver`，按当前租户批量验证全部 ID 有效且可选，缺失或越权即拒绝。WarehouseCatalog 实现 `ResourceTargetCatalogProvider`，按当前租户和可见范围分页返回选项。两个类由仓库模块实现并导入。
+
+```php
+public function registerDataPermission(DataPermissionRuntimeRegistry $registry): void
+{
+    $registry->registerTargetResolver(WarehouseResolver::class, app(WarehouseResolver::class));
+    $registry->registerTargetCatalogProvider(WarehouseCatalog::class, app(WarehouseCatalog::class));
+    $registry->registerResourceProvider(StandardResourcePolicyProvider::class,
+        new StandardResourcePolicyProvider(
+            new ProviderColumnMap(new ColumnReference('s.tenant_id'),
+                targetColumns: ['custom.warehouse' => new ColumnReference('s.warehouse_id')]),
+            app(DepartmentHierarchyProvider::class),
+            app(TargetSetMembershipProvider::class),
+        ));
+}
+```
+
+注册表按 provider 键共享。上例只用于单一列映射；多种资源使用不同列时，为各资源实现独立的 ResourcePolicyProvider 类并委托标准实现，清单与注册键同步改用对应类名，避免覆盖。
+
+策略管理员需要 `core.role.data-policy.manage`、读取和选择权限。通过正常角色数据策略入口配置 rules，条件组示例如下。
+
+```json
+[{"name":"华东仓","conditions":[{"condition_key":"core.specified_objects","target_set":{
+  "name":"允许仓库","target_resource_key":"custom.warehouse","targets":[{"target_id":"101"}]
+}}]}]
+```
+
+在业务服务中使用当前已验证的租户上下文、宿主的 DataPermissionEngine 和 ThinkPhpQueryConstraintApplier。保持别名一致，列表、总数、详情、导出都从带约束的查询派生。
+
+```php
+$query = Db::name('stock_entry')->alias('s');
+$applier->apply($query, $engine->queryConstraint($tenant, 'custom.stock-entry', 'list'));
+$total = (clone $query)->count();
+$rows = $query->page($page, $pageSize)->select();
+```
+
+验收时仅授予仓库 101，确认本租户 102 与其他租户的 101 均不可见。改为门店时，同步替换目标键、列映射、目录与解析器。写操作需单独授权并验证目标。
+
+
 ### 开发期后台任务消费
 
 已安装并启用 `peanut.task` 的开发实例，在应用根目录执行 `php server/think crontab` 消费一轮。需要持续联调时，确认没有其他调度器，在单独终端运行（Ctrl+C 停止）：

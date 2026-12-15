@@ -19,22 +19,22 @@ class ModuleDevContract(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='peanut-module-dev-contract-') as temp:
             root = Path(temp).resolve()
             server = root / 'server'
-            source = server / 'app/modules/acme/demo'
+            source = server / 'app/modules/custom/stock_entry'
             src = source / 'src'
             src.mkdir(parents=True)
             (root / 'scripts').mkdir()
             shutil.copy2(ROOT / 'scripts/module-dev', root / 'scripts/module-dev')
             (root / '.peanut').mkdir()
             (root / '.peanut/application-manifest.json').write_text(json.dumps({'protocol': 'peanut.application-scaffold.v2'}))
-            (root / 'modules.lock').write_text(json.dumps({'modules': [{'modules': [{'key': 'acme.demo', 'root': 'server/app/modules/acme/demo'}]}]}))
-            (source / 'module.json').write_text(json.dumps({'key': 'acme.demo'}))
-            (source / 'composer.json').write_text(json.dumps({'name': 'acme/demo', 'version': '1.0.0', 'autoload': {'psr-4': {'Acme\\Demo\\': 'src/'}}}))
+            (root / 'modules.lock').write_text(json.dumps({'modules': [{'modules': [{'key': 'custom.stock-entry', 'root': 'server/app/modules/custom/stock_entry'}]}]}))
+            (source / 'module.json').write_text(json.dumps({'key': 'custom.stock-entry'}))
+            (source / 'composer.json').write_text(json.dumps({'name': 'custom/custom-stock-entry', 'version': '1.0.0', 'autoload': {'psr-4': {'Acme\\Demo\\': 'src/'}}}))
             service = src / 'Service.php'
             def code(value):
                 return '<?php namespace Acme\\Demo; final class Service { public static function value(): string { return "' + value + '"; } }\n'
             service.write_text(code('original'))
-            (server / 'composer.json').write_text(json.dumps({'name': 'acme/host', 'require': {'acme/demo': '1.0.0'}, 'repositories': [
-                {'type': 'path', 'url': 'app/modules/acme/demo', 'options': {'symlink': False}}, {'packagist.org': False}]}))
+            (server / 'composer.json').write_text(json.dumps({'name': 'acme/host', 'require': {'custom/custom-stock-entry': '1.0.0'}, 'repositories': [
+                {'type': 'path', 'url': 'app/modules/custom/stock_entry', 'options': {'symlink': False}}, {'packagist.org': False}]}))
             env = dict(os.environ, COMPOSER_DISABLE_NETWORK='1', COMPOSER_HOME=str(root / 'composer-home'))
             env.pop('COMPOSER', None)
             def run(argv, expected=0, cwd=root):
@@ -47,9 +47,9 @@ class ModuleDevContract(unittest.TestCase):
             shutil.copy2(ROOT / 'server/vendor/topthink/framework/src/think/Env.php', env_php)
             backend_env = server / '.env'
             backend_env.write_text('APP_ENV=production\nAPP_DEBUG=true\n')
-            target = server / 'vendor/acme/demo/src'
+            target = server / 'vendor/custom/custom-stock-entry/src'
             backup = target.parent / '.peanut-module-dev/src'
-            def dev(action, expected=0, key='acme.demo'):
+            def dev(action, expected=0, key='custom.stock-entry'):
                 return run([PHP, str(root / 'scripts/module-dev'), action, key], expected)
             def value(expected):
                 self.assertEqual(run([PHP, '-r', 'require "vendor/autoload.php"; echo Acme\\Demo\\Service::value();',], cwd=server), expected)
@@ -60,7 +60,7 @@ class ModuleDevContract(unittest.TestCase):
             self.assertIn('MODULE_DEV_DEVELOPMENT_DEBUG_REQUIRED', dev('link', 1))
             self.assertFalse(backup.exists())
             backend_env.write_text('APP_ENV=development\nAPP_DEBUG=true\n')
-            self.assertIn('MODULE_DEV_MODULE_NOT_LOCKED', dev('link', 1, 'acme.unknown'))
+            self.assertIn('MODULE_DEV_MODULE_NOT_LOCKED', dev('link', 1, 'custom.unknown'))
             self.assertIn('"status":"linked"', dev('link'))
             self.assertTrue(target.is_symlink())
             self.assertEqual(target.resolve(), src)
@@ -68,6 +68,7 @@ class ModuleDevContract(unittest.TestCase):
             self.assertIn('"status":"linked"', dev('link'))
             service.write_text(code('edited'))
             value('edited')
+            self.assertIn('"status":"linked"', dev('status'))
             author_manifest = source / 'composer.json'
             original_author_manifest = author_manifest.read_text()
             changed_author_manifest = json.loads(original_author_manifest)
@@ -79,7 +80,7 @@ class ModuleDevContract(unittest.TestCase):
             check = '''require $argv[1].'/server/app/platform/exception/module/ModulePackageException.php';
 require $argv[1].'/server/app/common/module/Dependencies.php';
 $method = new ReflectionMethod(app\\common\\module\\Dependencies::class, 'assertPreparedPathMirrors');
-try { $method->invoke(new app\\common\\module\\Dependencies($argv[2]), ['acme.demo'=>$argv[2].'/app/modules/acme/demo'], json_decode(file_get_contents($argv[2].'/composer.json'), true), []); echo 'mirror-valid'; }
+try { $method->invoke(new app\\common\\module\\Dependencies($argv[2]), ['custom.stock-entry'=>$argv[2].'/app/modules/custom/stock_entry'], json_decode(file_get_contents($argv[2].'/composer.json'), true), []); echo 'mirror-valid'; }
 catch (app\\platform\\exception\\module\\ModulePackageException $e) { echo 'mirror-rejected'; }'''
             self.assertEqual(run([PHP, '-r', check, str(ROOT), str(server)]), 'mirror-rejected')
             self.assertIn('"status":"mirror"', dev('reset'))
