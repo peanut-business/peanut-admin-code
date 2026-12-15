@@ -210,7 +210,8 @@ final readonly class SourceSharedCredentialRecovery
     private function adoptedIdentityPlan(array $plan): array
     {
         if (($plan['action'] ?? null) !== 'planned_unchanged' || ($plan['may_apply'] ?? null) !== true
-            || ($plan['planning_complete'] ?? null) !== true || ($plan['application_prerequisites'] ?? null) !== []
+            || ($plan['planning_complete'] ?? null) !== true || ($plan['missing_schema_tables'] ?? null) !== []
+            || ($plan['migration_scope']['blockers'] ?? null) !== []
             || ($plan['key'] ?? null) !== 'peanut.identity' || !is_string($plan['version'] ?? null) || $plan['version'] === ''
             || ($plan['from_version'] ?? null) !== $plan['version'] || !is_string($plan['source'] ?? null) || $plan['source'] === ''
             || !is_array($plan['modules'] ?? null) || !array_is_list($plan['modules']) || count($plan['modules']) !== 1) {
@@ -220,24 +221,26 @@ final readonly class SourceSharedCredentialRecovery
             if (!is_string($plan[$field] ?? null) || preg_match('/\A[a-f0-9]{64}\z/D', $plan[$field]) !== 1) { self::fail('CURRENT_IDENTITY_ADOPTION_REQUIRED'); }
         }
         $module = $plan['modules'][0];
-        if (($module['module_key'] ?? null) !== 'peanut.identity' || ($module['may_apply'] ?? null) !== true
-            || ($module['planning_complete'] ?? null) !== true || ($module['application_prerequisites'] ?? []) !== []
-            || !is_string($module['manifest_sha256'] ?? null) || preg_match('/\A[a-f0-9]{64}\z/D', $module['manifest_sha256']) !== 1
-            || !is_array($module['migrations'] ?? null) || !array_is_list($module['migrations']) || $module['migrations'] === []) {
+        $migrations = $plan['application_migrations'] ?? null;
+        if (($module['module_key'] ?? null) !== 'peanut.identity'
+            || ($module['manifest_sha256'] ?? null) !== $plan['manifest_sha256']
+            || !is_array($migrations) || !array_is_list($migrations) || $migrations === []) {
             self::fail('CURRENT_IDENTITY_ADOPTION_REQUIRED');
         }
         $seen = [];
-        foreach ($module['migrations'] as $migration) {
+        foreach ($migrations as $migration) {
             $key = $migration['migration_key'] ?? null;
-            if (!is_string($key) || !str_starts_with($key, 'peanut.identity:') || isset($seen[$key])
-                || ($migration['disposition'] ?? null) !== 'already_applied' || ($migration['ledger_status'] ?? null) !== 'applied'
+            if (!is_string($key) || $key === '' || isset($seen[$key])
+                || ($migration['module_key'] ?? null) !== 'peanut.identity'
+                || ($migration['disposition'] ?? null) !== 'already_applied'
                 || !is_string($migration['sha256'] ?? null) || preg_match('/\A[a-f0-9]{64}\z/D', $migration['sha256']) !== 1) {
                 self::fail('CURRENT_IDENTITY_ADOPTION_REQUIRED');
             }
             $seen[$key] = true;
         }
         return array_intersect_key($plan, array_flip(['key', 'version', 'source', 'artifact_sha256', 'lock_digest', 'manifest_sha256', 'from_version']))
-            + ['modules_sha256' => hash('sha256', $this->encode($plan['modules']))];
+            + ['modules_sha256' => hash('sha256', $this->encode($plan['modules'])),
+                'migrations_sha256' => hash('sha256', $this->encode($migrations))];
     }
 
     private function assertFrameworkBinding(): void
