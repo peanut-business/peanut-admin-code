@@ -233,8 +233,11 @@ final class ApiContractCatalogTest extends TestCase
             $tenantList['content']['application/json']['schema']['properties']['data']['properties']['lists']['items']['$ref'],
         );
         self::assertSame(
-            ['admin_email', 'admin_password'],
-            $installation['components']['schemas']['InstallationExecuteRequest']['required'],
+            [
+                ['required' => ['admin_email', 'admin_password']],
+                ['required' => ['official_modules']],
+            ],
+            $installation['components']['schemas']['InstallationExecuteRequest']['anyOf'],
         );
     }
 
