@@ -12172,7 +12172,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "ea01da094c95c5caac3daa3c138131e2d64c9e3f0b763d45470fd2a8e50a7995"
+            "source_sha256": "a8d0c62dc803131770c320e9b230de0f82de70d3f139d0713f91ff6ec8ec73ff"
         },
         {
             "path": "server/resources/scaffold-application/SECURITY.md.stub",
