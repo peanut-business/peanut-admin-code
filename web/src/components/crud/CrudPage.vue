@@ -215,7 +215,10 @@
       </el-table-column>
       <slot name="columns" />
       <template #empty>
-        <slot name="empty"><el-empty :image-size="64" /></slot>
+        <slot name="empty">
+          <span v-if="loading">正在加载</span>
+          <el-empty v-else :image-size="64" description="暂无数据" />
+        </slot>
       </template>
       <slot />
     </el-table>

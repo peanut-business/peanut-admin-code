@@ -47,10 +47,10 @@ const key = primary === 'uuid' ? 'synthetic-record-key' : 7;
 const prefix = `fixture.delivery-record.${example}-view-note`;
 const routePrefix = `/adminapi/v1/fixture/delivery-record/${example}-view-note`;
 const row = (title = 'current row') => ({ [primary]: key, title });
-const result = (rows = [row()], count = 45) => ({
+const result = (rows = [row()], count = 45, pageNo = 1) => ({
   lists: rows,
   count,
-  pageNo: 1,
+  pageNo,
   pageSize: 15,
 });
 let pending;
@@ -175,7 +175,7 @@ describe(`native generated ${example}`, () => {
     await drain();
     expect(pending).toHaveLength(2);
     expect(pending[1].config.params).toEqual({ page_no: 2, page_size: 15 });
-    pending[1].resolve(result([row('page two')]));
+    pending[1].resolve(result([row('page two')], 45, 2));
     await drain();
     expect(wrapper.text()).toContain('page two');
     expect(pagination.props('currentPage')).toBe(2);
@@ -197,7 +197,7 @@ describe(`native generated ${example}`, () => {
     });
     await drain();
     const history = wrapper.get('.detail-history');
-    expect(history.text()).toContain('2026-11-21 01:00:00 UTC');
+    expect(history.text()).toContain(new Date('2026-11-21T01:00:00Z').toLocaleString());
     const toggle = history.get('[role="button"][aria-expanded]');
     await toggle.trigger('click');
     expect(toggle.attributes('aria-expanded')).toBe('true');
@@ -215,7 +215,7 @@ describe(`native generated ${example}`, () => {
       '列表加载失败，请重试'
     );
     expect(wrapper.text()).not.toContain('private upstream detail');
-    await button(wrapper, '重新加载').trigger('click');
+    await button(wrapper, '重试').trigger('click');
     await drain();
     pending[1].resolve(result([], 0));
     await drain();
@@ -232,7 +232,7 @@ describe(`native generated ${example}`, () => {
     pagination.vm.$emit('current-change', 3);
     await drain();
     expect(pending[1].config.signal.aborted).toBe(true);
-    pending[2].resolve(result([row('newest page')]));
+    pending[2].resolve(result([row('newest page')], 45, 3));
     await drain();
     pending[1].reject(new Error('late failure'));
     await drain();
@@ -529,7 +529,8 @@ if (example === 'string-plain') {
     );
     completeDelete();
     expect(await deletion).toBe(true);
-    expect(load).toHaveBeenCalledTimes(4);
+    expect(load).toHaveBeenCalledTimes(5);
+    expect(load.mock.calls.map(([query]) => query.page)).toEqual([2, 1, 1, 1, 1]);
   });
 
   it('loads options only for an authorized open and aborts stale dialog requests', async () => {
