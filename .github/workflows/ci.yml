@@ -317,6 +317,15 @@ jobs:
           plan=$(php -r '$p=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR); if(($p["plan"]["status"]??null)!=="ready"){throw new RuntimeException("Module composition blocked");} echo $p["plan_sha256"];' "$packages/plan.json")
           php -r 'echo json_encode(["operation"=>"adopt","arguments"=>["--composition=".$argv[1],"--plan-sha256=".$argv[2]]],JSON_THROW_ON_ERROR);' \
             "$packages/composition.json" "$plan" | php "$consumer/server/module"
+
+          # Match the runtime Identity to the official source used by PHPStan.
+          identity_archive="$packages/peanut.identity-4.0.8.tar"
+          identity_sha256=f3c7b12d0f25f111baefd7d7f1d69ad3c37c2869dc15d41a5ad351e5f14d4f19
+          gh release download v1.0.19 --repo peanut-opensource/peanut-module-code --dir "$packages" \
+            --pattern peanut.identity-4.0.8.tar
+          php -r 'echo json_encode(["operation"=>"adopt","arguments"=>[$argv[1],"--sha256=".$argv[2],"--official-key=peanut.identity"]],JSON_THROW_ON_ERROR);' \
+            "$identity_archive" "$identity_sha256" | php "$consumer/server/module"
+
           "$consumer/scripts/project-composer" prepare
           python3 - "$consumer" <<'PY'
           import json, os, pathlib, shutil, sys
