@@ -2,6 +2,11 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.41] - 2026-12-15
+
+- Use the installed application’s native migration plan when admitting development credential recovery.
+- Clarify generated application installation prerequisites and partial-failure recovery.
+
 ## [5.1.40] - 2026-12-15
 
 - Document and tighten credential recovery for generated development applications.

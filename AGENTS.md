@@ -19,4 +19,4 @@
 
 - 维护者任务按需直接查阅私有 `peanut-admin-project/AGENTS.md` 与 `project-rules/README.md` 中的对应规则文档（不假设外部用户存在该项目目录）；按 `APP-R01~R17` 检索或校验索引时可选用 `scripts/docs-governance`。检查使用 [tools/quality/README.md](tools/quality/README.md) 及原生命令。
 - 本仓 `resources/project-resources.json` 保持未分配的应用模板状态，不含维护者环境；维护者操作通过绝对路径 `PEANUT_RESOURCE_REGISTRY` 读取私有登记并核实目标健康。
-- 日常串行修改直接在 `dev` 完成，仅真实并发写冲突或隔离资格要求时建 worktree；不向公开仓写入私有规则、凭据或客户数据。`main`、公开发行、部署、真实数据与许可证变更须相应授权。
+- 日常串行修改直接在主目录 `dev` 完成，仅真实并发写冲突时建 worktree（正式发行资格如有独立的原生隔离要求，按对应发行合同执行）；不向公开仓写入私有规则、凭据或客户数据。`main`、公开发行、部署、真实数据与许可证变更须相应授权。
