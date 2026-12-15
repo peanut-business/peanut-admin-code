@@ -29,7 +29,7 @@ if [ "${1:-}" = cron ]; then
             sleep 10
         done
     fi
-    exec sh -c 'while :; do php server/think crontab; sleep 60; done'
+    exec sh scripts/serve-task-scheduler
 fi
 
 php server/database/environment-guard.php --wait=60

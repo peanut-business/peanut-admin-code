@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+
+cd "$(dirname "$0")/.."
+child=
+stop() {
+    if [ -n "$child" ]; then
+        kill "$child" 2>/dev/null || :
+        wait "$child" 2>/dev/null || :
+    fi
+    exit 0
+}
+trap stop INT TERM
+
+while :; do
+    php server/think crontab &
+    child=$!
+    if wait "$child"; then
+        :
+    else
+        printf 'Task scheduler round failed (exit %s). Retrying in 60 seconds.\n' "$?" >&2
+    fi
+    sleep 60 &
+    child=$!
+    wait "$child"
+    child=
+done
