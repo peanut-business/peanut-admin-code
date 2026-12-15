@@ -275,7 +275,7 @@ try {
     $provider = new ThinkPhpModuleGovernanceProvider(
         $serverRoot,
         [
-            'roots' => [$moduleRoot],
+            'roots' => [$serverRoot . '/app/modules/peanut/identity', $moduleRoot],
             'kernel_version' => '1.0.0',
             'registered_client_keys' => ['admin-web', 'platform-web'],
         ],

@@ -4582,7 +4582,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "c702b9a293e72bafd762ed91e7dea4777df2f4fc196c8e35a1075cd64d142f26"
+            "source_sha256": "cd47380117e772c36bd3dc62db945a5dbd1f10557bc0a7e6047b2a3d5937dbce"
         },
         {
             "path": "server/app/adminapi/infrastructure/AdminApiAccessRegistry.php",
@@ -7220,7 +7220,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "aad5299d4f5cffacd0861f115d817651603b9eb58276d356941ed8c4a7e5dfbb"
+            "source_sha256": "0726cc223635d5677aa6883b3ec81a5e6f09e2907e5d967a5ceea021f37bcaf0"
         },
         {
             "path": "server/app/common/infrastructure/payment/WechatCallbackParser.php",
@@ -8100,7 +8100,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "267de769600aaa0c416f82fd718b90ffcfeeb20a77c3a51ef0bccdbbcf988728"
+            "source_sha256": "ba6eb9f4bc38db9dbb92d8705ec157bb46be278d584f0b248ea57b3859924a1c"
         },
         {
             "path": "server/app/common/support/ExportPageInfo.php",

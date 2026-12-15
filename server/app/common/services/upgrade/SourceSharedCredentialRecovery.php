@@ -83,9 +83,14 @@ final readonly class SourceSharedCredentialRecovery
             $tenant = $target === 'platform-operator' ? null : $factory->tenant(IdentityCredentialRecovery::TENANT_OWNER_ACTOR, IdentityCredentialRecovery::TENANT_OWNER_OPERATION, $options['tenant_code'], $operation);
             $platform = $target === 'tenant-owner' ? null : $factory->platform(IdentityCredentialRecovery::PLATFORM_OPERATOR_ACTOR, IdentityCredentialRecovery::PLATFORM_OPERATOR_OPERATION, $operation);
             $recovery = $this->app->make(IdentityCredentialRecovery::class);
-            if ($distinct && !method_exists($recovery, 'inspectCurrentDistinctAccount')) { self::fail('DISTINCT_IDENTITY_ADOPTION_REQUIRED'); }
+            if (!$recovery instanceof IdentityCredentialRecovery) { self::fail('IDENTITY_RECOVERY_SERVICE_INVALID'); }
+            $recoverAccount = $this->identityRecoveryMethod(
+                $recovery, $distinct ? 'recoverCurrentDistinctAccount' : 'recoverCurrentSharedAccount',
+            );
             $snapshot = $distinct
-                ? $recovery->inspectCurrentDistinctAccount($tenant ?? $platform, $options['subject_id'], $options['account_id'], $options['credential_id'])
+                ? ($this->identityRecoveryMethod($recovery, 'inspectCurrentDistinctAccount'))(
+                    $tenant ?? $platform, $options['subject_id'], $options['account_id'], $options['credential_id'],
+                )
                 : $recovery->inspectCurrentSharedAccount($tenant, $platform, $options['account_id'], $options['credential_id']);
             $surfaces = match ($target) {
                 'tenant-owner' => ['tenant'],
@@ -140,7 +145,7 @@ final readonly class SourceSharedCredentialRecovery
             $attemptPath = $directory . '/' . $operation . '.attempt.json';
             $plan['plan_sha256'] = $digest;
             $result = $this->withAccountRecoveryLock($pdo, $options['account_id'], function (callable $assertLock) use (
-                $guard, $protocol, $operation, $digest, $attemptPath, $distinct, $recovery, $tenant, $platform, $password, $plan,
+                $guard, $protocol, $operation, $digest, $attemptPath, $distinct, $recoverAccount, $tenant, $platform, $password, $plan,
             ): array {
                 $lockedGuard = static function () use ($guard, $assertLock): void {
                     $guard();
@@ -151,8 +156,8 @@ final readonly class SourceSharedCredentialRecovery
                 $this->createPrivate($attemptPath, $this->encode(['protocol' => $protocol . '-attempt.v1',
                     'operation_id' => $operation, 'plan_sha256' => $digest, 'state' => 'dispatched', 'observed_at' => time()]));
                 return $distinct
-                    ? $recovery->recoverCurrentDistinctAccount($tenant ?? $platform, $password, $plan, $lockedGuard)
-                    : $recovery->recoverCurrentSharedAccount($tenant, $platform, $password, $plan, $lockedGuard);
+                    ? $recoverAccount($tenant ?? $platform, $password, $plan, $lockedGuard)
+                    : $recoverAccount($tenant, $platform, $password, $plan, $lockedGuard);
             });
             $receipt = ['protocol' => $protocol . '-result.v1', 'operation_id' => $operation,
                 'plan_sha256' => $digest, 'status' => 'completed', 'result' => $result,
@@ -304,6 +309,14 @@ final readonly class SourceSharedCredentialRecovery
     private function encode(array $value): string
     {
         return json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n";
+    }
+
+    private function identityRecoveryMethod(IdentityCredentialRecovery $recovery, string $method): callable
+    {
+        // The host still admits older Identity packages for shared recovery.
+        $operation = [$recovery, $method];
+        if (!is_callable($operation)) { self::fail('DISTINCT_IDENTITY_ADOPTION_REQUIRED'); }
+        return $operation;
     }
 
     private static function fail(string $code): never

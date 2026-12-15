@@ -143,7 +143,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: peanut-opensource/peanut-module-code
-          ref: e25a13ad8b3fa27c178a63c730e67ad83ceef761
+          ref: 3dc5f35c26f3c6eaf4f16d690c0ac5bf8b743631
           path: .local/official-module-source
           persist-credentials: false
 
@@ -307,7 +307,7 @@ jobs:
             $archives=[];
             foreach($index["modules"] as $module){if(in_array($module["key"],$keys,true)){$archives[$module["key"]]=$packages."/".$module["asset"];}}
             $request=["schema_version"=>1,"protocol"=>"peanut.module-source-composition-request.v1","edition"=>"multi-tenant",
-              "composition_sha256"=>hash_file("sha256",$app."/server/config/module_composition.json"),"preset"=>"standard","optional"=>[],
+              "composition_sha256"=>hash_file("sha256",$app."/server/config/module_composition.json"),"preset"=>"standard","optional"=>["peanut.integration","peanut.ops","peanut.task"],
               "index"=>["path"=>$packages."/module-release-index.json","sha256"=>hash_file("sha256",$packages."/module-release-index.json"),
                 "repository"=>"peanut-opensource/peanut-module-code","tag"=>$index["tag"],"commit"=>$index["commit"]],"archives"=>$archives];
             file_put_contents($packages."/composition.json",json_encode($request,JSON_THROW_ON_ERROR));
