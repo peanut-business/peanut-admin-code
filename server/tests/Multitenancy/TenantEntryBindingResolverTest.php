@@ -41,7 +41,8 @@ $pdo->exec(<<<'SQL'
 CREATE TABLE pa_tenant (
   id INTEGER PRIMARY KEY,
   code TEXT NOT NULL UNIQUE,
-  status TEXT NOT NULL
+  status TEXT NOT NULL,
+  authorization_revision INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE pa_tenant_entry_binding (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -367,8 +368,9 @@ entryBindingExpect(
     'Admin session requests lost the continuous Host boundary',
 );
 entryBindingExpect(
-    str_contains($routes, "Route::get('storage/delivery'")
+    str_contains($routes, "Route::get('v1/file/storage/delivery'")
         && !str_contains($routes, "Route::get('storage/private'")
+        && !str_contains($routes, "Route::get('v1/file/storage/private'")
         && str_contains($storageService, 'deliverableObjectForTenant')
         && str_contains($storageController, "'Cache-Control' => 'no-store, private'"),
     'Tenant file delivery did not converge on the active-Tenant service boundary',
