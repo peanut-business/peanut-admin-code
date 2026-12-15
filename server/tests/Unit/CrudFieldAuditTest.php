@@ -92,6 +92,19 @@ final class CrudFieldAuditTest extends TestCase
         self::assertSame(['label' => 'old', 'secret' => '******'], $history[0]['before']);
         self::assertSame(['label' => 'new', 'secret' => '******'], $history[0]['after']);
 
+        $resource = new AuditResource('fixture.approval', '42');
+        $before = ['state' => 'pending', 'same' => 1, 'password' => 'old-value'];
+        $after = ['state' => 'approved', 'same' => 1, 'password' => 'new-value'];
+        $audit->recordBusinessChange($context, $resource, $before, $after);
+        $audit->recordBusinessChange($context, $resource, $after, $after);
+        $audit->recordBusinessChange($context, $resource, ['state' => ['before' => 'approved', 'after' => 'closed']]);
+        $rows = $audit->businessFieldHistory($context, $resource, array_fill_keys(array_keys($before), true));
+        self::assertCount(2, $rows);
+        self::assertSame(['state' => 'closed'], $rows[0]['after']);
+        self::assertSame(['state' => 'pending', 'password' => '******'], $rows[1]['before']);
+        self::assertSame(['state' => 'approved', 'password' => '******'], $rows[1]['after']);
+        self::assertSame(2, (int) $database->query("SELECT COUNT(*) FROM pa_tenant_audit_event WHERE target_resource_type='fixture.approval'")->fetchColumn());
+
         $database->exec("CREATE TRIGGER fail_audit BEFORE INSERT ON pa_tenant_audit_event BEGIN SELECT RAISE(ABORT, 'audit_write_failed'); END");
         try {
             $service->edit($context, ['id' => 42, 'label' => 'rolled back']);
