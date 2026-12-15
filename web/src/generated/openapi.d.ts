@@ -7602,7 +7602,16 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AdminRolePermissionsReplaceRequest"] | components["schemas"]["AdminRoleNodeGrantsReplaceRequest"];
+                "application/json": components["schemas"]["AdminRolePermissionsReplaceRequest"] | components["schemas"]["AdminRoleNodeGrantsReplaceRequest"] | {
+                    /** @enum {boolean} */
+                    development_delta: true;
+                    confirm_sha256?: string;
+                    change_reason?: string;
+                    role_id: number | string;
+                    node_keys?: string[];
+                    api_ids?: string[];
+                    permission_keys?: string[];
+                };
             };
         };
         responses: {
@@ -7616,7 +7625,25 @@ export interface operations {
                         /** @enum {integer} */
                         code: 20000;
                         msg: string;
-                        data: components["schemas"]["AdminRolePermissions"] | components["schemas"]["AdminRoleNodeGrants"];
+                        data: components["schemas"]["AdminRolePermissions"] | components["schemas"]["AdminRoleNodeGrants"] | {
+                            /** @enum {string} */
+                            kind: "plan_menu" | "role_direct" | "role_legacy";
+                            tenant_id: number;
+                            target_id: number;
+                            target_key: string;
+                            revision: number;
+                            missing: {
+                                [key: string]: string[];
+                            };
+                            unavailable: {
+                                [key: string]: string[];
+                            };
+                            next: {
+                                [key: string]: string[];
+                            };
+                            confirm_sha256: string;
+                            applied: boolean;
+                        };
                     };
                 };
             };
@@ -11802,7 +11829,15 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TenantPlanUpdate"] | components["schemas"]["TenantPlanMenusWrite"];
+                "application/json": components["schemas"]["TenantPlanUpdate"] | components["schemas"]["TenantPlanMenusWrite"] | {
+                    /** @enum {boolean} */
+                    development_delta: true;
+                    confirm_sha256?: string;
+                    change_reason?: string;
+                    id: number;
+                    tenant_id: number;
+                    menu_ids: number[];
+                };
             };
         };
         responses: {
@@ -11816,7 +11851,25 @@ export interface operations {
                         /** @enum {integer} */
                         code: 20000;
                         msg: string;
-                        data: components["schemas"]["TenantPlan"] | components["schemas"]["TenantPlanMenus"];
+                        data: components["schemas"]["TenantPlan"] | components["schemas"]["TenantPlanMenus"] | {
+                            /** @enum {string} */
+                            kind: "plan_menu" | "role_direct" | "role_legacy";
+                            tenant_id: number;
+                            target_id: number;
+                            target_key: string;
+                            revision: number;
+                            missing: {
+                                [key: string]: string[];
+                            };
+                            unavailable: {
+                                [key: string]: string[];
+                            };
+                            next: {
+                                [key: string]: string[];
+                            };
+                            confirm_sha256: string;
+                            applied: boolean;
+                        };
                     };
                 };
             };

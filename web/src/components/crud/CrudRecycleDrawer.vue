@@ -31,7 +31,7 @@
       :total="total"
       :disabled="loading"
       layout="total, prev, pager, next"
-      @current-change="load"
+      @current-change="changePage"
     />
   </el-drawer>
 </template>
@@ -40,6 +40,7 @@
   import { ref, shallowRef, watch } from 'vue';
   import { ElMessageBox } from 'element-plus';
   import useCrudTab from '@/hooks/useCrudTab';
+  import loadClampedPage from '@/hooks/loadClampedPage';
 
   const props = defineProps<{
     modelValue: boolean;
@@ -94,28 +95,29 @@
       }
     }
   };
+  const read = async (next: number, signal: AbortSignal) => {
+    const result = await loadClampedPage(next, pageSize, signal,
+      (requested) => props.list(requested, pageSize, signal));
+    if (signal.aborted) return;
+    rows.value = [...result.items];
+    total.value = result.total;
+    page.value = result.page;
+  };
   const load = (next = page.value) => {
     if (!visible.value || !current.value || !props.canList) return;
-    run(async (signal) => {
-      const result = await props.list(next, pageSize, signal);
-      if (signal.aborted) return;
-      rows.value = result.items;
-      total.value = result.total;
-      page.value = next;
-    });
+    return run((signal) => read(next, signal));
+  };
+  const changePage = (next: number) => {
+    if (next !== page.value && !loading.value) void load(next);
   };
   const restore = (row: TRow) => {
-    if (!props.canRestore || !props.canList || !visible.value || !current.value)
+    if (!props.canRestore || !props.canList || !visible.value || !current.value || loading.value)
       return;
     run(async (signal) => {
       await props.restore(row, signal);
       if (signal.aborted) return;
       emit('restored');
-      const result = await props.list(page.value, pageSize, signal);
-      if (!signal.aborted) {
-        rows.value = result.items;
-        total.value = result.total;
-      }
+      await read(page.value, signal);
     });
   };
   const purge = async (row: TRow) => {
@@ -155,11 +157,7 @@
       await purgeAction(row, signal);
       if (signal.aborted) return;
       emit('purged');
-      const result = await props.list(page.value, pageSize, signal);
-      if (!signal.aborted) {
-        rows.value = result.items;
-        total.value = result.total;
-      }
+      await read(page.value, signal);
     });
   };
   watch(

@@ -4,6 +4,7 @@
     :key="field.key"
     :label="field.label"
     :prop="field.key"
+    :rules="field.rules"
     :class="{ 'pa-page-filter-range': field.kind === 'datetimerange' }"
   >
     <slot :name="field.key" :field="field">
@@ -29,6 +30,8 @@
       <el-input
         v-else
         v-model="values<string>()[field.key]"
+        :type="field.kind === 'textarea' || field.kind === 'number' || field.kind === 'password' ? field.kind : 'text'"
+        :show-password="field.kind === 'password'"
         @keydown.enter="onEnter"
         clearable
         :placeholder="field.placeholder"
@@ -38,11 +41,13 @@
 </template>
 
 <script lang="ts">
+  import type { FormItemRule } from 'element-plus';
   export interface CrudControl {
     key: string;
     label: string;
     placeholder?: string;
-    kind?: 'text' | 'select' | 'datetimerange';
+    kind?: 'text' | 'select' | 'datetimerange' | 'number' | 'textarea' | 'password';
+    rules?: FormItemRule[];
     options?: readonly { label: string; value: string | number }[];
   }
 </script>

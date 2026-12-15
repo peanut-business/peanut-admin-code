@@ -62,8 +62,18 @@ function moduleDevSelection(string $root, string $key, string $action): array
     moduleDevRequire(is_string($name) && preg_match('#^[a-z0-9_.-]+/[a-z0-9_.-]+$#D', $name) === 1
         && !in_array('.', explode('/', $name), true) && !in_array('..', explode('/', $name), true), 'MODULE_DEV_PACKAGE_NAME_INVALID');
     $vendor = $server . '/vendor/' . $name;
-    moduleDevRequire(moduleDevDirectory($vendor), 'MODULE_DEV_PREPARE_OR_RESET_DEPENDENCIES_FIRST');
-    $manifest = moduleDevJson($vendor . '/composer.json');
+    $packageLinked = is_link($vendor);
+    if ($packageLinked) {
+        moduleDevRequire(moduleDevDirectory(dirname($vendor)) && moduleDevDirectory($source)
+            && realpath($vendor) === $source && moduleDevDirectory($source . '/src')
+            && !moduleDevExists($source . '/.peanut-module-dev')
+            && (moduleDevJson($source . '/module.json')['key'] ?? null) === $key,
+            'MODULE_DEV_PACKAGE_LINK_TARGET_INVALID');
+    } else {
+        moduleDevRequire(moduleDevDirectory($vendor), 'MODULE_DEV_PREPARE_OR_RESET_DEPENDENCIES_FIRST');
+    }
+    $manifestRoot = $packageLinked ? $source : $vendor;
+    $manifest = moduleDevJson($manifestRoot . '/composer.json');
     moduleDevRequire(($manifest['name'] ?? null) === $name, 'MODULE_DEV_INSTALLED_METADATA_CHANGED');
     if ($action === 'link') {
         moduleDevRequire(moduleDevDirectory($source) && moduleDevDirectory($source . '/src')
@@ -75,13 +85,24 @@ function moduleDevSelection(string $root, string $key, string $action): array
         && array_unique(array_values($autoload['psr-4'])) === ['src/'], 'MODULE_DEV_PSR4_SRC_REQUIRED');
     $composer = moduleDevJson($server . '/composer.json');
     $repositories = array_filter($composer['repositories'] ?? [], static fn($r): bool => is_array($r)
-        && ($r['type'] ?? null) === 'path' && ($r['url'] ?? null) === $relative && ($r['options']['symlink'] ?? null) === false);
+        && ($r['type'] ?? null) === 'path' && ($r['url'] ?? null) === $relative
+        && ($packageLinked || ($r['options']['symlink'] ?? null) === false));
     moduleDevRequire(count($repositories) === 1 && ($composer['require'][$name] ?? null) === ($manifest['version'] ?? null), 'MODULE_DEV_FIXED_PATH_PACKAGE_REQUIRED');
     $installed = moduleDevPackage(moduleDevJson($server . '/vendor/composer/installed.json')['packages'] ?? [], $name);
     moduleDevRequire(($locked['dist']['type'] ?? null) === 'path' && ($locked['dist']['url'] ?? null) === $relative
-        && ($locked['transport-options']['symlink'] ?? null) === false && ($locked['version'] ?? null) === ($manifest['version'] ?? null)
+        && ($packageLinked || ($locked['transport-options']['symlink'] ?? null) === false) && ($locked['version'] ?? null) === ($manifest['version'] ?? null)
         && ($locked['autoload'] ?? null) === $autoload, 'MODULE_DEV_FIXED_PATH_PACKAGE_REQUIRED');
-    foreach (['name', 'version', 'dist', 'source', 'autoload', 'require', 'extra', 'type', 'transport-options'] as $field) {
+    if ($packageLinked) {
+        // The native developer overlay may deliberately change only path transport metadata.
+        // Verify both the installed path declaration and the actual symlink against the locked source.
+        $installedUrl = $installed['dist']['url'] ?? null;
+        moduleDevRequire(($installed['dist']['type'] ?? null) === 'path' && is_string($installedUrl)
+            && realpath(str_starts_with($installedUrl, '/') ? $installedUrl : $server . '/' . $installedUrl) === $source,
+            'MODULE_DEV_PACKAGE_LINK_METADATA_INVALID');
+    }
+    $fields = ['name', 'version', 'source', 'autoload', 'require', 'extra', 'type'];
+    if (!$packageLinked) { $fields = [...$fields, 'dist', 'transport-options']; }
+    foreach ($fields as $field) {
         moduleDevRequire(($locked[$field] ?? null) === ($installed[$field] ?? null), 'MODULE_DEV_INSTALLED_METADATA_CHANGED');
     }
     moduleDevRequire(($installed['install-path'] ?? null) === '../' . $name, 'MODULE_DEV_PREPARE_OR_RESET_DEPENDENCIES_FIRST');
@@ -93,7 +114,7 @@ function moduleDevSelection(string $root, string $key, string $action): array
         && !str_contains((string) file_get_contents($loader), 'setClassMapAuthoritative(true)'), 'MODULE_DEV_NON_AUTHORITATIVE_AUTOLOAD_REQUIRED');
     return [$source . '/src', $vendor, ['module' => $key, 'source' => $roots[0], 'package' => $name,
         'locked_sha256' => hash('sha256', json_encode($locked, JSON_THROW_ON_ERROR)),
-        'composer_sha256' => hash_file('sha256', $vendor . '/composer.json')]];
+        'composer_sha256' => hash_file('sha256', $manifestRoot . '/composer.json')]];
 }
 
 function moduleDevEnvironment(string $server, string $envName): void
@@ -110,6 +131,11 @@ function moduleDevEnvironment(string $server, string $envName): void
 
 function moduleDevState(string $source, string $vendor, array $identity): string
 {
+    if (is_link($vendor)) {
+        moduleDevRequire(realpath($vendor) === dirname($source) && moduleDevDirectory($source)
+            && !moduleDevExists(dirname($source) . '/.peanut-module-dev'), 'MODULE_DEV_PACKAGE_LINK_TARGET_INVALID');
+        return 'package_linked';
+    }
     $target = $vendor . '/src';
     $state = $vendor . '/.peanut-module-dev';
     $backup = $state . '/src';
@@ -126,7 +152,7 @@ function moduleDevState(string $source, string $vendor, array $identity): string
     moduleDevRequire(moduleDevDirectory($backup), 'MODULE_DEV_RECOVERY_INVALID');
     if (!moduleDevExists($target)) { return 'detached'; }
     moduleDevRequire(is_link($target) && readlink($target) === $source, 'MODULE_DEV_RECOVERY_TARGET_CONFLICT');
-    return moduleDevDirectory($source) && realpath($target) === $source ? 'linked' : 'linked-source-unavailable';
+    return moduleDevDirectory($source) && realpath($target) === $source ? 'src_linked' : 'linked-source-unavailable';
 }
 
 function moduleDevApply(string $action, string $source, string $vendor, array $identity): array
@@ -135,7 +161,11 @@ function moduleDevApply(string $action, string $source, string $vendor, array $i
     $state = $vendor . '/.peanut-module-dev';
     $backup = $state . '/src';
     $current = moduleDevState($source, $vendor, $identity);
-    if ($action === 'link' && $current !== 'linked') {
+    if ($current === 'package_linked') {
+        moduleDevRequire($action !== 'reset', 'MODULE_DEV_PACKAGE_LINK_MANAGED_BY_COMPOSER');
+        return ['status' => $current, 'module' => $identity['module'], 'package' => $identity['package']];
+    }
+    if ($action === 'link' && $current !== 'src_linked') {
         if ($current === 'mirror') {
             moduleDevRequire(mkdir($state, 0700), 'MODULE_DEV_RECOVERY_CREATE_FAILED');
             $bytes = json_encode($identity, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
@@ -148,7 +178,7 @@ function moduleDevApply(string $action, string $source, string $vendor, array $i
         }
         moduleDevRequire(symlink($source, $target), 'MODULE_DEV_LINK_FAILED_RUN_RESET');
     } elseif ($action === 'reset' && $current !== 'mirror') {
-        if (in_array($current, ['linked', 'linked-source-unavailable'], true)) {
+        if (in_array($current, ['src_linked', 'linked-source-unavailable'], true)) {
             moduleDevRequire(unlink($target), 'MODULE_DEV_UNLINK_FAILED');
             $current = 'detached';
         }

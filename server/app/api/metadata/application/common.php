@@ -84,6 +84,30 @@ $operation = static function (
     return $value;
 };
 
+$developmentGrantRequest = static function (array $required, array $properties): array {
+    return ['type' => 'object', 'additionalProperties' => false,
+        'required' => ['development_delta', ...$required],
+        'properties' => [
+            'development_delta' => ['type' => 'boolean', 'enum' => [true]],
+            'confirm_sha256' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'],
+            'change_reason' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 500],
+        ] + $properties,
+        'description' => 'Development/debug only, explicit local test target. Omit confirmation for read-only preview; repeat the same request with its confirmation and reason to apply missing grants only.',
+    ];
+};
+$grantMap = ['type' => 'object', 'additionalProperties' => ['type' => 'array', 'items' => ['type' => 'string']]];
+$developmentGrantResult = ['type' => 'object', 'additionalProperties' => false,
+    'required' => ['kind', 'tenant_id', 'target_id', 'target_key', 'revision', 'missing', 'unavailable', 'next', 'confirm_sha256', 'applied'],
+    'properties' => [
+        'kind' => ['type' => 'string', 'enum' => ['plan_menu', 'role_direct', 'role_legacy']],
+        'tenant_id' => ['type' => 'integer', 'minimum' => 1], 'target_id' => ['type' => 'integer', 'minimum' => 1],
+        'target_key' => ['type' => 'string'], 'revision' => ['type' => 'integer', 'minimum' => 1],
+        'missing' => $grantMap, 'unavailable' => $grantMap, 'next' => $grantMap,
+        'confirm_sha256' => ['type' => 'string', 'pattern' => '^[a-f0-9]{64}$'],
+        'applied' => ['type' => 'boolean'],
+    ],
+];
+
 return [
     'ref' => $ref,
     'parameterRef' => $parameterRef,
@@ -98,4 +122,6 @@ return [
     'header' => $header,
     'path' => $path,
     'operation' => $operation,
+    'developmentGrantRequest' => $developmentGrantRequest,
+    'developmentGrantResult' => $developmentGrantResult,
 ];

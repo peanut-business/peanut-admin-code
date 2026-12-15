@@ -2,6 +2,7 @@ import { computed } from 'vue';
 import { useCrudTable as useCoreCrudTable } from '@peanut-admin/vue';
 import type { CrudTableOptions } from '@peanut-admin/vue';
 import useCrudTab from './useCrudTab';
+import loadClampedPage from './loadClampedPage';
 
 export default function useCrudTable<
   TRecord,
@@ -12,9 +13,14 @@ export default function useCrudTable<
   const table = useCoreCrudTable<TRecord, TFilters>({
     ...options,
     scope: { active },
-    load(query) {
+    async load(query) {
       requestedPage = query.page;
-      return options.load(query);
+      const result = await loadClampedPage(
+        query.page, query.pageSize, query.signal,
+        (page) => options.load({ ...query, page })
+      );
+      requestedPage = result.page;
+      return result;
     },
   });
   const pageBindings = computed(() => ({
@@ -26,7 +32,11 @@ export default function useCrudTable<
     onSearch: table.handleSearch,
     onReset: table.handleReset,
     onRetry: () => table.fetchList(requestedPage),
-    onPageChange: table.fetchList,
+    onPageChange: (page: number) => {
+      if (page !== table.pagination.page && (!table.loading.value || page !== requestedPage)) {
+        return table.fetchList(page);
+      }
+    },
     onSizeChange: (size: number) => {
       table.pagination.pageSize = size;
       return table.handleSearch();

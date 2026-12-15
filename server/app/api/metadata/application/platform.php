@@ -1276,7 +1276,11 @@ $add($paths, 'GET', '/platformapi/v1/plan-license/lists', $operation('listTenant
 ], [$query('menu_plan_id', $positiveId), $query('page', ['type' => 'integer', 'minimum' => 1, 'default' => 1]),
     $query('page_size', ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20])]));
 $add($paths, 'POST', '/platformapi/v1/plan-license/create', $operation('createTenantPlan', 'TenantPlans', ['200' => $success($ref('TenantPlan')), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '422' => $error], requestBody: $jsonBody($ref('TenantPlanCreate'))));
-$add($paths, 'PUT', '/platformapi/v1/plan-license/update', $operation('updateTenantPlan', 'TenantPlans', ['200' => $success(['oneOf' => [$ref('TenantPlan'), $ref('TenantPlanMenus')]]), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '412' => $error, '422' => $error], requestBody: $jsonBody(['oneOf' => [$ref('TenantPlanUpdate'), $ref('TenantPlanMenusWrite')]])));
+$devPlanDelta = $h['developmentGrantRequest'](['id', 'tenant_id', 'menu_ids'], [
+    'id' => $positiveId, 'tenant_id' => $positiveId,
+    'menu_ids' => ['type' => 'array', 'maxItems' => 1000, 'items' => $positiveId],
+]);
+$add($paths, 'PUT', '/platformapi/v1/plan-license/update', $operation('updateTenantPlan', 'TenantPlans', ['200' => $success(['oneOf' => [$ref('TenantPlan'), $ref('TenantPlanMenus'), $h['developmentGrantResult']]]), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '412' => $error, '422' => $error], requestBody: $jsonBody(['oneOf' => [$ref('TenantPlanUpdate'), $ref('TenantPlanMenusWrite'), $devPlanDelta]])));
 $add($paths, 'GET', '/platformapi/v1/plan-license/license', $operation('getTenantLicense', 'TenantPlans', ['200' => $success(['oneOf' => [$ref('TenantLicenseData'), $ref('TenantLicensePage')]]), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '422' => $error], [$query('tenant_id', $positiveId), $query('page', $positiveId), $query('page_size', ['type' => 'integer', 'minimum' => 1, 'maximum' => 100])]));
 $add($paths, 'PUT', '/platformapi/v1/plan-license/update-license', $operation('updateTenantLicense', 'TenantPlans', ['200' => $success($ref('TenantLicenseData')), '401' => $error, '403' => $error, '404' => $error, '409' => $error, '422' => $error], requestBody: $jsonBody($ref('TenantLicenseWrite'))));
 return ['paths' => $paths, 'overrides' => $overrides, 'components' => ['schemas' => $schemas]];

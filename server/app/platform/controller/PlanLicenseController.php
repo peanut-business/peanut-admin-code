@@ -7,6 +7,7 @@ namespace app\platform\controller;
 use think\App;
 
 use PeanutAdmin\Modules\Identity\Platform\Application\PlanLicenseAdminService;
+use app\common\services\authorization\DevelopmentGrantDelta;
 
 final class PlanLicenseController extends BasePlatformController
 {
@@ -33,10 +34,39 @@ final class PlanLicenseController extends BasePlatformController
     public function update()
     {
         $input = $this->request->put();
+        if (array_key_exists('development_delta', $input)) {
+            return $this->data($this->developmentDelta($input));
+        }
         if (array_key_exists('menu_ids', $input)) {
             return $this->data($this->plans->saveMenuEntitlements($this->platformContext->core, $input));
         }
         return $this->data($this->plans->savePlan($this->platformContext->core, $input, false));
+    }
+
+    private function developmentDelta(array $input): array
+    {
+        DevelopmentGrantDelta::enabled();
+        DevelopmentGrantDelta::assertRequest($input, ['development_delta', 'id', 'tenant_id', 'menu_ids', 'confirm_sha256', 'change_reason']);
+        $id = DevelopmentGrantDelta::target($input['id'] ?? null, env('PEANUT_DEV_GRANT_PLAN_ID', ''));
+        $tenant = DevelopmentGrantDelta::target($input['tenant_id'] ?? null, env('PEANUT_DEV_GRANT_TENANT_ID', ''));
+        $code = (string) env('PEANUT_DEV_GRANT_PLAN_CODE', '');
+        $wanted = DevelopmentGrantDelta::keys($input['menu_ids'] ?? null, true);
+        $actor = $this->platformContext->core;
+        $confirmed = array_key_exists('confirm_sha256', $input);
+        $run = function () use ($input, $id, $tenant, $code, $wanted, $actor, $confirmed): array {
+            $snapshot = $this->plans->developmentTestPlan($id, $tenant, $code, $confirmed);
+            $available = array_column(array_filter($snapshot['menus'], static fn(array $menu): bool => $menu['assignable']), 'id');
+            $preview = DevelopmentGrantDelta::preview('plan_menu', $tenant, $id, $code, (int) $snapshot['revision'],
+                'platform:' . $actor->operatorId, ['menu_ids' => $snapshot['menu_ids']],
+                ['menu_ids' => $wanted], ['menu_ids' => $available]);
+            return DevelopmentGrantDelta::execute($input, $preview, function (array $next) use ($actor, $id, $snapshot, $input): void {
+                $this->plans->saveMenuEntitlements($actor, [
+                    'id' => $id, 'expected_revision' => $snapshot['revision'], 'menu_ids' => array_map('intval', $next['menu_ids']),
+                    'change_reason' => $input['change_reason'],
+                ]);
+            });
+        };
+        return $confirmed ? \think\facade\Db::transaction($run) : $run();
     }
 
     public function license()

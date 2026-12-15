@@ -100,11 +100,15 @@ php scripts/module-dev reset custom.stock-entry
 php scripts/module-dev status custom.stock-entry
 ```
 
-预期依次看到 mirror、linked、mirror。若开发依赖已把整个包链接到源码，先核对 vendor 包的实际指向，已直连时无需叠加源码桥。reset 只恢复原镜像，源码仍有改动时正式镜像检查应拒绝。脚手架维护者可运行 `python3 scripts/tests/module-dev-contract-test.py` 离线复现。
+预期依次看到 mirror、src_linked、mirror。若 Composer 开发依赖已把整个包链接到锁定源码，status 返回 package_linked，link 不叠加源码桥；reset 明确拒绝接管整包软链，应使用原 Composer 开发依赖流程恢复。reset 只恢复自身管理的原镜像，源码仍有改动时正式镜像检查应拒绝。脚手架维护者可运行 `python3 scripts/tests/module-dev-contract-test.py` 离线复现。
 
 ### 开发期复用最小授权
 
 建议在 development 且 debug 开启的专用开发租户一次性准备测试套餐、测试角色和普通测试成员，复用已启用模块及既有数据范围。每次新增功能只处理变化项。先对照模块目录检查安装与租户启用情况，再由平台维护测试套餐的新增权益，由租户管理员给测试角色补对应功能和数据规则。用该成员重新进入页面，同时验证允许和拒绝样本。记录变更前的授权，验后撤回临时增量。禁止给生产环境加调试放行、直接写授权表或把新权限自动授予所有角色。
+
+差量授权辅助默认关闭。仅在本地开发环境设置 `APP_ENV=development`、`APP_DEBUG=true`、`PEANUT_DEV_GRANT_ASSIST=enabled`，并显式配置 `PEANUT_DEV_GRANT_TENANT_ID`、`PEANUT_DEV_GRANT_PLAN_ID`、`PEANUT_DEV_GRANT_PLAN_CODE`、`PEANUT_DEV_GRANT_ROLE_ID`、`PEANUT_DEV_GRANT_ROLE_KEY` 为实际测试目标。套餐必须为已配置的有效套餐且仅关联该测试租户；角色必须为该租户的有效非内置角色。
+
+使用现有平台套餐更新与租户角色授权 PUT 接口，保留正式登录及权限检查：请求带 `development_delta: true`，套餐提交 `id`、`tenant_id`、`menu_ids`，角色提交 `role_id` 和直接授权模式的 `node_keys` / `api_ids` 或旧模式的 `permission_keys`。只列本次需要的具体标识，不使用通配符。首次不带确认摘要，只返回 `missing`、`unavailable`、`next` 及 `confirm_sha256`；检查差量后提交相同请求并附该摘要与 `change_reason` 才会执行。授权快照变化时重新预览；不可分配项拒绝执行；无缺项不写入。套餐辅助仅处理现有套餐菜单权益，不替代其他许可维护；数据范围规则仍使用正式授权入口。验收后关闭开关，不提交环境配置。
 
 ### 按仓库限制库存单列表
 
