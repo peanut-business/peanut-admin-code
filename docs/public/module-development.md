@@ -87,6 +87,18 @@ peanut module pack custom.example --prepare-candidate
 
 该入口只支持已登记、已锁、已安装且使用 `src/` PSR-4 的物理路径包，不接受包版本、依赖、autoload 声明或正式锁变化。原镜像暂存于同一 vendor 包的 `.peanut-module-dev/`，遇中断可由同一 key 的 `status`、`reset` 恢复；不覆盖未知路径。正式准备或采用前先 reset，按实际源变化走原生模块准备和发行链，现有 prepared-release 镜像验证仍拒绝链接或陈旧镜像。reset 不是发行，不撤销作者源码修改，不把旧镜像称为新版已采用。禁止在正式部署中使用源码桥。
 
+### 开发期后台任务消费
+
+已安装并启用 `peanut.task` 的开发实例，在应用根目录执行 `php server/think crontab` 消费一轮。需要持续联调时，确认没有其他调度器，在单独终端运行（Ctrl+C 停止）：
+
+```sh
+while php server/think crontab; do sleep 60; done
+```
+
+此命令会调度整个实例，不只处理当前账号或租户。启动前核对开发库和任务副作用。即使租户没有定时任务，也会消费其已到执行时间的排队任务（含退避结束的重试），并恢复过期租约。无需逐条指定 `--job-key`。命令成功退出不等于每条任务成功；按租户在任务记录中核对状态、尝试次数和失败原因。
+
+容器入口要区分：`deploy/docker/php-entrypoint.sh cron` 显式启用每 60 秒一轮的循环；当前根 Compose 引用的 `server/docker/compose.yaml` 使用另一套入口，默认不启用业务调度。不要重复启动消费者，也不要在安装或维护期间运行。
+
 ### MT 模块作者 Web 生成器
 
 默认关闭。在已登记的专用源码开发 APP 中，操作者须明确确认数据库属于该开发 APP；生成器读取的是实例级表结构，不是普通租户级工具。仅在 `APP_ENV=development`、debug 开启、原生生成 APP 身份有效且无 server release identity 时，可通过 `server/config/peanut.local.php` 的 `module_author_generator` 配置显式选择一个受信任的开发身份：`enabled` 为布尔 true，`tenant_id`、`member_id`、`account_id` 为真实登录身份的三个正整数。不得把普通业务租户授权作为实例级开发授权。前端开发配置另须 `VITE_MODULE_AUTHOR_GENERATOR=true`，仅 Vite development serve 投影 `/dev-tools/code`；正式 build 和其他实例工具不受影响。原有 `core.generator.*` 接口授权继续生效，不自动授予套餐、角色或权限，不通过此入口恢复凭据。使用结束关闭显式配置；认证异常使用原有受控身份维护入口。
