@@ -116,6 +116,34 @@ catch (app\\platform\\exception\\module\\ModulePackageException $e) { echo 'mirr
             self.assertIn('MODULE_DEV_PACKAGE_LINK_MANAGED_BY_COMPOSER', dev('reset', 1))
             self.assertTrue(vendor.is_symlink())
             self.assertFalse((source / '.peanut-module-dev').exists())
+            # The real developer overlay also changes only the Core dependency to dev-dev.
+            locked_path = server / 'composer.lock'
+            installed_path = server / 'vendor/composer/installed.json'
+            locked_data = json.loads(locked_path.read_text())
+            installed_data = json.loads(installed_path.read_text())
+            locked_module = next(p for p in locked_data['packages'] if p['name'] == 'custom/custom-stock-entry')
+            installed_module = next(p for p in installed_data['packages'] if p['name'] == 'custom/custom-stock-entry')
+            locked_module['require'] = {'peanut-admin/core': '^5.1'}
+            installed_module['require'] = {'peanut-admin/core': 'dev-dev'}
+            installed_module['dist']['url'] = str(source)
+            installed_module['transport-options'] = {'symlink': True, 'relative': False}
+            core = root / 'core-source'
+            core.mkdir()
+            (core / 'composer.json').write_text(json.dumps({'name': 'peanut-admin/core'}))
+            core_vendor = server / 'vendor/peanut-admin/core'
+            core_vendor.parent.mkdir()
+            core_vendor.symlink_to(core, target_is_directory=True)
+            installed_data['packages'].append({'name': 'peanut-admin/core', 'version': 'dev-dev',
+                'dist': {'type': 'path', 'url': str(core)}, 'install-path': '../peanut-admin/core'})
+            locked_path.write_text(json.dumps(locked_data))
+            installed_path.write_text(json.dumps(installed_data))
+            self.assertIn('"status":"package_linked"', dev('status'))
+            installed_module['require']['unrelated/package'] = '*'
+            installed_path.write_text(json.dumps(installed_data))
+            self.assertIn('MODULE_DEV_INSTALLED_METADATA_CHANGED', dev('status', 1))
+            locked_path.write_bytes(original[2])
+            installed_path.write_bytes(original[3])
+            core_vendor.unlink()
             vendor.unlink()
             vendor.symlink_to(saved, target_is_directory=True)
             self.assertIn('MODULE_DEV_PACKAGE_LINK_TARGET_INVALID', dev('status', 1))
