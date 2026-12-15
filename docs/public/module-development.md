@@ -119,7 +119,7 @@ php scripts/module-dev status custom.stock-entry
   }],
   "protected_resources": [{
     "key": "custom.stock-entry", "name": "库存单", "ownership": "tenant_owned",
-    "provider": "PeanutAdmin\\DataPermission\\Provider\\StandardResourcePolicyProvider",
+    "provider": "Custom\\Modules\\StockEntry\\WarehousePolicyProvider",
     "operations": [{
       "key": "list", "access_mode": "rule_filtered", "target_cardinality": "many_readable",
       "permission_match": "all", "audit_level": "deny",
@@ -141,17 +141,55 @@ public function registerDataPermission(DataPermissionRuntimeRegistry $registry):
 {
     $registry->registerTargetResolver(WarehouseResolver::class, app(WarehouseResolver::class));
     $registry->registerTargetCatalogProvider(WarehouseCatalog::class, app(WarehouseCatalog::class));
-    $registry->registerResourceProvider(StandardResourcePolicyProvider::class,
-        new StandardResourcePolicyProvider(
-            new ProviderColumnMap(new ColumnReference('s.tenant_id'),
-                targetColumns: ['custom.warehouse' => new ColumnReference('s.warehouse_id')]),
+    $registry->registerResourceProvider(WarehousePolicyProvider::class,
+        new WarehousePolicyProvider(
             app(DepartmentHierarchyProvider::class),
             app(TargetSetMembershipProvider::class),
         ));
 }
+
+final readonly class WarehousePolicyProvider implements ResourcePolicyProvider
+{
+    private StandardResourcePolicyProvider $native;
+
+    public function __construct(DepartmentHierarchyProvider $departments, TargetSetMembershipProvider $targetSets)
+    {
+        $this->native = new StandardResourcePolicyProvider(
+            new ProviderColumnMap(new ColumnReference('s.tenant_id'),
+                targetColumns: ['custom.warehouse' => new ColumnReference('s.warehouse_id')]),
+            $departments,
+            $targetSets,
+        );
+    }
+
+    public function tenantConstraint(AuthorizationContext $context, ResourceOperation $operation): QueryConstraint
+    {
+        return $this->native->tenantConstraint($context, $operation);
+    }
+
+    public function requestedTargetConstraint(AuthorizationContext $context, ResourceOperation $operation, TypedResourceTargetCollection $targets): QueryConstraint
+    {
+        return $this->native->requestedTargetConstraint($context, $operation, $targets);
+    }
+
+    public function compilePredicate(AuthorizationContext $context, ResourceOperation $operation, EffectivePolicySet $policies): QueryConstraint
+    {
+        return $this->native->compilePredicate($context, $operation, $policies);
+    }
+
+    public function assertTargetsAllowed(AuthorizationContext $context, ResourceOperation $operation, TypedResourceTargetCollection $targets, EffectivePolicySet $policies): AuthorizationDecision
+    {
+        return $this->native->assertTargetsAllowed($context, $operation, $targets, $policies);
+    }
+
+    public function assertCreateAllowed(AuthorizationContext $context, ResourceOperation $operation, TypedResourceTargetCollection $targets, EffectivePolicySet $policies): AuthorizationDecision
+    {
+        return $this->native->assertCreateAllowed($context, $operation, $targets, $policies);
+    }
+}
 ```
 
-注册表按 provider 键共享。上例只用于单一列映射；多种资源使用不同列时，为各资源实现独立的 ResourcePolicyProvider 类并委托标准实现，清单与注册键同步改用对应类名，避免覆盖。
+将 WarehousePolicyProvider 放在模块独立类文件中；上述方法仅委托 Core，不重写授权语义。类型来自 DataPermission 的 Catalog、Context、Constraint、Decision、Policy、Provider、Target 命名空间。注册表按 provider 键共享，切勿用 StandardResourcePolicyProvider::class 作为多个资源的注册键。门店资源使用独立 StorePolicyProvider::class、custom.store 目标类型与 s.store_id 列映射，清单与注册键保持一致；两者可以在同一运行实例同时使用，不能相互覆盖。
 
 策略管理员需要 `core.role.data-policy.manage`、读取和选择权限。通过正常角色数据策略入口配置 rules，条件组示例如下。
 
@@ -170,8 +208,14 @@ $total = (clone $query)->count();
 $rows = $query->page($page, $pageSize)->select();
 ```
 
-验收时仅授予仓库 101，确认本租户 102 与其他租户的 101 均不可见。改为门店时，同步替换目标键、列映射、目录与解析器。写操作需单独授权并验证目标。
+验收时同时注册仓库与门店，仅授予仓库 101、门店 202，分别确认本租户其他目标与其他租户相同编号目标均不可见；撤回其中一个资源规则不影响另一个资源。写操作需单独授权并验证目标。
 
+
+### 重复提交与并发编辑
+
+幂等与乐观锁是不同的契约。涉及资金、库存等不可重复业务命令时，由前端在一次逻辑提交开始生成幂等键；超时或网络失败重试须复用原键及原请求内容，明确的新操作使用新键。服务端通过 IdempotentCommandExecutor 在可信租户、操作类型和请求摘要下领取执行权，在同一业务事务内保存结果并完成；已完成请求重放结果，处理中或同键不同内容拒绝，不要仅依赖按钮 loading。保留业务唯一索引；不自动为所有 CRUD 写接口加幂等。
+
+需要防止陈旧编辑覆盖时，为资源建立非负整数 revision 列，服务的 versionField() 返回该列；列表或详情投影、编辑请求验证与表单必须保留读取时的 revision。AbstractCrudService::edit 在同一事务内锁定已授权记录、核对旧版本并递增；收到 CRUD_VERSION_CONFLICT（409）时提示刷新并让用户确认，不自动用最新版本覆盖。状态、批量、删除等命令须单独定义是否要求调用方版本，不能将普通 edit 的版本契约视作其默认保护；其他写入该资源的路径也须维护相同 revision。未声明 versionField 的资源不具备该保护。
 
 ### 开发期后台任务消费
 

@@ -1263,6 +1263,8 @@ TS, $c + [
   audit_history?: Array<{
     id: string;
     occurred_at: string;
+    actor_member_id?: number | null;
+    actor_name?: string | null;
     before: Record<string, unknown>;
     after: Record<string, unknown>;
   }>;
@@ -1868,6 +1870,8 @@ PHP, $c + compact('softRoutes', 'batchRoutes'));
                     'properties' => [
                         'id' => ['type' => 'string'],
                         'occurred_at' => ['type' => 'string'],
+                        'actor_member_id' => ['type' => 'integer', 'nullable' => true],
+                        'actor_name' => ['type' => 'string', 'nullable' => true],
                         'before' => $snapshot,
                         'after' => $snapshot,
                     ],

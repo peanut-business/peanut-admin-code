@@ -15,6 +15,7 @@ use PeanutAdmin\Kernel\Audit\AuditOutcome;
 use PeanutAdmin\Kernel\Support\FieldDiffCalculator;
 use PeanutAdmin\Modules\Identity\Audit\AuditService;
 use PeanutAdmin\Modules\Identity\Audit\Model\TenantAuditEventRecord;
+use PeanutAdmin\Modules\Identity\Contract\AdminDirectoryQuery;
 use PeanutAdmin\Kernel\Auth\TenantContext;
 use think\facade\Db;
 
@@ -106,9 +107,17 @@ final class AuditContractHost
         return $this->businessFieldHistory($context, $resource, $fields);
     }
 
-    /** The caller owns object authorization and the current readable field allowlist. */
+    /** The caller owns object authorization and the current readable field allowlist.
+     * @param list<string>|array<string,mixed> $fields
+     */
     public function businessFieldHistory(TenantContext $context, AuditResource $resource, array $fields): array
     {
+        if (array_is_list($fields)) {
+            $fields = array_fill_keys($fields, true);
+        }
+        if ($fields === []) {
+            return [];
+        }
         $rows = TenantAuditEventRecord::where('tenant_id', $context->tenantId)
             ->where('event_type', self::CRUD_FIELD_DIFF)
             ->where('target_resource_type', $resource->type)
@@ -117,7 +126,7 @@ final class AuditContractHost
             ->whereRaw('HEX(target_resource_type) = ? AND HEX(target_resource_id) = ?', [
                 strtoupper(bin2hex($resource->type)), strtoupper(bin2hex($resource->id)),
             ])
-            ->field('id, occurred_at, before_json, after_json')
+            ->field('id, occurred_at, before_json, after_json, actor_tenant_id, actor_tenant_member_id')
             ->order('occurred_at', 'desc')->order('id', 'desc')->limit(30)->select();
         $history = [];
         foreach ($rows as $row) {
@@ -132,11 +141,21 @@ final class AuditContractHost
                 $history[] = [
                     'id' => (string) $row->getAttr('id'),
                     'occurred_at' => (string) $row->getAttr('occurred_at'),
+                    'actor_member_id' => (int) $row->getAttr('actor_tenant_id') === $context->tenantId
+                        && (int) $row->getAttr('actor_tenant_member_id') > 0
+                        ? (int) $row->getAttr('actor_tenant_member_id') : null,
                     'before' => $before,
                     'after' => $after,
                 ];
             }
         }
+        $actorIds = array_values(array_unique(array_filter(array_column($history, 'actor_member_id'))));
+        // Current display names, not historical snapshots. One bounded tenant-scoped lookup.
+        $names = $actorIds === [] ? [] : app(AdminDirectoryQuery::class)->memberDisplayNames($context, $actorIds);
+        foreach ($history as &$entry) {
+            $entry['actor_name'] = $names[$entry['actor_member_id']] ?? null;
+        }
+        unset($entry);
         return $history;
     }
 
