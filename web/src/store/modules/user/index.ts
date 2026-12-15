@@ -17,6 +17,7 @@ import { removeRouteListener } from '@/utils/route-listener';
 import { UserState } from './types';
 import useAppStore from '../app';
 import useBrandStore from '../brand';
+import useTabBarStore from '../tab-bar';
 
 const useUserStore = defineStore('user', {
   state: (): UserState => ({
@@ -100,6 +101,7 @@ const useUserStore = defineStore('user', {
           useBrandStore().setTenantName();
           removeRouteListener();
           useAppStore().clearServerMenu();
+          useTabBarStore().resetTabList();
         };
         try {
           resetLoginState();
@@ -157,11 +159,13 @@ const useUserStore = defineStore('user', {
         return false;
       const appStore = useAppStore();
       const brandStore = useBrandStore();
+      const tabBarStore = useTabBarStore();
       this.resetInfo();
       brandStore.setTenantName();
       clearToken();
       removeRouteListener();
       appStore.clearServerMenu();
+      tabBarStore.resetTabList();
       if (disposalError !== undefined) throw disposalError;
       return true;
     },
