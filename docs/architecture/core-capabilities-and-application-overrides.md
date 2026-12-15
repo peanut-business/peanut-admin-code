@@ -117,6 +117,8 @@ $audit->recordBusinessChange($context, $resource, ['status' => $old], ['status' 
 ```
 
 只传允许留存的字段，凭据等按 RedactionPolicy 递归脱敏，业务隐私字段应先排除。无可见变化不写入。详情接口先按权限和数据范围取到对象，再调用 `$audit->businessFieldHistory($context, $resource, ['status' => true])`，返回为 `audit_history`，复用上面的抽屉。不要将客户端传入的资源类型、ID 和字段直接转发到审计查询。
+- 标准列表从宿主 `useCrudTable` 解构 `pageBindings`，调用一次 `fetchList()`，模板用 `<CrudPage v-bind="pageBindings" :fields="columns" :filters="filters" :actions="actions" />`。分页、筛选、重置和重试已接好；服务端分页的 load 应透传 signal。列用 key/label/width，复杂内容用 `#cell-字段名="{ row }"` 或原有 columns 插槽。
+- 筛选项用 key/label/placeholder，kind 支持 text、select（提供 options）或 datetimerange。弹窗内复用 `<CrudFields :fields="controls" :model="form" />`，放入绑定 useCrudModal.formRef 和 rules 的 el-form，字段同名插槽可替换为字典或部门选择器。行操作用 key/label/visible/run，可加 confirm、disabled；visible 绑定既有权限判断，服务端仍须鉴权。
 - `CrudPage.savedViews` 接收 `pageKey`、可信会话的稳定 `tenantId` 和 `userId`，以及可 JSON 序列化的 `filters` 与 `applyFilters`。可直接传入 `useCrudTable` 的查询表单，由回调按本页字段接收筛选并执行 `handleSearch()`。预设保存在本浏览器，覆盖 `fields` 声明的列显隐，插槽列由页面管理。筛选快照应排除凭据等敏感内容。
 - `CrudPage` 的行内编辑仅对 `fields[].editable`、`canEdit(row)` 和 `saveEdit(row, changedValues, signal)` 同时配置的行开放。回调负责调用已有写接口和按页面合同校验文本值，提交失败显示原有错误提示，成功后通过 `edited` 刷新页面。
 
