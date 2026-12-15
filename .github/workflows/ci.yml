@@ -143,7 +143,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: peanut-opensource/peanut-module-code
-          ref: e25a13ad8b3fa27c178a63c730e67ad83ceef761
+          ref: 3dc5f35c26f3c6eaf4f16d690c0ac5bf8b743631
           path: .local/official-module-source
           persist-credentials: false
 
@@ -307,7 +307,7 @@ jobs:
             $archives=[];
             foreach($index["modules"] as $module){if(in_array($module["key"],$keys,true)){$archives[$module["key"]]=$packages."/".$module["asset"];}}
             $request=["schema_version"=>1,"protocol"=>"peanut.module-source-composition-request.v1","edition"=>"multi-tenant",
-              "composition_sha256"=>hash_file("sha256",$app."/server/config/module_composition.json"),"preset"=>"standard","optional"=>[],
+              "composition_sha256"=>hash_file("sha256",$app."/server/config/module_composition.json"),"preset"=>"standard","optional"=>["peanut.integration","peanut.ops","peanut.task"],
               "index"=>["path"=>$packages."/module-release-index.json","sha256"=>hash_file("sha256",$packages."/module-release-index.json"),
                 "repository"=>"peanut-opensource/peanut-module-code","tag"=>$index["tag"],"commit"=>$index["commit"]],"archives"=>$archives];
             file_put_contents($packages."/composition.json",json_encode($request,JSON_THROW_ON_ERROR));
@@ -317,6 +317,15 @@ jobs:
           plan=$(php -r '$p=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR); if(($p["plan"]["status"]??null)!=="ready"){throw new RuntimeException("Module composition blocked");} echo $p["plan_sha256"];' "$packages/plan.json")
           php -r 'echo json_encode(["operation"=>"adopt","arguments"=>["--composition=".$argv[1],"--plan-sha256=".$argv[2]]],JSON_THROW_ON_ERROR);' \
             "$packages/composition.json" "$plan" | php "$consumer/server/module"
+
+          # Match the runtime Identity to the official source used by PHPStan.
+          identity_archive="$packages/peanut.identity-4.0.8.tar"
+          identity_sha256=f3c7b12d0f25f111baefd7d7f1d69ad3c37c2869dc15d41a5ad351e5f14d4f19
+          gh release download v1.0.19 --repo peanut-opensource/peanut-module-code --dir "$packages" \
+            --pattern peanut.identity-4.0.8.tar
+          php -r 'echo json_encode(["operation"=>"adopt","arguments"=>[$argv[1],"--sha256=".$argv[2],"--official-key=peanut.identity"]],JSON_THROW_ON_ERROR);' \
+            "$identity_archive" "$identity_sha256" | php "$consumer/server/module"
+
           "$consumer/scripts/project-composer" prepare
           python3 - "$consumer" <<'PY'
           import json, os, pathlib, shutil, sys

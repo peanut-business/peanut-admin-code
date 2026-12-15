@@ -36,13 +36,17 @@ IdentityMysqlFixture::install($pdo, [
 $registry = (new ModuleModuleRegistryFactory($serverRoot))->fromDeploymentConfig([
     // This fixed test Module belongs to Code; the selected consumer supplies
     // the real Host compiler, never a copied test-fixture source tree.
-    'roots' => [dirname(__DIR__, 3) . '/server/fixtures/modules/delivery_record'],
+    'roots' => [
+        $serverRoot . '/app/modules/peanut/identity',
+        dirname(__DIR__, 3) . '/server/fixtures/modules/delivery_record',
+    ],
     'kernel_version' => '1.0.0',
     'registered_client_keys' => ['admin-web', 'platform-web'],
 ])->compiled();
 $applier = ThinkPhpTestConnection::moduleCatalogs($pdo);
+$fixtureModuleKeys = ['fixture.delivery-record'];
 
-$first = $applier->apply($registry);
+$first = $applier->apply($registry, $fixtureModuleKeys);
 moduleCatalogExpect($first['operation'] === 'synced', 'first catalog apply was not synchronized');
 moduleCatalogExpect($first['modules'] === ['fixture.delivery-record'], 'applied Module scope changed');
 moduleCatalogExpect($first['changes'] === ['menus' => 1, 'permissions' => 2, 'settings' => 1, 'reference_codes' => 0], 'active catalog counts changed');
@@ -52,7 +56,7 @@ SELECT
  (SELECT GROUP_CONCAT(CONCAT(`key`,':',id) ORDER BY `key`) FROM pa_system_menu WHERE module_key='fixture.delivery-record') menus,
  (SELECT GROUP_CONCAT(CONCAT(setting_key,':',id) ORDER BY setting_key) FROM pa_setting_definition WHERE module_key='fixture.delivery-record') settings
 SQL)->fetch();
-$second = $applier->apply($registry);
+$second = $applier->apply($registry, $fixtureModuleKeys);
 moduleCatalogExpect($second['operation'] === 'unchanged', 'repeated catalog apply was not idempotent');
 moduleCatalogExpect($second['catalog_revision'] === $first['catalog_revision'], 'repeated catalog apply changed revision');
 moduleCatalogExpect($pdo->query(<<<'SQL'
@@ -67,7 +71,7 @@ foreach (['pa_permission', 'pa_system_menu', 'pa_setting_definition'] as $table)
     moduleCatalogExpect((int) $pdo->query("SELECT COUNT(*) FROM `{$table}` WHERE module_key='fixture.delivery-record' AND status='active'")->fetchColumn() === 0, "retire left active rows in {$table}");
     moduleCatalogExpect((int) $pdo->query("SELECT COUNT(*) FROM `{$table}` WHERE module_key='fixture.delivery-record' AND status='retired'")->fetchColumn() > 0, "retire deleted or omitted rows in {$table}");
 }
-$reactivated = $applier->apply($registry);
+$reactivated = $applier->apply($registry, $fixtureModuleKeys);
 moduleCatalogExpect($reactivated['operation'] === 'synced', 'catalog apply did not reactivate retired rows');
 moduleCatalogExpect((int) $pdo->query("SELECT COUNT(*) FROM pa_permission WHERE module_key='fixture.delivery-record' AND retired_at IS NOT NULL")->fetchColumn() === 0, 'permission reactivation retained retired_at');
 
@@ -75,7 +79,7 @@ $pdo->exec("UPDATE pa_permission SET status='retired',retired_at=UTC_TIMESTAMP(3
 $pdo->exec("UPDATE pa_permission SET module_key='fixture.conflict-owner' WHERE `key`='fixture.delivery-record.create'");
 $beforeFailure = $applier->catalogRevision();
 try {
-    $applier->apply($registry);
+    $applier->apply($registry, $fixtureModuleKeys);
     throw new RuntimeException('catalog owner conflict was accepted');
 } catch (DomainException $exception) {
     moduleCatalogExpect($exception->getMessage() === 'Catalog key is already owned by another module.', 'catalog owner conflict error changed');

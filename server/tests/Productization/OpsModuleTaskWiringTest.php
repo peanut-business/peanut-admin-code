@@ -20,8 +20,9 @@ if ($root === false) { throw new RuntimeException('Prepared application root is 
 $serverRoot = $root . '/server';
 require $serverRoot . '/vendor/autoload.php';
 $bootstrap = new App($serverRoot);
+require_once $bootstrap->getThinkPath() . 'helper.php';
 $bootstrap->config->set(['mode' => 'multi-tenant'], 'deployment');
-(new \app\platform\composition\module\ModuleDefinitionRegistryFactory($serverRoot))->fromModuleLock(
+$registry = (new \app\platform\composition\module\ModuleDefinitionRegistryFactory($serverRoot))->fromModuleLock(
     new ModuleLockResolver($serverRoot, '../modules.lock'),
     ['roots' => [], 'kernel_version' => '1.0.0', 'registered_client_keys' => ['admin-web', 'platform-web', 'pc-web', 'uniapp']],
 );
@@ -41,16 +42,10 @@ $trustedKey = str_repeat('k', SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES);
 $identity = (new ModuleLockResolver($serverRoot, '../modules.lock'))->require('peanut.identity');
 $moduleConfig = ['module_lock' => '../modules.lock', 'roots' => [$identity->moduleRoots['peanut.identity']]];
 $app->config->set($moduleConfig, 'modules');
-$app->bind((new \PeanutAdmin\Modules\Identity\ModuleProvider())->bindings());
-$app->bind((new \PeanutAdmin\Modules\Ops\ModuleProvider())->bindings());
 $app->config->set(['trusted_ed25519_keys' => ['c01-test' => base64_encode($trustedKey)]], 'module_packages');
 $app->instance(ExecutionContextStore::class, $contexts);
 $app->instance(CurrentExecutionContext::class, $current);
 $app->instance(AuditContractHost::class, $audit);
-$app->instance(
-    \PeanutAdmin\Kernel\Module\CompiledModuleRegistry::class,
-    new \PeanutAdmin\Kernel\Module\CompiledModuleRegistry([], [], [], [], 'ops-module-wiring'),
-);
 $app->instance(
     ModuleCatalogApplier::class,
     (new ReflectionClass(ModuleCatalogApplier::class))->newInstanceWithoutConstructor(),
@@ -58,6 +53,8 @@ $app->instance(
 $appService = new AppService($app);
 $registerPlatform = new ReflectionMethod(AppService::class, 'registerPlatform');
 $registerPlatform->invoke($appService);
+$registerModuleCapabilities = new ReflectionMethod(AppService::class, 'registerModuleCapabilities');
+$registerModuleCapabilities->invoke($appService, $registry);
 
 $registeredService = $app->make(ThinkPhpModuleOperationTaskExecutionService::class);
 $command = $app->make(OpsModuleTask::class);

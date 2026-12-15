@@ -58,7 +58,9 @@ PEANUT_INSTALLATION_ENV_FILE=/absolute/private/initial-admin.env php server/data
 php server/database/install.php --status
 ```
 
-仅preflight明确ready才执行。一次性0600文件提供ADMIN_INITIAL_EMAIL/ADMIN_INITIAL_PASSWORD；多租户还需独立PLATFORM_INITIAL_EMAIL/PLATFORM_INITIAL_PASSWORD。安装器直接将其解析为一次性身份输入，不同步到全局环境。成功核对后销毁一次性文件，不保存或输出秘密。
+仅preflight明确ready才执行。一次性0600文件提供ADMIN_INITIAL_EMAIL/ADMIN_INITIAL_PASSWORD；多租户还需独立PLATFORM_INITIAL_EMAIL/PLATFORM_INITIAL_PASSWORD。安装器直接将其解析为一次性身份输入，不同步到全局环境。成功核对后销毁一次性文件，安装器不保存或输出秘密。
+
+登记的开发与测试实例若需要保留管理员登录凭据，由实例维护者在应用根的 `server/private/credentials/initial-administrators.json` 保存一份 0600 私有文件，并核对 Git 忽略。文件中的 `admin` 记录应用管理员或默认租户所有人，多租户另用 `platform` 记录平台创建人。每个对象包含 `email` 和 `password`。首次安装、重新安装或密码重置后，按当前实例的账号更新同一路径，用正常登录验证后登记该文件引用。模板与发行物不包含此文件。
 
 依赖按 `server/composer.lock` 准备。原生 prepare-vendor 在全新完整 APP 尚无 vendor 时，校验其声明／PHP归档并直接准备依赖，再完成 service discovery/vendor publish、平台检查及原生 seal；其他正式 prepared/server 输入仍按其既有边界处理。失败不启动业务；已有无效 vendor 或 installed 实例不通过首次准备覆盖，须按实际效果走停写维护。PHP owner 启动及 HTTP 安装预检不重新读取原始 Web TGZ 或 PHP ZIP，仍核版本来源和已装包与锁的一致性，不把缺少构建输入等同于已装依赖损坏。
 

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace app\common\services\upgrade;
 
+use app\common\persistence\AdvisoryLockExecution;
+use app\common\persistence\AdvisoryLockUnavailable;
+use app\common\value\runtime\RuntimeNamespace;
 use PeanutAdmin\Kernel\Context\SystemActorDefinition;
 use PeanutAdmin\Kernel\Context\SystemActorRegistry;
 use PeanutAdmin\Kernel\Context\SystemContextFactory;
@@ -15,12 +18,15 @@ use RuntimeException;
 use think\App;
 use think\facade\Db;
 
-/** Native source-only maintenance of one credential shared by the two current administrator identities. */
+/** Native development maintenance of a current administrator credential. */
 final readonly class SourceSharedCredentialRecovery
 {
     private const EFFECTS = ['one_credential_password', 'one_credential_revision', 'one_credential_failed_attempts_reset', 'one_account_security_revision',
         'all_tenant_memberships_explicitly_bound', 'both_surfaces_session_token_revocation',
         'account_challenge_revocation', 'both_security_and_business_audiences'];
+    private const DISTINCT_EFFECTS = ['one_credential_password', 'one_credential_revision', 'one_credential_failed_attempts_reset',
+        'one_account_security_revision', 'account_session_token_revocation', 'account_challenge_revocation',
+        'selected_security_and_business_audience'];
 
     public function __construct(private App $app) {}
 
@@ -28,15 +34,28 @@ final readonly class SourceSharedCredentialRecovery
     {
         $root = rtrim($this->app->getRootPath(), DIRECTORY_SEPARATOR);
         $operation = $options['operation_id'];
+        $target = $options['target'] ?? null;
+        $distinct = $target !== null;
+        $protocol = $distinct ? 'peanut.current-distinct-credential' : 'peanut.current-shared-credential';
+        $mode = $distinct ? 'current-existing-distinct' : 'current-existing-shared';
+        $planStatus = $distinct ? 'prepared' : 'approved';
+        $effects = $distinct ? self::DISTINCT_EFFECTS : self::EFFECTS;
         if (preg_match('/\A[a-z0-9][a-z0-9._-]{0,63}\z/D', $operation) !== 1 || $options['approval_ref'] === ''
-            || $options['tenant_code'] === '' || $options['account_id'] < 1 || $options['credential_id'] < 1) {
+            || $options['account_id'] < 1 || $options['credential_id'] < 1
+            || (($target !== 'platform-operator') !== ($options['tenant_code'] !== ''))
+            || ($distinct && (!in_array($target, ['tenant-owner', 'platform-operator'], true) || ($options['subject_id'] ?? 0) < 1))) {
             self::fail('INPUT_INVALID');
         }
-        $actor = array_intersect_key($options, array_flip(['owner', 'thread', 'session', 'gate']));
+        $actor = array_intersect_key($options, array_flip(['owner', 'thread', 'session', 'gate', 'scope']));
         $issuer = new SourceDevelopmentMaintenanceAdmission($root);
-        $admission = $issuer->capture($actor, false);
-        // This is a DML window, not permission inferred from a DDL plan or a read lease.
-        if ($admission['authority']['operation'] !== 'exclusive') { self::fail('WRITE_WINDOW_REQUIRED'); }
+        $captureAdmission = $distinct && ($actor['scope'] ?? null) === 'generated-app-development'
+            ? fn (): array => $issuer->captureGeneratedAppCredentialRecovery($actor)
+            : fn (): array => $issuer->capture($actor, false);
+        $admission = $captureAdmission();
+        if ($distinct && (($options['resource_id'] ?? null) !== $admission['resource_id']
+            || ($options['endpoint_id'] ?? null) !== $admission['endpoint_id'])) {
+            self::fail('RESOURCE_BINDING_CHANGED');
+        }
         $directory = $root . '/private/credential-maintenance';
         $credentials = $root . '/private/credentials';
         foreach ([$directory, $credentials] as $path) {
@@ -61,43 +80,59 @@ final readonly class SourceSharedCredentialRecovery
                 new SystemActorDefinition(IdentityCredentialRecovery::TENANT_OWNER_ACTOR, 'tenant', [IdentityCredentialRecovery::TENANT_OWNER_OPERATION]),
                 new SystemActorDefinition(IdentityCredentialRecovery::PLATFORM_OPERATOR_ACTOR, 'platform', [IdentityCredentialRecovery::PLATFORM_OPERATOR_OPERATION]),
             ]), new ThinkPhpSystemTenantResolver());
-            $tenant = $factory->tenant(IdentityCredentialRecovery::TENANT_OWNER_ACTOR, IdentityCredentialRecovery::TENANT_OWNER_OPERATION, $options['tenant_code'], $operation);
-            $platform = $factory->platform(IdentityCredentialRecovery::PLATFORM_OPERATOR_ACTOR, IdentityCredentialRecovery::PLATFORM_OPERATOR_OPERATION, $operation);
+            $tenant = $target === 'platform-operator' ? null : $factory->tenant(IdentityCredentialRecovery::TENANT_OWNER_ACTOR, IdentityCredentialRecovery::TENANT_OWNER_OPERATION, $options['tenant_code'], $operation);
+            $platform = $target === 'tenant-owner' ? null : $factory->platform(IdentityCredentialRecovery::PLATFORM_OPERATOR_ACTOR, IdentityCredentialRecovery::PLATFORM_OPERATOR_OPERATION, $operation);
             $recovery = $this->app->make(IdentityCredentialRecovery::class);
-            $snapshot = $recovery->inspectCurrentSharedAccount($tenant, $platform, $options['account_id'], $options['credential_id']);
+            if (!$recovery instanceof IdentityCredentialRecovery) { self::fail('IDENTITY_RECOVERY_SERVICE_INVALID'); }
+            $recoverAccount = $this->identityRecoveryMethod(
+                $recovery, $distinct ? 'recoverCurrentDistinctAccount' : 'recoverCurrentSharedAccount',
+            );
+            $snapshot = $distinct
+                ? ($this->identityRecoveryMethod($recovery, 'inspectCurrentDistinctAccount'))(
+                    $tenant ?? $platform, $options['subject_id'], $options['account_id'], $options['credential_id'],
+                )
+                : $recovery->inspectCurrentSharedAccount($tenant, $platform, $options['account_id'], $options['credential_id']);
+            $surfaces = match ($target) {
+                'tenant-owner' => ['tenant'],
+                'platform-operator' => ['platform'],
+                default => ['tenant', 'platform'],
+            };
+            $targetBinding = $distinct ? ['target' => $target, 'subject_id' => $options['subject_id']] : [];
             $planPath = $directory . '/' . $operation . '.plan.json';
             $principal = ['kind' => 'local-cli', 'uid' => posix_geteuid(), 'username' => posix_getpwuid(posix_geteuid())['name']];
             if (!$options['execute']) {
-                $plan = ['protocol' => 'peanut.current-shared-credential-maintenance.v1', 'mode' => 'current-existing-shared',
-                    'status' => 'approved', 'operation_id' => $operation, 'approval_ref' => $options['approval_ref'],
+                $plan = ['protocol' => $protocol . '-maintenance.v1', 'mode' => $mode,
+                    'status' => $planStatus, 'operation_id' => $operation, 'approval_ref' => $options['approval_ref'],
                     'caller_origin' => $principal, 'admission' => $admission, 'database' => $database, 'package' => $package,
+                    ...$targetBinding,
                     'tenant_code' => $options['tenant_code'], 'snapshot' => $snapshot, 'password_ref' => $passwordRef,
                     'password_sha256' => $passwordDigest, 'observed_at' => time(),
                     'expires_at' => time() + 3600,
-                    'effects' => self::EFFECTS];
+                    'effects' => $effects];
                 $bytes = $this->encode($plan);
                 $this->createPrivate($planPath, $bytes);
                 return ['mode' => 'preflight_only', 'plan_path' => $planPath, 'plan_sha256' => hash('sha256', $bytes),
-                    'operation_id' => $operation, 'affected_surfaces' => ['tenant', 'platform'],
+                    'operation_id' => $operation, ...$targetBinding, 'affected_surfaces' => $surfaces,
                     'affected_tenant_ids' => $snapshot['affected_tenant_ids'], 'mutation' => 'not_executed'];
             }
             $bytes = $this->readPrivate($planPath);
             $digest = hash('sha256', $bytes);
             if (preg_match('/\A[a-f0-9]{64}\z/D', $options['plan_sha256']) !== 1 || !hash_equals($options['plan_sha256'], $digest)) { self::fail('PLAN_CHANGED'); }
             $plan = json_decode($bytes, true, 64, JSON_THROW_ON_ERROR);
-            if (($plan['protocol'] ?? null) !== 'peanut.current-shared-credential-maintenance.v1'
-                || ($plan['mode'] ?? null) !== 'current-existing-shared' || ($plan['status'] ?? null) !== 'approved'
+            if (($plan['protocol'] ?? null) !== $protocol . '-maintenance.v1'
+                || ($plan['mode'] ?? null) !== $mode || ($plan['status'] ?? null) !== $planStatus
                 || ($plan['operation_id'] ?? null) !== $operation || ($plan['approval_ref'] ?? null) !== $options['approval_ref']
                 || ($plan['caller_origin'] ?? null) !== $principal || ($plan['admission'] ?? null) !== $admission
                 || ($plan['database'] ?? null) !== $database || ($plan['package'] ?? null) !== $package
+                || array_intersect_key($plan, $targetBinding) !== $targetBinding
                 || ($plan['tenant_code'] ?? null) !== $options['tenant_code'] || ($plan['snapshot'] ?? null) !== $snapshot
                 || ($plan['password_ref'] ?? null) !== $passwordRef || ($plan['password_sha256'] ?? null) !== $passwordDigest
                 || !is_int($plan['observed_at'] ?? null) || $plan['observed_at'] > time()
-                || ($plan['effects'] ?? null) !== self::EFFECTS
+                || ($plan['effects'] ?? null) !== $effects
                 || !is_int($plan['expires_at'] ?? null) || $plan['expires_at'] <= time()
                 || $plan['expires_at'] <= $plan['observed_at'] || $plan['expires_at'] > $plan['observed_at'] + 3600) { self::fail('PLAN_BINDING_CHANGED'); }
-            $guard = function () use ($issuer, $actor, $admission, $pdo, $database, $package, $planPath, $digest, $passwordPath, $passwordDigest, $plan): void {
-                if ($issuer->capture($actor, false) !== $admission || Db::connect()->getPdo() !== $pdo
+            $guard = function () use ($captureAdmission, $admission, $pdo, $database, $package, $planPath, $digest, $passwordPath, $passwordDigest, $plan): void {
+                if ($captureAdmission() !== $admission || Db::connect()->getPdo() !== $pdo
                     || $this->databaseIdentity($pdo) !== $database || $this->adoptedIdentity() !== $package
                     || hash('sha256', $this->readPrivate($planPath)) !== $digest
                     || hash('sha256', $this->readPrivate($passwordPath, 4096)) !== $passwordDigest || $plan['expires_at'] <= time()) {
@@ -105,19 +140,28 @@ final readonly class SourceSharedCredentialRecovery
                 }
                 $this->assertFrameworkBinding();
             };
-            $guard();
             if (preg_match('/\A[^\r\n]+\n?\z/D', $passwordBytes) !== 1) { self::fail('PASSWORD_FILE_INVALID'); }
             $password = rtrim($passwordBytes, "\n");
-            // Creation is exclusive and precedes any mutation. Its presence always prohibits blind replay,
-            // including when a commit or result write has an unknown outcome.
             $attemptPath = $directory . '/' . $operation . '.attempt.json';
-            $this->createPrivate($attemptPath, $this->encode(['protocol' => 'peanut.current-shared-credential-attempt.v1',
-                'operation_id' => $operation, 'plan_sha256' => $digest, 'state' => 'dispatched', 'observed_at' => time()]));
             $plan['plan_sha256'] = $digest;
-            $result = $recovery->recoverCurrentSharedAccount($tenant, $platform, $password, $plan, $guard);
-            $receipt = ['protocol' => 'peanut.current-shared-credential-result.v1', 'operation_id' => $operation,
+            $result = $this->withAccountRecoveryLock($pdo, $options['account_id'], function (callable $assertLock) use (
+                $guard, $protocol, $operation, $digest, $attemptPath, $distinct, $recoverAccount, $tenant, $platform, $password, $plan,
+            ): array {
+                $lockedGuard = static function () use ($guard, $assertLock): void {
+                    $guard();
+                    $assertLock();
+                };
+                $lockedGuard();
+                // Dispatch is written under the account lock and always prohibits blind replay.
+                $this->createPrivate($attemptPath, $this->encode(['protocol' => $protocol . '-attempt.v1',
+                    'operation_id' => $operation, 'plan_sha256' => $digest, 'state' => 'dispatched', 'observed_at' => time()]));
+                return $distinct
+                    ? $recoverAccount($tenant ?? $platform, $password, $plan, $lockedGuard)
+                    : $recoverAccount($tenant, $platform, $password, $plan, $lockedGuard);
+            });
+            $receipt = ['protocol' => $protocol . '-result.v1', 'operation_id' => $operation,
                 'plan_sha256' => $digest, 'status' => 'completed', 'result' => $result,
-                'affected_surfaces' => ['tenant', 'platform'], 'affected_tenant_ids' => $snapshot['affected_tenant_ids'],
+                ...$targetBinding, 'affected_surfaces' => $surfaces, 'affected_tenant_ids' => $snapshot['affected_tenant_ids'],
                 'failed_attempts_reset' => true,
                 'observed_at' => time(), 'login' => 'not_verified'];
             $resultPath = $directory . '/' . $operation . '.result.json';
@@ -125,7 +169,7 @@ final readonly class SourceSharedCredentialRecovery
             $this->createPrivate($resultPath, $resultBytes);
             return ['status' => 'completed', 'operation_id' => $operation, 'result_path' => $resultPath,
                 'result_sha256' => hash('sha256', $resultBytes), 'password_ref' => $passwordRef,
-                'affected_surfaces' => ['tenant', 'platform'], 'affected_tenant_ids' => $snapshot['affected_tenant_ids'],
+                ...$targetBinding, 'affected_surfaces' => $surfaces, 'affected_tenant_ids' => $snapshot['affected_tenant_ids'],
                 'failed_attempts_reset' => true,
                 'login' => 'not_verified'];
         } finally {
@@ -133,6 +177,27 @@ final readonly class SourceSharedCredentialRecovery
                 sodium_memzero($passwordBytes);
                 if (is_string($password)) { sodium_memzero($password); }
             }
+        }
+    }
+
+    private function withAccountRecoveryLock(PDO $pdo, int $accountId, callable $operation): array
+    {
+        $name = 'identity:credential-recovery:' . $accountId;
+        try {
+            return (new AdvisoryLockExecution())->run($name, 0, function () use ($pdo, $name, $operation): array {
+                $lockName = RuntimeNamespace::fromConfiguration()->advisoryLockName($name);
+                $ownership = $pdo->prepare('SELECT IS_USED_LOCK(?) = CONNECTION_ID()');
+                $assertLock = static function () use ($ownership, $lockName): void {
+                    $ownership->execute([$lockName]);
+                    $owned = $ownership->fetchColumn();
+                    $ownership->closeCursor();
+                    if ((int) $owned !== 1) { self::fail('WRITE_WINDOW_REQUIRED'); }
+                };
+                $assertLock();
+                return $operation($assertLock);
+            });
+        } catch (AdvisoryLockUnavailable) {
+            self::fail('ACCOUNT_RECOVERY_LOCK_UNAVAILABLE');
         }
     }
 
@@ -244,6 +309,14 @@ final readonly class SourceSharedCredentialRecovery
     private function encode(array $value): string
     {
         return json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n";
+    }
+
+    private function identityRecoveryMethod(IdentityCredentialRecovery $recovery, string $method): callable
+    {
+        // The host still admits older Identity packages for shared recovery.
+        $operation = [$recovery, $method];
+        if (!is_callable($operation)) { self::fail('DISTINCT_IDENTITY_ADOPTION_REQUIRED'); }
+        return $operation;
     }
 
     private static function fail(string $code): never

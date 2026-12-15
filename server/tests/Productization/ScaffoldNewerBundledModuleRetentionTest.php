@@ -43,6 +43,13 @@ try {
         'module_roots' => ['server/app/modules/peanut/reference_codes'],
         'frontend_roots' => ['web/src/modules/peanut-reference-codes'],
     ];
+    $frontendDir = $root . '/' . $identity['frontend_roots'][0];
+    if (!mkdir($frontendDir, 0700, true)) {
+        throw new RuntimeException('Module frontend fixture unavailable');
+    }
+    file_put_contents($frontendDir . '/package.json', json_encode([
+        'name' => '@peanut-module/reference-codes', 'version' => '1.0.27',
+    ], JSON_THROW_ON_ERROR));
     $current = [
         'modules' => [$key => $identity + ['version' => '1.0.27']],
         'legacy_artifacts' => [],
@@ -165,7 +172,9 @@ try {
     unlink($root . '/server/app/modules/peanut/reference_codes/composer.json');
     unlink($root . '/server/app/modules/peanut/reference_codes/module.json');
     unlink($root . '/release/files/server/config/modules.php');
-    foreach (['release/files/server/config', 'release/files/server', 'release/files', 'release',
+    unlink($frontendDir . '/package.json');
+    foreach (['web/src/modules/peanut-reference-codes', 'web/src/modules', 'web/src', 'web',
+        'release/files/server/config', 'release/files/server', 'release/files', 'release',
         'server/app/modules/peanut/reference_codes', 'server/app/modules/peanut',
         'server/app/modules', 'server/app', 'server'] as $directory) {
         rmdir($root . '/' . $directory);

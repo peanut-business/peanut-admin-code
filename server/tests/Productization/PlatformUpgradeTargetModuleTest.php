@@ -393,7 +393,10 @@ SQL);
         ThinkPhpTestConnection::moduleCatalogs($pdo),
         (new ModuleDefinitionRegistryFactory($sourceRoot . '/server'))->fromDeploymentConfig([
             ...$moduleConfig,
-            'roots' => [dirname(__DIR__, 3) . '/server/fixtures/modules/delivery_record'],
+            'roots' => [
+                $sourceRoot . '/server/app/modules/peanut/identity',
+                dirname(__DIR__, 3) . '/server/fixtures/modules/delivery_record',
+            ],
         ]),
     );
     upgradeTargetExpect(count($governance->qualification()->installedModules()) === 1, 'current installed Module fixture is unavailable');

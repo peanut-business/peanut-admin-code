@@ -2,6 +2,10 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.40] - 2026-12-15
+
+- Document and tighten credential recovery for generated development applications.
+
 ## [5.1.39] - 2026-12-14
 
 - Allow compatible Operations packages to run without the tenant Task module. Keep task diagnostics when Task is selected.

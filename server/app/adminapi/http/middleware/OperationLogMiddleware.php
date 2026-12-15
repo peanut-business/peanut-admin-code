@@ -10,7 +10,6 @@ use app\common\execution\CurrentExecutionContext;
 use app\common\http\ApiProblemMapper;
 use app\common\infrastructure\runtime\OperationalLog;
 use PeanutAdmin\Kernel\Audit\AuditOutcome;
-use PeanutAdmin\Modules\Ops\Domain\Logs\TenantDiagnosticAttributes;
 
 /**
  * 操作日志中间件（原生 TP 风格）
@@ -39,7 +38,7 @@ class OperationLogMiddleware
             OperationalLog::warning(
                 $this->executionContext,
                 'operation_log_tenant_context_unavailable',
-                TenantDiagnosticAttributes::fromTenantContext(null),
+                ['scope' => 'unavailable'],
             );
             throw $exception;
         }
@@ -106,7 +105,7 @@ class OperationLogMiddleware
             OperationalLog::error(
                 $this->executionContext,
                 'operation_log_write_failed',
-                TenantDiagnosticAttributes::fromTenantContext($context) + ['exception' => $exception::class],
+                ['scope' => 'tenant', 'exception' => $exception::class],
             );
             // 记录日志失败不得影响主流程
         }
