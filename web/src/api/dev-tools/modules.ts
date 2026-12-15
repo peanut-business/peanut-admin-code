@@ -1,15 +1,18 @@
 import axios from 'axios';
 import type { AxiosRequestConfig, AxiosResponse } from 'axios';
 import {
+  createMemoryRefreshCoordinator,
   createPlatformSession,
+  formatRequestError,
   type PlatformSessionSnapshot,
 } from '@peanut-admin/client';
-import { formatRequestError } from '@peanut-admin/client';
 
 const sessionState = createPlatformSession(() => window.location.reload());
 import.meta.hot?.dispose(sessionState.dispose);
+const platformRefreshCoordinator = createMemoryRefreshCoordinator();
 type SessionConfig = AxiosRequestConfig & {
   platformSession?: PlatformSessionSnapshot;
+  platformRefreshRetried?: boolean;
 };
 
 interface Envelope<T> {
@@ -88,16 +91,99 @@ const client = axios.create({
 });
 
 client.interceptors.request.use((config) => {
-  const snapshot = sessionState.current();
+  const request = config as SessionConfig;
+  const snapshot = request.platformSession || sessionState.current();
   if (!sessionState.sameIdentity(snapshot))
     throw new Error('The platform session has changed.');
-  (config as SessionConfig).platformSession = snapshot;
-  const { token } = snapshot;
+  const { token } = sessionState.current();
+  request.platformSession = { ...snapshot, token };
   if (token) {
     config.headers = config.headers || {};
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
+});
+
+const isSessionEndpoint = (url = '') =>
+  [
+    '/platformapi/v1/session/login',
+    '/platformapi/v1/session/refresh',
+    '/platformapi/v1/session/logout',
+  ].includes(url);
+
+const handleResponse = async (response: AxiosResponse<Envelope<unknown>>) => {
+  const envelope = response.data as Envelope<unknown>;
+  const config = response.config as SessionConfig;
+  const snapshot = config.platformSession || sessionState.current();
+  const recoverableUnauthorized =
+    envelope?.code === 40100 &&
+    snapshot.token !== null &&
+    !isSessionEndpoint(config.url);
+  const canRefresh =
+    recoverableUnauthorized &&
+    !config.platformRefreshRetried &&
+    typeof navigator !== 'undefined' &&
+    !!navigator.locks;
+  if (canRefresh) {
+    config.platformRefreshRetried = true;
+    const refreshedToken = await platformRefreshCoordinator.coordinate({
+      scope: JSON.stringify([snapshot.generation, snapshot.token]),
+      failedToken: snapshot.token,
+      getAccessToken: () =>
+        sessionState.sameIdentity(snapshot)
+          ? sessionState.current().token
+          : null,
+      refresh: () =>
+        sessionState.withCookieLock(
+          async () => {
+            const activeToken = sessionState.current().token;
+            if (activeToken && activeToken !== snapshot.token)
+              return activeToken;
+            const result = await client.post<Envelope<{ access_token: string }>>(
+              '/platformapi/v1/session/refresh',
+              {},
+              { platformSession: snapshot } as SessionConfig
+            );
+            if (!sessionState.matches(snapshot))
+              throw new Error('The platform session has changed.');
+            if (result.data.code === 40100) sessionState.setToken(null);
+            if (result.data.code !== 20000) {
+              const details = result.data.data as { error_code?: string } | null;
+              const code = details?.error_code;
+              const message =
+                code && MODULE_ERROR_MESSAGES[code]
+                  ? `${MODULE_ERROR_MESSAGES[code]}（${code}）`
+                  : result.data.msg || '模块治理请求失败';
+              throw new Error(formatRequestError(message, result));
+            }
+            sessionState.setToken(result.data.data.access_token, false);
+            return result.data.data.access_token;
+          },
+          snapshot,
+          true
+        ),
+    });
+    if (!sessionState.sameIdentity(snapshot) || !refreshedToken)
+      throw new Error('The platform session has changed.');
+    config.platformSession = {
+      generation: snapshot.generation,
+      token: refreshedToken,
+    };
+    config.headers = config.headers || {};
+    config.headers.Authorization = `Bearer ${refreshedToken}`;
+    return client.request(config);
+  }
+  return response;
+};
+
+client.interceptors.response.use(handleResponse, (error) => {
+  if (axios.isCancel(error)) return Promise.reject(error);
+  const response = axios.isAxiosError(error)
+    ? (error.response as AxiosResponse<Envelope<unknown>> | undefined)
+    : undefined;
+  if (response?.data && typeof response.data.code === 'number')
+    return handleResponse(response);
+  return Promise.reject(error);
 });
 
 const MODULE_ERROR_MESSAGES: Record<string, string> = {
@@ -136,6 +222,7 @@ const MODULE_ERROR_MESSAGES: Record<string, string> = {
   MODULE_CREATE_TARGET_EXISTS: '该 Module 的前端或后端目录已经存在',
   MODULE_CREATE_TEMPLATE_INVALID: '统一 Module 脚手架模板不可用',
   MODULE_CREATE_FAILED: 'Module 脚手架生成失败',
+  PLATFORM_REFRESH_CREDENTIAL_INVALID: '平台登录状态已过期，请重新登录',
 };
 
 async function unwrap<T>(

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace app\platform\services;
 
+use app\common\policy\audit\RedactionPolicy;
 use app\platform\exception\PlatformRefreshCredentialException;
+use app\platform\http\PlatformRequest;
 use app\common\exception\BusinessException;
 use app\platform\context\PlatformOperatorContext;
 use PeanutAdmin\Modules\Identity\Auth\PlatformAuthentication;
@@ -15,6 +17,7 @@ use PeanutAdmin\Kernel\Platform\Authorization\PlatformAuthorizationRepository;
 use PeanutAdmin\Modules\Identity\Authorization\ApiPermissionCatalog;
 use PeanutAdmin\Modules\Identity\Platform\Authorization\PlatformRoleDirectGrantStore;
 use think\facade\Db;
+use think\facade\Log;
 
 final readonly class PlatformOperatorSessionService
 {
@@ -53,7 +56,27 @@ final readonly class PlatformOperatorSessionService
         try {
             return $this->authentication->refresh($refreshToken, $ipAddress, $userAgent, $requestId);
         } catch (AuthException $exception) {
+            $this->logRefreshFailure($exception, $refreshToken, $requestId);
             throw new PlatformRefreshCredentialException($exception);
+        }
+    }
+
+    private function logRefreshFailure(AuthException $exception, string $refreshToken, string $requestId): void
+    {
+        try {
+            $longSession = function_exists('config') ? config('peanut.development_admin_session', []) : [];
+            Log::warning(RedactionPolicy::encode([
+                'event' => 'platform_refresh_credential_rejected',
+                'attributes' => [
+                    'request_id' => preg_match('/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/D', $requestId) === 1 ? $requestId : null,
+                    'auth_error_code' => $exception->errorCode,
+                    'has_refresh_cookie' => $refreshToken !== '',
+                    'has_bearer' => PlatformRequest::bearerToken($this->request) !== '',
+                    'long_session_active' => is_array($longSession) && $longSession !== [],
+                ],
+            ]));
+        } catch (\Throwable) {
+            // Diagnostics must never replace the authentication failure.
         }
     }
 
