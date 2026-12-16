@@ -20,6 +20,7 @@ function usage(): never
         . "  php scripts/scaffold-upgrade template-plan --project-root=<path> --template-manifest=<path> [--adopt-installation-baseline=<application-package-identity>] [--baseline-mode-manifest=<exact-old-release-manifest>] [--source-checkout=<absolute-official-git-checkout> (development local archive selection only)]\n"
         . "  php scripts/scaffold-upgrade preflight --project-root=<path> --package=<extracted-package> [--source-repository=<owner/repo> --source-ref=<ref> --source-channel=prerelease|stable --source-commit=<published-commit> --source-tree=<published-tree> --release-lock=<downloaded-lock> --release-lock-sha256=<sha256:...>]\n"
         . "  php scripts/scaffold-upgrade resolve --project-root=<path> --plan=<path> --confirm-plan-sha256=<sha256:...> --preserve-paths=<comma-separated-paths|-> --replace-paths=<comma-separated-paths|->\n"
+        . "  php scripts/scaffold-upgrade authorize --project-root=<path> --plan=<ready-content-plan> --execution-id=exec_<32-lowercase-hex> --confirm-plan-sha256=<sha256:...>\n"
         . "  php scripts/scaffold-upgrade apply|verify|recover|rollback --project-root=<path> --plan=<path>\n");
     exit(64);
 }
@@ -39,12 +40,16 @@ function upgradePathList(string $value): array
 }
 
 $command = $argv[1] ?? null;
-if (!in_array($command, ['template-plan', 'preflight', 'resolve', 'apply', 'verify', 'recover', 'rollback'], true)) {
+if ($command === 'capabilities' && $argc === 2) {
+    echo json_encode(['protocol' => 'peanut.scaffold-upgrade-capabilities.v1', 'execution_batches' => true], JSON_THROW_ON_ERROR) . PHP_EOL;
+    exit(0);
+}
+if (!in_array($command, ['template-plan', 'preflight', 'resolve', 'authorize', 'apply', 'verify', 'recover', 'rollback'], true)) {
     usage();
 }
 $options = [];
 foreach (array_slice($argv, 2) as $argument) {
-    if (preg_match('/^--(project-root|from-manifest|to-manifest|template-manifest|adopt-installation-baseline|baseline-mode-manifest|tooling-autoload|template-package-manifest|template-package-sha256|package|plan|confirm-plan-sha256|preserve-paths|replace-paths|source-checkout|source-repository|source-ref|source-channel|source-commit|source-tree|source-snapshot-sha256|release-lock|release-lock-sha256)=(.+)$/D', $argument, $matches) !== 1 || isset($options[$matches[1]])) {
+    if (preg_match('/^--(project-root|from-manifest|to-manifest|template-manifest|adopt-installation-baseline|baseline-mode-manifest|tooling-autoload|template-package-manifest|template-package-sha256|package|plan|execution-id|confirm-plan-sha256|preserve-paths|replace-paths|source-checkout|source-repository|source-ref|source-channel|source-commit|source-tree|source-snapshot-sha256|release-lock|release-lock-sha256)=(.+)$/D', $argument, $matches) !== 1 || isset($options[$matches[1]])) {
         usage();
     }
     $options[$matches[1]] = $matches[2];
@@ -54,6 +59,7 @@ $requiredOptions = match ($command) {
     'template-plan' => ['project-root', 'template-manifest'],
     'preflight' => $packagePreflight ? ['project-root', 'package'] : ['project-root', 'from-manifest', 'to-manifest'],
     'resolve' => ['project-root', 'plan', 'confirm-plan-sha256', 'preserve-paths', 'replace-paths'],
+    'authorize' => ['project-root', 'plan', 'execution-id', 'confirm-plan-sha256'],
     default => ['project-root', 'plan'],
 };
 $sourceSelectionFlags = ['source-repository', 'source-ref', 'source-channel', 'source-commit', 'source-tree', 'release-lock', 'release-lock-sha256'];
@@ -211,6 +217,7 @@ try {
             upgradePathList($options['replace-paths']),
         ),
         'apply' => $runner->apply($options['project-root'], $options['plan']),
+        'authorize' => $runner->authorizeExecution($options['project-root'], $options['plan'], $options['execution-id'], $options['confirm-plan-sha256']),
         'verify' => $runner->verify($options['project-root'], $options['plan']),
         'recover', 'rollback' => $runner->recover($options['project-root'], $options['plan']),
     };

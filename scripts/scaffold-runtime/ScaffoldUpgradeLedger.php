@@ -42,19 +42,36 @@ final class ScaffoldUpgradeLedger
     /** @return list<array<string,mixed>> */
     public function entries(string $candidate): array
     {
-        if (!is_file($this->path)) {
+        return array_values(array_filter($this->all(), static fn(array $entry): bool => ($entry['candidate'] ?? null) === $candidate));
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function all(): array
+    {
+        if (!file_exists($this->path) && !is_link($this->path)) {
             return [];
         }
+        if (is_link($this->path) || !is_file($this->path) || lstat($this->path)['nlink'] !== 1) {
+            throw new RuntimeException('SCAFFOLD_LEDGER_CORRUPT');
+        }
+        $lines = file($this->path);
+        if ($lines === false) {
+            throw new RuntimeException('SCAFFOLD_LEDGER_CORRUPT');
+        }
         $result = [];
-        foreach (file($this->path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
+        foreach ($lines as $line) {
+            if (!str_ends_with($line, "\n")) {
+                throw new RuntimeException('SCAFFOLD_LEDGER_CORRUPT');
+            }
             try {
                 $entry = json_decode($line, true, 512, JSON_THROW_ON_ERROR);
             } catch (\JsonException $exception) {
                 throw new RuntimeException('SCAFFOLD_LEDGER_CORRUPT', 0, $exception);
             }
-            if (is_array($entry) && ($entry['candidate'] ?? null) === $candidate) {
-                $result[] = $entry;
+            if (!is_array($entry) || !is_string($entry['candidate'] ?? null)) {
+                throw new RuntimeException('SCAFFOLD_LEDGER_CORRUPT');
             }
+            $result[] = $entry;
         }
         return $result;
     }

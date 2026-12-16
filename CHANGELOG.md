@@ -2,6 +2,13 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.44] - 2026-12-16
+
+- Separate deterministic scaffold plan fingerprints from independently authorized execution batches.
+- Preserve append-only execution history and isolated recovery backups, including legacy recovery compatibility.
+- Require clean, independently qualified Git development worktrees and reject replay, hidden edits and unsettled execution states.
+- Retain published PHP Core 5.1.6 and Web Core 5.1.8.
+
 ## [5.1.43] - 2026-12-16
 
 - Lock published PHP Core 5.1.6 and Web Core 5.1.8.
