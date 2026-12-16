@@ -285,7 +285,7 @@
 
   const { t } = useI18n();
   const userStore = useUserStore();
-  const canReadLicense = computed(() => userStore.root === 1);
+  const canReadLicense = computed(() => userStore.canReadTenantLicense());
   const loading = ref(true);
   const workbench = reactive<WorkbenchData>({
     commercial_components_available: false,

@@ -42,6 +42,7 @@ const useUserStore = defineStore('user', {
     certification: undefined,
     role: '',
     root: 0,
+    profileSessionGeneration: undefined,
     permissions: [],
     action_bindings: [],
     api_access: [],
@@ -59,6 +60,15 @@ const useUserStore = defineStore('user', {
   },
 
   actions: {
+    canReadTenantLicense() {
+      const { generation, token } = getSessionSnapshot();
+      return (
+        this.root === 1 &&
+        this.profileSessionGeneration === generation &&
+        token !== null
+      );
+    },
+
     // Set user's information
     setInfo(partial: Partial<UserState>) {
       this.$patch(partial);
@@ -81,6 +91,7 @@ const useUserStore = defineStore('user', {
       appStore.setServerMenu(res.data.menu || []);
       this.setInfo({
         ...res.data,
+        profileSessionGeneration: snapshot.generation,
         authorization_source: res.data.authorization_source,
         api_access: res.data.api_access ?? [],
         apiAccessGeneration:

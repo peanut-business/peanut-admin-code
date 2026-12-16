@@ -23,6 +23,7 @@
       >
     </AccountMenu>
     <el-dialog
+      v-if="showLicense"
       v-model="licenseVisible"
       :title="$t('footer.license')"
       width="min(540px, calc(100vw - 24px))"
@@ -30,7 +31,7 @@
       destroy-on-close
     >
       <p class="license-description">{{ $t('footer.license.description') }}</p>
-      <TenantLicense v-if="licenseVisible && showLicense" />
+      <TenantLicense v-if="licenseVisible" />
     </el-dialog>
     <el-dialog
       v-model="aboutVisible"
@@ -62,7 +63,7 @@
 
 <script lang="ts" setup>
   import { footerOverride } from '@/core/runtime';
-  import { computed, ref } from 'vue';
+  import { computed, ref, watch } from 'vue';
   import AccountMenu from '@/components/navbar/AccountMenu.vue';
   import { InfoFilled, Key, Setting } from '@element-plus/icons-vue';
   import { useAppStore, useBrandStore, useUserStore } from '@/store';
@@ -82,12 +83,17 @@
     () => brandStore.website.sidebar_footer_settings
   );
   const showLicense = computed(
-    () => brandStore.website.sidebar_footer_license && userStore.root === 1
+    () =>
+      brandStore.website.sidebar_footer_license &&
+      userStore.canReadTenantLicense()
   );
   const showAbout = computed(() => brandStore.website.sidebar_footer_about);
   const menuEnabled = computed(() => brandStore.website.sidebar_footer_enabled);
   const aboutVisible = ref(false);
   const licenseVisible = ref(false);
+  watch(showLicense, (allowed) => {
+    if (!allowed) licenseVisible.value = false;
+  });
   const isDevelopment = import.meta.env.DEV;
   const { version } = packageJson;
   const handleAction = (action: string) => {

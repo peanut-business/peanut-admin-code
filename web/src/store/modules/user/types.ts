@@ -9,6 +9,7 @@ export type ApiAccessEntry =
 export interface UserState {
   id?: number;
   root?: number;
+  profileSessionGeneration?: number;
   username?: components['schemas']['AdminInfo']['username'];
   name?: string;
   avatar?: string;
