@@ -487,10 +487,10 @@ try {
     $writeJson($batchProject . '/release-versions.json', ['schema_version' => 1, 'protocol' => 'peanut.release-versions.v1',
         'product_release' => '0.1.0', 'scaffold_template' => '1.20.0', 'generated_application_default' => '0.1.0',
         'core_php' => '1.0.0', 'core_web' => '1.0.0']);
-    $batchGit = static function (array $args) use ($batchProject): string {
+    $batchGit = static function (array $args, ?string $directory = null) use ($batchProject): string {
         $pipes = [];
         $proc = proc_open(array_merge(['git', '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false',
-            '-c', 'user.name=Scaffold fixture', '-c', 'user.email=fixture@example.invalid', '-C', $batchProject], $args),
+            '-c', 'user.name=Scaffold fixture', '-c', 'user.email=fixture@example.invalid', '-C', $directory ?? $batchProject], $args),
             [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
         scaffoldExpect(is_resource($proc), 'Fixture Git unavailable.');
         $output = stream_get_contents($pipes[1]); fclose($pipes[1]);
@@ -647,6 +647,27 @@ try {
     scaffoldFails(fn() => $runner->apply($batchProject, $unknownPath), 'SCAFFOLD_EXECUTION_REPLAY');
     scaffoldExpect(file_get_contents($batchLedger) === $unknownBytes && $batchGit(['status', '--porcelain']) === '',
         'Unknown execution was silently retried or mutated.');
+    // Large managed index qualification uses the exact native Git probe, without changing business data.
+    $largeProject = $temporary . '/large-index';
+    $largeDirectory = implode('/', array_map(static fn(int $i): string => 'baseline-' . $i . str_repeat('x', 130), range(0, 3)));
+    for ($i = 0; $i < 4000; ++$i) {
+        scaffoldWrite($largeProject . '/' . $largeDirectory . '/file-' . $i . '.txt', "fixture\n");
+    }
+    $largeGit = static fn(array $args): string => $batchGit($args, $largeProject);
+    $largeGit(['init', '-b', 'dev']);
+    $largeGit(['add', '.']);
+    $largeGit(['commit', '-q', '-m', 'Large managed index fixture']);
+    scaffoldExpect(strlen($largeGit(['ls-files', '--stage', '-z'])) > 2 * 1024 * 1024, 'Fixture does not exceed previous Git output limits.');
+    $headProbe = new ReflectionMethod(ScaffoldUpgradeRunner::class, 'developmentHead');
+    $indexBytes = file_get_contents($largeProject . '/.git/index');
+    scaffoldExpect($headProbe->invoke($runner, $largeProject, true) === trim($largeGit(['rev-parse', 'HEAD'])), 'Large clean index refused.');
+    scaffoldExpect(file_get_contents($largeProject . '/.git/index') === $indexBytes, 'Git qualification mutated the index.');
+    $largeFile = $largeDirectory . '/file-0.txt';
+    scaffoldWrite($largeProject . '/' . $largeFile, "edited\n");
+    scaffoldFails(fn() => $headProbe->invoke($runner, $largeProject, true), 'SCAFFOLD_EXECUTION_DIRTY');
+    $largeGit(['update-index', '--assume-unchanged', $largeFile]);
+    scaffoldFails(fn() => $headProbe->invoke($runner, $largeProject, true), 'SCAFFOLD_EXECUTION_GIT_REQUIRED');
+    echo "SCAFFOLD-LARGE-INDEX passed\n";
     echo "SCAFFOLD-EXECUTION-BATCHES passed: first/second apply, both recoveries, replay, dirty, pending/failed/unknown, concurrency, duplicate, legacy, history, invalid IDs, tamper, later edit, native CLI\n";
     echo "SCAFFOLD-SOURCE-RECOVERY passed\n";
 } finally {
