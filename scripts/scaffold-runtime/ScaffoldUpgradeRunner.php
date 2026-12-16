@@ -3798,11 +3798,38 @@ final class ScaffoldUpgradeRunner
     /** This explicit batch protocol is for clean, independent development worktrees. */
     private function developmentHead(string $root, bool $clean, ?array $recoveryPaths = null): string
     {
-        $git = static function (array $args) use ($root): string {
+        $gitDir = $root . '/.git';
+        if (!is_dir($gitDir) || is_link($gitDir) || realpath($gitDir) !== $gitDir
+            || !is_dir($gitDir . '/objects') || realpath($gitDir . '/objects') !== $gitDir . '/objects'
+            || !is_file($gitDir . '/config') || is_link($gitDir . '/config')) {
+            throw new RuntimeException('SCAFFOLD_EXECUTION_GIT_REQUIRED');
+        }
+        foreach (['commondir', 'objects/info/alternates', 'objects/info/http-alternates', 'shallow',
+            'MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'REBASE_HEAD', 'rebase-merge',
+            'rebase-apply', 'sequencer', 'BISECT_LOG', 'index.lock'] as $relative) {
+            if (file_exists($gitDir . '/' . $relative) || is_link($gitDir . '/' . $relative)) {
+                throw new RuntimeException('SCAFFOLD_EXECUTION_GIT_REQUIRED');
+            }
+        }
+        $binary = null;
+        foreach (['/usr/bin/git', '/usr/local/bin/git', '/opt/homebrew/bin/git'] as $candidate) {
+            if (is_file($candidate) && is_executable($candidate)) {
+                $binary = $candidate;
+                break;
+            }
+        }
+        if ($binary === null) {
+            throw new RuntimeException('SCAFFOLD_EXECUTION_GIT_REQUIRED');
+        }
+        $git = static function (array $args) use ($root, $gitDir, $binary): string {
             $pipes = [];
-            $env = ['PATH' => (string) getenv('PATH'), 'LC_ALL' => 'C', 'GIT_CONFIG_NOSYSTEM' => '1',
-                'GIT_CONFIG_GLOBAL' => '/dev/null', 'GIT_NO_REPLACE_OBJECTS' => '1', 'GIT_OPTIONAL_LOCKS' => '0'];
-            $process = proc_open(array_merge(['git', '-c', 'core.fsmonitor=false', '-C', $root], $args),
+            $env = ['PATH' => '/usr/bin:/bin:/usr/sbin:/sbin', 'LC_ALL' => 'C', 'GIT_CONFIG_NOSYSTEM' => '1',
+                'GIT_CONFIG_GLOBAL' => '/dev/null', 'GIT_CONFIG_SYSTEM' => '/dev/null',
+                'GIT_NO_REPLACE_OBJECTS' => '1', 'GIT_OPTIONAL_LOCKS' => '0', 'GIT_ATTR_NOSYSTEM' => '1',
+                'GIT_TERMINAL_PROMPT' => '0', 'GIT_NO_LAZY_FETCH' => '1', 'GIT_ALLOW_PROTOCOL' => ''];
+            $process = proc_open(array_merge([$binary, '--no-optional-locks', '--git-dir=' . $gitDir, '--work-tree=' . $root,
+                '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'core.untrackedCache=false',
+                '-c', 'core.attributesFile=/dev/null', '-c', 'core.excludesFile=/dev/null'], $args),
                 [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, null, $env);
             if (!is_resource($process)) {
                 throw new RuntimeException('SCAFFOLD_EXECUTION_GIT_REQUIRED');
@@ -3814,12 +3841,41 @@ final class ScaffoldUpgradeRunner
             }
             return $output;
         };
+        // Match the Runner's conservative maintenance Git qualification.
+        // Inspect names only before any command that can use a configured filter.
+        $safeCore = ['repositoryformatversion', 'filemode', 'bare', 'logallrefupdates', 'ignorecase',
+            'precomposeunicode', 'autocrlf', 'eol', 'safecrlf', 'symlinks'];
+        $configNames = $git(['config', '--local', '--no-includes', '--name-only', '--null', '--list']);
+        $worktreeConfig = $gitDir . '/config.worktree';
+        if (file_exists($worktreeConfig) || is_link($worktreeConfig)) {
+            if (!is_file($worktreeConfig) || is_link($worktreeConfig)) {
+                throw new RuntimeException('SCAFFOLD_EXECUTION_GIT_REQUIRED');
+            }
+            $configNames .= $git(['config', '--worktree', '--no-includes', '--name-only', '--null', '--list']);
+        }
+        foreach (explode("\0", $configNames) as $name) {
+            if ($name !== '' && !(str_starts_with($name, 'core.') && in_array(substr($name, 5), $safeCore, true))
+                && $name !== 'extensions.worktreeconfig'
+                && preg_match('/^(?:branch\..+\.(?:remote|merge|pushremote|vscode-merge-base)|remote\..+\.(?:url|pushurl|fetch)|user\.(?:name|email))$/Di', $name) !== 1) {
+                throw new RuntimeException('SCAFFOLD_EXECUTION_GIT_REQUIRED');
+            }
+        }
         if (trim($git(['rev-parse', '--show-toplevel'])) !== $root || trim($git(['symbolic-ref', '--short', 'HEAD'])) !== 'dev') {
             throw new RuntimeException('SCAFFOLD_EXECUTION_GIT_REQUIRED');
         }
         $head = trim($git(['rev-parse', 'HEAD']));
         if (preg_match('/^[a-f0-9]{40}$/D', $head) !== 1) {
             throw new RuntimeException('SCAFFOLD_EXECUTION_GIT_REQUIRED');
+        }
+        foreach (explode("\0", $git(['ls-files', '--stage', '-z'])) as $entry) {
+            if ($entry !== '' && preg_match('/^100(?:644|755) [a-f0-9]{40} 0\t/', $entry) !== 1) {
+                throw new RuntimeException('SCAFFOLD_EXECUTION_GIT_REQUIRED');
+            }
+        }
+        foreach (explode("\0", $git(['ls-files', '-v', '-z'])) as $entry) {
+            if ($entry !== '' && !str_starts_with($entry, 'H ')) {
+                throw new RuntimeException('SCAFFOLD_EXECUTION_GIT_REQUIRED');
+            }
         }
         if ($clean && $git(['status', '--porcelain=v1', '--untracked-files=all', '--ignore-submodules=none']) !== '') {
             throw new RuntimeException('SCAFFOLD_EXECUTION_DIRTY');

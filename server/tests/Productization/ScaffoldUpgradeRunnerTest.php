@@ -511,6 +511,24 @@ try {
     foreach (['../escape', 'exec_' . str_repeat('A', 32), 'exec_' . str_repeat('1', 31), $id1 . '/..', $id1 . "\n"] as $invalidId) {
         scaffoldFails(fn() => $authorize($invalidId), 'SCAFFOLD_EXECUTION_ID_INVALID');
     }
+    $beforeGitRejection = file_get_contents($batchLedger);
+    foreach (['assume-unchanged', 'skip-worktree'] as $flag) {
+        $batchGit(['update-index', '--' . $flag, 'business.txt']);
+        scaffoldWrite($batchProject . '/business.txt', "hidden developer edit\n");
+        scaffoldFails(fn() => $authorize($id1), 'SCAFFOLD_EXECUTION_GIT_REQUIRED');
+        scaffoldWrite($batchProject . '/business.txt', "unchanged business\n");
+        $batchGit(['update-index', '--no-' . $flag, 'business.txt']);
+    }
+    scaffoldWrite($batchProject . '/.git/MERGE_HEAD', trim($batchGit(['rev-parse', 'HEAD'])) . "\n");
+    scaffoldFails(fn() => $authorize($id1), 'SCAFFOLD_EXECUTION_GIT_REQUIRED');
+    unlink($batchProject . '/.git/MERGE_HEAD');
+    $batchGit(['config', 'filter.fixture.clean', 'touch SHOULD_NOT_RUN']);
+    scaffoldWrite($batchProject . '/.gitattributes', "business.txt filter=fixture\n");
+    scaffoldFails(fn() => $authorize($id1), 'SCAFFOLD_EXECUTION_GIT_REQUIRED');
+    scaffoldExpect(!file_exists($batchProject . '/SHOULD_NOT_RUN'), 'Qualification invoked a Git filter.');
+    unlink($batchProject . '/.gitattributes');
+    $batchGit(['config', '--unset', 'filter.fixture.clean']);
+    scaffoldExpect(file_get_contents($batchLedger) === $beforeGitRejection, 'Rejected Git state appended an authorization.');
     // Exercise the actual native CLI argument contract, not only the PHP method.
     $pipes = [];
     $proc = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/scripts/scaffold-upgrade', 'authorize',
