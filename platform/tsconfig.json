@@ -3,6 +3,10 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Node",
+    "baseUrl": ".",
+    "paths": {
+      "vue": ["./node_modules/vue"]
+    },
     "resolveJsonModule": true,
     "strict": true,
     "jsx": "preserve",

@@ -399,6 +399,31 @@ test('Web module fetch leaves unrelated permission or authentication errors as r
   }
 });
 
+test('Web module fetch displays HTTP 200 failure envelopes and preserves the response body', async () => {
+  for (const code of [20000, 40900, 50000]) {
+    const body = {
+      code,
+      msg: code === 50000 ? 'Private server details' : '该文件当前不可用',
+      data: { error_code: 'FILE_ACCESS_DENIED' },
+    };
+    const h = tenantHost({
+      fetch: async () => Response.json(body, {
+        headers: { 'X-Trace-Id': 'fixture-fetch-envelope' },
+      }),
+      refresh: async () => assert.fail('Unexpected tenant refresh'),
+    });
+    const response = await h.fetched.tenantSessionFetch(
+      new Request('https://example.test/adminapi/v1/file/file/resolve')
+    );
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), body);
+    const message = code === 50000 ? '服务暂时不可用，请稍后重试' : body.msg;
+    assert.deepEqual(h.messages, code === 20000 ? [] : [
+      `${message}（追踪 ID：fixture-fetch-envelope）`,
+    ]);
+  }
+});
+
 const mediaRead = '/adminapi/custom.newsroom.editorialRequest';
 const mediaWrite = '/adminapi/custom.newsroom.editorialCommand';
 const directAccess = (method, path) => ({
