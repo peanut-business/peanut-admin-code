@@ -40,6 +40,10 @@ function upgradePathList(string $value): array
 }
 
 $command = $argv[1] ?? null;
+if ($command === 'capabilities' && $argc === 2) {
+    echo json_encode(['protocol' => 'peanut.scaffold-upgrade-capabilities.v1', 'execution_batches' => true], JSON_THROW_ON_ERROR) . PHP_EOL;
+    exit(0);
+}
 if (!in_array($command, ['template-plan', 'preflight', 'resolve', 'authorize', 'apply', 'verify', 'recover', 'rollback'], true)) {
     usage();
 }
