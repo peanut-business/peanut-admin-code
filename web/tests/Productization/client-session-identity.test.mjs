@@ -238,6 +238,7 @@ function tenantHost({ refresh, fetch, profile, status = 401, code = 40100 } = {}
     '@/utils/route-listener': {},
     '../app': { default: () => ({ setServerMenu() {} }) },
     '../brand': { default: () => ({ setTenantName() {}, replace() {} }) },
+    '../tab-bar': { default: () => ({ resetTabList() {} }) },
   }).default();
   const store = { useUserStore: () => user };
   const permission = load('web/src/hooks/permission.ts', localStorage, {
