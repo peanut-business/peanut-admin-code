@@ -12,14 +12,14 @@ importers:
         specifier: 2.3.2
         version: 2.3.2(vue@3.5.41(typescript@5.9.3))
       '@peanut-admin/client':
-        specifier: 5.1.7
-        version: 5.1.7
+        specifier: 5.1.8
+        version: 5.1.8
       '@peanut-admin/ui-vue':
-        specifier: 5.1.7
-        version: 5.1.7(@peanut-admin/vue@5.1.7(@peanut-admin/client@5.1.7)(pinia@2.0.23(typescript@5.9.3)(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3)))(element-plus@2.14.3(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3))
+        specifier: 5.1.8
+        version: 5.1.8(@peanut-admin/vue@5.1.8(@peanut-admin/client@5.1.8)(pinia@2.0.23(typescript@5.9.3)(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3)))(element-plus@2.14.3(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3))
       '@peanut-admin/vue':
-        specifier: 5.1.7
-        version: 5.1.7(@peanut-admin/client@5.1.7)(pinia@2.0.23(typescript@5.9.3)(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3))
+        specifier: 5.1.8
+        version: 5.1.8(@peanut-admin/client@5.1.8)(pinia@2.0.23(typescript@5.9.3)(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3))
       axios:
         specifier: 0.34.0
         version: 0.34.0
@@ -254,23 +254,23 @@ packages:
     cpu: [x64]
     os: [linux]
 
-  '@peanut-admin/client@5.1.7':
-    resolution: {integrity: sha512-pXTNYf1F017rt27eC8sWJrJvs1LHyBGnrXUMTGBjzABwnMjmyj8YhME5bZCwmZrV8B4z5g5+yr7ZmJEiZT9X6Q==}
+  '@peanut-admin/client@5.1.8':
+    resolution: {integrity: sha512-4+IGcZAHlxr/fsGK0JMb/YYD4prfeHH6P//jURulEtT57wu6mnFbowivq5WS8y7P1fGeaT1wQBcxtmE4lddOfg==}
     engines: {node: '>=22.12.0 <23'}
 
-  '@peanut-admin/ui-vue@5.1.7':
-    resolution: {integrity: sha512-OZO3smFDGr8uJ8+cGDpWd+Ii/KtM65R0q8N2mCg1KhjVRh4UPb2V03xfVAZ5XiEr/CCy8H58WFD4bv3rzCfCOQ==}
+  '@peanut-admin/ui-vue@5.1.8':
+    resolution: {integrity: sha512-/kB/yxV0hbmtxZHMgoPxEj4LPdU5pEQodbBsr/CClCYStD0JJXSA1ddcW4zKJL7DMvpqLhi6yNBXyvMlihU8Aw==}
     engines: {node: '>=22.12.0 <23'}
     peerDependencies:
-      '@peanut-admin/vue': 5.1.7
+      '@peanut-admin/vue': 5.1.8
       element-plus: ^2.14.3
       vue: ^3.4.21
 
-  '@peanut-admin/vue@5.1.7':
-    resolution: {integrity: sha512-26DWQhaJRgPoqUUlVU3n2jR1Ps33O8oOIMwEuJQtYb6UoK/oezCQRZwjQQ1IBZPPuQbVbACV1W2QZwJpd9ccCg==}
+  '@peanut-admin/vue@5.1.8':
+    resolution: {integrity: sha512-tvpkyTEgM7N5ZCZhOMecRAZ1Z/Ls7PK1/kzuCnQKnrspj9URjAq1+aAWEiFy3L3Lfzlih7s4VFS4L7YodDzYtw==}
     engines: {node: '>=22.12.0 <23'}
     peerDependencies:
-      '@peanut-admin/client': 5.1.7
+      '@peanut-admin/client': 5.1.8
       pinia: '>=2.0.23 <5'
       vue: ^3.4.21
 
@@ -883,17 +883,17 @@ snapshots:
   '@napi-rs/lzma-linux-x64-gnu@1.5.1':
     optional: true
 
-  '@peanut-admin/client@5.1.7': {}
+  '@peanut-admin/client@5.1.8': {}
 
-  '@peanut-admin/ui-vue@5.1.7(@peanut-admin/vue@5.1.7(@peanut-admin/client@5.1.7)(pinia@2.0.23(typescript@5.9.3)(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3)))(element-plus@2.14.3(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3))':
+  '@peanut-admin/ui-vue@5.1.8(@peanut-admin/vue@5.1.8(@peanut-admin/client@5.1.8)(pinia@2.0.23(typescript@5.9.3)(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3)))(element-plus@2.14.3(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3))':
     dependencies:
-      '@peanut-admin/vue': 5.1.7(@peanut-admin/client@5.1.7)(pinia@2.0.23(typescript@5.9.3)(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3))
+      '@peanut-admin/vue': 5.1.8(@peanut-admin/client@5.1.8)(pinia@2.0.23(typescript@5.9.3)(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3))
       element-plus: 2.14.3(vue@3.5.41(typescript@5.9.3))
       vue: 3.5.41(typescript@5.9.3)
 
-  '@peanut-admin/vue@5.1.7(@peanut-admin/client@5.1.7)(pinia@2.0.23(typescript@5.9.3)(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3))':
+  '@peanut-admin/vue@5.1.8(@peanut-admin/client@5.1.8)(pinia@2.0.23(typescript@5.9.3)(vue@3.5.41(typescript@5.9.3)))(vue@3.5.41(typescript@5.9.3))':
     dependencies:
-      '@peanut-admin/client': 5.1.7
+      '@peanut-admin/client': 5.1.8
       pinia: 2.0.23(typescript@5.9.3)(vue@3.5.41(typescript@5.9.3))
       vue: 3.5.41(typescript@5.9.3)
 

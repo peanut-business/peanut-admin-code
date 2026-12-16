@@ -1,9 +1,9 @@
 {
   "schema_version": 3,
   "protocol": "peanut.release-versions.v3",
-  "source_product_version": "5.1.42",
+  "source_product_version": "5.1.43",
   "instance_version": null,
-  "scaffold_template": "5.1.42",
+  "scaffold_template": "5.1.43",
   "generated_instance_default": "0.1.0",
   "core_php": {
     "package": "peanut-admin/core",
@@ -16,37 +16,37 @@
   "core_web": {
     "source_type": "git",
     "source_url": "https://github.com/peanut-business/peanut-admin-core-web.git",
-    "source_reference": "9df4c4cd6ccd55106323885976ca5ec11819f748",
+    "source_reference": "b233a979e488ed8779f0813d2f6217d9a30a5b8b",
     "packages": {
       "@peanut-admin/client": {
-        "version": "5.1.7",
-        "resolved": "https://registry.npmjs.org/@peanut-admin/client/-/client-5.1.7.tgz",
-        "integrity": "sha512-pXTNYf1F017rt27eC8sWJrJvs1LHyBGnrXUMTGBjzABwnMjmyj8YhME5bZCwmZrV8B4z5g5+yr7ZmJEiZT9X6Q=="
+        "version": "5.1.8",
+        "resolved": "https://registry.npmjs.org/@peanut-admin/client/-/client-5.1.8.tgz",
+        "integrity": "sha512-4+IGcZAHlxr/fsGK0JMb/YYD4prfeHH6P//jURulEtT57wu6mnFbowivq5WS8y7P1fGeaT1wQBcxtmE4lddOfg=="
       },
       "@peanut-admin/vue": {
-        "version": "5.1.7",
-        "resolved": "https://registry.npmjs.org/@peanut-admin/vue/-/vue-5.1.7.tgz",
-        "integrity": "sha512-26DWQhaJRgPoqUUlVU3n2jR1Ps33O8oOIMwEuJQtYb6UoK/oezCQRZwjQQ1IBZPPuQbVbACV1W2QZwJpd9ccCg=="
+        "version": "5.1.8",
+        "resolved": "https://registry.npmjs.org/@peanut-admin/vue/-/vue-5.1.8.tgz",
+        "integrity": "sha512-tvpkyTEgM7N5ZCZhOMecRAZ1Z/Ls7PK1/kzuCnQKnrspj9URjAq1+aAWEiFy3L3Lfzlih7s4VFS4L7YodDzYtw=="
       },
       "@peanut-admin/ui-vue": {
-        "version": "5.1.7",
-        "resolved": "https://registry.npmjs.org/@peanut-admin/ui-vue/-/ui-vue-5.1.7.tgz",
-        "integrity": "sha512-OZO3smFDGr8uJ8+cGDpWd+Ii/KtM65R0q8N2mCg1KhjVRh4UPb2V03xfVAZ5XiEr/CCy8H58WFD4bv3rzCfCOQ=="
+        "version": "5.1.8",
+        "resolved": "https://registry.npmjs.org/@peanut-admin/ui-vue/-/ui-vue-5.1.8.tgz",
+        "integrity": "sha512-/kB/yxV0hbmtxZHMgoPxEj4LPdU5pEQodbBsr/CClCYStD0JJXSA1ddcW4zKJL7DMvpqLhi6yNBXyvMlihU8Aw=="
       },
       "@peanut-admin/nuxt": {
-        "version": "5.1.7",
-        "resolved": "https://registry.npmjs.org/@peanut-admin/nuxt/-/nuxt-5.1.7.tgz",
-        "integrity": "sha512-x4HTNOe9FHuTCtcSiq/rjXQspS+xqGhIi3jY0d8c9fZHd65OIc1eYM8aBDL3qUt0lZNflZfSBPDs6AHxG5jvCA=="
+        "version": "5.1.8",
+        "resolved": "https://registry.npmjs.org/@peanut-admin/nuxt/-/nuxt-5.1.8.tgz",
+        "integrity": "sha512-8ZOsiHtlgztAODt+EUSjxwl7X6H1XiIAE2Rx/oweeKMBijoakdfR0hkYm/xktqvoNrdZsuYERl73q3c8DXVngg=="
       },
       "@peanut-admin/uniapp": {
-        "version": "5.1.7",
-        "resolved": "https://registry.npmjs.org/@peanut-admin/uniapp/-/uniapp-5.1.7.tgz",
-        "integrity": "sha512-5BQxpCrssWIvFO7/WCEGVN67WUuIo7kXGhJvhOtAchiePmiRc+yaEysFGnOvXILiu+J7l8miSkZW7jsDtMudmw=="
+        "version": "5.1.8",
+        "resolved": "https://registry.npmjs.org/@peanut-admin/uniapp/-/uniapp-5.1.8.tgz",
+        "integrity": "sha512-4a2G6mWYcSDHTrf1MStG2SvDqHDBskgD44TyhmQ37tY2LypZ+GaYguXWEKhBjZARonWIQod65dR8GKNnU2A0AQ=="
       },
       "@peanut-admin/testing": {
-        "version": "5.1.7",
-        "resolved": "https://registry.npmjs.org/@peanut-admin/testing/-/testing-5.1.7.tgz",
-        "integrity": "sha512-wILRXRQDM/pW/j7G6sA2qLyxlCDfxm5VO77uyYRj8YO5JvobRgmHK+Omb29RxlnfPWqgmUftpk7AjM99jVqCFQ=="
+        "version": "5.1.8",
+        "resolved": "https://registry.npmjs.org/@peanut-admin/testing/-/testing-5.1.8.tgz",
+        "integrity": "sha512-hgwrdcXSpDkRqyJd0x9wiCtQ7Pp6CHKe+g8fVbyj4wT0D9JIAaXXCt6OIvGqC0V1PTRcTxyM2p0p1M2nttJysA=="
       }
     }
   }

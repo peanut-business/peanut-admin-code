@@ -2,6 +2,13 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.43] - 2026-12-16
+
+- Lock published PHP Core 5.1.6 and Web Core 5.1.8.
+- Localize tenant entry binding business errors and improve session expiry handling.
+- Guard tenant license reads with the current profile session generation.
+- Verify linked Vue types, Fetch error envelopes and session identity regressions.
+
 ## [5.1.42] - 2026-12-15
 
 - Lock PHP Core 5.1.6 and Web Core 5.1.7.

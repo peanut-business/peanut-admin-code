@@ -15,11 +15,11 @@ importers:
         specifier: ^1.0.10
         version: 1.1.5(@element-plus/icons-vue@2.3.2(vue@3.5.46(typescript@5.9.3)))(@nuxt/schema@4.6.4)(confbox@0.3.2)(dotenv@17.4.2)(element-plus@2.14.3(vue@3.5.46(typescript@5.9.3)))(esbuild@0.28.2)(giget@3.3.1)(jiti@2.7.0)(mlly@1.8.2)(oxc-parser@0.143.0)(rolldown@1.2.19)(rollup@4.68.8)(vite@8.3.8(esbuild@0.28.2)(jiti@2.7.0)(terser@5.49.2)(yaml@2.9.0))
       '@peanut-admin/client':
-        specifier: 5.1.7
-        version: 5.1.7
+        specifier: 5.1.8
+        version: 5.1.8
       '@peanut-admin/nuxt':
-        specifier: 5.1.7
-        version: 5.1.7(@peanut-admin/client@5.1.7)
+        specifier: 5.1.8
+        version: 5.1.8(@peanut-admin/client@5.1.8)
       '@pinia/nuxt':
         specifier: 0.11.3
         version: 0.11.3(@nuxt/schema@4.6.4)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.143.0)(pinia@3.0.4(typescript@5.9.3)(vue@3.5.46(typescript@5.9.3)))(rolldown@1.2.19)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.68.8)(vite@8.3.8(esbuild@0.28.2)(jiti@2.7.0)(terser@5.49.2)(yaml@2.9.0)))
@@ -759,15 +759,15 @@ packages:
     bundledDependencies:
       - napi-wasm
 
-  '@peanut-admin/client@5.1.7':
-    resolution: {integrity: sha512-pXTNYf1F017rt27eC8sWJrJvs1LHyBGnrXUMTGBjzABwnMjmyj8YhME5bZCwmZrV8B4z5g5+yr7ZmJEiZT9X6Q==}
+  '@peanut-admin/client@5.1.8':
+    resolution: {integrity: sha512-4+IGcZAHlxr/fsGK0JMb/YYD4prfeHH6P//jURulEtT57wu6mnFbowivq5WS8y7P1fGeaT1wQBcxtmE4lddOfg==}
     engines: {node: '>=22.12.0 <23'}
 
-  '@peanut-admin/nuxt@5.1.7':
-    resolution: {integrity: sha512-x4HTNOe9FHuTCtcSiq/rjXQspS+xqGhIi3jY0d8c9fZHd65OIc1eYM8aBDL3qUt0lZNflZfSBPDs6AHxG5jvCA==}
+  '@peanut-admin/nuxt@5.1.8':
+    resolution: {integrity: sha512-8ZOsiHtlgztAODt+EUSjxwl7X6H1XiIAE2Rx/oweeKMBijoakdfR0hkYm/xktqvoNrdZsuYERl73q3c8DXVngg==}
     engines: {node: '>=22.12.0 <23'}
     peerDependencies:
-      '@peanut-admin/client': 5.1.7
+      '@peanut-admin/client': 5.1.8
 
   '@pinia/nuxt@0.11.3':
     resolution: {integrity: sha512-7WVNHpWx4qAEzOlnyrRC88kYrwnlR/PrThWT0XI1dSNyUAXu/KBv9oR37uCgYkZroqP5jn8DfzbkNF3BtKvE9w==}
@@ -4905,11 +4905,11 @@ snapshots:
       is-glob: 4.0.3
       picomatch: 4.0.7
 
-  '@peanut-admin/client@5.1.7': {}
+  '@peanut-admin/client@5.1.8': {}
 
-  '@peanut-admin/nuxt@5.1.7(@peanut-admin/client@5.1.7)':
+  '@peanut-admin/nuxt@5.1.8(@peanut-admin/client@5.1.8)':
     dependencies:
-      '@peanut-admin/client': 5.1.7
+      '@peanut-admin/client': 5.1.8
 
   '@pinia/nuxt@0.11.3(@nuxt/schema@4.6.4)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.143.0)(pinia@3.0.4(typescript@5.9.3)(vue@3.5.46(typescript@5.9.3)))(rolldown@1.2.19)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.68.8)(vite@8.3.8(esbuild@0.28.2)(jiti@2.7.0)(terser@5.49.2)(yaml@2.9.0)))':
     dependencies:
