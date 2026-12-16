@@ -2,9 +2,9 @@
   "schema_version": 3,
   "protocol": "peanut.release-metadata.v3",
   "product": "Peanut Admin",
-  "source_product_version": "5.1.43",
+  "source_product_version": "5.1.44",
   "instance_version": null,
-  "expected_tag": "v5.1.43",
+  "expected_tag": "v5.1.44",
   "release_date": "2026-12-16",
   "repository": "https://github.com/peanut-business/peanut-admin-code",
   "license": {
@@ -84,11 +84,11 @@
   "legal_files": {
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "NOTICE": "c0680ac5f6eac2bf9106393ada2d3d54b845a50cf14d13bf8e46acb66026609f",
-    "THIRD_PARTY_NOTICES.md": "d875f186fcb4fb54f867a9e827b66d42fbe3354458b956489dbae9b65daed44e",
-    "RELEASE_SBOM.spdx.json": "41b7fba161592c80817070f4686da5a57e21e3ea9a1ba62ff78699c04c36b115"
+    "THIRD_PARTY_NOTICES.md": "2d3b7a9d82d1487f13bcf420ffd5aa9d14ae7c8f7a0b361ab9a9d9daadee1a42",
+    "RELEASE_SBOM.spdx.json": "9d8343a0fdbd3138a492ea123a34bb859d209d7f00a287d01d3b53451e826821"
   },
   "technical_qualification": {
-    "phase": "5.1.43-stable-candidate",
+    "phase": "5.1.44-stable-candidate",
     "result": "pending",
     "final_candidate_commit": null,
     "final_candidate_tree": null,
@@ -96,7 +96,7 @@
     "groups_passed": 0,
     "summary_sha256": null,
     "cleanup_residual_count": null,
-    "scaffold_version": "5.1.43",
+    "scaffold_version": "5.1.44",
     "application_initial_version": "0.1.0",
     "evidence": "Product stable candidate identity is prepared from public Core registry locks; qualification remains pending.",
     "release_delta": "Adopts the published fixed PHP Core and Web Core package identities recorded in public_runtime_dependencies, separates source product identity from customer-owned instance identity, and prepares one-source deterministic Standalone and Multi-tenant scaffold inputs."
