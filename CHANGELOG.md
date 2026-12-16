@@ -2,6 +2,11 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.45] - 2026-12-17
+
+- Qualify large independent development repositories with bounded Git index output while retaining strict clean, hidden-edit and execution checks.
+- Retain published PHP Core 5.1.6 and Web Core 5.1.8.
+
 ## [5.1.44] - 2026-12-16
 
 - Separate deterministic scaffold plan fingerprints from independently authorized execution batches.

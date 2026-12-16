@@ -3834,9 +3834,12 @@ final class ScaffoldUpgradeRunner
             if (!is_resource($process)) {
                 throw new RuntimeException('SCAFFOLD_EXECUTION_GIT_REQUIRED');
             }
-            $output = stream_get_contents($pipes[1], 1048577);
+            // Managed baselines can make clean Git index listings exceed 1 MiB.
+            // Match the Runner's bounded index probe; all other commands keep their existing limit.
+            $limit = ($args[0] ?? null) === 'ls-files' ? 16 * 1024 * 1024 : 1048576;
+            $output = stream_get_contents($pipes[1], $limit + 1);
             fclose($pipes[1]);
-            if (proc_close($process) !== 0 || !is_string($output) || strlen($output) > 1048576) {
+            if (proc_close($process) !== 0 || !is_string($output) || strlen($output) > $limit) {
                 throw new RuntimeException('SCAFFOLD_EXECUTION_GIT_REQUIRED');
             }
             return $output;
