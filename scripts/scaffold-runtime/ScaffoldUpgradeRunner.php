@@ -777,13 +777,20 @@ final class ScaffoldUpgradeRunner
             }
             $this->assertConfigRecovery($root, $plan);
             if (isset($plan['execution_id'])) {
-                $this->assertExecutionHead($root, $plan, false);
+                $this->assertExecutionHead($root, $plan, false, array_keys($recovery['files']));
                 $this->assertExecutionRecoveryFiles($root, $plan, $recovery, $state);
+                // Even an already restored tree needs intact original recovery bytes.
+                foreach ($recovery['files'] as $relative => $before) {
+                    if ($before['present']) {
+                        ScaffoldUpgradeFileStore::baselineRecoveryBytes(dirname($manifestPath), $relative, $before);
+                    }
+                }
             }
             $already = ScaffoldUpgradeFileStore::restore($root, $manifestPath, $recovery);
             $this->assertModuleProjection($root, $plan);
             if (isset($plan['execution_id'])) {
                 $this->assertPlanFresh($root, $plan);
+                $this->assertExecutionHead($root, $plan, true);
             }
             $ledger->append($this->event($plan, 'recover', 'recovered', $plan['identity']['managed_pre_sha256'], $plan['identity']['managed_pre_sha256']));
             return ['status' => 'recovered', 'candidate' => $plan['candidate'], 'tree_sha256' => $recovery['pre_tree_sha256'], 'idempotent' => $already];
@@ -3789,7 +3796,7 @@ final class ScaffoldUpgradeRunner
     }
 
     /** This explicit batch protocol is for clean, independent development worktrees. */
-    private function developmentHead(string $root, bool $clean): string
+    private function developmentHead(string $root, bool $clean, ?array $recoveryPaths = null): string
     {
         $git = static function (array $args) use ($root): string {
             $pipes = [];
@@ -3817,12 +3824,27 @@ final class ScaffoldUpgradeRunner
         if ($clean && $git(['status', '--porcelain=v1', '--untracked-files=all', '--ignore-submodules=none']) !== '') {
             throw new RuntimeException('SCAFFOLD_EXECUTION_DIRTY');
         }
+        if ($recoveryPaths !== null) {
+            $changes = $git(['status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all', '--ignore-submodules=none']);
+            $allowed = array_fill_keys($recoveryPaths, true);
+            foreach (explode("\0", $changes) as $change) {
+                if ($change === '') {
+                    continue;
+                }
+                // Native recovery never changes the index. Require all dirty paths
+                // to belong to this execution's backup, with no staged changes.
+                if (strlen($change) < 4 || !in_array(substr($change, 0, 3), [' M ', ' D ', '?? '], true)
+                    || !isset($allowed[substr($change, 3)])) {
+                    throw new RuntimeException('SCAFFOLD_EXECUTION_RECOVERY_GIT_CHANGED');
+                }
+            }
+        }
         return $head;
     }
 
-    private function assertExecutionHead(string $root, array $plan, bool $clean): void
+    private function assertExecutionHead(string $root, array $plan, bool $clean, ?array $recoveryPaths = null): void
     {
-        if ($this->developmentHead($root, $clean) !== ($plan['execution_source_head'] ?? null)) {
+        if ($this->developmentHead($root, $clean, $recoveryPaths) !== ($plan['execution_source_head'] ?? null)) {
             throw new RuntimeException('SCAFFOLD_EXECUTION_HEAD_CHANGED');
         }
     }

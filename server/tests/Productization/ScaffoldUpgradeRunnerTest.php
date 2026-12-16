@@ -544,6 +544,17 @@ try {
     scaffoldWrite($batchProject . '/managed.txt', "later developer edit\n");
     scaffoldFails(fn() => $runner->recover($batchProject, $onePath), 'SCAFFOLD_EXECUTION_RECOVERY_EDITED: managed.txt');
     scaffoldWrite($batchProject . '/managed.txt', "after\n");
+    scaffoldWrite($batchProject . '/business.txt', "unrelated developer edit\n");
+    $beforeRejectedRecovery = file_get_contents($batchLedger);
+    scaffoldFails(fn() => $runner->recover($batchProject, $onePath), 'SCAFFOLD_EXECUTION_RECOVERY_GIT_CHANGED');
+    scaffoldExpect(file_get_contents($batchProject . '/managed.txt') === "after\n"
+        && file_get_contents($batchLedger) === $beforeRejectedRecovery, 'Recovery with unrelated edits changed source or ledger.');
+    scaffoldWrite($batchProject . '/business.txt', "unchanged business\n");
+    $batchGit(['add', 'managed.txt']);
+    scaffoldFails(fn() => $runner->recover($batchProject, $onePath), 'SCAFFOLD_EXECUTION_RECOVERY_GIT_CHANGED');
+    $batchGit(['restore', '--staged', 'managed.txt']);
+    scaffoldExpect(file_get_contents($batchProject . '/managed.txt') === "after\n"
+        && file_get_contents($batchLedger) === $beforeRejectedRecovery, 'Recovery with staged changes mutated source or history.');
     scaffoldExpect($runner->recover($batchProject, $onePath)['status'] === 'recovered'
         && $batchGit(['status', '--porcelain']) === '', 'First batch recovery did not restore clean Git.');
     scaffoldFails(fn() => $runner->apply($batchProject, $onePath), 'SCAFFOLD_EXECUTION_REPLAY');
