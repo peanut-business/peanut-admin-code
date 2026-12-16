@@ -1962,6 +1962,7 @@
     navigationSession?.abort();
     navigationChecking.value = false;
     navigationError.value = '';
+    if (!present) error.value = '';
     authenticated.value = present;
     platformPermissions.value = [];
     platformAuthorizationSource.value = 'legacy';
@@ -2601,7 +2602,7 @@
       await loadSessionInfo();
       await loadView();
     } catch (cause) {
-      error.value = message(cause);
+      if (hasPlatformSession()) error.value = message(cause);
     } finally {
       loading.value = false;
     }
@@ -2798,7 +2799,7 @@
       if (request === viewRequest && view.value === platformStoragePages.routes.view)
         storage.value.spaces = result.spaces || [];
     } catch (cause) {
-      if (request === viewRequest) error.value = message(cause);
+      if (request === viewRequest && hasPlatformSession()) error.value = message(cause);
     } finally {
       storageOptionsLoading.value = false;
     }
@@ -2905,12 +2906,16 @@
       }
     } catch (cause) {
       if (isCurrentRequest()) {
+        if (!hasPlatformSession()) {
+          authenticated.value = false;
+          error.value = '';
+          return;
+        }
         error.value = message(cause);
         if (requestedView === platformTenantEntryBindingsPage.view)
           bindingLoadState.value = 'error';
         if (requestedView === platformAuditPage.view)
           auditLoadState.value = 'error';
-        if (!hasPlatformSession()) authenticated.value = false;
       }
     } finally {
       if (request === viewRequest) loading.value = false;
@@ -3256,7 +3261,7 @@
       tenantDetail.value = detail;
       tenantDetailVisible.value = true;
     } catch (cause) {
-      if (request === viewRequest) error.value = message(cause);
+      if (request === viewRequest && hasPlatformSession()) error.value = message(cause);
     } finally {
       if (request === viewRequest) loading.value = false;
     }
@@ -3440,7 +3445,7 @@
         await api.enableEntryBinding({
           tenant_id: tenantId,
           ...bindingForm,
-        });
+        }, bindingTenant.value?.status);
         bindingDialog.value = false;
       },
       '入口绑定已启用'
@@ -3729,7 +3734,7 @@
       operatorRoleReason.value = '';
       operatorRoleDialog.value = true;
     } catch (cause) {
-      if (request === viewRequest) error.value = message(cause);
+      if (request === viewRequest && hasPlatformSession()) error.value = message(cause);
     } finally {
       if (request === viewRequest) loading.value = false;
     }

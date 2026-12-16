@@ -1,6 +1,6 @@
 # Peanut Admin Third-Party Notices
 
-Generated for Peanut Admin 5.1.42 on 2026-12-15.
+Generated for Peanut Admin 5.1.43 on 2026-12-16.
 
 Peanut Admin is licensed under Apache-2.0: Copyright 2026 花生科技. Third-party components remain governed by their own licenses.
 
@@ -19,7 +19,7 @@ Peanut Admin is licensed under Apache-2.0: Copyright 2026 花生科技. Third-pa
 | LikeAdmin 1.9.4 | MIT | Used as the documented behavioral parity reference. This notice does not claim the application is a clean-room implementation. Source: https://github.com/likeadmin-likeshop/likeadmin_php |
 | ThinkPHP 8 | Apache-2.0 | Backend framework. Its upstream notice is also retained at `server/LICENSE.txt`. Source: https://github.com/top-think/framework |
 | `peanut-admin/core` | Apache-2.0 | Composer core package locked at v5.1.6 (dd7ea432385c8546526f2c49e1d44d2d36cf5ab5). Source: https://github.com/peanut-business/peanut-admin-core-php |
-| Peanut Admin Core Web | Apache-2.0 | npm core packages locked as @peanut-admin/client@5.1.7, @peanut-admin/vue@5.1.7, @peanut-admin/ui-vue@5.1.7, @peanut-admin/nuxt@5.1.7, @peanut-admin/uniapp@5.1.7, @peanut-admin/testing@5.1.7. Source: https://github.com/peanut-business/peanut-admin-core-web |
+| Peanut Admin Core Web | Apache-2.0 | npm core packages locked as @peanut-admin/client@5.1.8, @peanut-admin/vue@5.1.8, @peanut-admin/ui-vue@5.1.8, @peanut-admin/nuxt@5.1.8, @peanut-admin/uniapp@5.1.8, @peanut-admin/testing@5.1.8. Source: https://github.com/peanut-business/peanut-admin-core-web |
 
 ## License handling
 

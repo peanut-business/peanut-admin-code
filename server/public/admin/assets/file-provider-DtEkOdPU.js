@@ -1,0 +1,1 @@
+import{aS as r}from"./index-DHO8BUX2.js";const t={10:"image/*",20:"video/*",30:".zip,.rar,.txt,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.7z,.gz,.mp3,.wav,.ogg"};function d(){const e=r.find(o=>o.fileProvider);return(e==null?void 0:e.fileProvider)??null}export{t as d,d as r};

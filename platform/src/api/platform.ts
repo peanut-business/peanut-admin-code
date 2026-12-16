@@ -889,10 +889,15 @@ const handleResponse = async (response: AxiosResponse<Envelope<unknown>>) => {
             if (!isPlatformSessionCurrent(snapshot))
               throw new Error('The platform session has changed.');
             if (result.data.code === 40100) setPlatformSessionToken(null);
-            if (result.data.code !== 20000)
+            if (result.data.code !== 20000) {
               throw new Error(
-                formatRequestError(result.data.msg || '平台请求失败', result)
+                formatRequestError(
+                  '平台请求失败',
+                  result,
+                  localizePlatformError
+                )
               );
+            }
             setPlatformSessionToken(result.data.data.access_token, false);
             return result.data.data.access_token;
           },
@@ -971,6 +976,49 @@ const moduleOperationErrors = new Map([
   ['MODULE_PACKAGE_DEPENDENCY_CYCLE', '所选模块版本的依赖存在循环，无法继续。'],
 ]);
 
+const platformLocalizedErrors: Record<string, string> = {
+  OWNER_INVITATION_DELIVERY_UNAVAILABLE:
+    '尚未配置租户所有者邀请邮件服务，当前不能创建或发送邀请。',
+  PLATFORM_AUTHENTICATION_INVALID: '平台登录凭据无效，请重新登录。',
+  PLATFORM_REFRESH_CREDENTIAL_INVALID: '平台登录状态已过期，请重新登录。',
+  PLATFORM_SESSION_INVALID: '平台会话已失效，请重新登录。',
+  TENANT_CODE_CONFLICT: '租户编码已被使用。',
+  TENANT_OWNER_INVITATION_PENDING: '该租户已有待接受的所有者邀请。',
+  TENANT_ENTRY_TENANT_UNAVAILABLE: '该租户当前不可绑定域名。请确认租户存在且已激活。',
+  TENANT_ENTRY_BINDING_CONFLICT: '该域名和客户端已绑定其他租户。',
+  TENANT_ENTRY_HOST_INVALID: '请输入有效的域名，不要包含协议、路径或查询参数。',
+  TENANT_ENTRY_CLIENT_INVALID: '请选择有效的客户端（管理端网页或会员接口）。',
+  TENANT_ENTRY_INPUT_INVALID: '请检查租户、域名、客户端及变更原因是否填写完整且格式正确。',
+  TENANT_ENTRY_BINDING_NOT_FOUND: '该域名绑定已不存在，请刷新列表后重试。',
+  SOURCE_IDENTITY_UNKNOWN: '当前源码身份未知，此操作需要可验证发行身份。',
+  OPS_STATUS_UNAVAILABLE: '该运维区域暂时无法读取，请稍后重试。',
+  OPS_PROVIDER_UNAVAILABLE: '所选运维服务当前不可用。',
+};
+
+const platformLocalizedMessages: Record<string, string> = {
+  'Operations request was rejected.':
+    '该操作当前无法执行，请检查本区域的配置与资格说明。',
+  'Platform authentication credential is invalid.':
+    '平台登录凭据无效，请重新登录。',
+  'Platform refresh credential is invalid.':
+    '平台登录状态已过期，请重新登录。',
+  'Owner invitation delivery is not configured.':
+    '尚未配置租户所有者邀请邮件服务，当前不能创建或发送邀请。',
+};
+
+function localizePlatformError(
+  errorCode: string,
+  fallback: string,
+  operationErrors?: ReadonlyMap<string, string>
+): string {
+  return (
+    operationErrors?.get(errorCode) ||
+    (Object.hasOwn(platformLocalizedErrors, errorCode) ? platformLocalizedErrors[errorCode] : undefined) ||
+    (Object.hasOwn(platformLocalizedMessages, fallback) ? platformLocalizedMessages[fallback] : undefined) ||
+    fallback
+  );
+}
+
 async function unwrap<T>(
   request: Promise<AxiosResponse<Envelope<T>>>,
   operationErrors?: ReadonlyMap<string, string>
@@ -979,36 +1027,11 @@ async function unwrap<T>(
   if (!isPlatformResponseCurrent(result.config as SessionRequestConfig, result.data.code))
     throw new Error('The platform session has changed.');
   if (result.data.code !== 20000) {
-    const details = result.data.data as { error_code?: string } | null;
-    const errorCode = details?.error_code || '';
-    const localizedErrors: Record<string, string> = {
-      OWNER_INVITATION_DELIVERY_UNAVAILABLE:
-        '尚未配置租户所有者邀请邮件服务，当前不能创建或发送邀请。',
-      PLATFORM_AUTHENTICATION_INVALID: '平台登录凭据无效，请重新登录。',
-      PLATFORM_SESSION_INVALID: '平台会话已失效，请重新登录。',
-      TENANT_CODE_CONFLICT: '租户编码已被使用。',
-      TENANT_OWNER_INVITATION_PENDING: '该租户已有待接受的所有者邀请。',
-      TENANT_ENTRY_BINDING_CONFLICT: '该域名和客户端已绑定其他租户。',
-      SOURCE_IDENTITY_UNKNOWN: '当前源码身份未知，此操作需要可验证发行身份。',
-      OPS_STATUS_UNAVAILABLE: '该运维区域暂时无法读取，请稍后重试。',
-      OPS_PROVIDER_UNAVAILABLE: '所选运维服务当前不可用。',
-    };
-    const fallback = result.data.msg || '平台接口拒绝请求';
-    const localizedMessages: Record<string, string> = {
-      'Operations request was rejected.':
-        '该操作当前无法执行，请检查本区域的配置与资格说明。',
-      'Platform authentication credential is invalid.':
-        '平台登录凭据无效，请重新登录。',
-      'Owner invitation delivery is not configured.':
-        '尚未配置租户所有者邀请邮件服务，当前不能创建或发送邀请。',
-    };
     throw new Error(
       formatRequestError(
-        operationErrors?.get(errorCode) ||
-          localizedErrors[errorCode] ||
-          localizedMessages[fallback] ||
-          fallback,
-        result
+        '平台接口拒绝请求',
+        result,
+        (errorCode, fallback) => localizePlatformError(errorCode, fallback, operationErrors)
       )
     );
   }
@@ -1324,9 +1347,12 @@ export const api = {
         params: tenantId ? { tenant_id: tenantId } : {},
       })
     ),
-  enableEntryBinding: (payload: Record<string, string | number>) =>
+  enableEntryBinding: (payload: Record<string, string | number>, tenantStatus?: Tenant['status']) =>
     unwrap<EntryBinding>(
-      requestEndpoint(platformTenantEntryBindingActions.enable.endpoints[0], { data: payload })
+      requestEndpoint(platformTenantEntryBindingActions.enable.endpoints[0], { data: payload }),
+      tenantStatus === 'provisioning'
+        ? new Map([['TENANT_ENTRY_TENANT_UNAVAILABLE', '该租户尚未激活。请先在租户管理中完成配置并激活，再绑定域名。']])
+        : undefined
     ),
   disableEntryBinding: (bindingId: number, changeReason: string) =>
     unwrap(

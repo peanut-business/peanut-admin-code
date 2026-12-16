@@ -74,12 +74,17 @@ export async function tenantSessionFetch(request: Request): Promise<Response> {
   const response = await (isVersionedTenantPath(new URL(request.url).pathname)
     ? fetchWithSession(request)
     : fetchGrantedRoute(request));
-  if (!response.ok && response.headers.has('X-Trace-Id')) {
+  const data = response.headers.get('content-type')?.includes('json')
+    ? await response.clone().json().catch(() => undefined)
+    : undefined;
+  const envelopeFailed = typeof data?.code === 'number' && data.code !== 20000;
+  if (envelopeFailed || (!response.ok && response.headers.has('X-Trace-Id'))) {
     ElMessage.error(
       formatRequestError('请求失败，请稍后重试', {
         status: response.status,
-        headers: { 'X-Trace-Id': response.headers.get('X-Trace-Id') },
-      })
+        headers: response.headers,
+        data,
+      }, (errorCode, fallback) => errorCode ? fallback : '请求失败，请稍后重试')
     );
   }
   return response;

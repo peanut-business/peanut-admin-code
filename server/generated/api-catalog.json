@@ -8,7 +8,7 @@
         },
         {
             "path": "release-versions.json",
-            "sha256": "a7268f2bf7de608245bfffb37daa28707f6ef048f39e2802f3240d057015be90"
+            "sha256": "d6ce4543b0bf7b96d656c54fe4f84bd02e259108d3a9210162ae33a4fb1f796d"
         },
         {
             "path": "server/app/api/metadata/application/adminapi.php",
@@ -32,7 +32,7 @@
         },
         {
             "path": "server/app/api/metadata/application/platform.php",
-            "sha256": "ee1f2a25ee51285fb2fc468553d928999612594bb9f031d358bfb50c5b491ff3"
+            "sha256": "6779a759af79bfc926a3a11f762c468f4770108cc2b03dbebb478dd5a4a7c08e"
         },
         {
             "path": "server/app/api/metadata/application/shared.php",

@@ -1,5 +1,5 @@
 <template>
-  <div class="tenant-license">
+  <div v-if="canReadLicense" class="tenant-license">
     <el-alert
       v-if="error"
       :title="error"
@@ -47,11 +47,14 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+  import { computed, onBeforeUnmount, ref, watch } from 'vue';
   import { getTenantLicense, type TenantLicenseState } from '@/api/tenant-license';
+  import { useUserStore } from '@/store';
 
   defineProps<{ details?: boolean }>();
 
+  const userStore = useUserStore();
+  const canReadLicense = computed(() => userStore.canReadTenantLicense());
   const state = ref<TenantLicenseState>();
   const hasEffectiveLicense = computed(() => state.value?.licenses.some((row) => row.effective));
   const error = ref('');
@@ -79,7 +82,19 @@
         error.value = cause instanceof Error ? cause.message : '无法加载许可证';
     }
   }
-  onMounted(load);
+  watch(
+    canReadLicense,
+    (allowed) => {
+      if (allowed) {
+        void load();
+        return;
+      }
+      controller?.abort();
+      state.value = undefined;
+      error.value = '';
+    },
+    { immediate: true }
+  );
   onBeforeUnmount(() => {
     controller?.abort();
   });

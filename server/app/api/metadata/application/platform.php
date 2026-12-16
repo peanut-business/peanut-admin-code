@@ -991,7 +991,7 @@ $add($paths, 'POST', '/platformapi/v1/platform-tenant-entry-binding/enable', $op
     'PlatformTenantBindings',
     $responses('PlatformEntryBinding'),
     requestBody: $jsonBody(['type' => 'object', 'additionalProperties' => false, 'required' => ['tenant_id', 'host', 'client_key', 'change_reason'], 'properties' => ['tenant_id' => $positiveId, 'host' => ['type' => 'string', 'maxLength' => 253], 'client_key' => ['type' => 'string', 'enum' => ['admin-web', 'member-api']], 'change_reason' => $entryBindingChangeReason]]),
-    errors: ['TENANT_ENTRY_CLIENT_INVALID', 'TENANT_ENTRY_INPUT_INVALID', 'TENANT_ENTRY_TENANT_UNAVAILABLE', 'TENANT_ENTRY_BINDING_CONFLICT'],
+    errors: ['TENANT_ENTRY_CLIENT_INVALID', 'TENANT_ENTRY_INPUT_INVALID', 'TENANT_ENTRY_HOST_INVALID', 'TENANT_ENTRY_TENANT_UNAVAILABLE', 'TENANT_ENTRY_BINDING_CONFLICT'],
 ));
 $add($paths, 'POST', '/platformapi/v1/platform-tenant-entry-binding/disable', $operation(
     'disablePlatformTenantEntryBinding',
