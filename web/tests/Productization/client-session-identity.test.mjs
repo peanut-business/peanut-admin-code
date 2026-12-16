@@ -73,7 +73,7 @@ function load(
   });
   return exports;
 }
-function platform(transport) {
+function platform(transport, { status = 200, headers = {}, rejectHttp = false } = {}) {
   const localStorage = storage();
   localStorage.setItem('peanut-platform-token', 'old-token');
   localStorage.setItem('peanut-platform-session', 'old-session');
@@ -82,13 +82,11 @@ function platform(transport) {
     isCancel: axios.isCancel,
     create: (options) => {
       const client = axios.create(options);
-      client.defaults.adapter = async (config) => ({
-        data: await transport(config),
-        status: 200,
-        statusText: 'OK',
-        headers: {},
-        config,
-      });
+      client.defaults.adapter = async (config) => {
+        const response = { data: await transport(config), status, statusText: 'fixture', headers, config };
+        if (rejectHttp) throw Object.assign(new Error('HTTP failure'), { isAxiosError: true, response });
+        return response;
+      };
       return client;
     },
   };
@@ -111,6 +109,27 @@ const envelope = (data, code = 20000) => ({
   code,
   msg: code === 20000 ? 'ok' : 'expired',
   data,
+});
+test('Platform entry binding displays the same localized business rejection on HTTP and envelope paths', async () => {
+  const payload = { tenant_id: 4, host: 'fixture.test', client_key: 'admin-web', change_reason: 'fixture' };
+  const cases = [
+    ['TENANT_ENTRY_TENANT_UNAVAILABLE', 'provisioning', '该租户尚未激活。请先在租户管理中完成配置并激活，再绑定域名。', 409],
+    ['TENANT_ENTRY_TENANT_UNAVAILABLE', 'active', '该租户当前不可绑定域名。请确认租户存在且已激活。', 409],
+    ['TENANT_ENTRY_BINDING_CONFLICT', 'active', '该域名和客户端已绑定其他租户。', 409],
+    ['TENANT_ENTRY_HOST_INVALID', 'active', '请输入有效的域名，不要包含协议、路径或查询参数。', 422],
+    ['UNKNOWN_FAILURE', 'active', '服务暂时不可用，请稍后重试', 500],
+  ];
+  for (const [code, tenantStatus, expected, status] of cases) {
+    for (const rejectHttp of [true, false]) {
+      const h = platform(async () => ({
+        code: status * 100, msg: 'private or generic rejection', data: { error_code: code },
+      }), { status: rejectHttp ? status : 200, rejectHttp, headers: { 'X-Trace-Id': 'maintenance-fixture' } });
+      await assert.rejects(h.api.enableEntryBinding(payload, tenantStatus), (error) =>
+        error.message === expected + '（追踪 ID：maintenance-fixture）');
+    }
+  }
+  const h = platform(async () => envelope({ id: 7 }));
+  assert.equal((await h.api.enableEntryBinding(payload, 'active')).id, 7);
 });
 function replaceSession(h) {
   h.localStorage.setItem('peanut-platform-token', 'new-token');

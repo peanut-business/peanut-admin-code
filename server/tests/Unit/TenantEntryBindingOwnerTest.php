@@ -41,7 +41,7 @@ final class TenantEntryBindingOwnerTest extends TestCase
         ThinkPhpTestConnection::fromPdo($this->database);
         $this->database->exec(<<<'SQL'
             CREATE TABLE pa_tenant(id INTEGER PRIMARY KEY, code TEXT, name TEXT, status TEXT);
-            INSERT INTO pa_tenant VALUES(1,'alpha','Alpha','active'),(2,'beta','Beta','active'),(3,'inactive','Inactive','suspended');
+            INSERT INTO pa_tenant VALUES(1,'alpha','Alpha','active'),(2,'beta','Beta','active'),(3,'inactive','Inactive','suspended'),(4,'pending','Pending','provisioning');
             CREATE TABLE pa_tenant_entry_binding(id INTEGER PRIMARY KEY AUTOINCREMENT, tenant_id INTEGER, host TEXT, client_key TEXT, status TEXT, created_at TEXT DEFAULT 'created', updated_at TEXT DEFAULT 'updated', UNIQUE(host,client_key));
             CREATE TABLE pa_platform_audit_event(id INTEGER PRIMARY KEY AUTOINCREMENT, event_type TEXT, action TEXT, outcome TEXT, reason_code TEXT, operator_id INTEGER, account_id INTEGER, target_type TEXT, target_id TEXT, request_id TEXT, operation_id TEXT, ip_address TEXT, user_agent_hash TEXT, before_json TEXT, after_json TEXT, metadata_json TEXT, occurred_at TEXT);
             SQL);
@@ -129,6 +129,7 @@ final class TenantEntryBindingOwnerTest extends TestCase
     {
         foreach ([
             ['TENANT_ENTRY_TENANT_UNAVAILABLE', fn() => $this->service->enable($this->context, 3, 'entry.test', 'admin-web', 'inactive')],
+            ['TENANT_ENTRY_TENANT_UNAVAILABLE', fn() => $this->service->enable($this->context, 4, 'entry.test', 'admin-web', 'pending')],
             ['TENANT_ENTRY_TENANT_UNAVAILABLE', fn() => $this->service->enable($this->context, 999, 'entry.test', 'admin-web', 'missing')],
             ['TENANT_ENTRY_CLIENT_INVALID', fn() => $this->service->enable($this->context, 1, 'entry.test', 'unknown-client', 'client')],
             ['TENANT_ENTRY_INPUT_INVALID', fn() => $this->service->enable($this->context, 1, 'entry.test', 'admin-web', ' ')],
@@ -140,7 +141,24 @@ final class TenantEntryBindingOwnerTest extends TestCase
             } catch (BusinessException $error) {
                 self::assertSame($code, $error->errorCode);
                 self::assertSame(409, $error->httpStatus);
+                $problem = (new \app\common\http\ApiProblemMapper())->map($error);
+                self::assertSame(40900, $problem->apiCode());
+                self::assertSame(['error_code' => $code], $problem->data());
             }
+        }
+        self::assertSame(0, (int) $this->database->query('SELECT COUNT(*) FROM pa_platform_audit_event')->fetchColumn());
+    }
+
+    public function testMalformedDomainRetainsActionableApiCode(): void
+    {
+        try {
+            $this->service->enable($this->context, 1, 'https://entry.test/path', 'admin-web', 'fixture');
+            self::fail('An invalid domain was accepted.');
+        } catch (BusinessException $error) {
+            $problem = (new \app\common\http\ApiProblemMapper())->map($error);
+            self::assertSame(422, $problem->httpStatus);
+            self::assertSame(42200, $problem->apiCode());
+            self::assertSame(['error_code' => 'TENANT_ENTRY_HOST_INVALID'], $problem->data());
         }
         self::assertSame(0, (int) $this->database->query('SELECT COUNT(*) FROM pa_platform_audit_event')->fetchColumn());
     }

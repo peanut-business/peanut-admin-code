@@ -890,14 +890,11 @@ const handleResponse = async (response: AxiosResponse<Envelope<unknown>>) => {
               throw new Error('The platform session has changed.');
             if (result.data.code === 40100) setPlatformSessionToken(null);
             if (result.data.code !== 20000) {
-              const details = result.data.data as { error_code?: string } | null;
               throw new Error(
                 formatRequestError(
-                  localizePlatformError(
-                    details?.error_code || '',
-                    result.data.msg || '平台请求失败'
-                  ),
-                  result
+                  '平台请求失败',
+                  result,
+                  localizePlatformError
                 )
               );
             }
@@ -987,7 +984,12 @@ const platformLocalizedErrors: Record<string, string> = {
   PLATFORM_SESSION_INVALID: '平台会话已失效，请重新登录。',
   TENANT_CODE_CONFLICT: '租户编码已被使用。',
   TENANT_OWNER_INVITATION_PENDING: '该租户已有待接受的所有者邀请。',
+  TENANT_ENTRY_TENANT_UNAVAILABLE: '该租户当前不可绑定域名。请确认租户存在且已激活。',
   TENANT_ENTRY_BINDING_CONFLICT: '该域名和客户端已绑定其他租户。',
+  TENANT_ENTRY_HOST_INVALID: '请输入有效的域名，不要包含协议、路径或查询参数。',
+  TENANT_ENTRY_CLIENT_INVALID: '请选择有效的客户端（管理端网页或会员接口）。',
+  TENANT_ENTRY_INPUT_INVALID: '请检查租户、域名、客户端及变更原因是否填写完整且格式正确。',
+  TENANT_ENTRY_BINDING_NOT_FOUND: '该域名绑定已不存在，请刷新列表后重试。',
   SOURCE_IDENTITY_UNKNOWN: '当前源码身份未知，此操作需要可验证发行身份。',
   OPS_STATUS_UNAVAILABLE: '该运维区域暂时无法读取，请稍后重试。',
   OPS_PROVIDER_UNAVAILABLE: '所选运维服务当前不可用。',
@@ -1011,8 +1013,8 @@ function localizePlatformError(
 ): string {
   return (
     operationErrors?.get(errorCode) ||
-    platformLocalizedErrors[errorCode] ||
-    platformLocalizedMessages[fallback] ||
+    (Object.hasOwn(platformLocalizedErrors, errorCode) ? platformLocalizedErrors[errorCode] : undefined) ||
+    (Object.hasOwn(platformLocalizedMessages, fallback) ? platformLocalizedMessages[fallback] : undefined) ||
     fallback
   );
 }
@@ -1025,13 +1027,11 @@ async function unwrap<T>(
   if (!isPlatformResponseCurrent(result.config as SessionRequestConfig, result.data.code))
     throw new Error('The platform session has changed.');
   if (result.data.code !== 20000) {
-    const details = result.data.data as { error_code?: string } | null;
-    const errorCode = details?.error_code || '';
-    const fallback = result.data.msg || '平台接口拒绝请求';
     throw new Error(
       formatRequestError(
-        localizePlatformError(errorCode, fallback, operationErrors),
-        result
+        '平台接口拒绝请求',
+        result,
+        (errorCode, fallback) => localizePlatformError(errorCode, fallback, operationErrors)
       )
     );
   }
@@ -1347,9 +1347,12 @@ export const api = {
         params: tenantId ? { tenant_id: tenantId } : {},
       })
     ),
-  enableEntryBinding: (payload: Record<string, string | number>) =>
+  enableEntryBinding: (payload: Record<string, string | number>, tenantStatus?: Tenant['status']) =>
     unwrap<EntryBinding>(
-      requestEndpoint(platformTenantEntryBindingActions.enable.endpoints[0], { data: payload })
+      requestEndpoint(platformTenantEntryBindingActions.enable.endpoints[0], { data: payload }),
+      tenantStatus === 'provisioning'
+        ? new Map([['TENANT_ENTRY_TENANT_UNAVAILABLE', '该租户尚未激活。请先在租户管理中完成配置并激活，再绑定域名。']])
+        : undefined
     ),
   disableEntryBinding: (bindingId: number, changeReason: string) =>
     unwrap(

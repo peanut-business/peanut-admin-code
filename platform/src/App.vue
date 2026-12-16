@@ -3445,7 +3445,7 @@
         await api.enableEntryBinding({
           tenant_id: tenantId,
           ...bindingForm,
-        });
+        }, bindingTenant.value?.status);
         bindingDialog.value = false;
       },
       '入口绑定已启用'

@@ -32,7 +32,7 @@
         },
         {
             "path": "server/app/api/metadata/application/platform.php",
-            "sha256": "ee1f2a25ee51285fb2fc468553d928999612594bb9f031d358bfb50c5b491ff3"
+            "sha256": "6779a759af79bfc926a3a11f762c468f4770108cc2b03dbebb478dd5a4a7c08e"
         },
         {
             "path": "server/app/api/metadata/application/shared.php",

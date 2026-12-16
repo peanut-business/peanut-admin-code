@@ -16163,6 +16163,7 @@
                 "x-peanut-errors": [
                     "TENANT_ENTRY_CLIENT_INVALID",
                     "TENANT_ENTRY_INPUT_INVALID",
+                    "TENANT_ENTRY_HOST_INVALID",
                     "TENANT_ENTRY_TENANT_UNAVAILABLE",
                     "TENANT_ENTRY_BINDING_CONFLICT"
                 ],
