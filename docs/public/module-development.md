@@ -81,6 +81,8 @@ peanut module pack custom.example --prepare-candidate
 
 跨模板版本升级时，原生 `apply` 将旧应用清单声明的受管基线文件纳入同一份源码恢复备份。`verify` 验证目标受管文件及其当前基线后，仅退役已由该备份保全且内容、权限均未变化的旧基线文件，并返回 `baseline_cleanup`；若另一原生恢复记录仍依赖相同版本基线而未独立保全，也必须保留。缺少备份、内容不符或清理失败时保留文件与原恢复句柄，可用同一计划再次验证。原生 `recover` 恢复旧清单时也恢复这些基线字节。同版本采用不退役基线，不删除未知文件、历史记录或其他备份；原有未被这一机制保全的历史基线不得据此自动删除。
 
+研发源码升级批次：确定性的 `plan_sha256` 只标识变更内容，不是执行授权。支持批次合同的原生引擎可在独立、干净的 dev Git 工作区，基于已完成的 ready 预检及显式授权执行 `php scripts/scaffold-upgrade authorize --project-root=<APP> --plan=<ready-plan> --execution-id=exec_<32位小写hex> --confirm-plan-sha256=<sha256:...>`。原生入口在同一物理工作区锁内重新检查源内容、目标与冲突决议，固定 Git HEAD，并返回该批次不可覆盖的 `plan_path`；后续 apply、verify、recover 必须使用这一返回路径。批次号不进入 `plan_sha256`；原执行批次不得重放。仅上一相同计划已恢复、原备份内容和实际前镜像一致且重新取得授权时，才允许新批次执行。未知、失败未恢复或仍在执行的批次拒绝新授权。备份按 `backups/<candidate>/<execution_id>/` 独立保存，账本只追加；旧平铺备份仍可读取。源码恢复不等于运行实例或数据库恢复。只使用目标正式制品自带且支持本合同的原生引擎；旧制品不得手工覆盖脚本或通过清理账本实现重新执行。
+
 ### 模块 PHP 源码桥（本地开发）
 
 在已安装依赖的开发 APP 源码根，通过 `python3 scripts/project-env --tools php run -- php scripts/module-dev link <module-key> [.env.name]` 启用一个模块的源码桥；默认使用 `server/.env`，必须是 development/debug 环境。`status` 只读，`reset` 恢复原 Composer 镜像，使用相同模块 key。切换时停止使用该包的长驻 PHP Worker，不与 Composer、模块采用或宿主升级并行；切换后新 PHP 请求/进程使用实际作者 PHP 源码，长驻进程按需刷新。前端继续使用已有 Vite 开发入口。

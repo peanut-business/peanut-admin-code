@@ -468,6 +468,157 @@ try {
         scaffoldExpect($equivalent->invoke($runner, $file, json_encode($before), json_encode($after), $oldManifest, $newManifest, [], []), 'Non-functional upstream difference remained a conflict: ' . $file);
         scaffoldExpect(!$equivalent->invoke($runner, $file, json_encode($before), json_encode($changed), $oldManifest, $newManifest, [], []), 'Functional upstream change was silently preserved: ' . $file);
     }
+    // An independent dev checkout exercises batch identity without any business app or runtime database.
+    $batchProject = $temporary . '/batch-application';
+    $batchFrom = $manifest('1.20.0', 'a', ['managed.txt' => "before\n"]);
+    $batchTo = $manifest('1.21.0', 'b', ['managed.txt' => "after\n"]);
+    $batchBaseline = '.peanut/scaffold-baseline/1.20.0/files/managed.txt';
+    scaffoldWrite($batchProject . '/managed.txt', "before\n");
+    scaffoldWrite($batchProject . '/' . $batchBaseline, "before\n");
+    scaffoldWrite($batchProject . '/business.txt', "unchanged business\n");
+    scaffoldWrite($batchProject . '/.gitignore', "/.peanut/upgrades/\n");
+    $writeJson($batchProject . '/.peanut/application-manifest.json', [
+        'schema_version' => 2, 'protocol' => 'peanut.application-scaffold.v2',
+        'application' => ['name' => 'Acme', 'slug' => 'acme', 'package_identity' => 'acme/app', 'version' => '0.1.0'],
+        'template' => ['version' => '1.20.0', 'source_commit' => str_repeat('a', 40), 'source_tree' => str_repeat('a', 40), 'inventory_sha256' => str_repeat('a', 64)],
+        'files' => [['path' => 'managed.txt', 'source' => 'managed.txt', 'owner' => 'host', 'classification' => 'managed',
+            'mode' => 0644, 'baseline_path' => $batchBaseline, 'baseline_sha256' => hash('sha256', "before\n")]],
+    ]);
+    $writeJson($batchProject . '/release-versions.json', ['schema_version' => 1, 'protocol' => 'peanut.release-versions.v1',
+        'product_release' => '0.1.0', 'scaffold_template' => '1.20.0', 'generated_application_default' => '0.1.0',
+        'core_php' => '1.0.0', 'core_web' => '1.0.0']);
+    $batchGit = static function (array $args) use ($batchProject): string {
+        $pipes = [];
+        $proc = proc_open(array_merge(['git', '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false',
+            '-c', 'user.name=Scaffold fixture', '-c', 'user.email=fixture@example.invalid', '-C', $batchProject], $args),
+            [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+        scaffoldExpect(is_resource($proc), 'Fixture Git unavailable.');
+        $output = stream_get_contents($pipes[1]); fclose($pipes[1]);
+        scaffoldExpect(proc_close($proc) === 0, 'Fixture Git failed.');
+        return $output;
+    };
+    $batchGit(['init', '-b', 'dev']);
+    $batchGit(['add', '.']);
+    $batchGit(['commit', '-m', 'Isolated scaffold preimage']);
+    $batchPlan = $runner->preflight($batchProject, $batchFrom, $batchTo);
+    $batchPath = $batchProject . '/' . $batchPlan['plan_path'];
+    $batchLedger = $batchProject . '/.peanut/upgrades/ledger.ndjson';
+    $contentBytes = file_get_contents($batchPath);
+    $id1 = 'exec_' . str_repeat('1', 32);
+    $id2 = 'exec_' . str_repeat('2', 32);
+    $id3 = 'exec_' . str_repeat('3', 32);
+    $authorize = fn(string $id) => $runner->authorizeExecution($batchProject, $batchPath, $id, $batchPlan['plan_sha256']);
+    foreach (['../escape', 'exec_' . str_repeat('A', 32), 'exec_' . str_repeat('1', 31), $id1 . '/..', $id1 . "\n"] as $invalidId) {
+        scaffoldFails(fn() => $authorize($invalidId), 'SCAFFOLD_EXECUTION_ID_INVALID');
+    }
+    // Exercise the actual native CLI argument contract, not only the PHP method.
+    $pipes = [];
+    $proc = proc_open([PHP_BINARY, dirname(__DIR__, 3) . '/scripts/scaffold-upgrade', 'authorize',
+        '--project-root=' . $batchProject, '--plan=' . $batchPath, '--execution-id=' . $id1,
+        '--confirm-plan-sha256=' . $batchPlan['plan_sha256']],
+        [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+    scaffoldExpect(is_resource($proc), 'Native authorization entry unavailable.');
+    $out = stream_get_contents($pipes[1]); $err = stream_get_contents($pipes[2]);
+    fclose($pipes[1]); fclose($pipes[2]);
+    scaffoldExpect(proc_close($proc) === 0, 'Native authorization failed: ' . $err);
+    $one = json_decode($out, true, 512, JSON_THROW_ON_ERROR);
+    $onePath = $batchProject . '/' . $one['plan_path'];
+    $oneBytes = file_get_contents($onePath);
+    scaffoldExpect($one['plan_sha256'] === $batchPlan['plan_sha256'] && $one['execution_id'] === $id1, 'Content and execution identities were not separated.');
+    // A second admission is refused while an earlier execution is waiting to start.
+    scaffoldFails(fn() => $authorize($id2), 'SCAFFOLD_EXECUTION_UNSETTLED');
+    $beforeDuplicate = file_get_contents($batchLedger);
+    scaffoldFails(fn() => $authorize($id1), 'SCAFFOLD_EXECUTION_REPLAY');
+    scaffoldExpect(file_get_contents($batchLedger) === $beforeDuplicate, 'Duplicate authorization appended an event.');
+    $tamperedBatch = json_decode($oneBytes, true, 512, JSON_THROW_ON_ERROR);
+    $tamperedBatch['execution_source_head'] = str_repeat('9', 40);
+    scaffoldWrite($onePath, json_encode($tamperedBatch, JSON_THROW_ON_ERROR), 0600);
+    scaffoldFails(fn() => $runner->apply($batchProject, $onePath), 'SCAFFOLD_EXECUTION_PLAN_MISMATCH');
+    scaffoldWrite($onePath, $oneBytes, 0600);
+    scaffoldExpect($runner->apply($batchProject, $onePath)['execution_id'] === $id1, 'First batch apply failed.');
+    scaffoldExpect($runner->verify($batchProject, $onePath)['status'] === 'verified'
+        && file_get_contents($batchProject . '/managed.txt') === "after\n", 'First batch verify failed.');
+    scaffoldFails(fn() => $runner->apply($batchProject, $onePath), 'SCAFFOLD_EXECUTION_REPLAY');
+    $backupOne = $batchProject . '/.peanut/upgrades/backups/' . $one['candidate'] . '/' . $id1 . '/recovery.json';
+    $backupOneBytes = file_get_contents($backupOne);
+    scaffoldWrite($batchProject . '/managed.txt', "later developer edit\n");
+    scaffoldFails(fn() => $runner->recover($batchProject, $onePath), 'SCAFFOLD_EXECUTION_RECOVERY_EDITED: managed.txt');
+    scaffoldWrite($batchProject . '/managed.txt', "after\n");
+    scaffoldExpect($runner->recover($batchProject, $onePath)['status'] === 'recovered'
+        && $batchGit(['status', '--porcelain']) === '', 'First batch recovery did not restore clean Git.');
+    scaffoldFails(fn() => $runner->apply($batchProject, $onePath), 'SCAFFOLD_EXECUTION_REPLAY');
+    scaffoldFails(fn() => $runner->apply($batchProject, $batchPath), 'SCAFFOLD_EXECUTION_REPLAY');
+    $firstHistory = file_get_contents($batchLedger);
+    scaffoldWrite($batchProject . '/business.txt', "uncommitted business edit\n");
+    scaffoldFails(fn() => $authorize($id2), 'SCAFFOLD_EXECUTION_DIRTY');
+    scaffoldWrite($batchProject . '/business.txt', "unchanged business\n");
+    // A real competing descriptor holds the physical source lock.
+    $held = fopen($batchProject . '/.peanut/upgrades/product.lock', 'c+b');
+    scaffoldExpect(is_resource($held) && flock($held, LOCK_EX | LOCK_NB), 'Fixture could not hold source lock.');
+    try { scaffoldFails(fn() => $authorize($id2), 'SCAFFOLD_SOURCE_LOCK_BUSY'); }
+    finally { flock($held, LOCK_UN); fclose($held); }
+    $fresh = $runner->preflight($batchProject, $batchFrom, $batchTo);
+    scaffoldExpect($fresh['plan_sha256'] === $batchPlan['plan_sha256'], 'Recovered baseline changed deterministic plan fingerprint.');
+    $two = $authorize($id2);
+    $twoPath = $batchProject . '/' . $two['plan_path'];
+    scaffoldExpect($two['supersedes_execution_id'] === $id1 && $two['plan_sha256'] === $one['plan_sha256']
+        && $twoPath !== $onePath, 'New authorization did not supersede the recovered execution.');
+    scaffoldFails(fn() => $runner->recover($batchProject, $onePath), 'SCAFFOLD_EXECUTION_REPLAY');
+    scaffoldExpect($runner->apply($batchProject, $twoPath)['execution_id'] === $id2
+        && $runner->verify($batchProject, $twoPath)['status'] === 'verified', 'Second execution of identical content failed.');
+    scaffoldExpect($runner->recover($batchProject, $twoPath)['status'] === 'recovered'
+        && $batchGit(['status', '--porcelain']) === '', 'Second batch recovery failed.');
+    scaffoldExpect($runner->verifyRecovery($batchProject, $onePath)['read_only'] === true, 'Historical batch cannot be verified read-only.');
+    $backupTwo = $batchProject . '/.peanut/upgrades/backups/' . $two['candidate'] . '/' . $id2 . '/recovery.json';
+    scaffoldExpect(is_file($backupTwo) && file_get_contents($backupOne) === $backupOneBytes
+        && file_get_contents($onePath) === $oneBytes && file_get_contents($batchPath) === $contentBytes
+        && str_starts_with(file_get_contents($batchLedger), $firstHistory), 'Historical plan, backup or ledger prefix was overwritten.');
+    $batchEntries = (new app\common\infrastructure\scaffold\ScaffoldUpgradeLedger($batchLedger))->entries($one['candidate']);
+    foreach ([$id1, $id2] as $id) {
+        $states = array_column(array_values(array_filter($batchEntries, static fn(array $row): bool => ($row['execution_id'] ?? null) === $id)), 'status');
+        scaffoldExpect($states === ['ready', 'started', 'applied', 'verified', 'recovered'], 'Execution history lost a lifecycle transition.');
+    }
+    // A faulted execution must not be re-authorized until it has actually recovered.
+    $three = $authorize($id3);
+    $threePath = $batchProject . '/' . $three['plan_path'];
+    scaffoldFails(fn() => (new ScaffoldUpgradeRunner(1))->apply($batchProject, $threePath), 'SCAFFOLD_FAULT_INJECTED');
+    scaffoldFails(fn() => $authorize('exec_' . str_repeat('4', 32)), 'SCAFFOLD_EXECUTION_UNSETTLED');
+    scaffoldFails(fn() => $runner->apply($batchProject, $threePath), 'SCAFFOLD_EXECUTION_REPLAY');
+    scaffoldExpect($runner->recover($batchProject, $threePath)['status'] === 'recovered'
+        && $batchGit(['status', '--porcelain']) === '', 'Attributable partial execution did not recover.');
+    // Legacy flat backup: independently exercise compatibility with a different content plan.
+    $legacyTo = $manifest('1.22.0', 'c', ['managed.txt' => "legacy after\n"]);
+    $legacyPlan = $runner->preflight($batchProject, $batchFrom, $legacyTo);
+    $legacyPath = $batchProject . '/' . $legacyPlan['plan_path'];
+    scaffoldExpect($runner->apply($batchProject, $legacyPath)['status'] === 'applied'
+        && $runner->verify($batchProject, $legacyPath)['status'] === 'verified'
+        && $runner->recover($batchProject, $legacyPath)['status'] === 'recovered', 'Legacy backup could not be restored.');
+    $legacyBackup = $batchProject . '/.peanut/upgrades/backups/' . $legacyPlan['candidate'] . '/recovery.json';
+    $legacyBytes = file_get_contents($legacyBackup);
+    scaffoldFails(fn() => $runner->apply($batchProject, $legacyPath), 'SCAFFOLD_EXECUTION_REPLAY');
+    $legacyNew = $runner->authorizeExecution($batchProject, $legacyPath, 'exec_' . str_repeat('5', 32), $legacyPlan['plan_sha256']);
+    $legacyNewPath = $batchProject . '/' . $legacyNew['plan_path'];
+    scaffoldExpect($runner->apply($batchProject, $legacyNewPath)['status'] === 'applied'
+        && $runner->verify($batchProject, $legacyNewPath)['status'] === 'verified'
+        && $runner->recover($batchProject, $legacyNewPath)['status'] === 'recovered'
+        && file_get_contents($legacyBackup) === $legacyBytes, 'Legacy predecessor was not safely compatible.');
+    // Simulate a process loss immediately after a durable started event, only in this disposable fixture.
+    $unknownId = 'exec_' . str_repeat('6', 32);
+    $unknown = $authorize($unknownId);
+    $unknownPath = $batchProject . '/' . $unknown['plan_path'];
+    $testLedger = new app\common\infrastructure\scaffold\ScaffoldUpgradeLedger($batchLedger);
+    $last = $testLedger->entries($unknown['candidate']);
+    $started = $last[array_key_last($last)];
+    unset($started['recorded_at'], $started['execution_plan_sha256'], $started['preflight_rechecked']);
+    $started['operation'] = 'apply'; $started['status'] = 'started';
+    $started['recovery_manifest_sha256'] = 'sha256:' . str_repeat('0', 64);
+    $testLedger->append($started);
+    $unknownBytes = file_get_contents($batchLedger);
+    scaffoldFails(fn() => $authorize('exec_' . str_repeat('7', 32)), 'SCAFFOLD_EXECUTION_UNSETTLED');
+    scaffoldFails(fn() => $runner->apply($batchProject, $unknownPath), 'SCAFFOLD_EXECUTION_REPLAY');
+    scaffoldExpect(file_get_contents($batchLedger) === $unknownBytes && $batchGit(['status', '--porcelain']) === '',
+        'Unknown execution was silently retried or mutated.');
+    echo "SCAFFOLD-EXECUTION-BATCHES passed: first/second apply, both recoveries, replay, dirty, pending/failed/unknown, concurrency, duplicate, legacy, history, invalid IDs, tamper, later edit, native CLI\n";
     echo "SCAFFOLD-SOURCE-RECOVERY passed\n";
 } finally {
     $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($temporary, FilesystemIterator::SKIP_DOTS),
