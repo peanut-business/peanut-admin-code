@@ -22,7 +22,7 @@ interface ModuleLifecycleCommands
     public function installPlan(string $pluginKey, ?callable $consumePlan = null): array;
 
     /** @return array<string,mixed> */
-    public function reconcile(string $pluginKey, bool $preparedRelease = false): array;
+    public function reconcile(string $pluginKey, bool $preparedRelease = false, bool $withoutMigrations = false): array;
 
     /** Reconcile one of the explicitly supported AI key replacements against prepared source. */
     public function replaceAiKey(string $targetKey, bool $dryRun): array;

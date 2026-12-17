@@ -51,4 +51,18 @@ $run([], [['acme.live','active',null]], null);
 foreach (['failed','installing','upgrading'] as $status) { $run(['acme.live'], [['acme.live',$status,'ORIGINAL_FAILURE']], null); }
 $run(['acme.live'], [['acme.live','maintenance','MODULE_RETIRE_IN_PROGRESS']], null);
 $run(['acme.live'], [['acme.live','active','ORIGINAL_FAILURE']], null);
+$package = ['key'=>'acme.active', 'action'=>'planned_upgrade', 'may_apply'=>true, 'planning_complete'=>true,
+    'missing_schema_tables'=>[], 'application_migrations'=>[], 'migration_scope'=>['blockers'=>[], 'host_migrations'=>[], 'migrations'=>[]]];
+$plan = ['readonly'=>true, 'may_apply'=>true, 'packages'=>[$package, array_replace($package, ['key'=>'acme.same','action'=>'planned_unchanged']), array_replace($package, ['key'=>'acme.disabled','action'=>'preserve_disabled'])]];
+if (ModuleReconcile::preparedDevelopmentChanges($plan) !== ['acme.active']) { throw new RuntimeException('Prepared development selection differs'); }
+++ $assertions;
+foreach ([['action'=>'planned_install'], ['action'=>'planned_recover'], ['missing_schema_tables'=>['missing']], ['application_migrations'=>[['disposition'=>'pending']]], ['migration_scope'=>['blockers'=>[], 'host_migrations'=>[['disposition'=>'pending']], 'migrations'=>[]]], ['migration_scope'=>['blockers'=>[], 'host_migrations'=>[], 'migrations'=>[['disposition'=>'pending']]]], ['may_apply'=>false], ['planning_complete'=>false]] as $override) {
+    try {
+        ModuleReconcile::preparedDevelopmentChanges(array_replace($plan, ['packages'=>[array_replace($package,$override)]]));
+        throw new RuntimeException('Unsafe development adoption was accepted');
+    } catch (ModuleLifecycleException $exception) {
+        if ($exception->errorCode !== 'PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED') { throw $exception; }
+        ++$assertions;
+    }
+}
 echo "MODULE-RELEASE-SELECTION-001 passed cases={$cases} assertions={$assertions}; ThinkPHP/SQLite, installation-not-executed\n";
