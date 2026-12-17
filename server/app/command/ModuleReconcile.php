@@ -64,6 +64,8 @@ final class ModuleReconcile extends ModuleContextualCommand
                 $database = $this->assertDevelopmentDatabase();
                 $plan = $this->lockedPlan($service, true);
                 $changes = self::preparedDevelopmentChanges($plan);
+                $activeKeys = array_column(array_filter($plan['packages'], static fn(array $p): bool => $p['action'] !== 'preserve_disabled'), 'key');
+                $service->verifyPreparedDevelopment($activeKeys);
                 self::assertSourceApiCatalogReady(dirname(__DIR__, 2));
                 $inputs = $this->developmentInputs();
                 $digest = self::developmentPlanDigest($plan, $database, $inputs);

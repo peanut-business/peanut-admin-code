@@ -24,6 +24,9 @@ interface ModuleLifecycleCommands
     /** @return array<string,mixed> */
     public function reconcile(string $pluginKey, bool $preparedRelease = false, bool $withoutMigrations = false, ?array $reviewedPlan = null): array;
 
+    /** Read-only check of the complete active dependency graph already installed in this application. */
+    public function verifyPreparedDevelopment(array $pluginKeys): array;
+
     /** Reconcile one of the explicitly supported AI key replacements against prepared source. */
     public function replaceAiKey(string $targetKey, bool $dryRun): array;
 

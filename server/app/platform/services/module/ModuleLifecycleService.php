@@ -152,6 +152,21 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
         });
     }
 
+    public function verifyPreparedDevelopment(array $pluginKeys): array
+    {
+        $this->resolver->reload();
+        foreach ($pluginKeys as $key) {
+            $current = $this->pluginInstallation($key, false);
+            if (!is_array($current) || $current['status'] !== 'active' || $current['activated_at'] === null
+                || $current['last_error_code'] !== null || !$this->allModuleModulesActive($key)) {
+                throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED', 'Only healthy active modules can use prepared development adoption.');
+            }
+        }
+        return (new Dependencies(rtrim(app()->getRootPath(), '/')))->verifyPreparedSelection(
+            $this->resolver, $pluginKeys, $this->installedModules(),
+        );
+    }
+
     /** Reconcile one supported installed AI identity after preparing the target source and API catalog. */
     public function replaceAiKey(string $targetKey, bool $dryRun): array
     {
