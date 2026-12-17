@@ -125,11 +125,25 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
      *
      * @return array<string,mixed>
      */
-    public function reconcile(string $pluginKey, bool $preparedRelease = false, bool $withoutMigrations = false): array
+    public function reconcile(string $pluginKey, bool $preparedRelease = false, bool $withoutMigrations = false, ?array $reviewedPlan = null): array
     {
-        return $this->withPackageLock($pluginKey, function () use ($pluginKey, $preparedRelease, $withoutMigrations): array {
-            if ($withoutMigrations && !$preparedRelease) {
-                throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED', 'Prepared dependencies are required.');
+        return $this->withPackageLock($pluginKey, function () use ($pluginKey, $preparedRelease, $withoutMigrations, $reviewedPlan): array {
+            if ($withoutMigrations) {
+                if (!$preparedRelease || $reviewedPlan === null) {
+                    throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED', 'Prepared dependencies and reviewed plan are required.');
+                }
+                $plugin = $this->resolver->require($pluginKey);
+                $current = $this->pluginInstallation($pluginKey, false);
+                if (!is_array($current) || $current['status'] !== 'active' || $current['activated_at'] === null
+                    || $current['last_error_code'] !== null || ($reviewedPlan['action'] ?? null) !== 'planned_upgrade'
+                    || ($reviewedPlan['from_version'] ?? null) !== (string) $current['installed_version']
+                    || ($reviewedPlan['from_lock_digest'] ?? null) !== ($current['lock_digest'] ?? null)
+                    || ($reviewedPlan['key'] ?? null) !== $pluginKey
+                    || ($reviewedPlan['lock_digest'] ?? null) !== $plugin->lockDigest
+                    || ($reviewedPlan['artifact_sha256'] ?? null) !== $plugin->source['sha256']
+                    || ($reviewedPlan['manifest_sha256'] ?? null) !== $plugin->manifestDigest) {
+                    throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_PLAN_CHANGED', 'Reviewed module identity changed.');
+                }
             }
             $dependencies = $preparedRelease
                 ? $this->verifyInstalledDependencies($this->resolver->require($pluginKey))
@@ -364,6 +378,7 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
                 'planning_complete' => true,
                 'status' => $mayApply ? 'ready' : 'blocked', 'execution_admitted' => false,
                 'from_version' => is_array($current) ? (string) $current['installed_version'] : null,
+                'from_lock_digest' => is_array($current) ? ($current['lock_digest'] ?? null) : null,
                 'manifest_sha256' => $plugin->manifestDigest, 'modules' => $modules,
                 'application_migrations' => $applicationMigrations,
                 'migration_scope' => $migrationPlan,

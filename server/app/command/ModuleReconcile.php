@@ -36,7 +36,8 @@ final class ModuleReconcile extends ModuleContextualCommand
             ->addOption('selected-installed', null, Option::VALUE_REQUIRED | Option::VALUE_IS_ARRAY, 'Prepare and reconcile only these already installed locked package keys')
             ->addOption('replace-ai-key', null, Option::VALUE_REQUIRED, 'Reconcile the supported old AI installation into this already prepared target key')
             ->addOption('plan-only', null, Option::VALUE_NONE, 'Read the locked Plugin plans without lifecycle changes')
-            ->addOption('development-prepared', null, Option::VALUE_NONE, 'Adopt prepared active development Modules without pending migrations');
+            ->addOption('development-prepared', null, Option::VALUE_NONE, 'Adopt prepared active development Modules without pending migrations')
+            ->addOption('confirm-development-plan', null, Option::VALUE_REQUIRED, 'Exact digest of the reviewed development adoption plan');
     }
 
     /** Resolves the fixed lock scope and applies each eligible lifecycle operation. */
@@ -49,32 +50,43 @@ final class ModuleReconcile extends ModuleContextualCommand
         $preparedRelease = (bool) $input->getOption('prepared-release');
         $replaceAiKey = $input->getOption('replace-ai-key');
         $developmentPrepared = (bool) $input->getOption('development-prepared');
+        $confirmation = $input->getOption('confirm-development-plan');
+        if (is_string($confirmation) && (!$developmentPrepared || (bool) $input->getOption('plan-only'))) {
+            $output->writeln('{"error":"PLUGIN_RECONCILE_SCOPE_CONFLICT"}');
+            return 1;
+        }
         if ($developmentPrepared) {
             if (!$releaseLocked || !$preparedRelease || $officialLocked || $selected !== [] || is_string($replaceAiKey)) {
                 $output->writeln('{"error":"PLUGIN_RECONCILE_SCOPE_CONFLICT"}');
                 return 1;
             }
-            return $this->runModuleOperation($output, function ($service) use ($input): array {
-                $this->assertDevelopmentDatabase();
+            return $this->runModuleOperation($output, function ($service) use ($input, $confirmation): array {
+                $database = $this->assertDevelopmentDatabase();
                 $plan = $this->lockedPlan($service, true);
                 $changes = self::preparedDevelopmentChanges($plan);
+                self::assertSourceApiCatalogReady(dirname(__DIR__, 2));
+                $inputs = $this->developmentInputs();
+                $digest = self::developmentPlanDigest($plan, $database, $inputs);
                 if ((bool) $input->getOption('plan-only')) {
-                    return $plan + ['development_prepared' => true, 'change_count' => count($changes)];
+                    return $plan + ['development_prepared' => true, 'change_count' => count($changes), 'development_plan_sha256' => $digest];
                 }
                 // The existing lifecycle verifies installed dependencies, locks
                 // each package and revalidates its native migration plan.
-                self::assertSourceApiCatalogReady(dirname(__DIR__, 2));
+                self::assertDevelopmentConfirmation($digest, $confirmation, $changes !== []);
                 $results = [];
+                $reviewedPackages = array_column($plan['packages'], null, 'key');
                 foreach ($changes as $key) {
-                    $this->assertDevelopmentDatabase();
-                    $results[] = $service->reconcile($key, true, withoutMigrations: true);
+                    if ($this->assertDevelopmentDatabase() !== $database || $this->developmentInputs() !== $inputs) {
+                        throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_PLAN_CHANGED', 'Development source or database identity changed.');
+                    }
+                    $results[] = $service->reconcile($key, true, withoutMigrations: true, reviewedPlan: $reviewedPackages[$key]);
                 }
                 $after = $this->lockedPlan($service, true);
                 if (self::preparedDevelopmentChanges($after) !== []) {
                     throw new ModuleLifecycleException('PLUGIN_RECONCILE_RESULT_INVALID', 'Locked development installation has not converged.');
                 }
                 return ['development_prepared' => true, 'status' => $changes === [] ? 'unchanged' : 'adopted',
-                    'change_count' => count($changes), 'packages' => $results];
+                    'change_count' => count($changes), 'development_plan_sha256' => $digest, 'packages' => $results];
             });
         }
         if (is_string($replaceAiKey)) {
@@ -291,13 +303,56 @@ final class ModuleReconcile extends ModuleContextualCommand
         return $changes;
     }
 
+    /** Local digest binds the native plan to the exact source inputs and registered database.
+     * Only the digest and aggregate counts need cross the Runner boundary.
+     */
+    public static function developmentPlanDigest(array $plan, array $database, array $inputs): string
+    {
+        return hash('sha256', json_encode(['schema' => 'development-prepared-v1', 'plan' => $plan,
+            'database' => $database, 'inputs' => $inputs], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+    }
+
+    public static function assertDevelopmentConfirmation(string $digest, mixed $confirmation, bool $changes): void
+    {
+        if (($changes || $confirmation !== null) && (!is_string($confirmation) || !hash_equals($digest, $confirmation))) {
+            throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_PLAN_CHANGED', 'Review and confirm the exact current development adoption plan.');
+        }
+    }
+
+    private function developmentInputs(): array
+    {
+        $root = dirname(__DIR__, 3);
+        $inputs = [];
+        foreach (['.peanut/application-manifest.json', 'modules.lock', 'release-versions.json',
+            'server/composer.json', 'server/composer.lock', 'server/generated/api-catalog.json'] as $relative) {
+            $file = $root . '/' . $relative;
+            if (!is_file($file) || is_link($file) || !is_string($sha = hash_file('sha256', $file))) {
+                throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_PLAN_CHANGED', 'Required development input is unavailable.');
+            }
+            $inputs[$relative] = $sha;
+        }
+        foreach (['web', 'platform', 'pc', 'uniapp'] as $client) {
+            foreach (['package.json', 'pnpm-lock.yaml', 'package-lock.json'] as $name) {
+                $relative = $client . '/' . $name;
+                $file = $root . '/' . $relative;
+                if (!file_exists($file) && !is_link($file)) continue;
+                if (!is_file($file) || is_link($file) || !is_string($sha = hash_file('sha256', $file))) {
+                    throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_PLAN_CHANGED', 'Required development input is unavailable.');
+                }
+                $inputs[$relative] = $sha;
+            }
+        }
+        return $inputs;
+    }
+
     /** Reuse the application's existing native resource/connection admission. */
-    private function assertDevelopmentDatabase(): void
+    private function assertDevelopmentDatabase(): array
     {
         $this->assertDevelopmentInstanceMaintenanceAccess();
         require_once dirname(__DIR__, 2) . '/database/environment-guard.php';
         $registered = \guardedDatabaseConfig();
-        $resource = \registeredDatabase(\projectResourceRegistry(), $registered['resource_id']);
+        $registry = \projectResourceRegistry($registrySha256);
+        $resource = \registeredDatabase($registry, $registered['resource_id']);
         $connection = Db::connect();
         $config = $connection->getConfig();
         $identity = $connection->query('SELECT DATABASE() AS database_name, @@server_uuid AS server_uuid', [], true)[0] ?? [];
@@ -311,6 +366,8 @@ final class ModuleReconcile extends ModuleContextualCommand
             || ($identity['server_uuid'] ?? null) !== $resource['server_uuid']) {
             throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_DATABASE_MISMATCH', 'Registered development database identity does not match.');
         }
+        return ['resource_id' => $registered['resource_id'], 'endpoint_id' => $registered['endpoint_id'],
+            'database' => $registered['database'], 'server_uuid' => $identity['server_uuid'], 'registry_sha256' => $registrySha256];
     }
 
     /**

@@ -65,4 +65,21 @@ foreach ([['action'=>'planned_install'], ['action'=>'planned_recover'], ['missin
         ++$assertions;
     }
 }
+$database = ['resource_id'=>'fixture-db','server_uuid'=>'fixture-server'];
+$inputs = ['modules.lock'=>str_repeat('a',64)];
+$digest = ModuleReconcile::developmentPlanDigest($plan,$database,$inputs);
+ModuleReconcile::assertDevelopmentConfirmation($digest,$digest,true);
+ModuleReconcile::assertDevelopmentConfirmation($digest,null,false);
+$assertions += 2;
+foreach ([ModuleReconcile::developmentPlanDigest($plan,['resource_id'=>'other'],$inputs),
+    ModuleReconcile::developmentPlanDigest($plan,$database,['modules.lock'=>str_repeat('b',64)]),
+    ModuleReconcile::developmentPlanDigest(array_replace($plan,['packages'=>[]]),$database,$inputs),null] as $wrong) {
+    try {
+        ModuleReconcile::assertDevelopmentConfirmation($digest,$wrong,true);
+        throw new RuntimeException('Unconfirmed plan accepted');
+    } catch (ModuleLifecycleException $exception) {
+        if ($exception->errorCode !== 'PLUGIN_DEVELOPMENT_PLAN_CHANGED') throw $exception;
+        ++$assertions;
+    }
+}
 echo "MODULE-RELEASE-SELECTION-001 passed cases={$cases} assertions={$assertions}; ThinkPHP/SQLite, installation-not-executed\n";
