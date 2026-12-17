@@ -167,6 +167,40 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
         );
     }
 
+    /** Native metadata-only development adoption. Retain all existing package
+     * locks and the existing migration lock until the transaction commits.
+     * A failed package must not leave earlier packages partially adopted.
+     */
+    public function reconcilePreparedDevelopment(array $reviewedPackages, callable $validate, callable $verify): array
+    {
+        $keys = array_column($reviewedPackages, 'key');
+        $changes = array_filter($reviewedPackages, static fn(array $p): bool => $p['action'] === 'planned_upgrade');
+        if ($changes === []) {
+            $validate();
+            $verify();
+            return [];
+        }
+        $lockKeys = array_values(array_unique($keys));
+        sort($lockKeys, SORT_STRING);
+        $operation = fn(): array => $this->withMigrationLock(
+            $this->resolver->require($changes[array_key_first($changes)]['key']),
+            fn(): array => Db::transaction(function () use ($changes, $validate, $verify): array {
+                $validate();
+                $results = [];
+                foreach ($changes as $p) {
+                    $results[] = $this->reconcile($p['key'], true, withoutMigrations: true, reviewedPlan: $p);
+                }
+                $verify();
+                return $results;
+            }),
+        );
+        foreach (array_reverse($lockKeys) as $key) {
+            $next = $operation;
+            $operation = fn(): array => $this->withPackageLock($key, $next);
+        }
+        return $operation();
+    }
+
     /** Reconcile one supported installed AI identity after preparing the target source and API catalog. */
     public function replaceAiKey(string $targetKey, bool $dryRun): array
     {

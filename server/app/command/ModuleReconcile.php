@@ -75,18 +75,32 @@ final class ModuleReconcile extends ModuleContextualCommand
                 // The existing lifecycle verifies installed dependencies, locks
                 // each package and revalidates its native migration plan.
                 self::assertDevelopmentConfirmation($digest, $confirmation, $changes !== []);
-                $results = [];
-                $reviewedPackages = array_column($plan['packages'], null, 'key');
-                foreach ($changes as $key) {
+                $assertInputs = function () use ($database, $inputs): void {
                     if ($this->assertDevelopmentDatabase() !== $database || $this->developmentInputs() !== $inputs) {
                         throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_PLAN_CHANGED', 'Development source or database identity changed.');
                     }
-                    $results[] = $service->reconcile($key, true, withoutMigrations: true, reviewedPlan: $reviewedPackages[$key]);
-                }
-                $after = $this->lockedPlan($service, true);
-                if (self::preparedDevelopmentChanges($after) !== []) {
-                    throw new ModuleLifecycleException('PLUGIN_RECONCILE_RESULT_INVALID', 'Locked development installation has not converged.');
-                }
+                };
+                $results = $service->reconcilePreparedDevelopment($plan['packages'],
+                    function () use ($service, $database, $inputs, $digest, $assertInputs, $changes): void {
+                        $assertInputs();
+                        $current = $this->lockedPlan($service, true);
+                        if (!hash_equals($digest, self::developmentPlanDigest($current, $database, $inputs))) {
+                            throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_PLAN_CHANGED', 'Reviewed development adoption plan changed.');
+                        }
+                        if ($changes !== [] && (int) (Db::connect()->query(
+                            "SELECT COUNT(*) AS non_transactional FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' AND (ENGINE IS NULL OR ENGINE<>'InnoDB')", [], true
+                        )[0]['non_transactional'] ?? 1) !== 0) {
+                            throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED', 'Nontransactional tables require native local maintenance.');
+                        }
+                    },
+                    function () use ($service, $assertInputs): void {
+                        $assertInputs();
+                        $after = $this->lockedPlan($service, true);
+                        if (self::preparedDevelopmentChanges($after) !== []) {
+                            throw new ModuleLifecycleException('PLUGIN_RECONCILE_RESULT_INVALID', 'Locked development installation has not converged.');
+                        }
+                    },
+                );
                 return ['development_prepared' => true, 'status' => $changes === [] ? 'unchanged' : 'adopted',
                     'change_count' => count($changes), 'development_plan_sha256' => $digest, 'packages' => $results];
             });
