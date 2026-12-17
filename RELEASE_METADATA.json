@@ -2,10 +2,10 @@
   "schema_version": 3,
   "protocol": "peanut.release-metadata.v3",
   "product": "Peanut Admin",
-  "source_product_version": "5.1.45",
+  "source_product_version": "5.1.46",
   "instance_version": null,
-  "expected_tag": "v5.1.45",
-  "release_date": "2026-12-17",
+  "expected_tag": "v5.1.46",
+  "release_date": "2026-12-18",
   "repository": "https://github.com/peanut-business/peanut-admin-code",
   "license": {
     "type": "Apache-2.0",
@@ -75,7 +75,7 @@
     }
   },
   "lockfiles": {
-    "server/composer.lock": "5cd6136bc16db94d61d79a2c2c164dfcc25d7d22ba70ade6126693be5fca4032",
+    "server/composer.lock": "a9246f9aa3bda8ee405a82dafbfd7557f0c6be029eb333471305cb7b4af23ac5",
     "web/pnpm-lock.yaml": "f175baac9794276a3f65672f916e604097bd0839a7e3a97ead30e1a55f7f1eab",
     "platform/pnpm-lock.yaml": "376f32161fa69c946acb46674caf03fc3c49880e57fafa6df2bfc1726e3defc1",
     "pc/pnpm-lock.yaml": "d4f849e54a352d59fb8d13f8ed25604a86eab00ae77d5939fe10d2f014ffa156",
@@ -84,11 +84,11 @@
   "legal_files": {
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "NOTICE": "c0680ac5f6eac2bf9106393ada2d3d54b845a50cf14d13bf8e46acb66026609f",
-    "THIRD_PARTY_NOTICES.md": "e46feae78f94a304474fb126b01cbf9e275a4d3dc8c4d4c0f4c10cc012672b33",
-    "RELEASE_SBOM.spdx.json": "8fb6ef465c2674a1648ca5982156f68caf71545d4e0a8f6d7afcc8b202fcdf21"
+    "THIRD_PARTY_NOTICES.md": "40e549ca8ddd419ed7ad53b9b393fe56ae679d4f0a0ada54df0a22a62ffa8279",
+    "RELEASE_SBOM.spdx.json": "e86adc07a14546e49edd60d20046f37069695020131c6c0390a8b6a385eaea49"
   },
   "technical_qualification": {
-    "phase": "5.1.45-stable-candidate",
+    "phase": "5.1.46-stable-candidate",
     "result": "pending",
     "final_candidate_commit": null,
     "final_candidate_tree": null,
@@ -96,7 +96,7 @@
     "groups_passed": 0,
     "summary_sha256": null,
     "cleanup_residual_count": null,
-    "scaffold_version": "5.1.45",
+    "scaffold_version": "5.1.46",
     "application_initial_version": "0.1.0",
     "evidence": "Product stable candidate identity is prepared from public Core registry locks; qualification remains pending.",
     "release_delta": "Adopts the published fixed PHP Core and Web Core package identities recorded in public_runtime_dependencies, separates source product identity from customer-owned instance identity, and prepares one-source deterministic Standalone and Multi-tenant scaffold inputs."

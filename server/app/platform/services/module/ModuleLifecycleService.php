@@ -125,14 +125,80 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
      *
      * @return array<string,mixed>
      */
-    public function reconcile(string $pluginKey, bool $preparedRelease = false): array
+    public function reconcile(string $pluginKey, bool $preparedRelease = false, bool $withoutMigrations = false, ?array $reviewedPlan = null): array
     {
-        return $this->withPackageLock($pluginKey, function () use ($pluginKey, $preparedRelease): array {
+        return $this->withPackageLock($pluginKey, function () use ($pluginKey, $preparedRelease, $withoutMigrations, $reviewedPlan): array {
+            if ($withoutMigrations) {
+                if (!$preparedRelease || $reviewedPlan === null) {
+                    throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED', 'Prepared dependencies and reviewed plan are required.');
+                }
+                $plugin = $this->resolver->require($pluginKey);
+                $current = $this->pluginInstallation($pluginKey, false);
+                if (!is_array($current) || $current['status'] !== 'active' || $current['activated_at'] === null
+                    || $current['last_error_code'] !== null || ($reviewedPlan['action'] ?? null) !== 'planned_upgrade'
+                    || ($reviewedPlan['from_version'] ?? null) !== (string) $current['installed_version']
+                    || ($reviewedPlan['from_lock_digest'] ?? null) !== ($current['lock_digest'] ?? null)
+                    || ($reviewedPlan['key'] ?? null) !== $pluginKey
+                    || ($reviewedPlan['lock_digest'] ?? null) !== $plugin->lockDigest
+                    || ($reviewedPlan['artifact_sha256'] ?? null) !== $plugin->source['sha256']
+                    || ($reviewedPlan['manifest_sha256'] ?? null) !== $plugin->manifestDigest) {
+                    throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_PLAN_CHANGED', 'Reviewed module identity changed.');
+                }
+            }
             $dependencies = $preparedRelease
                 ? $this->verifyInstalledDependencies($this->resolver->require($pluginKey))
                 : null;
-            return $this->reconcileLocked($pluginKey, $dependencies);
+            return $this->reconcileLocked($pluginKey, $dependencies, $withoutMigrations);
         });
+    }
+
+    public function verifyPreparedDevelopment(array $pluginKeys): array
+    {
+        $this->resolver->reload();
+        foreach ($pluginKeys as $key) {
+            $current = $this->pluginInstallation($key, false);
+            if (!is_array($current) || $current['status'] !== 'active' || $current['activated_at'] === null
+                || $current['last_error_code'] !== null || !$this->allModuleModulesActive($key)) {
+                throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED', 'Only healthy active modules can use prepared development adoption.');
+            }
+        }
+        return (new Dependencies(rtrim(app()->getRootPath(), '/')))->verifyPreparedSelection(
+            $this->resolver, $pluginKeys, $this->installedModules(),
+        );
+    }
+
+    /** Native metadata-only development adoption. Retain all existing package
+     * locks and the existing migration lock until the transaction commits.
+     * A failed package must not leave earlier packages partially adopted.
+     */
+    public function reconcilePreparedDevelopment(array $reviewedPackages, callable $validate, callable $verify): array
+    {
+        $keys = array_column($reviewedPackages, 'key');
+        $changes = array_filter($reviewedPackages, static fn(array $p): bool => $p['action'] === 'planned_upgrade');
+        if ($changes === []) {
+            $validate();
+            $verify();
+            return [];
+        }
+        $lockKeys = array_values(array_unique($keys));
+        sort($lockKeys, SORT_STRING);
+        $operation = fn(): array => $this->withMigrationLock(
+            $this->resolver->require($changes[array_key_first($changes)]['key']),
+            fn(): array => Db::transaction(function () use ($changes, $validate, $verify): array {
+                $validate();
+                $results = [];
+                foreach ($changes as $p) {
+                    $results[] = $this->reconcile($p['key'], true, withoutMigrations: true, reviewedPlan: $p);
+                }
+                $verify();
+                return $results;
+            }),
+        );
+        foreach (array_reverse($lockKeys) as $key) {
+            $next = $operation;
+            $operation = fn(): array => $this->withPackageLock($key, $next);
+        }
+        return $operation();
     }
 
     /** Reconcile one supported installed AI identity after preparing the target source and API catalog. */
@@ -361,6 +427,7 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
                 'planning_complete' => true,
                 'status' => $mayApply ? 'ready' : 'blocked', 'execution_admitted' => false,
                 'from_version' => is_array($current) ? (string) $current['installed_version'] : null,
+                'from_lock_digest' => is_array($current) ? ($current['lock_digest'] ?? null) : null,
                 'manifest_sha256' => $plugin->manifestDigest, 'modules' => $modules,
                 'application_migrations' => $applicationMigrations,
                 'migration_scope' => $migrationPlan,
@@ -371,9 +438,12 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
         });
     }
 
-    private function reconcileLocked(string $pluginKey, ?array $preparedDependencies = null): array
+    private function reconcileLocked(string $pluginKey, ?array $preparedDependencies = null, bool $withoutMigrations = false): array
     {
         $current = $this->pluginInstallation($pluginKey, false);
+        if ($withoutMigrations && (!is_array($current) || $current['status'] !== 'active' || $current['activated_at'] === null || $current['last_error_code'] !== null)) {
+            throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED', 'Only healthy active installations can be adopted without migrations.');
+        }
         if (!is_array($current)) {
             // A newly selected locked Module is installed once, under the same package lock.
             return $this->installLocked($pluginKey, $preparedDependencies);
@@ -399,7 +469,7 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
             return $plugin->publicIdentity() + ['operation' => 'unchanged'];
         }
 
-        return $preparedDependencies === null ? $this->upgrade($pluginKey, false) : $this->upgradeLocked($pluginKey, false, null, $preparedDependencies);
+        return $preparedDependencies === null ? $this->upgrade($pluginKey, false) : $this->upgradeLocked($pluginKey, false, null, $preparedDependencies, withoutMigrations: $withoutMigrations);
     }
 
     /**
@@ -414,7 +484,7 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
     }
 
     private function upgradeLocked(string $pluginKey, bool $dryRun, ?callable $consumePlan = null,
-        ?array $preparedDependencies = null, bool $catalogOwnerScheduled = false): array
+        ?array $preparedDependencies = null, bool $catalogOwnerScheduled = false, bool $withoutMigrations = false): array
     {
         $plugin = $this->resolver->require($pluginKey);
         $this->assertTrustEligible($plugin);
@@ -477,6 +547,10 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
                 $plan += ['dry_run' => true, 'operation' => 'upgrade'];
                 return $consumePlan === null ? $plan : $consumePlan($plan);
             }
+            if ($withoutMigrations) {
+                $this->assertNoPendingMigrations($plan['migration_scope']);
+                $this->assertModuleSchema($manifests);
+            }
             if ($plan['migration_scope']['blockers'] !== []) {
                 $blocker = $plan['migration_scope']['blockers'][0];
                 throw new ModuleLifecycleException($blocker['code'], $blocker['message']);
@@ -494,10 +568,10 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
                 throw new ModuleLifecycleException('MODULE_MIGRATION_REQUIRED', 'The selected Module migration plan cannot be applied.');
             }
             $activationStarted = true;
-            return $this->activate($plugin, $manifests, true) + ['plan' => $plan, 'dependencies' => $dependencies];
+            return $this->activate($plugin, $manifests, true, $withoutMigrations) + ['plan' => $plan, 'dependencies' => $dependencies];
         } catch (\Throwable $exception) {
             // Dependencies and static assets may already have changed before migration planning fails.
-            if ($prepared && !$activationStarted) {
+            if ($prepared && !$activationStarted && !$withoutMigrations) {
                 $this->markFailed($plugin, $failureManifests,
                     $exception instanceof ModuleLifecycleException || $exception instanceof ModulePackageException
                         ? $exception->errorCode : 'PLUGIN_LIFECYCLE_FAILED');
@@ -615,13 +689,22 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
     }
 
     /** @param array<string,ManifestDocument> $manifests @return array<string,mixed> */
-    private function activate(ModuleDescriptor $plugin, array $manifests, bool $upgrade): array
+    private function activate(ModuleDescriptor $plugin, array $manifests, bool $upgrade, bool $withoutMigrations = false): array
     {
         $firstActivation = Db::name('module_installation')->where('module_key', $plugin->key)
             ->value('activated_at') === null;
+        if ($withoutMigrations && $firstActivation) {
+            throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED', 'First activation is not a prepared adoption.');
+        }
         $this->beginLifecycle($plugin, $manifests, $upgrade);
         try {
-            $this->applyMigrations($plugin);
+            if ($withoutMigrations) {
+                $this->withMigrationLock($plugin, function (ModuleDescriptor $selected): void {
+                    $this->assertNoPendingMigrations($this->migrationPlan($this->pluginManifests($selected)));
+                });
+            } else {
+                $this->applyMigrations($plugin);
+            }
             $this->assertModuleSchema($manifests);
             if ($firstActivation) {
                 foreach ($manifests as $manifest) {
@@ -677,6 +760,13 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
             if ($upgrade && !is_string($existing)) {
                 throw new ModuleLifecycleException('PLUGIN_MODULE_OWNERSHIP_MISSING', "Plugin does not own Module: {$moduleKey}");
             }
+        }
+    }
+
+    private function assertNoPendingMigrations(array $scope): void
+    {
+        if ($scope['blockers'] !== [] || array_filter([...$scope['host_migrations'], ...$scope['migrations']], static fn(array $row): bool => $row['disposition'] !== 'already_applied') !== []) {
+            throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED', 'Pending migrations require native local maintenance.');
         }
     }
 

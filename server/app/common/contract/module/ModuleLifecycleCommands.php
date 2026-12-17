@@ -22,7 +22,13 @@ interface ModuleLifecycleCommands
     public function installPlan(string $pluginKey, ?callable $consumePlan = null): array;
 
     /** @return array<string,mixed> */
-    public function reconcile(string $pluginKey, bool $preparedRelease = false): array;
+    public function reconcile(string $pluginKey, bool $preparedRelease = false, bool $withoutMigrations = false, ?array $reviewedPlan = null): array;
+
+    /** Read-only check of the complete active dependency graph already installed in this application. */
+    public function verifyPreparedDevelopment(array $pluginKeys): array;
+
+    /** Adopt one reviewed, already prepared development combination atomically, without migrations. */
+    public function reconcilePreparedDevelopment(array $reviewedPackages, callable $validate, callable $verify): array;
 
     /** Reconcile one of the explicitly supported AI key replacements against prepared source. */
     public function replaceAiKey(string $targetKey, bool $dryRun): array;

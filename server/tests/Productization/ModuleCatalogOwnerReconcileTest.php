@@ -194,6 +194,24 @@ $observeSchema();
 $canonicalPlan = $lifecycle->reconcilePlan($contentKey);
 catalogOwnerExpect($catalogs->authorizationCatalogSchemaReady($manifests[$ownerKey]) && $canonicalPlan['may_apply'] === true,
     'The canonical schema permits a partial upgrade that does not select the owner.');
+// Exercise the actual native outer transaction with a forced fixture
+// failure after a database change. No real application database is used.
+$beforeAtomic = $snapshot();
+try {
+    $lifecycle->reconcilePreparedDevelopment([$canonicalPlan],
+        function () use ($pdo, $contentKey): void {
+            $statement = $pdo->prepare("UPDATE pa_module_installation SET status='maintenance' WHERE module_key=?");
+            $statement->execute([$contentKey]);
+            throw new RuntimeException('FIXTURE_PREPARED_ADOPTION_FAILURE');
+        },
+        static function (): void { throw new RuntimeException('Unexpected verify after failure'); },
+    );
+    throw new RuntimeException('Expected fixture failure was not raised');
+} catch (RuntimeException $exception) {
+    catalogOwnerExpect($exception->getMessage() === 'FIXTURE_PREPARED_ADOPTION_FAILURE',
+        'The exact failure must propagate from the native transaction.');
+}
+catalogOwnerExpect($beforeAtomic === $snapshot(), 'Prepared adoption failure must roll back installation mutations.');
 $api = (new ApiPermissionCatalog())->revisionRows();
 $menus = (new ReflectionClass(MenuCatalogSynchronizer::class))->newInstanceWithoutConstructor()->revisionRows();
 catalogOwnerExpect($api['endpoints'][0]['id'] === 'legacy-api-1' && $api['bindings'][0]['api_id'] === 'legacy-api-1'

@@ -35,7 +35,9 @@ final class ModuleReconcile extends ModuleContextualCommand
             ->addOption('prepared-release', null, Option::VALUE_NONE, 'Verify already prepared dependencies without builds for the release or selected installed scope')
             ->addOption('selected-installed', null, Option::VALUE_REQUIRED | Option::VALUE_IS_ARRAY, 'Prepare and reconcile only these already installed locked package keys')
             ->addOption('replace-ai-key', null, Option::VALUE_REQUIRED, 'Reconcile the supported old AI installation into this already prepared target key')
-            ->addOption('plan-only', null, Option::VALUE_NONE, 'Read the locked Plugin plans without lifecycle changes');
+            ->addOption('plan-only', null, Option::VALUE_NONE, 'Read the locked Plugin plans without lifecycle changes')
+            ->addOption('development-prepared', null, Option::VALUE_NONE, 'Adopt prepared active development Modules without pending migrations')
+            ->addOption('confirm-development-plan', null, Option::VALUE_REQUIRED, 'Exact digest of the reviewed development adoption plan');
     }
 
     /** Resolves the fixed lock scope and applies each eligible lifecycle operation. */
@@ -47,6 +49,62 @@ final class ModuleReconcile extends ModuleContextualCommand
         $selected = array_values(array_unique((array) $input->getOption('selected-installed')));
         $preparedRelease = (bool) $input->getOption('prepared-release');
         $replaceAiKey = $input->getOption('replace-ai-key');
+        $developmentPrepared = (bool) $input->getOption('development-prepared');
+        $confirmation = $input->getOption('confirm-development-plan');
+        if (is_string($confirmation) && (!$developmentPrepared || (bool) $input->getOption('plan-only'))) {
+            $output->writeln('{"error":"PLUGIN_RECONCILE_SCOPE_CONFLICT"}');
+            return 1;
+        }
+        if ($developmentPrepared) {
+            if (!$releaseLocked || !$preparedRelease || $officialLocked || $selected !== [] || is_string($replaceAiKey)) {
+                $output->writeln('{"error":"PLUGIN_RECONCILE_SCOPE_CONFLICT"}');
+                return 1;
+            }
+            return $this->runModuleOperation($output, function ($service) use ($input, $confirmation): array {
+                $database = $this->assertDevelopmentDatabase();
+                $plan = $this->lockedPlan($service, true);
+                $changes = self::preparedDevelopmentChanges($plan);
+                $activeKeys = array_column(array_filter($plan['packages'], static fn(array $p): bool => $p['action'] !== 'preserve_disabled'), 'key');
+                $service->verifyPreparedDevelopment($activeKeys);
+                self::assertSourceApiCatalogReady(dirname(__DIR__, 2));
+                $inputs = $this->developmentInputs();
+                $digest = self::developmentPlanDigest($plan, $database, $inputs);
+                if ((bool) $input->getOption('plan-only')) {
+                    return $plan + ['development_prepared' => true, 'change_count' => count($changes), 'development_plan_sha256' => $digest];
+                }
+                // The existing lifecycle verifies installed dependencies, locks
+                // each package and revalidates its native migration plan.
+                self::assertDevelopmentConfirmation($digest, $confirmation, $changes !== []);
+                $assertInputs = function () use ($database, $inputs): void {
+                    if ($this->assertDevelopmentDatabase() !== $database || $this->developmentInputs() !== $inputs) {
+                        throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_PLAN_CHANGED', 'Development source or database identity changed.');
+                    }
+                };
+                $results = $service->reconcilePreparedDevelopment($plan['packages'],
+                    function () use ($service, $database, $inputs, $digest, $assertInputs, $changes): void {
+                        $assertInputs();
+                        $current = $this->lockedPlan($service, true);
+                        if (!hash_equals($digest, self::developmentPlanDigest($current, $database, $inputs))) {
+                            throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_PLAN_CHANGED', 'Reviewed development adoption plan changed.');
+                        }
+                        if ($changes !== [] && (int) (Db::connect()->query(
+                            "SELECT COUNT(*) AS non_transactional FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' AND (ENGINE IS NULL OR ENGINE<>'InnoDB')", [], true
+                        )[0]['non_transactional'] ?? 1) !== 0) {
+                            throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED', 'Nontransactional tables require native local maintenance.');
+                        }
+                    },
+                    function () use ($service, $assertInputs): void {
+                        $assertInputs();
+                        $after = $this->lockedPlan($service, true);
+                        if (self::preparedDevelopmentChanges($after) !== []) {
+                            throw new ModuleLifecycleException('PLUGIN_RECONCILE_RESULT_INVALID', 'Locked development installation has not converged.');
+                        }
+                    },
+                );
+                return ['development_prepared' => true, 'status' => $changes === [] ? 'unchanged' : 'adopted',
+                    'change_count' => count($changes), 'development_plan_sha256' => $digest, 'packages' => $results];
+            });
+        }
         if (is_string($replaceAiKey)) {
             if ($officialLocked || $releaseLocked || $selected !== [] || $preparedRelease) {
                 $output->writeln('{"error":"PLUGIN_RECONCILE_SCOPE_CONFLICT"}');
@@ -198,29 +256,134 @@ final class ModuleReconcile extends ModuleContextualCommand
             if (!$validScope) {
                 throw new ModuleLifecycleException('PLUGIN_RECONCILE_SCOPE_CONFLICT', 'Plans require release-locked scope.');
             }
-            $config = Config::get('modules', []);
-            $lock = is_array($config) ? trim((string) ($config['module_lock'] ?? '')) : '';
-            if ($lock === '') {
-                throw new ModuleLifecycleException('PLUGIN_LOCK_INVALID', 'Plugin lock path is not configured.');
+            return $this->lockedPlan($service, $preparedRelease);
+        });
+    }
+
+
+    /** The native plan is shared by ordinary release and development adoption. */
+    private function lockedPlan(\app\common\contract\module\ModuleLifecycleCommands $service, bool $preparedRelease): array
+    {
+        $config = Config::get('modules', []);
+        $lock = is_array($config) ? trim((string) ($config['module_lock'] ?? '')) : '';
+        if ($lock === '') {
+            throw new ModuleLifecycleException('PLUGIN_LOCK_INVALID', 'Plugin lock path is not configured.');
+        }
+        $resolver = ModuleLockResolver::forRuntime(dirname(__DIR__, 2), $lock);
+        $selection = $this->releaseModuleSelection($resolver->all(), $preparedRelease);
+        $ordered = $this->dependencyOrderedPlugins($resolver, $selection['reconcile'], $config);
+        $packages = [];
+        $catalogOwnerScheduled = false;
+        foreach ([...$ordered, ...$selection['preserved_disabled']] as $key) {
+            $preserveDisabled = in_array($key, $selection['preserved_disabled'], true);
+            $plan = $service->reconcilePlan($key, $preserveDisabled, null, $preparedRelease, $catalogOwnerScheduled);
+            $packages[] = $plan;
+            if (!$preserveDisabled && ($plan['may_apply'] ?? false)
+                && in_array(ModuleCatalogApplier::AUTHORIZATION_CATALOG_OWNER, array_column($plan['modules'], 'module_key'), true)) {
+                $catalogOwnerScheduled = true;
             }
-            $resolver = ModuleLockResolver::forRuntime(dirname(__DIR__, 2), $lock);
-            $selection = $this->releaseModuleSelection($resolver->all(), $preparedRelease);
-            $ordered = $this->dependencyOrderedPlugins($resolver, $selection['reconcile'], $config);
-            $packages = [];
-            $catalogOwnerScheduled = false;
-            foreach ([...$ordered, ...$selection['preserved_disabled']] as $key) {
-                $preserveDisabled = in_array($key, $selection['preserved_disabled'], true);
-                $plan = $service->reconcilePlan($key, $preserveDisabled, null, $preparedRelease, $catalogOwnerScheduled);
-                $packages[] = $plan;
-                if (!$preserveDisabled && ($plan['may_apply'] ?? false)
-                    && in_array(ModuleCatalogApplier::AUTHORIZATION_CATALOG_OWNER, array_column($plan['modules'], 'module_key'), true)) {
-                    $catalogOwnerScheduled = true;
+        }
+        return ['readonly' => true, 'packages' => $packages,
+            'preserved_uninstalled' => $selection['preserved_uninstalled'],
+            'may_apply' => !in_array(false, array_column($packages, 'may_apply'), true)];
+    }
+
+    /** Never turn an absent, disabled, failed or migration-bearing package into an automatic adoption. */
+    public static function preparedDevelopmentChanges(array $plan): array
+    {
+        $deny = static function (): never {
+            throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED', 'Use native local maintenance for pending migrations, missing schema or incomplete module plans.');
+        };
+        if (($plan['readonly'] ?? false) !== true || ($plan['may_apply'] ?? false) !== true || !is_array($plan['packages'] ?? null)) {
+            $deny();
+        }
+        $changes = [];
+        foreach ($plan['packages'] as $package) {
+            $scope = $package['migration_scope'] ?? [];
+            if (($package['may_apply'] ?? false) !== true || ($package['planning_complete'] ?? false) !== true
+                || !in_array($package['action'] ?? null, ['planned_unchanged', 'planned_upgrade', 'preserve_disabled'], true)
+                || !is_string($package['key'] ?? null) || ($package['missing_schema_tables'] ?? null) !== []
+                || ($scope['blockers'] ?? null) !== [] || !is_array($package['application_migrations'] ?? null)
+                || !is_array($scope['host_migrations'] ?? null) || !is_array($scope['migrations'] ?? null)) {
+                $deny();
+            }
+            foreach ([...$package['application_migrations'], ...$scope['host_migrations'], ...$scope['migrations']] as $migration) {
+                if (($migration['disposition'] ?? null) !== 'already_applied') {
+                    $deny();
                 }
             }
-            return ['readonly' => true, 'packages' => $packages,
-                'preserved_uninstalled' => $selection['preserved_uninstalled'],
-                'may_apply' => !in_array(false, array_column($packages, 'may_apply'), true)];
-        });
+            if ($package['action'] === 'planned_upgrade') {
+                $changes[] = $package['key'];
+            }
+        }
+        return $changes;
+    }
+
+    /** Local digest binds the native plan to the exact source inputs and registered database.
+     * Only the digest and aggregate counts need cross the Runner boundary.
+     */
+    public static function developmentPlanDigest(array $plan, array $database, array $inputs): string
+    {
+        return hash('sha256', json_encode(['schema' => 'development-prepared-v1', 'plan' => $plan,
+            'database' => $database, 'inputs' => $inputs], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+    }
+
+    public static function assertDevelopmentConfirmation(string $digest, mixed $confirmation, bool $changes): void
+    {
+        if (($changes || $confirmation !== null) && (!is_string($confirmation) || !hash_equals($digest, $confirmation))) {
+            throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_PLAN_CHANGED', 'Review and confirm the exact current development adoption plan.');
+        }
+    }
+
+    private function developmentInputs(): array
+    {
+        $root = dirname(__DIR__, 3);
+        $inputs = [];
+        foreach (['.peanut/application-manifest.json', 'modules.lock', 'release-versions.json',
+            'server/composer.json', 'server/composer.lock', 'server/generated/api-catalog.json'] as $relative) {
+            $file = $root . '/' . $relative;
+            if (!is_file($file) || is_link($file) || !is_string($sha = hash_file('sha256', $file))) {
+                throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_PLAN_CHANGED', 'Required development input is unavailable.');
+            }
+            $inputs[$relative] = $sha;
+        }
+        foreach (['web', 'platform', 'pc', 'uniapp'] as $client) {
+            foreach (['package.json', 'pnpm-lock.yaml', 'package-lock.json'] as $name) {
+                $relative = $client . '/' . $name;
+                $file = $root . '/' . $relative;
+                if (!file_exists($file) && !is_link($file)) continue;
+                if (!is_file($file) || is_link($file) || !is_string($sha = hash_file('sha256', $file))) {
+                    throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_PLAN_CHANGED', 'Required development input is unavailable.');
+                }
+                $inputs[$relative] = $sha;
+            }
+        }
+        return $inputs;
+    }
+
+    /** Reuse the application's existing native resource/connection admission. */
+    private function assertDevelopmentDatabase(): array
+    {
+        $this->assertDevelopmentInstanceMaintenanceAccess();
+        require_once dirname(__DIR__, 2) . '/database/environment-guard.php';
+        $registered = \guardedDatabaseConfig();
+        $registry = \projectResourceRegistry($registrySha256);
+        $resource = \registeredDatabase($registry, $registered['resource_id']);
+        $connection = Db::connect();
+        $config = $connection->getConfig();
+        $identity = $connection->query('SELECT DATABASE() AS database_name, @@server_uuid AS server_uuid', [], true)[0] ?? [];
+        if ($registered['environment'] !== 'development' || $registered['deployment_target'] !== 'local-development'
+            || $registered['consumer'] !== 'host' || ($config['type'] ?? null) !== 'mysql'
+            || !empty($config['deploy']) || !empty($config['rw_separate']) || !empty($config['break_reconnect'])
+            || (string) ($config['hostname'] ?? '') !== $registered['host']
+            || (string) ($config['hostport'] ?? '') !== $registered['port']
+            || ($identity['database_name'] ?? null) !== $registered['database']
+            || !is_string($resource['server_uuid'] ?? null)
+            || ($identity['server_uuid'] ?? null) !== $resource['server_uuid']) {
+            throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_DATABASE_MISMATCH', 'Registered development database identity does not match.');
+        }
+        return ['resource_id' => $registered['resource_id'], 'endpoint_id' => $registered['endpoint_id'],
+            'database' => $registered['database'], 'server_uuid' => $identity['server_uuid'], 'registry_sha256' => $registrySha256];
     }
 
     /**

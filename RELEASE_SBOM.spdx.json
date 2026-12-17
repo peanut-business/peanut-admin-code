@@ -2,10 +2,10 @@
   "spdxVersion": "SPDX-2.3",
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
-  "name": "Peanut Admin 5.1.45 dependency SBOM",
-  "documentNamespace": "https://github.com/peanut-business/peanut-admin-code/releases/tag/v5.1.45/sbom",
+  "name": "Peanut Admin 5.1.46 dependency SBOM",
+  "documentNamespace": "https://github.com/peanut-business/peanut-admin-code/releases/tag/v5.1.46/sbom",
   "creationInfo": {
-    "created": "2026-12-17T00:00:00Z",
+    "created": "2026-12-18T00:00:00Z",
     "creators": [
       "Organization: 花生科技",
       "Tool: scripts/generate-release-legal.mjs"
@@ -34,7 +34,7 @@
     {
       "name": "Peanut Admin",
       "SPDXID": "SPDXRef-Package-Peanut-Admin",
-      "versionInfo": "5.1.45",
+      "versionInfo": "5.1.46",
       "downloadLocation": "https://github.com/peanut-business/peanut-admin-code",
       "filesAnalyzed": false,
       "licenseConcluded": "Apache-2.0",
@@ -45,7 +45,7 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:github/peanut-business/peanut-admin-code@5.1.45"
+          "referenceLocator": "pkg:github/peanut-business/peanut-admin-code@5.1.46"
         }
       ]
     },
@@ -70,8 +70,8 @@
     },
     {
       "name": "guzzlehttp/guzzle",
-      "SPDXID": "SPDXRef-Package-composer-c6406ac536cb20a8ff77",
-      "versionInfo": "7.17.4",
+      "SPDXID": "SPDXRef-Package-composer-83fe39e837404ab157af",
+      "versionInfo": "7.19.1",
       "downloadLocation": "https://github.com/guzzle/guzzle.git",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -83,7 +83,7 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/guzzlehttp/guzzle@7.17.4"
+          "referenceLocator": "pkg:composer/guzzlehttp/guzzle@7.19.1"
         }
       ]
     },
@@ -108,8 +108,8 @@
     },
     {
       "name": "guzzlehttp/psr7",
-      "SPDXID": "SPDXRef-Package-composer-cb7be4f0f35706ae52ca",
-      "versionInfo": "2.13.7",
+      "SPDXID": "SPDXRef-Package-composer-5868f2f4d14dc526a328",
+      "versionInfo": "2.13.8",
       "downloadLocation": "https://github.com/guzzle/psr7.git",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -121,7 +121,7 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/guzzlehttp/psr7@2.13.7"
+          "referenceLocator": "pkg:composer/guzzlehttp/psr7@2.13.8"
         }
       ]
     },
@@ -944,8 +944,8 @@
     },
     {
       "name": "symfony/html-sanitizer",
-      "SPDXID": "SPDXRef-Package-composer-734b681e6a801d862641",
-      "versionInfo": "v7.4.25",
+      "SPDXID": "SPDXRef-Package-composer-7629931469f378510b4d",
+      "versionInfo": "v7.4.27",
       "downloadLocation": "https://github.com/symfony/html-sanitizer.git",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -957,7 +957,7 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/symfony/html-sanitizer@v7.4.25"
+          "referenceLocator": "pkg:composer/symfony/html-sanitizer@v7.4.27"
         }
       ]
     },
@@ -48529,7 +48529,7 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-c6406ac536cb20a8ff77",
+      "relatedSpdxElement": "SPDXRef-Package-composer-83fe39e837404ab157af",
       "comment": "composer; runtime"
     },
     {
@@ -48541,7 +48541,7 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-cb7be4f0f35706ae52ca",
+      "relatedSpdxElement": "SPDXRef-Package-composer-5868f2f4d14dc526a328",
       "comment": "composer; runtime"
     },
     {
@@ -48805,7 +48805,7 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-Package-composer-734b681e6a801d862641",
+      "relatedSpdxElement": "SPDXRef-Package-composer-7629931469f378510b4d",
       "comment": "composer; runtime"
     },
     {
