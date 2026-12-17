@@ -2,6 +2,12 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.46] - 2026-12-18
+
+- Add guarded prepared development module adoption with exact reviewed plan and registered database identity checks, transactional reconciliation and native dependency validation.
+- Provide local development paired database backup through the application's registered connection; pending migrations remain subject to native maintenance.
+- Update vulnerable locked dependencies; retain published PHP Core 5.1.6 and Web Core 5.1.8.
+
 ## [5.1.45] - 2026-12-17
 
 - Qualify large independent development repositories with bounded Git index output while retaining strict clean, hidden-edit and execution checks.
