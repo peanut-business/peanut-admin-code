@@ -1,6 +1,6 @@
 {
     "schema_version": 2,
-    "template_version": "5.1.46",
+    "template_version": "5.1.47",
     "protocol": "peanut.create-app-inventory.v2",
     "application": {
         "version": "0.1.0"
@@ -282,7 +282,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e86adc07a14546e49edd60d20046f37069695020131c6c0390a8b6a385eaea49"
+            "source_sha256": "e14b7b2b5be0db60fe3f837d62d16735fab2f8849a72930b375109d11112a31d"
         },
         {
             "path": "THIRD_PARTY_NOTICES.md",
@@ -296,7 +296,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "40e549ca8ddd419ed7ad53b9b393fe56ae679d4f0a0ada54df0a22a62ffa8279"
+            "source_sha256": "ddcb8949a85f6eb547b4c340f792fb95cf6c927dabfea3e1dedd31e7c8ed04ed"
         },
         {
             "path": "compose.yaml",
@@ -1363,7 +1363,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "59a0bd669b3a395635e7f7db6b29f777a86da2e388089e78d3e055e2e61599fd"
+            "source_sha256": "c064f0fa77e400c41b3e13983cd414ec9061c95d5444169940458d34676413ab"
         },
         {
             "path": "pc/pages/about.vue",
@@ -1809,7 +1809,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "0446370734d43f70e33e559065d07d6a7ae13139ab2b2cc35979e5943a5d4baf"
+            "source_sha256": "721d1e9e5d6ee5b11f4c8dde37f3970fceb146f0b8a5eed16513d07595884a3e"
         },
         {
             "path": "platform/pnpm-lock.yaml",
@@ -4046,6 +4046,19 @@
         {
             "path": "scripts/tests/template_candidate_stage_test.py",
             "target": "scripts/tests/template_candidate_stage_test.py",
+            "classification": "excluded",
+            "owner": "template-source-only",
+            "transform": "copy",
+            "mode": 420,
+            "profiles": [
+                "minimal",
+                "standard",
+                "full"
+            ]
+        },
+        {
+            "path": "scripts/tests/tenant-raw-query-rule-test.py",
+            "target": "scripts/tests/tenant-raw-query-rule-test.py",
             "classification": "excluded",
             "owner": "template-source-only",
             "transform": "copy",
@@ -11738,7 +11751,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "606b5130602696326845111d12e3764cd956f1874126489e67131ffc1bc10d20"
+            "source_sha256": "beae7a2d3508949dd14bb125ef7b407e92e2a9cf3a4652898df5382e61aa4abb"
         },
         {
             "path": "server/generated/openapi.json",
@@ -11752,7 +11765,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "514c4d72d33c9551f9610a008329633d2e809e3126bd76c9a1a4a8b66d467293"
+            "source_sha256": "daedc55761be27379316f7bbbd8c5735c45ffc49441a55bb08e8c076d0097d14"
         },
         {
             "path": "server/generated/platform-role-source.json",
@@ -11822,7 +11835,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "98457bdf50bfce2d479a337b5047ceb8e5b08af757e46652c211003889abcc2d"
+            "source_sha256": "77e91370554b6249c1166e12f28f3399f7dde957144124def47f35d1e5eee931"
         },
         {
             "path": "server/phpstan/bootstrap.php",
@@ -16450,7 +16463,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "de82efc25d440689ba3d3cafec6714091b219ec44ff5a6939de292010c2bb926"
+            "source_sha256": "ea0adafb84c469601b1a3e1e2cdaf2a61ce8a81fb11c0c66881cf77a200c4254"
         },
         {
             "path": "uniapp/pages.base.json",
@@ -16989,7 +17002,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "7670049ce3d10adc8813d12a39920a5f97d07d1cc65ad02edf09699c7af3a07d"
+            "source_sha256": "76373a104099d5148ee9f0e132c659c75394bdc5ad3be845c3ac37c189626a91"
         },
         {
             "path": "web/pnpm-lock.yaml",

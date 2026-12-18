@@ -253,7 +253,9 @@ jobs:
           ../scripts/project-composer install --no-interaction --no-progress --prefer-dist
 
       - name: Check tenant query rules
-        run: ./scripts/phpstan-tenant-guard
+        run: |
+          python3 scripts/tests/tenant-raw-query-rule-test.py
+          ./scripts/phpstan-tenant-guard
 
       - name: Install locked UniApp generator dependencies
         working-directory: uniapp
