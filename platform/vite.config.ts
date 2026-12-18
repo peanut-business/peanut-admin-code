@@ -58,7 +58,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
       : ''
   );
   return {
-    base: '/platform/',
+    base: command === 'serve' && !isPreview ? '/' : '/platform/',
     plugins: [standaloneOpsFallbackPlugin(rootDir), vue()],
     resolve: { dedupe: ['vue', 'pinia', 'element-plus'] },
     define: {

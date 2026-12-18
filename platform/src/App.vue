@@ -3273,9 +3273,10 @@
   }
   function takeManualInvitationLink(result: Invitation): string {
     if (!result.accept_token) return '';
-    const url = `${window.location.origin}/platform/?invitation=${encodeURIComponent(result.accept_token)}`;
+    const url = new URL(import.meta.env.BASE_URL, window.location.origin);
+    url.searchParams.set('invitation', result.accept_token);
     result.accept_token = undefined;
-    return url;
+    return url.toString();
   }
   function selectInvitationLink(event: Event) {
     if (event.target instanceof HTMLInputElement) event.target.select();

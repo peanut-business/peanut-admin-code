@@ -322,8 +322,8 @@ export function createBaseConfig(
     resolvedDeploymentMode === 'multi-tenant' &&
     fileEnv.VITE_MODULE_AUTHOR_GENERATOR === 'true';
   return {
-    // The admin SPA is published below server/public/admin in every environment.
-    base: '/admin/',
+    // Serve the development site at its domain root. PHP mounts the build at /admin/.
+    base: configEnv.command === 'serve' && !configEnv.isPreview ? '/' : '/admin/',
     plugins: [
       moduleContributionManifest(contributionEntries),
       modulePublicAssets(),
