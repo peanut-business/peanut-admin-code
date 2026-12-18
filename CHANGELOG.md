@@ -2,6 +2,11 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.47] - 2026-12-18
+
+- Classify the six schema-verified instance authorization catalogs as global in the tenant-query rule; retain rejection of tenant-owned and dynamic raw queries, with positive and negative regression coverage.
+- Retain published PHP Core 5.1.6 and Web Core 5.1.8.
+
 ## [5.1.46] - 2026-12-18
 
 - Add guarded prepared development module adoption with exact reviewed plan and registered database identity checks, transactional reconciliation and native dependency validation.

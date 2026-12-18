@@ -46,8 +46,10 @@ final class TenantRawQueryRule implements Rule
         'plan_node_capability',
         // Instance catalogs shared by tenant role assignments.
         'tenant_core_api',
+        'tenant_default_member_api',
         'tenant_direct_operation',
         'tenant_node_capability',
+        'tenant_public_role_node_config',
         'tenant_standalone_api',
         'plan_permission',
         'setting_definition',
@@ -62,6 +64,12 @@ final class TenantRawQueryRule implements Rule
         'platform_operator',
         'platform_operator_role',
         'platform_role',
+        // Instance-wide Platform authorization source and direct grants. Their
+        // Identity schema has no tenant_id and references Platform roles only.
+        'platform_role_authorization_source',
+        'platform_role_direct_state',
+        'platform_role_node',
+        'platform_role_node_api',
         'platform_role_permission',
     ];
 
