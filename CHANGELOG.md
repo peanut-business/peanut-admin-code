@@ -2,6 +2,12 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.49] - 2026-12-18
+
+- Serve Web and Platform Vite development at the domain root. Generate Platform invitation links under the active base path.
+- Preserve literal menu titles in the command palette and translate registered locale keys.
+- Align Workflow and optional module tests with the current official module sources.
+
 ## [5.1.48] - 2026-12-18
 
 - Adopt published PHP Core 5.1.7, which omits unknown exception message content from response-adapter logs; retain Web Core 5.1.8.

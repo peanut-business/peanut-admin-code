@@ -31,6 +31,7 @@ final class OptionalModuleCompositionTest extends TestCase
                 throw new RuntimeException('Explicit actual application source roots are required.');
             }
         }
+        require_once self::$application . '/server/vendor/topthink/framework/src/helper.php';
         self::$loader = new ClassLoader();
         self::$loader->addPsr4('app\\', self::$application . '/server/app');
         foreach (glob(self::$modules . '/server/app/modules/*/*/composer.json') as $path) {
@@ -54,7 +55,7 @@ final class OptionalModuleCompositionTest extends TestCase
         [$app, $registry] = $this->compose(false);
         self::assertCount(8, $registry->modules);
         $console = $app->make('console');
-        foreach (['refund:reconcile', 'workflow:install-managed', 'import-export:expire'] as $name) {
+        foreach (['refund:reconcile', 'workflow:install-managed', 'import-export:expire', 'ai:refresh'] as $name) {
             self::assertFalse($console->hasCommand($name));
         }
         self::assertSame([], $app->make(ModuleConsoleCommands::class)->contributions());
@@ -64,16 +65,21 @@ final class OptionalModuleCompositionTest extends TestCase
         self::assertFalse($app->bound(\PeanutAdmin\Modules\Notification\Contract\NotificationProducerRegistry::class));
     }
 
-    public function testTwentyTwoModulesRegisterActualCommandsAndOwnedRegistries(): void
+    public function testCurrentModuleSourcesRegisterActualCommandsAndOwnedRegistries(): void
     {
         [$app, $registry] = $this->compose(true);
-        self::assertCount(22, $registry->modules);
+        $keys = $registry->moduleKeys();
+        self::assertContains('peanut.workflow', $keys);
+        self::assertContains('peanut.notification', $keys);
         $commands = $app->make(ModuleConsoleCommands::class)->contributions();
         $console = $app->make('console');
         self::assertSame($console, $app->make('console'));
         self::assertTrue($console->hasCommand('route:list'));
         self::assertSame([], $app->config->get('console.commands'));
-        self::assertCount(3, $commands);
+        self::assertEqualsCanonicalizing(
+            ['refund:reconcile', 'workflow:install-managed', 'import-export:expire', 'ai:refresh'],
+            array_keys($commands),
+        );
         foreach ($commands as $name => $class) {
             self::assertTrue($console->hasCommand($name));
             self::assertSame($name, (new $class())->getName());
@@ -82,7 +88,7 @@ final class OptionalModuleCompositionTest extends TestCase
         self::assertSame(['refund:reconcile' => 'peanut.payment'], $app->config->get('console.module_commands'));
         $scheduler = new CrontabCommandService($commands, $app->config->get('console.module_commands'));
         $scheduler->assertTenantAware('refund:reconcile');
-        foreach (['workflow:install-managed', 'import-export:expire'] as $name) {
+        foreach (['workflow:install-managed', 'import-export:expire', 'ai:refresh'] as $name) {
             try {
                 $scheduler->assertTenantAware($name);
                 self::fail('CLI command acquired Tenant scheduler authority.');
