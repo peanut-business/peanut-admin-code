@@ -18,7 +18,7 @@ final class InstallationExecutionException extends \RuntimeException
 
     public function details(): array
     {
-        return $this->diagnostic + [
+        $details = $this->diagnostic + [
             'category' => match (true) {
                 str_contains($this->errorCode, 'UNKNOWN'), str_contains($this->errorCode, 'UNAVAILABLE') => 'unknown',
                 str_contains($this->errorCode, 'PARTIAL') => 'partial',
@@ -31,5 +31,8 @@ final class InstallationExecutionException extends \RuntimeException
             'writes' => ['outcome' => 'not_confirmed_by_this_error'],
             'safe_retry' => false,
         ];
+        $details['data_written'] = $details['writes'];
+
+        return $details;
     }
 }

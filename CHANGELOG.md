@@ -2,6 +2,11 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.50] - 2026-12-19
+
+- Return structured diagnostics for rejected cross-origin installation requests while preserving the existing HTTP and API codes.
+- Expose consistent write-state information in installation exceptions.
+
 ## [5.1.49] - 2026-12-18
 
 - Serve Web and Platform Vite development at the domain root. Generate Platform invitation links under the active base path.
