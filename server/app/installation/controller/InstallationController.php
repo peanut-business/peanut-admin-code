@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace app\installation\controller;
 
 use app\BaseController;
+use app\common\exception\installation\InstallationExecutionException;
 use app\common\traits\ApiResponseTrait;
 use app\common\services\installation\InstallationExecutionHost;
 use app\common\services\installation\InstallationConfigurationHost;
@@ -109,10 +110,14 @@ final class InstallationController extends BaseController
     private function assertSameOrigin(): void
     {
         if (!$this->sameOriginRequest()) {
-            throw \app\common\http\ApiProblem::fromEnvelope(
+            throw new InstallationExecutionException(
+                'INSTALL_REQUEST_ORIGIN_INVALID',
                 '安装请求来源无效。',
-                ['error_code' => 'INSTALL_REQUEST_ORIGIN_INVALID'],
-                40300,
+                403,
+                null,
+                ['stage' => 'request_admission',
+                    'remedy' => '从安装页面所在的同源地址重新发起请求。',
+                    'writes' => ['outcome' => 'none']],
             );
         }
     }
