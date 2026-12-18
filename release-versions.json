@@ -1,17 +1,17 @@
 {
   "schema_version": 3,
   "protocol": "peanut.release-versions.v3",
-  "source_product_version": "5.1.47",
+  "source_product_version": "5.1.48",
   "instance_version": null,
-  "scaffold_template": "5.1.47",
+  "scaffold_template": "5.1.48",
   "generated_instance_default": "0.1.0",
   "core_php": {
     "package": "peanut-admin/core",
-    "constraint": "5.1.6",
-    "resolved_version": "v5.1.6",
+    "constraint": "5.1.7",
+    "resolved_version": "v5.1.7",
     "source_type": "git",
     "source_url": "https://github.com/peanut-business/peanut-admin-core-php.git",
-    "source_reference": "dd7ea432385c8546526f2c49e1d44d2d36cf5ab5"
+    "source_reference": "59a909e822ac8aee39093659a66cb7b67c87184d"
   },
   "core_web": {
     "source_type": "git",

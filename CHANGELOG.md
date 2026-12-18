@@ -2,6 +2,11 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.48] - 2026-12-18
+
+- Adopt published PHP Core 5.1.7, which omits unknown exception message content from response-adapter logs; retain Web Core 5.1.8.
+- Qualify the composed host with official Identity 4.0.12 from Module catalog v1.0.26, matching its source used for static analysis.
+
 ## [5.1.47] - 2026-12-18
 
 - Classify the six schema-verified instance authorization catalogs as global in the tenant-query rule; retain rejection of tenant-owned and dynamic raw queries, with positive and negative regression coverage.

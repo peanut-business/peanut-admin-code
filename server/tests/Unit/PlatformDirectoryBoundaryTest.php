@@ -198,15 +198,26 @@ final class PlatformDirectoryBoundaryTest extends TestCase
         $this->permissions->keys = array_values(array_diff($this->permissions->keys, [$permission]));
         ++$this->permissions->currentRevision;
         $this->connection->observedSql = [];
+        $this->connection->observedBinds = [];
         try {
             $this->queries->$method($this->context, $method === 'owner' ? 1 : new PageRequest());
             self::fail('Unauthorized directory access was accepted.');
         } catch (AuthorizationException) {
-            self::assertSame(
-                ["SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'pa_platform_role_%'"],
-                $this->connection->observedSql,
-                'Only the authorization source schema probe may run before a denied directory read.',
-            );
+            $queries = $this->connection->observedSql;
+            $binds = $this->connection->observedBinds;
+            // Older Identity archives perform a single raw schema probe. The
+            // official 4.0.12 archive uses ThinkORM's bound metadata query.
+            // Neither form may read any directory or authorization data table.
+            if ($queries === ["SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'pa_platform_role_%'"]) {
+                self::assertSame([[]], $binds);
+            } else {
+                self::assertCount(2, $queries, 'Only the authorization source schema probes may run before a denied directory read.');
+                self::assertCount(2, $binds);
+                self::assertSame("PRAGMA table_info( 'sqlite_master' )", $queries[0]);
+                self::assertSame([], $binds[0]);
+                self::assertSame(1, preg_match('/^SELECT `name` FROM `sqlite_master` WHERE  `type` = :(ThinkBind_1_[0-9]+_) $/D', $queries[1], $matches));
+                self::assertSame([$matches[1] => ['table', \think\db\Connection::PARAM_STR]], $binds[1]);
+            }
         }
     }
 
@@ -244,6 +255,7 @@ final class PlatformDirectoryPermissions implements PlatformAuthorizationReposit
 final class PlatformDirectoryFixtureConnection extends \think\db\connector\Sqlite
 {
     public array $observedSql = [];
+    public array $observedBinds = [];
 
     public function __construct(private readonly PDO $fixture)
     {
@@ -258,6 +270,7 @@ final class PlatformDirectoryFixtureConnection extends \think\db\connector\Sqlit
     public function getPDOStatement(string $sql, array $bind = [], bool $master = false, bool $procedure = false): PDOStatement
     {
         $this->observedSql[] = $sql;
+        $this->observedBinds[] = $bind;
         foreach (['role', 'permission'] as $alias) {
             $sql = str_replace("GROUP_CONCAT(DISTINCT {$alias}.`key` ORDER BY {$alias}.`key` SEPARATOR ',')", "fixture_sorted_keys({$alias}.`key`)", $sql);
         }
