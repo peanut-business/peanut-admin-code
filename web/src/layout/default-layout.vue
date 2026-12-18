@@ -132,6 +132,13 @@
   const permission = usePermission();
   const { t, getLocaleMessage } = useI18n();
   const { menuTree } = useMenuTree();
+  const translateMenuLocale = (locale: string) => {
+    const hasMessage = (language: 'zh-CN' | 'en-US') =>
+      Object.prototype.hasOwnProperty.call(getLocaleMessage(language), locale);
+    return locale && (hasMessage('zh-CN') || hasMessage('en-US'))
+      ? t(locale)
+      : '';
+  };
   const commands = computed<ShellCommand[]>(() => {
     const result: ShellCommand[] = [];
     const collect = (routes: RouteRecordRaw[]) => {
@@ -143,7 +150,7 @@
         if (!item.name || item.meta?.hideInMenu) return;
         const { name } = item;
         const locale = String(item.meta?.locale || '');
-        const translated = locale ? t(locale) : '';
+        const translated = translateMenuLocale(locale);
         result.push({
           id: String(name),
           label:
@@ -199,18 +206,7 @@
       )
       .map((item) => {
         const locale = String(item.meta?.locale || '');
-        const translated =
-          locale &&
-          (Object.prototype.hasOwnProperty.call(
-            getLocaleMessage('zh-CN'),
-            locale
-          ) ||
-            Object.prototype.hasOwnProperty.call(
-              getLocaleMessage('en-US'),
-              locale
-            ))
-            ? t(locale)
-            : '';
+        const translated = translateMenuLocale(locale);
         return {
           path: item.path,
           label:

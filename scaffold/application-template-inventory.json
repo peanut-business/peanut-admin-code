@@ -18501,7 +18501,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "54416861f75dec30c811957d5a5df2520d1ed6f689462332356681d0fdbacebe"
+            "source_sha256": "40dc41589004879d7d5da5fe15f21b6d05b5438bf55947ccf86b228975ae6aa6"
         },
         {
             "path": "web/src/layout/page-layout.vue",
