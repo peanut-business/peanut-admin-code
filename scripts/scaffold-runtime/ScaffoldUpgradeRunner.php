@@ -684,6 +684,12 @@ final class ScaffoldUpgradeRunner
             $artifact = $this->targetContent($to, $action, $plan);
             $destination = ScaffoldPathGuard::projectPath($root, $action['path']);
             $live = $artifact;
+            if (isset($action['workspace_importers'])) {
+                $live = $this->projectWorkspaceImporters($artifact, $action['workspace_importers']);
+                if (!hash_equals($action['application_sha256'], hash('sha256', $live))) {
+                    throw new RuntimeException('SCAFFOLD_LOCK_PROJECTION_CHANGED: ' . $action['path']);
+                }
+            }
             if (isset($action['api_version'])) {
                 $live = $this->apiVersionBytes((string) file_get_contents($destination), $action['path'], $action['api_version']);
                 if (!hash_equals($action['application_sha256'], hash('sha256', $live))) {
@@ -1545,6 +1551,19 @@ final class ScaffoldUpgradeRunner
                 && $this->compositionInputsUnchanged($path, $currentVersionContent, $targetContent, $from, $to, $targetParameters, $versionContract)) {
                 $upstreamChanged = false;
             }
+            if ($projectChanged && $upstreamChanged && $current['mode'] === $before['mode']) {
+                $importers = $this->lockWriterDelta($root, $path, $currentVersionContent, $targetContent);
+                if ($importers !== null) {
+                    $action = $this->action($path, $after, 'regenerate', 'lock_writer_projection', false, $current, $targetDigest);
+                    if ($importers !== '') {
+                        $action['workspace_importers'] = $importers;
+                        $live = $this->projectWorkspaceImporters($targetContent, $importers);
+                        $action['application_sha256'] = hash('sha256', $live);
+                    }
+                    $actions[] = $action;
+                    continue;
+                }
+            }
             if ($projectChanged && $upstreamChanged) {
                 $actions[] = $this->action($path, $after, 'conflict', 'both_project_and_upstream_modified', true, $current, $targetDigest);
             } elseif ($projectChanged) {
@@ -1605,6 +1624,59 @@ final class ScaffoldUpgradeRunner
             $doc->info->version = $binding['version'];
         }
         return $encode($doc);
+    }
+
+    /** Permit a signed upstream replacement only for known package-manager metadata. */
+    private function lockWriterDelta(string $root, string $path, string $baseline, string $target): ?string
+    {
+        $composer = $path === 'server/composer.lock';
+        if (!$composer && !in_array($path, ['web/pnpm-lock.yaml', 'platform/pnpm-lock.yaml',
+            'pc/pnpm-lock.yaml', 'uniapp/pnpm-lock.yaml'], true)) {
+            return null;
+        }
+        $local = file_get_contents(ScaffoldPathGuard::projectPath($root, $path));
+        if (!is_string($local)) {
+            return null;
+        }
+        if ($composer) {
+            // Keep content-hash, package records and platform constraints byte-exact.
+            $writer = '/^    "plugin-api-version": "2\.\d+\.\d+"$/m';
+            $left = preg_replace($writer, '', $local, -1, $localCount);
+            $right = preg_replace($writer, '', $baseline, -1, $baselineCount);
+            return $localCount === 1 && $baselineCount === 1 && $left === $right ? '' : null;
+        }
+        // pnpm 9 may insert an empty workspace importer even during frozen installs.
+        // Match only additional empty entries at the end of importers, never package data.
+        $boundary = "\npackages:\n";
+        $offset = strpos($baseline, $boundary);
+        if ($offset === false || !str_starts_with($baseline, "lockfileVersion: '9.0'\n")
+            || !str_contains(substr($baseline, 0, $offset), "\nimporters:\n")
+            || !str_starts_with($local, substr($baseline, 0, $offset))
+            || !str_ends_with($local, substr($baseline, $offset))) {
+            return null;
+        }
+        $extra = substr($local, $offset, strlen($local) - strlen($baseline));
+        if (!preg_match('~\A(?:\n  src/modules/[a-z0-9][a-z0-9-]*: \{\}\n)+\z~D', $extra)
+            || !str_starts_with($target, "lockfileVersion: '9.0'\n")
+            || !str_contains($target, "\nimporters:\n") || substr_count($target, $boundary) !== 1) {
+            return null;
+        }
+        $lines = explode("\n\n", trim($extra));
+        if (count($lines) !== count(array_unique($lines))) {
+            return null;
+        }
+        foreach ($lines as $line) {
+            $key = explode(':', trim($line), 2)[0];
+            if (str_contains($target, $key . ':') || str_contains($baseline, $key . ':')) {
+                return null;
+            }
+        }
+        return $extra;
+    }
+
+    private function projectWorkspaceImporters(string $target, string $extra): string
+    {
+        return str_replace("\npackages:\n", $extra . "\npackages:\n", $target);
     }
 
     /** Ignore only non-functional upstream differences; keep the application's composed bytes. */

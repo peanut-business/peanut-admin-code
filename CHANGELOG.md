@@ -2,6 +2,11 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.52] - 2026-12-19
+
+- Reconcile local Composer writer metadata and empty pnpm workspace importers against the release baseline.
+- Check development maintenance access before adopting prepared modules and retain transactional metadata updates when no migration is pending.
+
 ## [5.1.51] - 2026-12-19
 
 - Resolve Composer writer metadata differences during upgrades and protect dependency locks from whole-file conflict decisions.

@@ -182,11 +182,20 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
         }
         $lockKeys = array_values(array_unique($keys));
         sort($lockKeys, SORT_STRING);
-        $apply = function () use ($changes, $validate, $verify, $maintenance): array {
+        $migrate = false;
+        foreach ($changes as $package) {
+            foreach ($package['application_migrations'] ?? [] as $migration) {
+                if (($migration['disposition'] ?? null) === 'pending') {
+                    $migrate = $maintenance;
+                    break 2;
+                }
+            }
+        }
+        $apply = function () use ($changes, $validate, $verify, $migrate): array {
             $validate();
             $results = [];
             foreach ($changes as $package) {
-                $results[] = $this->reconcile($package['key'], true, withoutMigrations: !$maintenance, reviewedPlan: $package);
+                $results[] = $this->reconcile($package['key'], true, withoutMigrations: !$migrate, reviewedPlan: $package);
             }
             $verify();
             return $results;
@@ -194,7 +203,7 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
         // MySQL DDL commits implicitly. Only metadata-only adoption is transactional.
         $operation = fn(): array => $this->withMigrationLock(
             $this->resolver->require($changes[array_key_first($changes)]['key']),
-            fn(): array => $maintenance ? $apply() : Db::transaction($apply),
+            fn(): array => $migrate ? $apply() : Db::transaction($apply),
         );
         foreach (array_reverse($lockKeys) as $key) {
             $next = $operation;
