@@ -497,6 +497,95 @@ final class ScaffoldUpgradeRunner
         });
     }
 
+    /** Use the same ledger decision before stopping services and again under the write lock. */
+    public function inspectAdmission(string $projectRoot, string $planPath): array
+    {
+        return $this->locked($projectRoot, function (string $root) use ($planPath): array {
+            $plan = $this->loadPlan($root, $planPath);
+            if (isset($plan['execution_id']) || $plan['status'] !== 'ready') {
+                throw new RuntimeException('SCAFFOLD_EXECUTION_PLAN_MISMATCH');
+            }
+            try {
+                $this->admissionHistory($this->ledger($root), $plan, null);
+            } catch (RuntimeException $error) {
+                if ($error->getMessage() !== 'SCAFFOLD_EXECUTION_UNSETTLED') {
+                    throw $error;
+                }
+                return ['status' => 'unsettled', 'candidate' => $plan['candidate']];
+            }
+            return ['status' => 'settled', 'candidate' => $plan['candidate']];
+        });
+    }
+
+    private function admissionHistory(ScaffoldUpgradeLedger $ledger, array $plan, ?string $executionId): array
+    {
+        $latest = [];
+        $events = [];
+        foreach ($ledger->all() as $row) {
+            if ($executionId !== null && ($row['execution_id'] ?? null) === $executionId) {
+                throw new RuntimeException('SCAFFOLD_EXECUTION_REPLAY');
+            }
+            if (in_array($row['operation'] ?? null, ['authorize', 'apply', 'verify', 'recover', 'cancel'], true)) {
+                $events[] = $row;
+                $latest[$row['candidate'] . ':' . ($row['execution_id'] ?? 'legacy')] = $row;
+            }
+        }
+        foreach ($latest as $row) {
+            if (!in_array($row['status'] ?? null, ['verified', 'recovered', 'cancelled'], true)
+                && !$this->supersededLegacyApply($row, $events, $plan)) {
+                throw new RuntimeException('SCAFFOLD_EXECUTION_UNSETTLED');
+            }
+        }
+        return $latest;
+    }
+
+    // Old clients could move on after apply without recording verify. Only a
+    // subsequently verified installation matching the live plan can supersede it.
+    // Never give the old operation a verified receipt or permit its replay.
+    private function supersededLegacyApply(array $row, array $events, array $plan): bool
+    {
+        if (array_key_exists('execution_id', $row) || $row['operation'] !== 'apply'
+            || ($row['status'] ?? null) !== 'applied' || $row['candidate'] === $plan['candidate']
+            || !preg_match('/^sha256:[a-f0-9]{64}$/D', $row['post_sha256'] ?? '')) {
+            return false;
+        }
+        $last = end($events);
+        while (in_array($last['status'] ?? null, ['recovered', 'cancelled'], true)) {
+            $id = $last['execution_id'] ?? null;
+            if (!$id || ($last['post_sha256'] ?? null) !== $plan['identity']['managed_pre_sha256']) {
+                return false;
+            }
+            do {
+                $last = prev($events);
+            } while (($last['execution_id'] ?? null) === $id);
+        }
+        $from = $plan['identity']['from'];
+        if (($last['operation'] ?? null) !== 'verify' || $last['status'] !== 'verified'
+            || ($last['post_sha256'] ?? null) !== $plan['identity']['managed_pre_sha256']
+            || ($last['to']['version'] ?? null) === ($row['to']['version'] ?? null)) {
+            return false;
+        }
+        foreach (['version', 'inventory_sha256', 'source_identity'] as $key) {
+            if (!isset($from[$key]) || ($last['to'][$key] ?? null) !== $from[$key]) {
+                return false;
+            }
+        }
+        $index = array_search($row, $events, true);
+        if ($index === false) { return false; }
+        $started = $events[$index + 1] ?? [];
+        $applied = $events[$index + 2] ?? [];
+        $verified = $events[$index + 3] ?? [];
+        return ($started['operation'] ?? null) === 'apply' && $started['status'] === 'started'
+            && isset($row['to']['version']) && ($started['from']['version'] ?? null) === $row['to']['version']
+            && $started['candidate'] !== $row['candidate']
+            && ($applied['operation'] ?? null) === 'apply' && $applied['status'] === 'applied'
+            && ($verified['operation'] ?? null) === 'verify' && $verified['status'] === 'verified'
+            && $started['candidate'] === $applied['candidate'] && $applied['candidate'] === $verified['candidate']
+            && isset($started['plan_sha256'], $applied['post_sha256'])
+            && $started['plan_sha256'] === $applied['plan_sha256'] && $applied['plan_sha256'] === $verified['plan_sha256']
+            && $applied['post_sha256'] === $verified['post_sha256'];
+    }
+
     /** Explicit new authorization, separate from the deterministic content plan.
      * Rebuild the native preview under the same physical source lock before admission. */
     public function authorizeExecution(string $projectRoot, string $planPath, string $executionId, string $confirmedPlanSha256): array
@@ -507,20 +596,7 @@ final class ScaffoldUpgradeRunner
                 throw new RuntimeException('SCAFFOLD_EXECUTION_PLAN_MISMATCH');
             }
             $ledger = $this->ledger($root);
-            $latest = [];
-            foreach ($ledger->all() as $row) {
-                if (($row['execution_id'] ?? null) === $executionId) {
-                    throw new RuntimeException('SCAFFOLD_EXECUTION_REPLAY');
-                }
-                if (in_array($row['operation'] ?? null, ['authorize', 'apply', 'verify', 'recover', 'cancel'], true)) {
-                    $latest[$row['candidate'] . ':' . ($row['execution_id'] ?? 'legacy')] = $row;
-                }
-            }
-            foreach ($latest as $row) {
-                if (!in_array($row['status'] ?? null, ['verified', 'recovered', 'cancelled'], true)) {
-                    throw new RuntimeException('SCAFFOLD_EXECUTION_UNSETTLED');
-                }
-            }
+            $latest = $this->admissionHistory($ledger, $plan, $executionId);
             $history = array_values(array_filter($latest, static fn(array $row): bool => $row['candidate'] === $plan['candidate']));
             $prior = $history === [] ? null : $history[array_key_last($history)];
             if (!$this->hasEvent($ledger, $plan['candidate'], 'preflight', 'ready')
@@ -752,9 +828,9 @@ final class ScaffoldUpgradeRunner
         });
     }
 
-    public function recover(string $projectRoot, string $planPath): array
+    public function recover(string $projectRoot, string $planPath, bool $checkOnly = false): array
     {
-        return $this->withInstallationPlan($projectRoot, $planPath, true, function (string $root, array $plan): array {
+        return $this->withInstallationPlan($projectRoot, $planPath, true, function (string $root, array $plan) use ($checkOnly): array {
             $this->retainedUpstreamDeletions($root, $plan);
             $ledger = $this->ledger($root);
             $state = $this->executionState($ledger, $plan);
@@ -797,6 +873,12 @@ final class ScaffoldUpgradeRunner
                         ScaffoldUpgradeFileStore::baselineRecoveryBytes(dirname($manifestPath), $relative, $before);
                     }
                 }
+            }
+            if ($checkOnly) {
+                if (!isset($plan['execution_id']) || $state !== 'failed') {
+                    throw new RuntimeException('SCAFFOLD_EXECUTION_RECOVERY_DENIED');
+                }
+                return ['status' => 'recoverable', 'candidate' => $plan['candidate'], 'execution_id' => $plan['execution_id']];
             }
             $already = ScaffoldUpgradeFileStore::restore($root, $manifestPath, $recovery);
             $this->assertModuleProjection($root, $plan);

@@ -70,7 +70,8 @@ $upgrade = $package;
 $upgrade['modules'] = [['module_key'=>'acme.active']];
 $upgrade['migration_scope']['migrations'] = $upgrade['application_migrations'] = [$pending];
 $maintenancePlan = array_replace($plan, ['packages'=>[$upgrade]]);
-if (ModuleReconcile::preparedDevelopmentChanges($maintenancePlan, true) !== ['acme.active']) {
+if (ModuleReconcile::preparedDevelopmentChanges($maintenancePlan, true, $pendingKeys) !== ['acme.active']
+    || $pendingKeys !== ['acme.active@20261219000001']) {
     throw new RuntimeException('Reviewed release migration not selected');
 }
 $newTable = $upgrade;

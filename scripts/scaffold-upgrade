@@ -41,10 +41,10 @@ function upgradePathList(string $value): array
 
 $command = $argv[1] ?? null;
 if ($command === 'capabilities' && $argc === 2) {
-    echo json_encode(['protocol' => 'peanut.scaffold-upgrade-capabilities.v1', 'execution_batches' => true], JSON_THROW_ON_ERROR) . PHP_EOL;
+    echo json_encode(['protocol' => 'peanut.scaffold-upgrade-capabilities.v1', 'execution_batches' => true, 'execution_inspection' => true], JSON_THROW_ON_ERROR) . PHP_EOL;
     exit(0);
 }
-if (!in_array($command, ['template-plan', 'preflight', 'resolve', 'authorize', 'apply', 'verify', 'recover', 'rollback'], true)) {
+if (!in_array($command, ['template-plan', 'preflight', 'resolve', 'authorize', 'apply', 'verify', 'recover', 'rollback', 'inspect-admission', 'inspect-recovery'], true)) {
     usage();
 }
 $options = [];
@@ -216,6 +216,8 @@ try {
             upgradePathList($options['preserve-paths']),
             upgradePathList($options['replace-paths']),
         ),
+        'inspect-admission' => $runner->inspectAdmission($options['project-root'], $options['plan']),
+        'inspect-recovery' => $runner->recover($options['project-root'], $options['plan'], true),
         'apply' => $runner->apply($options['project-root'], $options['plan']),
         'authorize' => $runner->authorizeExecution($options['project-root'], $options['plan'], $options['execution-id'], $options['confirm-plan-sha256']),
         'verify' => $runner->verify($options['project-root'], $options['plan']),

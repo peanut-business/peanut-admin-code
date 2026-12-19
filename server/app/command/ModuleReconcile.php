@@ -74,7 +74,7 @@ final class ModuleReconcile extends ModuleContextualCommand
                 $this->assertDevelopmentInstanceMaintenanceAccess();
                 $database = $this->assertDevelopmentDatabase();
                 $plan = $this->lockedPlan($service, true);
-                $changes = self::preparedDevelopmentChanges($plan, $maintenance);
+                $changes = self::preparedDevelopmentChanges($plan, $maintenance, $pendingMigrations);
                 if ($maintenance) {
                     $plan['release_maintenance'] = true;
                 }
@@ -84,7 +84,12 @@ final class ModuleReconcile extends ModuleContextualCommand
                 $inputs = $this->developmentInputs();
                 $digest = self::developmentPlanDigest($plan, $database, $inputs);
                 if ((bool) $input->getOption('plan-only')) {
-                    return $plan + ['development_prepared' => true, 'change_count' => count($changes), 'development_plan_sha256' => $digest];
+                    return $plan + [
+                        'development_prepared' => true,
+                        'change_count' => count($changes),
+                        'development_plan_sha256' => $digest,
+                        'pending_migrations' => $pendingMigrations,
+                    ];
                 }
                 // The existing lifecycle verifies installed dependencies, locks
                 // each package and revalidates its native migration plan.
@@ -314,7 +319,7 @@ final class ModuleReconcile extends ModuleContextualCommand
     }
 
     /** Release maintenance may migrate only the reviewed active package. Host migrations keep their own entry. */
-    public static function preparedDevelopmentChanges(array $plan, bool $maintenance = false): array
+    public static function preparedDevelopmentChanges(array $plan, bool $maintenance = false, ?array &$pendingMigrations = null): array
     {
         $deny = static function (): never {
             throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED', 'Use native local maintenance for pending migrations, missing schema or incomplete module plans.');
@@ -323,6 +328,7 @@ final class ModuleReconcile extends ModuleContextualCommand
             $deny();
         }
         $changes = [];
+        $pendingMigrations = [];
         foreach ($plan['packages'] as $package) {
             $scope = $package['migration_scope'] ?? [];
             if (($package['may_apply'] ?? false) !== true || ($package['planning_complete'] ?? false) !== true
@@ -353,6 +359,7 @@ final class ModuleReconcile extends ModuleContextualCommand
                     || !preg_match('/^[a-f0-9]{64}$/D', (string) ($migration['sha256'] ?? ''))) {
                     $deny();
                 }
+                $pendingMigrations[] = $migration['module_key'] . '@' . $migration['migration_key'];
                 foreach ($migration['declared_tables'] ?? [] as $table) {
                     if (!is_string($table) || $table === '') $deny();
                     $pendingTables[$table] = true;
