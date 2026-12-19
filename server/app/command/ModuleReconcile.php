@@ -36,6 +36,8 @@ final class ModuleReconcile extends ModuleContextualCommand
             ->addOption('selected-installed', null, Option::VALUE_REQUIRED | Option::VALUE_IS_ARRAY, 'Prepare and reconcile only these already installed locked package keys')
             ->addOption('replace-ai-key', null, Option::VALUE_REQUIRED, 'Reconcile the supported old AI installation into this already prepared target key')
             ->addOption('plan-only', null, Option::VALUE_NONE, 'Read the locked Plugin plans without lifecycle changes')
+            ->addOption('maintenance-backup', null, Option::VALUE_REQUIRED, 'Local paired backup receipt for this maintenance window')
+            ->addOption('release-maintenance', null, Option::VALUE_NONE, 'Review or apply prepared release module migrations on a registered local development database')
             ->addOption('development-prepared', null, Option::VALUE_NONE, 'Adopt prepared active development Modules without pending migrations')
             ->addOption('confirm-development-plan', null, Option::VALUE_REQUIRED, 'Exact digest of the reviewed development adoption plan');
     }
@@ -50,20 +52,33 @@ final class ModuleReconcile extends ModuleContextualCommand
         $preparedRelease = (bool) $input->getOption('prepared-release');
         $replaceAiKey = $input->getOption('replace-ai-key');
         $developmentPrepared = (bool) $input->getOption('development-prepared');
+        $maintenance = (bool) $input->getOption('release-maintenance');
         $confirmation = $input->getOption('confirm-development-plan');
-        if (is_string($confirmation) && (!$developmentPrepared || (bool) $input->getOption('plan-only'))) {
+        $backup = $input->getOption('maintenance-backup');
+        if (($maintenance && $developmentPrepared)
+            || ($backup !== null && (!$maintenance || (bool) $input->getOption('plan-only')))) {
             $output->writeln('{"error":"PLUGIN_RECONCILE_SCOPE_CONFLICT"}');
             return 1;
         }
-        if ($developmentPrepared) {
+        if (is_string($confirmation) && ((!$developmentPrepared && !$maintenance) || (bool) $input->getOption('plan-only'))) {
+            $output->writeln('{"error":"PLUGIN_RECONCILE_SCOPE_CONFLICT"}');
+            return 1;
+        }
+        if ($developmentPrepared || $maintenance) {
             if (!$releaseLocked || !$preparedRelease || $officialLocked || $selected !== [] || is_string($replaceAiKey)) {
                 $output->writeln('{"error":"PLUGIN_RECONCILE_SCOPE_CONFLICT"}');
                 return 1;
             }
-            return $this->runModuleOperation($output, function ($service) use ($input, $confirmation): array {
+            return $this->runModuleOperation($output, function ($service) use ($input, $confirmation, $maintenance, $backup): array {
+                if (!$maintenance) {
+                    $this->assertDevelopmentInstanceMaintenanceAccess();
+                }
                 $database = $this->assertDevelopmentDatabase();
                 $plan = $this->lockedPlan($service, true);
-                $changes = self::preparedDevelopmentChanges($plan);
+                $changes = self::preparedDevelopmentChanges($plan, $maintenance);
+                if ($maintenance) {
+                    $plan['release_maintenance'] = true;
+                }
                 $activeKeys = array_column(array_filter($plan['packages'], static fn(array $p): bool => $p['action'] !== 'preserve_disabled'), 'key');
                 $service->verifyPreparedDevelopment($activeKeys);
                 self::assertSourceApiCatalogReady(dirname(__DIR__, 2));
@@ -75,15 +90,21 @@ final class ModuleReconcile extends ModuleContextualCommand
                 // The existing lifecycle verifies installed dependencies, locks
                 // each package and revalidates its native migration plan.
                 self::assertDevelopmentConfirmation($digest, $confirmation, $changes !== []);
+                if ($maintenance && $changes !== []) {
+                    self::assertMaintenanceBackup($backup, $database);
+                }
                 $assertInputs = function () use ($database, $inputs): void {
                     if ($this->assertDevelopmentDatabase() !== $database || $this->developmentInputs() !== $inputs) {
                         throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_PLAN_CHANGED', 'Development source or database identity changed.');
                     }
                 };
                 $results = $service->reconcilePreparedDevelopment($plan['packages'],
-                    function () use ($service, $database, $inputs, $digest, $assertInputs, $changes): void {
+                    function () use ($service, $database, $inputs, $digest, $assertInputs, $changes, $maintenance): void {
                         $assertInputs();
                         $current = $this->lockedPlan($service, true);
+                        if ($maintenance) {
+                            $current['release_maintenance'] = true;
+                        }
                         if (!hash_equals($digest, self::developmentPlanDigest($current, $database, $inputs))) {
                             throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_PLAN_CHANGED', 'Reviewed development adoption plan changed.');
                         }
@@ -100,6 +121,7 @@ final class ModuleReconcile extends ModuleContextualCommand
                             throw new ModuleLifecycleException('PLUGIN_RECONCILE_RESULT_INVALID', 'Locked development installation has not converged.');
                         }
                     },
+                    $maintenance,
                 );
                 return ['development_prepared' => true, 'status' => $changes === [] ? 'unchanged' : 'adopted',
                     'change_count' => count($changes), 'development_plan_sha256' => $digest, 'packages' => $results];
@@ -288,8 +310,8 @@ final class ModuleReconcile extends ModuleContextualCommand
             'may_apply' => !in_array(false, array_column($packages, 'may_apply'), true)];
     }
 
-    /** Never turn an absent, disabled, failed or migration-bearing package into an automatic adoption. */
-    public static function preparedDevelopmentChanges(array $plan): array
+    /** Release maintenance may migrate only the reviewed active package. Host migrations keep their own entry. */
+    public static function preparedDevelopmentChanges(array $plan, bool $maintenance = false): array
     {
         $deny = static function (): never {
             throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED', 'Use native local maintenance for pending migrations, missing schema or incomplete module plans.');
@@ -307,8 +329,24 @@ final class ModuleReconcile extends ModuleContextualCommand
                 || !is_array($scope['host_migrations'] ?? null) || !is_array($scope['migrations'] ?? null)) {
                 $deny();
             }
-            foreach ([...$package['application_migrations'], ...$scope['host_migrations'], ...$scope['migrations']] as $migration) {
+            if ($package['application_migrations'] !== $scope['migrations']) {
+                $deny();
+            }
+            foreach ($scope['host_migrations'] as $migration) {
                 if (($migration['disposition'] ?? null) !== 'already_applied') {
+                    $deny();
+                }
+            }
+            foreach ($scope['migrations'] as $migration) {
+                if (($migration['disposition'] ?? null) === 'already_applied') {
+                    continue;
+                }
+                if (!$maintenance || $package['action'] !== 'planned_upgrade'
+                    || ($migration['disposition'] ?? null) !== 'pending'
+                    || !is_string($migration['module_key'] ?? null)
+                    || !in_array($migration['module_key'], array_column($package['modules'] ?? [], 'module_key'), true)
+                    || !preg_match('/^[0-9]{14}$/D', (string) ($migration['migration_key'] ?? ''))
+                    || !preg_match('/^[a-f0-9]{64}$/D', (string) ($migration['sha256'] ?? ''))) {
                     $deny();
                 }
             }
@@ -362,9 +400,42 @@ final class ModuleReconcile extends ModuleContextualCommand
     }
 
     /** Reuse the application's existing native resource/connection admission. */
+    private static function assertMaintenanceBackup(mixed $path, array $database): void
+    {
+        $deny = static function (): never {
+            throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED', 'Verified local paired backup required.');
+        };
+        if (!is_string($path) || basename($path) !== 'receipt.json' || realpath($path) !== $path
+            || !is_file($path) || filesize($path) > 2097152 || (fileperms($path) & 0777) !== 0600
+            || (fileperms(dirname($path)) & 0777) !== 0700 || !function_exists('posix_geteuid')
+            || fileowner($path) !== posix_geteuid() || fileowner(dirname($path)) !== posix_geteuid()) {
+            $deny();
+        }
+        $receipt = json_decode((string) file_get_contents($path), true);
+        $snapshot = $receipt['database'] ?? [];
+        if (($receipt['status'] ?? null) !== 'snapshot_verified' || ($snapshot['status'] ?? null) !== 'verified'
+            || ($snapshot['tables'] ?? 0) < 1 || !is_string($snapshot['sha256'] ?? null)
+            || ($receipt['artifacts']['database.sql']['sha256'] ?? null) !== $snapshot['sha256']) {
+            $deny();
+        }
+        foreach (['database', 'resource_id', 'server_uuid', 'registry_sha256'] as $key) {
+            if (($snapshot[$key] ?? null) !== $database[$key]) {
+                $deny();
+            }
+        }
+        foreach (['database.sql', 'source.tar.gz', 'instance-files.tar.gz'] as $file) {
+            $artifact = dirname($path) . '/' . $file;
+            if (!is_file($artifact) || is_link($artifact) || fileowner($artifact) !== posix_geteuid()
+                || (fileperms($artifact) & 0777) !== 0600 || filesize($artifact) < 1
+                || ($receipt['artifacts'][$file]['bytes'] ?? null) !== filesize($artifact)
+                || ($receipt['artifacts'][$file]['sha256'] ?? null) !== hash_file('sha256', $artifact)) {
+                $deny();
+            }
+        }
+    }
+
     private function assertDevelopmentDatabase(): array
     {
-        $this->assertDevelopmentInstanceMaintenanceAccess();
         require_once dirname(__DIR__, 2) . '/database/environment-guard.php';
         $registered = \guardedDatabaseConfig();
         $registry = \projectResourceRegistry($registrySha256);

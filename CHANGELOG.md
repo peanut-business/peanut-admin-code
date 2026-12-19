@@ -2,6 +2,11 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.51] - 2026-12-19
+
+- Resolve Composer writer metadata differences during upgrades and protect dependency locks from whole-file conflict decisions.
+- Support explicitly reviewed local release maintenance for active module upgrades with paired backup verification.
+
 ## [5.1.50] - 2026-12-19
 
 - Return structured diagnostics for rejected cross-origin installation requests while preserving the existing HTTP and API codes.

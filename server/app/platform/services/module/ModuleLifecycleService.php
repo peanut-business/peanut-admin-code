@@ -128,7 +128,7 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
     public function reconcile(string $pluginKey, bool $preparedRelease = false, bool $withoutMigrations = false, ?array $reviewedPlan = null): array
     {
         return $this->withPackageLock($pluginKey, function () use ($pluginKey, $preparedRelease, $withoutMigrations, $reviewedPlan): array {
-            if ($withoutMigrations) {
+            if ($withoutMigrations || $reviewedPlan !== null) {
                 if (!$preparedRelease || $reviewedPlan === null) {
                     throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED', 'Prepared dependencies and reviewed plan are required.');
                 }
@@ -167,11 +167,11 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
         );
     }
 
-    /** Native metadata-only development adoption. Retain all existing package
-     * locks and the existing migration lock until the transaction commits.
-     * A failed package must not leave earlier packages partially adopted.
+    /** Acquire package locks in stable order before the database migration lock.
+     * Metadata-only adoption shares a transaction. Release maintenance uses
+     * the native migration ledger and lifecycle failure records.
      */
-    public function reconcilePreparedDevelopment(array $reviewedPackages, callable $validate, callable $verify): array
+    public function reconcilePreparedDevelopment(array $reviewedPackages, callable $validate, callable $verify, bool $maintenance = false): array
     {
         $keys = array_column($reviewedPackages, 'key');
         $changes = array_filter($reviewedPackages, static fn(array $p): bool => $p['action'] === 'planned_upgrade');
@@ -182,17 +182,19 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
         }
         $lockKeys = array_values(array_unique($keys));
         sort($lockKeys, SORT_STRING);
+        $apply = function () use ($changes, $validate, $verify, $maintenance): array {
+            $validate();
+            $results = [];
+            foreach ($changes as $package) {
+                $results[] = $this->reconcile($package['key'], true, withoutMigrations: !$maintenance, reviewedPlan: $package);
+            }
+            $verify();
+            return $results;
+        };
+        // MySQL DDL commits implicitly. Only metadata-only adoption is transactional.
         $operation = fn(): array => $this->withMigrationLock(
             $this->resolver->require($changes[array_key_first($changes)]['key']),
-            fn(): array => Db::transaction(function () use ($changes, $validate, $verify): array {
-                $validate();
-                $results = [];
-                foreach ($changes as $p) {
-                    $results[] = $this->reconcile($p['key'], true, withoutMigrations: true, reviewedPlan: $p);
-                }
-                $verify();
-                return $results;
-            }),
+            fn(): array => $maintenance ? $apply() : Db::transaction($apply),
         );
         foreach (array_reverse($lockKeys) as $key) {
             $next = $operation;

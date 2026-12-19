@@ -468,6 +468,19 @@ try {
         scaffoldExpect($equivalent->invoke($runner, $file, json_encode($before), json_encode($after), $oldManifest, $newManifest, [], []), 'Non-functional upstream difference remained a conflict: ' . $file);
         scaffoldExpect(!$equivalent->invoke($runner, $file, json_encode($before), json_encode($changed), $oldManifest, $newManifest, [], []), 'Functional upstream change was silently preserved: ' . $file);
     }
+    $composer = ['server/composer.json' => '{"require":{"a/b":"^1"}}'];
+    $composerFrom = app\common\value\scaffold\ScaffoldManifest::load($manifest('1.18.0', 'a', $composer));
+    $composerTo = app\common\value\scaffold\ScaffoldManifest::load($manifest('1.19.0', 'b', $composer));
+    $parameters = ['PRODUCT_NAME'=>'Test', 'SLUG'=>'test', 'PACKAGE_IDENTITY'=>'test/app', 'APPLICATION_VERSION'=>'1.0.0'];
+    $lock = ['packages'=>[['name'=>'a/b','version'=>'1.0.0']], 'plugin-api-version'=>'2.9.0'];
+    $sameInputs = static fn(array $target): bool => $equivalent->invoke($runner, 'server/composer.lock',
+        json_encode($lock), json_encode($target), $composerFrom, $composerTo, $parameters, []);
+    $target = ['plugin-api-version'=>'2.6.0'] + $lock;
+    scaffoldExpect($sameInputs($target), 'Composer writer metadata caused a false conflict.');
+    scaffoldExpect(!$sameInputs(['plugin-api-version'=>'3.0.0'] + $lock), 'Unknown plugin API accepted.');
+    scaffoldExpect(!$sameInputs(['platform'=>['php'=>'^8.4']] + $target), 'Platform change lost.');
+    $target['packages'][0]['version'] = '1.1.0';
+    scaffoldExpect(!$sameInputs($target), 'Dependency update silently discarded.');
     // An independent dev checkout exercises batch identity without any business app or runtime database.
     $batchProject = $temporary . '/batch-application';
     $batchFrom = $manifest('1.20.0', 'a', ['managed.txt' => "before\n"]);
