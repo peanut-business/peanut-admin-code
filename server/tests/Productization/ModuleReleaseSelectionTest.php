@@ -65,6 +65,24 @@ foreach ([['action'=>'planned_install'], ['action'=>'planned_recover'], ['missin
         ++$assertions;
     }
 }
+$pending = ['migration_key'=>'20261219000001', 'module_key'=>'acme.active', 'sha256'=>str_repeat('a',64), 'disposition'=>'pending'];
+$upgrade = $package;
+$upgrade['modules'] = [['module_key'=>'acme.active']];
+$upgrade['migration_scope']['migrations'] = $upgrade['application_migrations'] = [$pending];
+$maintenancePlan = array_replace($plan, ['packages'=>[$upgrade]]);
+if (ModuleReconcile::preparedDevelopmentChanges($maintenancePlan, true) !== ['acme.active']) {
+    throw new RuntimeException('Reviewed release migration not selected');
+}
+foreach ([[$upgrade,false], [array_replace($upgrade,['modules'=>[]]),true],
+    [array_replace($upgrade,['action'=>'preserve_disabled']),true], [array_replace($upgrade,['action'=>'planned_unchanged']),true]] as [$candidate,$maintenance]) {
+    try {
+        ModuleReconcile::preparedDevelopmentChanges(array_replace($plan,['packages'=>[$candidate]]), $maintenance);
+        throw new RuntimeException('Unreviewed migration admitted');
+    } catch (ModuleLifecycleException $exception) {
+        if ($exception->errorCode !== 'PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED') throw $exception;
+        ++$assertions;
+    }
+}
 $database = ['resource_id'=>'fixture-db','server_uuid'=>'fixture-server'];
 $inputs = ['modules.lock'=>str_repeat('a',64)];
 $digest = ModuleReconcile::developmentPlanDigest($plan,$database,$inputs);

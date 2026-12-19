@@ -1632,7 +1632,16 @@ final class ScaffoldUpgradeRunner
                     $from, $to, $parameters, $versionContract)) {
                 return false;
             }
-            unset($old['content-hash'], $new['content-hash']);
+            // Composer records the writer's plugin API here. Actual plugin requirements
+            // remain in package records and platform constraints and must compare equal.
+            foreach ([$old, $new] as $lock) {
+                if (!is_string($lock['plugin-api-version'] ?? null)
+                    || !preg_match('/^2\.\d+\.\d+$/D', $lock['plugin-api-version'])
+                    || !is_array($lock['packages'] ?? null) || !array_is_list($lock['packages'])) {
+                    return false;
+                }
+            }
+            unset($old['content-hash'], $new['content-hash'], $old['plugin-api-version'], $new['plugin-api-version']);
         } else {
             // API examples distinguish JSON objects from arrays, including empty values.
             $old = json_decode($before, false, 512, JSON_THROW_ON_ERROR);
@@ -2980,6 +2989,9 @@ final class ScaffoldUpgradeRunner
                 continue;
             }
             $path = (string) $action['path'];
+            if (in_array(basename($path), ['composer.lock', 'pnpm-lock.yaml', 'package-lock.json', 'yarn.lock', 'modules.lock'], true)) {
+                throw new RuntimeException('SCAFFOLD_DEPENDENCY_RECONCILIATION_REQUIRED: ' . $path);
+            }
             $selectedResolution = isset($preserve[$path]) ? 'preserve' : 'replace';
             if (!empty($action['installation_source_adoption']) && $selectedResolution === 'preserve') {
                 if ($action['target_sha256'] !== null && $action['current']['present']) {
