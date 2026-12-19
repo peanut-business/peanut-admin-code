@@ -19,6 +19,7 @@ use app\platform\infrastructure\module\ModuleArtifactWriter;
 use PeanutAdmin\Kernel\Module\StrictVersionConstraintMatcher;
 use app\platform\validation\module\OpisManifestSchemaValidator;
 use app\common\module\PackageCheck;
+use app\common\value\scaffold\ScaffoldConfiguration;
 use RuntimeException;
 use Throwable;
 
@@ -324,7 +325,12 @@ final class ScaffoldUpgradeRunner
             }
             unset($action);
         }
-        $actions = $this->projectApiVersion($root, $actions, $to->version());
+        $composerChanges = $frontendChanges = [];
+        foreach ($actions as $action) {
+            if (!isset($action['dependencies'])) { continue; }
+            if ($action['path'] === 'server/composer.json') { $composerChanges = $action['dependencies']; }
+            else { $frontendChanges[] = dirname($action['path']); }
+        }
         $summary = $this->summary($actions);
         $appOwnedState = $this->ownershipState($root, $application, 'app-owned');
         $managedState = $this->actionState($root, $actions);
@@ -371,6 +377,8 @@ final class ScaffoldUpgradeRunner
             'status' => $status,
             'identity' => $identity,
             'manifest_paths' => ['from' => $from->path, 'to' => $to->path],
+            'composer_dependencies_changed' => $composerChanges,
+            'frontend_dependencies_changed' => $frontendChanges,
             'summary' => $summary,
             'impact' => $impact,
             'managed_pre_state' => $managedState['files'],
@@ -682,6 +690,11 @@ final class ScaffoldUpgradeRunner
                 isset($plan['execution_id']) ? ['recovery_manifest_sha256' => 'sha256:' . hash_file('sha256', ScaffoldPathGuard::projectPath($root, $recovery))] : []));
             try {
                 $this->applyFileActions($root, $plan, $to);
+                // Only the native module writer's result belongs with a bundled source update.
+                $modules = $plan['identity']['plugin_target'] ?? null;
+                if (!empty($modules['keys'])) {
+                    ScaffoldUpgradeFileStore::writeAtomic(ScaffoldPathGuard::projectPath($root, 'modules.lock'), $modules['lock_contents'], 0644);
+                }
                 $this->assertModuleProjection($root, $plan, true);
                 $this->migrateConfig($root, $plan);
                 $manifest = $this->nextApplicationManifest($root, $plan, $to);
@@ -759,25 +772,7 @@ final class ScaffoldUpgradeRunner
             $this->assertActionFresh($root, $action);
             $artifact = $this->targetContent($to, $action, $plan);
             $destination = ScaffoldPathGuard::projectPath($root, $action['path']);
-            $live = $artifact;
-            if (isset($action['composer_updates'])) {
-                $live = $this->projectComposerPackages((string) file_get_contents($destination), $artifact, $action['composer_updates']);
-                if ($live === null || !hash_equals($action['application_sha256'], hash('sha256', $live))) {
-                    throw new RuntimeException('SCAFFOLD_COMPOSER_PROJECTION_CHANGED');
-                }
-            }
-            if (isset($action['workspace_importers'])) {
-                $live = $this->projectWorkspaceImporters($artifact, $action['workspace_importers']);
-                if (!hash_equals($action['application_sha256'], hash('sha256', $live))) {
-                    throw new RuntimeException('SCAFFOLD_LOCK_PROJECTION_CHANGED: ' . $action['path']);
-                }
-            }
-            if (isset($action['api_version'])) {
-                $live = $this->apiVersionBytes((string) file_get_contents($destination), $action['path'], $action['api_version']);
-                if (!hash_equals($action['application_sha256'], hash('sha256', $live))) {
-                    throw new RuntimeException('SCAFFOLD_API_PROJECTION_CHANGED: ' . $action['path']);
-                }
-            }
+            $live = $action['merged_declaration'] ?? $artifact;
             ScaffoldUpgradeFileStore::writeAtomic($destination, $live, (int) $action['mode']);
             $baseline = '.peanut/scaffold-baseline/' . $to->version() . '/files/' . $action['path'];
             ScaffoldUpgradeFileStore::writeAtomic(ScaffoldPathGuard::projectPath($root, $baseline), $artifact, 0644);
@@ -1478,12 +1473,20 @@ final class ScaffoldUpgradeRunner
                 unset($old[$path], $new[$path]);
             }
         }
+        $rules = ScaffoldConfiguration::load()['delivery'];
+        foreach (array_keys($old + $new) as $path) {
+            if (self::upgradeOutput($path)
+                || ScaffoldConfiguration::matches($path, $rules['application_owned'])
+                || preg_match('#(?:^|/)(?:vendor|node_modules|runtime|uploads|\.local|server/private)(?:/|$)|(?:^|/)\.env$#', $path)) {
+                unset($old[$path], $new[$path]);
+            }
+        }
         $renamedFrom = [];
         $renamedTo = [];
         foreach ($to->renames() as $rename) {
             $fromPath = (string) $rename['from'];
             $toPath = (string) $rename['to'];
-            if (isset($installationSources[$fromPath])) { continue; }
+            if (isset($installationSources[$fromPath]) || (!isset($old[$fromPath]) && !isset($new[$toPath]))) { continue; }
             $before = $old[$fromPath] ?? null;
             $after = $new[$toPath] ?? null;
             if ($before === null || $after === null || isset($old[$toPath]) || isset($new[$fromPath])
@@ -1578,6 +1581,9 @@ final class ScaffoldUpgradeRunner
                 $actions[] = $this->action($path, $file, 'conflict', 'managed_adoption_required', true, $current, $target);
                 continue;
             }
+            if ($after === null && ($path === 'server/composer.json' || preg_match('#^(web|platform|pc|uniapp)/package.json$#D', $path))) {
+                continue;
+            }
             if ($after === null) {
                 // Module sources belong to their module packages/applications rather than the neutral scaffold template.
                 // A template removal must never silently delete module source directories.
@@ -1608,7 +1614,14 @@ final class ScaffoldUpgradeRunner
             }
             $targetContent = $this->renderCurrentVersionArtifact($to, $after, $targetParameters, $versionContract);
             $targetDigest = hash('sha256', $targetContent);
-            if ($before === null) {
+            $declaration = $path === 'server/composer.json' || preg_match('#^(web|platform|pc|uniapp)/package.json$#D', $path);
+            if ($before === null && $declaration && !$current['present']) {
+                $action = $this->action($path, $after, 'create', 'upstream_added', false, $current, $targetDigest);
+                [, $action['dependencies']] = $this->mergeDeclaration($path, '{}', '{}', $targetContent);
+                $actions[] = $action;
+                continue;
+            }
+            if ($before === null && !$declaration) {
                 $decision = ScaffoldManifest::additionDecision(
                     $current['present'],
                     $this->renderedContentMatches($root, $path, $current, $targetContent)
@@ -1617,11 +1630,24 @@ final class ScaffoldUpgradeRunner
                 $actions[] = $this->action($path, $after, $decision['action'], $decision['reason'], $decision['conflict'], $current, $targetDigest);
                 continue;
             }
-            $oldContent = $this->renderArtifact($from, $before, $fromParameters);
-            $currentVersionContent = $this->renderCurrentVersionArtifact($from, $before, $targetParameters, $versionContract);
+            $oldContent = $before === null ? '{}' : $this->renderArtifact($from, $before, $fromParameters);
+            $currentVersionContent = $before === null ? '{}' : $this->renderCurrentVersionArtifact($from, $before, $targetParameters, $versionContract);
             $currentVersionDigest = hash('sha256', $currentVersionContent);
             if (!$current['present']) {
                 $actions[] = $this->action($path, $after, 'conflict', 'managed_file_missing', true, $current, $targetDigest);
+                continue;
+            }
+            if ($declaration) {
+                [$merged, $changed, $conflicts] = $this->mergeDeclaration($path, $currentVersionContent, (string) file_get_contents($projectPath), $targetContent);
+                $action = $this->action($path, $after, $conflicts ? 'conflict' : ($changed ? 'replace' : 'preserve'),
+                    $conflicts ? 'dependency_conflict: ' . implode(', ', $conflicts) : 'dependency_merge', (bool) $conflicts, $current, $targetDigest);
+                if ($conflicts) { $action['resolution_options'] = ['preserve']; }
+                if ($changed && !$conflicts) {
+                    $action['dependencies'] = $changed;
+                    $action['merged_declaration'] = $merged;
+                    $action['application_sha256'] = hash('sha256', $merged);
+                }
+                $actions[] = $action;
                 continue;
             }
             if ($this->renderedContentMatches($root, $path, $current, $targetContent)
@@ -1634,37 +1660,7 @@ final class ScaffoldUpgradeRunner
                 || ($current['mode'] ?? null) !== ($before['mode'] ?? null);
             $upstreamChanged = !hash_equals($currentVersionDigest, $targetDigest)
                 || ($before['mode'] ?? null) !== ($after['mode'] ?? null);
-            if ($projectChanged && $upstreamChanged
-                && ($before['mode'] ?? null) === ($after['mode'] ?? null)
-                && $this->compositionInputsUnchanged($path, $currentVersionContent, $targetContent, $from, $to, $targetParameters, $versionContract)) {
-                $upstreamChanged = false;
-            }
-            if ($projectChanged && $upstreamChanged && $current['mode'] === $before['mode']) {
-                $importers = $this->lockWriterDelta($root, $path, $currentVersionContent, $targetContent);
-                if ($importers !== null) {
-                    $action = $this->action($path, $after, 'regenerate', 'lock_writer_projection', false, $current, $targetDigest);
-                    if ($importers !== '') {
-                        $action['workspace_importers'] = $importers;
-                        $live = $this->projectWorkspaceImporters($targetContent, $importers);
-                        $action['application_sha256'] = hash('sha256', $live);
-                    }
-                    $actions[] = $action;
-                    continue;
-                }
-            }
             if ($projectChanged && $upstreamChanged) {
-                if ($path === 'server/composer.lock' && $current['mode'] === $before['mode']
-                    && $before['mode'] === $after['mode']
-                    && isset($from->files()['server/composer.json'], $to->files()['server/composer.json'], $to->files()['scripts/project-composer'])
-                    && $this->renderCurrentVersionArtifact($from, $from->files()['server/composer.json'], $targetParameters, $versionContract)
-                        === $this->renderCurrentVersionArtifact($to, $to->files()['server/composer.json'], $targetParameters, $versionContract)) {
-                    $wrapper = $this->renderArtifact($to, $to->files()['scripts/project-composer'], $targetParameters);
-                    $projection = $this->composerProjection($root, $currentVersionContent, $targetContent, $wrapper);
-                    if ($projection !== null) {
-                        $actions[] = $this->action($path, $after, 'regenerate', 'composer_package_projection', false, $current, $targetDigest) + $projection;
-                        continue;
-                    }
-                }
                 $actions[] = $this->action($path, $after, 'conflict', 'both_project_and_upstream_modified', true, $current, $targetDigest);
             } elseif ($projectChanged) {
                 $actions[] = $this->action($path, $after, 'preserve', 'project_modified_only', false, $current, $targetDigest);
@@ -1675,260 +1671,59 @@ final class ScaffoldUpgradeRunner
         return $actions;
     }
 
-    /** Preserve composed routes and the upstream baseline separately on a version-only upgrade. */
-    private function projectApiVersion(string $root, array $actions, string $version): array
+    private function mergeDeclaration(string $path, string $base, string $live, string $target): array
     {
-        $release = array_column($actions, null, 'path')['release-versions.json'] ?? null;
-        if (($release['action'] ?? null) !== 'replace') {
-            return $actions;
-        }
-        foreach ($actions as &$action) {
-            if ($action['action'] !== 'preserve' || $action['reason'] !== 'project_modified_only'
-                || !in_array($action['path'], ['server/generated/api-catalog.json', 'server/generated/openapi.json'], true)
-                || !$action['current']['present'] || $action['current']['mode'] !== $action['mode']) {
-                continue;
-            }
-            $path = ScaffoldPathGuard::projectPath($root, $action['path']);
-            $bytes = (string) file_get_contents($path);
-            $binding = ['previous' => $release['current']['sha256'], 'next' => $release['target_sha256'], 'version' => $version];
-            $updated = $this->apiVersionBytes($bytes, $action['path'], $binding);
-            if ($updated !== $bytes) {
-                $action['action'] = 'regenerate';
-                $action['reason'] = 'application_api_version_projection';
-                $action['api_version'] = $binding;
-                $action['application_sha256'] = hash('sha256', $updated);
-            }
-        }
-        return $actions;
-    }
-
-    private function apiVersionBytes(string $bytes, string $path, array $binding): string
-    {
-        $doc = json_decode($bytes, false, 512, JSON_THROW_ON_ERROR);
-        $encode = static fn(object $value): string => json_encode($value,
-            JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
-        // Only native generator output can be projected losslessly. Never bless a stale input.
-        if (!is_object($doc) || $encode($doc) !== $bytes) {
-            return $bytes;
-        }
-        if ($path === 'server/generated/api-catalog.json') {
-            if (($doc->schema_version ?? null) !== 1 || !is_array($doc->inputs ?? null)) {
-                return $bytes;
-            }
-            $entries = array_values(array_filter($doc->inputs, static fn($v) => ($v->path ?? null) === 'release-versions.json'));
-            if (count($entries) !== 1 || ($entries[0]->sha256 ?? null) !== $binding['previous']) {
-                return $bytes;
-            }
-            $entries[0]->sha256 = $binding['next'];
-        } elseif (($doc->info->{'x-peanut-contract-generator'}->release_source ?? null) === 'release-versions.json#source_product_version') {
-            $doc->info->version = $binding['version'];
-        }
-        return $encode($doc);
-    }
-
-    /** Only replace complete upstream records still identical to the installed baseline.
-     * Composer must accept the resulting graph with the application's own requirements. */
-    private function composerProjection(string $root, string $baseline, string $target, string $wrapper): ?array
-    {
-        $local = (string) file_get_contents(ScaffoldPathGuard::projectPath($root, 'server/composer.lock'));
-        $manifest = (string) file_get_contents(ScaffoldPathGuard::projectPath($root, 'server/composer.json'));
-        $old = json_decode($baseline);
-        $new = json_decode($target);
-        $app = json_decode($local);
-        foreach ([$old, $new, $app] as $lock) {
-            if (!is_array($lock->packages ?? null) || !array_is_list($lock->packages)
-                || !preg_match('/^2\.\d+\.\d+$/D', (string) ($lock->{'plugin-api-version'} ?? ''))) {
-                return null;
-            }
-            foreach ($lock->packages as $package) {
-                if (!is_string($package->name ?? null) || !is_string($package->version ?? null)) {
-                    return null;
+        $composer = $path === 'server/composer.json';
+        $groups = $composer ? ['require', 'require-dev'] : ['dependencies', 'devDependencies'];
+        $packages = static function (object $document) use ($groups): array {
+            $result = [];
+            foreach ($groups as $group) {
+                foreach ($document->$group ?? [] as $name => $constraint) {
+                    $result[$name][$group] = $constraint;
                 }
             }
-            $packages = array_column($lock->packages, null, 'name');
-            if (count($packages) !== count($lock->packages)) {
-                return null;
-            }
-            $lock->packages = $packages;
-        }
-        $before = $old->packages;
-        $after = $new->packages;
-        unset($old->packages, $new->packages, $old->{'plugin-api-version'}, $new->{'plugin-api-version'});
-        if (json_encode($old) !== json_encode($new) || array_keys($before) !== array_keys($after)) {
-            return null;
-        }
-        $updates = [];
-        foreach ($before as $name => $record) {
-            if (json_encode($record) === json_encode($after[$name])) {
+            return $result;
+        };
+        [$old, $app, $new] = array_map(static fn($raw) => json_decode($raw, false, 512, JSON_THROW_ON_ERROR), [$base, $live, $target]);
+        $before = $packages($old);
+        $current = $packages($app);
+        $after = $packages($new);
+        $changed = $conflicts = [];
+        foreach (array_keys($before + $after) as $name) {
+            $a = $before[$name] ?? [];
+            $b = $current[$name] ?? [];
+            $c = $after[$name] ?? [];
+            if ($a === $c || $b === $c) { continue; }
+            if ($a !== $b && !($composer && $name === 'php')) {
+                $conflicts[] = $name;
                 continue;
             }
-            if (json_encode($app->packages[$name] ?? null) !== json_encode($record)) {
-                return null;
+            foreach ($groups as $group) {
+                unset($app->{$group}->{$name});
+                if (isset($c[$group])) {
+                    $app->$group ??= new \stdClass();
+                    $app->{$group}->{$name} = $c[$group];
+                }
             }
-            $updates[] = $name;
-        }
-        if (!$updates || ScaffoldManifest::renderComposerLock($local, $manifest) !== $local) {
-            return null;
-        }
-        $live = $this->projectComposerPackages($local, $target, $updates);
-        if ($live === null || !$this->composerAcceptsLock($root, $manifest, $live, $wrapper)) {
-            return null;
-        }
-        return ['composer_updates' => $updates, 'application_sha256' => hash('sha256', $live)];
-    }
-
-    private function projectComposerPackages(string $local, string $target, array $updates): ?string
-    {
-        $app = json_decode($local, false, 512, JSON_THROW_ON_ERROR);
-        $packages = array_column(json_decode($target, false, 512, JSON_THROW_ON_ERROR)->packages, null, 'name');
-        $encode = static fn(object $value): string => json_encode($value,
-            JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
-        // A noncanonical file could contain duplicate keys or custom encoding.
-        if ($encode($app) !== $local) {
-            return null;
-        }
-        foreach ($app->packages as $index => $record) {
-            if (in_array($record->name, $updates, true)) {
-                $app->packages[$index] = $packages[$record->name];
-            }
-        }
-        return $encode($app);
-    }
-
-    private function composerAcceptsLock(string $root, string $manifest, string $lock, string $wrapper): bool
-    {
-        // Use the tool pin shipped with this engine. Never run an application wrapper.
-        if (!preg_match("/^VERSION='([0-9]+\.[0-9]+\.[0-9]+)'\nSHA256='([a-f0-9]{64})'$/m", $wrapper, $pin)) {
-            return false;
-        }
-        $phar = ScaffoldPathGuard::projectPath($root, ".local/toolchain/composer-{$pin[1]}.phar");
-        if (!is_file($phar) || !hash_equals($pin[2], hash_file('sha256', $phar))) {
-            return false;
-        }
-        $stage = ScaffoldPathGuard::projectPath($root, '.peanut/upgrades/composer-projection-' . bin2hex(random_bytes(16)));
-        if (!mkdir($stage, 0700, true)) {
-            return false;
-        }
-        try {
-            ScaffoldUpgradeFileStore::writeAtomic($stage . '/composer.json', $manifest, 0600);
-            ScaffoldUpgradeFileStore::writeAtomic($stage . '/composer.lock', $lock, 0600);
-            $process = proc_open([PHP_BINARY, $phar, 'install', '--dry-run', '--no-interaction',
-                '--no-scripts', '--no-plugins', '--no-autoloader', '--quiet'],
-                [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']],
-                $pipes, $stage, ['COMPOSER_HOME' => $stage . '/home', 'COMPOSER_DISABLE_NETWORK' => '1',
-                    'HOME' => $stage, 'PATH' => '/usr/bin:/bin']);
-            return is_resource($process) && proc_close($process) === 0;
-        } finally {
-            $this->removeModuleProjectionStage($stage);
-        }
-    }
-
-    /** Permit a signed upstream replacement only for known package-manager metadata. */
-    private function lockWriterDelta(string $root, string $path, string $baseline, string $target): ?string
-    {
-        $composer = $path === 'server/composer.lock';
-        if (!$composer && !in_array($path, ['web/pnpm-lock.yaml', 'platform/pnpm-lock.yaml',
-            'pc/pnpm-lock.yaml', 'uniapp/pnpm-lock.yaml'], true)) {
-            return null;
-        }
-        $local = file_get_contents(ScaffoldPathGuard::projectPath($root, $path));
-        if (!is_string($local)) {
-            return null;
+            $changed[] = $name;
         }
         if ($composer) {
-            // Keep content-hash, package records and platform constraints byte-exact.
-            $writer = '/^    "plugin-api-version": "2\.\d+\.\d+"$/m';
-            $left = preg_replace($writer, '', $local, -1, $localCount);
-            $right = preg_replace($writer, '', $baseline, -1, $baselineCount);
-            return $localCount === 1 && $baselineCount === 1 && $left === $right ? '' : null;
-        }
-        // pnpm 9 may insert an empty workspace importer even during frozen installs.
-        // Match only additional empty entries at the end of importers, never package data.
-        $boundary = "\npackages:\n";
-        $offset = strpos($baseline, $boundary);
-        if ($offset === false || !str_starts_with($baseline, "lockfileVersion: '9.0'\n")
-            || !str_contains(substr($baseline, 0, $offset), "\nimporters:\n")
-            || !str_starts_with($local, substr($baseline, 0, $offset))
-            || !str_ends_with($local, substr($baseline, $offset))) {
-            return null;
-        }
-        $extra = substr($local, $offset, strlen($local) - strlen($baseline));
-        if (!preg_match('~\A(?:\n  src/modules/[a-z0-9][a-z0-9-]*: \{\}\n)+\z~D', $extra)
-            || !str_starts_with($target, "lockfileVersion: '9.0'\n")
-            || !str_contains($target, "\nimporters:\n") || substr_count($target, $boundary) !== 1) {
-            return null;
-        }
-        $lines = explode("\n\n", trim($extra));
-        if (count($lines) !== count(array_unique($lines))) {
-            return null;
-        }
-        foreach ($lines as $line) {
-            $key = explode(':', trim($line), 2)[0];
-            if (str_contains($target, $key . ':') || str_contains($baseline, $key . ':')) {
-                return null;
+            $host = 'peanut-admin/module-composition-host';
+            if (isset($new->provide->$host) && ($app->provide->$host ?? null) !== $new->provide->$host) {
+                $app->provide ??= new \stdClass();
+                $app->provide->$host = $new->provide->$host;
+                $changed[] = $host;
             }
-        }
-        return $extra;
-    }
-
-    private function projectWorkspaceImporters(string $target, string $extra): string
-    {
-        return str_replace("\npackages:\n", $extra . "\npackages:\n", $target);
-    }
-
-    /** Ignore only non-functional upstream differences; keep the application's composed bytes. */
-    private function compositionInputsUnchanged(
-        string $path, string $before, string $after, ScaffoldManifest $from, ScaffoldManifest $to,
-        array $parameters, array $versionContract,
-    ): bool {
-        if (!in_array($path, ['server/composer.json', 'server/composer.lock',
-            'server/generated/api-catalog.json', 'server/generated/openapi.json'], true)) {
-            return false;
-        }
-        $old = json_decode($before, true, 512, JSON_THROW_ON_ERROR);
-        $new = json_decode($after, true, 512, JSON_THROW_ON_ERROR);
-        if ($path === 'server/composer.json') {
-            if (($old['repositories'] ?? null) === []) { unset($old['repositories']); }
-            if (($new['repositories'] ?? null) === []) { unset($new['repositories']); }
-        } elseif ($path === 'server/composer.lock') {
-            // content-hash may differ only when the companion Composer inputs are equivalent.
-            $oldComposer = $from->files()['server/composer.json'] ?? null;
-            $newComposer = $to->files()['server/composer.json'] ?? null;
-            if ($oldComposer === null || $newComposer === null
-                || !$this->compositionInputsUnchanged('server/composer.json',
-                    $this->renderCurrentVersionArtifact($from, $oldComposer, $parameters, $versionContract),
-                    $this->renderCurrentVersionArtifact($to, $newComposer, $parameters, $versionContract),
-                    $from, $to, $parameters, $versionContract)) {
-                return false;
-            }
-            // Composer records the writer's plugin API here. Actual plugin requirements
-            // remain in package records and platform constraints and must compare equal.
-            foreach ([$old, $new] as $lock) {
-                if (!is_string($lock['plugin-api-version'] ?? null)
-                    || !preg_match('/^2\.\d+\.\d+$/D', $lock['plugin-api-version'])
-                    || !is_array($lock['packages'] ?? null) || !array_is_list($lock['packages'])) {
-                    return false;
-                }
-            }
-            unset($old['content-hash'], $new['content-hash'], $old['plugin-api-version'], $new['plugin-api-version']);
         } else {
-            // API examples distinguish JSON objects from arrays, including empty values.
-            $old = json_decode($before, false, 512, JSON_THROW_ON_ERROR);
-            $new = json_decode($after, false, 512, JSON_THROW_ON_ERROR);
-            foreach ([$old, $new] as $document) {
-                if ($path === 'server/generated/openapi.json') {
-                    unset($document->info->version);
-                    continue;
-                }
-                foreach ($document->inputs ?? [] as $input) {
-                    if (in_array($input->path, ['release-versions.json', 'server/app/api/metadata/contracts/openapi.json'], true)) {
-                        unset($input->sha256);
-                    }
+            foreach (['engines', 'packageManager'] as $field) {
+                if (($old->$field ?? null) != ($new->$field ?? null) && ($app->$field ?? null) != ($new->$field ?? null)) {
+                    if (isset($new->$field)) { $app->$field = $new->$field; } else { unset($app->$field); }
+                    $changed[] = $field;
                 }
             }
-            return json_encode($old, JSON_THROW_ON_ERROR) === json_encode($new, JSON_THROW_ON_ERROR);
         }
-        return $old === $new;
+        $bytes = $changed ? json_encode($app, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n" : $live;
+        return [$bytes, $changed, $conflicts];
     }
 
     private function action(string $path, array $file, string $action, string $reason, bool $conflict, ?array $current, ?string $target): array
@@ -2019,9 +1814,6 @@ final class ScaffoldUpgradeRunner
         $derived = $plan['identity']['plugin_target']['manifest_contents'][$action['path']] ?? null;
         if (is_string($derived)) {
             return $derived;
-        }
-        if ($action['path'] === 'modules.lock' && is_array($plan['identity']['plugin_target'] ?? null)) {
-            return $plan['identity']['plugin_target']['lock_contents'];
         }
         return $this->renderCurrentVersionArtifact(
             $manifest,
@@ -2170,6 +1962,7 @@ final class ScaffoldUpgradeRunner
     ): array {
         $files = $manifest->files();
         $lockFile = $files['modules.lock'] ?? null;
+        if (!$lockFile && $manifest->isRecordedBaseline()) { return []; }
         if (!is_array($lockFile)) {
             throw new RuntimeException('SCAFFOLD_TARGET_PLUGIN_LOCK_MISSING');
         }
@@ -2655,7 +2448,7 @@ final class ScaffoldUpgradeRunner
                 'projection' => $projection, 'compatibility' => $compatibility,
                 'host_requirements' => $this->moduleHostRequirements($stage, $projection)];
         } finally {
-            $this->removeModuleProjectionStage($stage);
+            $this->removeTree($stage);
         }
     }
 
@@ -2893,10 +2686,12 @@ final class ScaffoldUpgradeRunner
             return;
         }
         $path = 'server/composer.json';
-        $action = array_column($actions, 'action', 'path')[$path] ?? null;
+        $declaration = array_column($actions, null, 'path')[$path] ?? [];
+        $action = $declaration['action'] ?? null;
         $file = $to->files()[$path] ?? null;
         $current = ScaffoldPathGuard::projectPath($root, $path);
         $bytes = match (true) {
+            isset($declaration['merged_declaration']) => $declaration['merged_declaration'],
             $action === 'delete' => null,
             is_array($file) && in_array($action, ['create', 'replace', 'regenerate', 'rename', 'conflict'], true)
                 => $this->renderArtifact($to, $file, $parameters),
@@ -3057,7 +2852,7 @@ final class ScaffoldUpgradeRunner
     }
 
     /** This directory is created by this preview and never holds recovery evidence. */
-    private function removeModuleProjectionStage(string $stage): void
+    private function removeTree(string $stage): void
     {
         $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($stage, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
         foreach ($iterator as $entry) {
@@ -3076,7 +2871,6 @@ final class ScaffoldUpgradeRunner
         $currentArtifacts = array_fill_keys($current['artifact_paths'], true);
         $currentRoots = $current['root_paths'];
         $targetArtifacts = [];
-        $adoptionRequired = [];
         $officialArtifacts = [];
         $officialRoots = [];
         $managedArtifacts = [];
@@ -3095,13 +2889,6 @@ final class ScaffoldUpgradeRunner
         }
         foreach ($target as $key => $plugin) {
             $targetArtifacts[$plugin['manifest']] = $key;
-            $installed = $current['modules'][$key] ?? null;
-            if (!in_array($key, $official['keys'], true) && (!is_array($installed)
-                || $installed['manifest'] !== $plugin['manifest']
-                || array_diff($plugin['module_roots'], $installed['module_roots']) !== []
-                || array_diff($plugin['frontend_roots'], $installed['frontend_roots']) !== [])) {
-                $adoptionRequired[$key] = true;
-            }
         }
 
         foreach ($actions as &$action) {
@@ -3137,24 +2924,6 @@ final class ScaffoldUpgradeRunner
                         ? 'managed_bundled_module_complete_projection' : 'official_module_complete_projection';
                     $action['conflict'] = false;
                 }
-                continue;
-            }
-            if ($path === 'modules.lock' && $action['reason'] === 'app_owned_adoption_required') {
-                continue;
-            }
-            if ($path === 'modules.lock' && $adoptionRequired === []) {
-                $digest = hash('sha256', $official['lock_contents']);
-                $action['action'] = ($action['current']['sha256'] ?? null) === $digest ? 'preserve'
-                    : (($action['current']['present'] ?? false) ? 'replace' : 'create');
-                $action['reason'] = 'official_module_lock_projection';
-                $action['conflict'] = false;
-                $action['target_sha256'] = $digest;
-                continue;
-            }
-            if ($path === 'modules.lock' && $adoptionRequired !== []) {
-                $action['action'] = 'conflict';
-                $action['reason'] = 'plugin_adoption_required';
-                $action['conflict'] = true;
                 continue;
             }
             if (isset($targetArtifacts[$path]) && !isset($currentArtifacts[$path])) {
@@ -4344,6 +4113,7 @@ final class ScaffoldUpgradeRunner
         foreach ($recovery['files'] as $relative => $before) {
             unset($before['backup']);
             $actual = ScaffoldUpgradeFileStore::state(ScaffoldPathGuard::projectPath($root, $relative), $relative);
+            if (self::upgradeOutput($relative)) { continue; }
             if ($actual === $before || $actual === ($after[$relative] ?? null)) {
                 continue;
             }
@@ -4382,9 +4152,19 @@ final class ScaffoldUpgradeRunner
             $root . '/.peanut/upgrades/project.lock', fn(): array => $operation($root)));
     }
 
+    private static function upgradeOutput(string $path): bool
+    {
+        return in_array($path, ScaffoldConfiguration::load()['delivery']['upgrade_outputs'], true)
+            || preg_match('#^web/src/modules/[^/]+/generated/openapi\.ts$#D', $path) === 1;
+    }
+
     private function createRecovery(string $root, array $plan): string
     {
-        $paths = ['.peanut/application-manifest.json'];
+        $paths = array_merge(['.peanut/application-manifest.json', 'server/composer.json', 'web/package.json',
+            'platform/package.json', 'pc/package.json', 'uniapp/package.json'], ScaffoldConfiguration::load()['delivery']['upgrade_outputs']);
+        foreach (glob($root . '/web/src/modules/*', GLOB_ONLYDIR) ?: [] as $module) {
+            $paths[] = 'web/src/modules/' . basename($module) . '/generated/openapi.ts';
+        }
         if (!empty($plan['identity']['application_config'][self::OLD_CONFIG]['present'])) {
             $paths[] = self::OLD_CONFIG;
             $paths[] = self::LOCAL_CONFIG;
@@ -4433,7 +4213,7 @@ final class ScaffoldUpgradeRunner
         $to = $plan['identity']['to']['version'];
         $removed = 0;
         $retained = 0;
-        if ($from === $to || ($application['last_scaffold_upgrade']['candidate'] ?? null) !== $plan['candidate']) {
+        if (($application['last_scaffold_upgrade']['candidate'] ?? null) !== $plan['candidate']) {
             return ['status' => 'not_applicable', 'removed_files' => 0];
         }
         try {
@@ -4450,8 +4230,12 @@ final class ScaffoldUpgradeRunner
                 throw new RuntimeException('SCAFFOLD_RECOVERY_PREIMAGE_CHANGED');
             }
             $previous = $this->ownedBaselineFiles(json_decode($oldManifest, true, 512, JSON_THROW_ON_ERROR), $from);
-            if ($previous === []) { return ['status' => 'not_applicable', 'removed_files' => 0]; }
-            $this->assertSharedBaselineRecovery($root, $plan, $previous);
+            if ($from === $to) { $previous = []; }
+            $keep = $this->assertSharedBaselineRecovery($root, $plan, $previous);
+            $keep[$from] = $keep[$to] = true;
+            foreach ($application['files'] as $file) {
+                if (isset($file['baseline_path'])) { $keep[explode('/', $file['baseline_path'])[2]] = true; }
+            }
             $eligible = [];
             foreach ($previous as $relative => $digest) {
                 $state = $recovery['files'][$relative] ?? null;
@@ -4474,6 +4258,13 @@ final class ScaffoldUpgradeRunner
                 $removed++;
                 ScaffoldUpgradeFileStore::pruneEmptyParents(dirname($path), $root);
             }
+            $base = ScaffoldPathGuard::projectPath($root, '.peanut/scaffold-baseline');
+            foreach (new \FilesystemIterator($base) as $entry) {
+                $version = $entry->getFilename();
+                if (!isset($keep[$version]) && $this->isSemanticVersion($version) && !$entry->isLink() && $entry->isDir()) {
+                    $this->removeTree($entry->getPathname());
+                }
+            }
         } catch (Throwable $exception) {
             // Source verification is already committed. Do not invalidate it or discard the recovery handle.
             return ['status' => 'retained', 'removed_files' => $removed, 'retained_files' => $retained, 'reason' => $exception->getMessage()];
@@ -4482,8 +4273,9 @@ final class ScaffoldUpgradeRunner
     }
 
     /** A different, older native recovery may still restore the same source version. */
-    private function assertSharedBaselineRecovery(string $root, array $plan, array $previous): void
+    private function assertSharedBaselineRecovery(string $root, array $plan, array $previous): array
     {
+        $keep = [];
         $backups = ScaffoldPathGuard::projectPath($root, '.peanut/upgrades/backups');
         $entries = scandir($backups);
         if (!is_array($entries)) { throw new RuntimeException('SCAFFOLD_RECOVERY_DIRECTORY_UNAVAILABLE'); }
@@ -4514,6 +4306,10 @@ final class ScaffoldUpgradeRunner
                 }
                 $preimage = json_decode(ScaffoldUpgradeFileStore::baselineRecoveryBytes($directory, '.peanut/application-manifest.json',
                     $recovery['files']['.peanut/application-manifest.json'] ?? []), true, 512, JSON_THROW_ON_ERROR);
+                $keep[$preimage['template']['version']] = true;
+                foreach (array_keys($recovery['files']) as $path) {
+                    if (str_starts_with($path, '.peanut/scaffold-baseline/')) { $keep[explode('/', $path)[2]] = true; }
+                }
                 if (($preimage['template']['version'] ?? null) !== $plan['identity']['from']['version']) { continue; }
                 $required = $this->ownedBaselineFiles($preimage, $plan['identity']['from']['version']);
                 if ($required === []) { throw new RuntimeException('SCAFFOLD_SHARED_RECOVERY_INVALID: ' . $candidate); }
@@ -4526,6 +4322,7 @@ final class ScaffoldUpgradeRunner
                 }
             }
         }
+        return $keep;
     }
 
     private function createRecoveryForPaths(string $root, array $plan, array $paths): string

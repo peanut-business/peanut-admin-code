@@ -120,8 +120,7 @@ try {
     $generated = 'server/generated/openapi.json';
     scaffoldWrite($project . '/' . $generated, '{"paths":{}}');
     $apiPlan = $runner->preflight($project, $from, $configTarget);
-    $resolvedApi = $runner->resolve($project, $project . '/' . $apiPlan['plan_path'], $apiPlan['plan_sha256'], [$generated], []);
-    scaffoldExpect(($resolvedApi['impact']['api_contracts']['paths'] ?? []) === [$generated], 'Lost API regeneration after preserve.');
+    scaffoldExpect(!in_array($generated, array_column($apiPlan['actions'], 'path'), true), 'Generated API entered template comparison.');
     unlink($project . '/' . $generated);
     foreach ([false, true] as $tracked) {
         if ($tracked) {
@@ -132,7 +131,7 @@ try {
         }
         $move = $runner->preflight($project, $from, $configTarget);
         scaffoldExpect(($move['impact']['application_config']['action'] ?? null) === 'move'
-            && isset($move['impact']['api_contracts'], $move['impact']['nginx']), 'Missing upgrade impact.');
+            && isset($move['impact']['nginx']), 'Missing upgrade impact.');
         $movePath = $project . '/' . $move['plan_path'];
         scaffoldWrite($project . '/' . $local, $fixtureConfig, 0600);
         scaffoldFails(fn() => $runner->apply($project, $movePath), 'SCAFFOLD_CONFIG_CHANGED');
@@ -440,57 +439,51 @@ try {
     scaffoldExpect($adopted['generation_source']['commit'] === $targetSource['commit']
         && $adopted['application']['workflow'] === 'full', 'Applied target identity or Workflow was lost.');
     $runner->recover($project, $nativePlanPath);
-    // Composed applications keep their modules when only upstream serialization/provenance changes.
-    $projectApi = new ReflectionMethod(ScaffoldUpgradeRunner::class, 'apiVersionBytes');
-    $apiBinding = ['previous' => str_repeat('1', 64), 'next' => str_repeat('2', 64), 'version' => '5.1.35'];
-    $catalog = ['schema_version' => 1, 'inputs' => [['path' => 'release-versions.json', 'sha256' => $apiBinding['previous']]],
-        'endpoints' => [['owner' => 'app', 'example' => (object) []]]];
-    $encodeApi = static fn(array $doc): string => json_encode($doc, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n";
-    $original = $encodeApi($catalog);
-    $catalog['inputs'][0]['sha256'] = $apiBinding['next'];
-    $updated = $projectApi->invoke($runner, $original, 'server/generated/api-catalog.json', $apiBinding);
-    scaffoldExpect($updated === $encodeApi($catalog), 'Lost composed endpoints or failed to bind target release.');
-    $stale = str_replace($apiBinding['previous'], str_repeat('3', 64), $original);
-    scaffoldExpect($projectApi->invoke($runner, $stale, 'server/generated/api-catalog.json', $apiBinding) === $stale, 'Rebound stale catalog.');
-    $openApi = ['info' => ['version' => '5.1.31', 'x-peanut-contract-generator' => ['release_source' => 'release-versions.json#source_product_version']]];
-    $projectedApi = $projectApi->invoke($runner, $encodeApi($openApi), 'server/generated/openapi.json', $apiBinding);
-    scaffoldExpect(json_decode($projectedApi, true)['info']['version'] === '5.1.35', 'Stale OpenAPI version.');
-    $equivalent = new ReflectionMethod(ScaffoldUpgradeRunner::class, 'compositionInputsUnchanged');
-    $oldManifest = app\common\value\scaffold\ScaffoldManifest::load($from);
-    $newManifest = app\common\value\scaffold\ScaffoldManifest::load($to);
-    $cases = [
-        ['server/composer.json', ['require' => ['a/b' => '1.0'], 'repositories' => []], ['require' => ['a/b' => '1.0']], ['require' => ['a/b' => '2.0']]],
-        ['server/generated/api-catalog.json', ['inputs' => [['path' => 'release-versions.json', 'sha256' => 'old']], 'endpoints' => []], ['inputs' => [['path' => 'release-versions.json', 'sha256' => 'new']], 'endpoints' => []], ['inputs' => [['path' => 'release-versions.json', 'sha256' => 'new']], 'endpoints' => ['added']]],
-        ['server/generated/openapi.json', ['info' => ['version' => '1.0'], 'paths' => []], ['info' => ['version' => '1.1'], 'paths' => []], ['info' => ['version' => '1.1'], 'paths' => ['changed']]],
-    ];
-    $cases[] = ['server/generated/openapi.json', ['info' => ['version' => '1.0'], 'example' => (object) []], ['info' => ['version' => '1.1'], 'example' => (object) []], ['info' => ['version' => '1.1'], 'example' => []]];
-    foreach ($cases as [$file, $before, $after, $changed]) {
-        scaffoldExpect($equivalent->invoke($runner, $file, json_encode($before), json_encode($after), $oldManifest, $newManifest, [], []), 'Non-functional upstream difference remained a conflict: ' . $file);
-        scaffoldExpect(!$equivalent->invoke($runner, $file, json_encode($before), json_encode($changed), $oldManifest, $newManifest, [], []), 'Functional upstream change was silently preserved: ' . $file);
+    $dependencyProject = $temporary . '/dependencies';
+    $dependencyOld = ['server/composer.json' => '{"require":{"a/b":"1"}}', 'server/composer.lock' => 'template',
+        'web/package.json' => '{"dependencies":{"vue":"1"}}'];
+    $dependencyNew = ['server/composer.json' => '{"require-dev":{"a/b":"2"},"provide":{"peanut-admin/module-composition-host":"2"}}',
+        'web/package.json' => '{"dependencies":{"vue":"2"}}'];
+    $depFrom = $manifest('1.18.0', 'a', $dependencyOld);
+    $depTo = $manifest('1.19.0', 'b', $dependencyNew);
+    $depApp = json_decode($beforeManifest, true);
+    $depApp['template']['version'] = '1.18.0';
+    $depApp['files'] = [];
+    foreach ($dependencyOld as $path => $bytes) {
+        $baseline = '.peanut/scaffold-baseline/1.18.0/files/' . $path;
+        scaffoldWrite("$dependencyProject/$baseline", $bytes);
+        scaffoldWrite("$dependencyProject/$path", $bytes);
+        $depApp['files'][] = ['path'=>$path,'source'=>$path,'owner'=>'host','classification'=>'managed','mode'=>0644,
+            'baseline_path'=>$baseline,'baseline_sha256'=>hash('sha256', $bytes)];
     }
-    $composer = ['server/composer.json' => '{"require":{"a/b":"^1"}}'];
-    $composerFrom = app\common\value\scaffold\ScaffoldManifest::load($manifest('1.18.0', 'a', $composer));
-    $composerTo = app\common\value\scaffold\ScaffoldManifest::load($manifest('1.19.0', 'b', $composer));
-    $parameters = ['PRODUCT_NAME'=>'Test', 'SLUG'=>'test', 'PACKAGE_IDENTITY'=>'test/app', 'APPLICATION_VERSION'=>'1.0.0'];
-    $lock = ['packages'=>[['name'=>'a/b','version'=>'1.0.0']], 'plugin-api-version'=>'2.9.0'];
-    $sameInputs = static fn(array $target): bool => $equivalent->invoke($runner, 'server/composer.lock',
-        json_encode($lock), json_encode($target), $composerFrom, $composerTo, $parameters, []);
-    $target = ['plugin-api-version'=>'2.6.0'] + $lock;
-    scaffoldExpect($sameInputs($target), 'Composer writer metadata caused a false conflict.');
-    scaffoldExpect(!$sameInputs(['plugin-api-version'=>'3.0.0'] + $lock), 'Unknown plugin API accepted.');
-    scaffoldExpect(!$sameInputs(['platform'=>['php'=>'^8.4']] + $target), 'Platform change lost.');
-    $target['packages'][0]['version'] = '1.1.0';
-    scaffoldExpect(!$sameInputs($target), 'Dependency update silently discarded.');
-    $projectPackages = new ReflectionMethod(ScaffoldUpgradeRunner::class, 'projectComposerPackages');
-    $localLock = $lock;
-    $localLock['packages'][] = ['name'=>'acme/custom', 'version'=>'3.4.0', 'extra'=>(object) []];
-    $formatLock = static fn(array $value): string => json_encode($value,
-        JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
-    $updatedLock = $projectPackages->invoke($runner, $formatLock($localLock), $formatLock($target), ['a/b']);
-    $localLock['packages'][0]['version'] = '1.1.0';
-    scaffoldExpect($updatedLock === $formatLock($localLock), 'Lost project packages or upstream update.');
-    scaffoldExpect($projectPackages->invoke($runner, json_encode($localLock), $formatLock($target), ['a/b']) === null,
-        'Noncanonical lock was rewritten.');
+    $writeJson("$dependencyProject/.peanut/application-manifest.json", $depApp);
+    scaffoldWrite("$dependencyProject/release-versions.json", str_replace('1.0.0','1.18.0',file_get_contents("$project/release-versions.json")));
+    scaffoldWrite("$dependencyProject/server/composer.lock", 'business lock');
+    scaffoldWrite("$dependencyProject/server/composer.json", '{"require":{"a/b":"3"}}');
+    scaffoldExpect($runner->preview($dependencyProject,$depFrom,$depTo)['status'] === 'blocked', 'Divergent constraint accepted.');
+    $live = '{"require":{"a/b":"1","extra/project":"3"},"scripts":{},"provide":{"extra/provider":"1"}}';
+    scaffoldWrite("$dependencyProject/server/composer.json", $live);
+    scaffoldWrite("$dependencyProject/.peanut/scaffold-baseline/1.2.0/files/stale.txt", 'old');
+    $client = "$dependencyProject/web/src/modules/business/generated/openapi.ts";
+    scaffoldWrite($client, 'original');
+    $depPlan = $runner->preflight($dependencyProject,$depFrom,$depTo);
+    scaffoldExpect($depPlan['status'] === 'ready' && $depPlan['frontend_dependencies_changed'] === ['web']
+        && in_array('a/b', $depPlan['composer_dependencies_changed'], true), 'Business dependency or lock blocked upgrade.');
+    $depPath = "$dependencyProject/" . $depPlan['plan_path'];
+    $runner->apply($dependencyProject, $depPath);
+    $runner->verify($dependencyProject, $depPath);
+    $merged = json_decode(file_get_contents("$dependencyProject/server/composer.json"),true);
+    scaffoldExpect($merged['require'] === ['extra/project'=>'3'] && $merged['require-dev']['a/b'] === '2'
+        && count($merged['provide']) === 2 && file_get_contents("$dependencyProject/server/composer.lock") === 'business lock'
+        && !is_dir("$dependencyProject/.peanut/scaffold-baseline/1.2.0"), 'Merge, unmanage or cleanup failed.');
+    scaffoldWrite("$dependencyProject/server/composer.lock", 'partial update');
+    scaffoldWrite($client, 'regenerated');
+    scaffoldWrite("$dependencyProject/server/generated/platform-role-source.json", '{}');
+    $runner->recover($dependencyProject, $depPath);
+    scaffoldExpect(file_get_contents($client) === 'original' && !file_exists("$dependencyProject/server/generated/platform-role-source.json"), 'API recovery failed.');
+    scaffoldExpect(file_get_contents("$dependencyProject/server/composer.lock") === 'business lock'
+        && file_get_contents("$dependencyProject/server/composer.json") === $live, 'Dependency recovery failed.');
+
     // An independent dev checkout exercises batch identity without any business app or runtime database.
     $batchProject = $temporary . '/batch-application';
     $batchFrom = $manifest('1.20.0', 'a', ['managed.txt' => "before\n"]);
@@ -617,6 +610,8 @@ try {
     $batchGit(['restore', '--staged', 'managed.txt']);
     scaffoldExpect(file_get_contents($batchProject . '/managed.txt') === "after\n"
         && file_get_contents($batchLedger) === $beforeRejectedRecovery, 'Recovery with staged changes mutated source or history.');
+    scaffoldWrite($batchProject . '/web/pnpm-lock.yaml', 'partial install');
+    scaffoldWrite($batchProject . '/server/generated/openapi.json', '{}');
     scaffoldExpect($runner->recover($batchProject, $onePath)['status'] === 'recovered'
         && $batchGit(['status', '--porcelain']) === '', 'First batch recovery did not restore clean Git.');
     scaffoldFails(fn() => $runner->apply($batchProject, $onePath), 'SCAFFOLD_EXECUTION_REPLAY');

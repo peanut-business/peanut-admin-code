@@ -98,6 +98,30 @@
     ]
   },
   "delivery": {
+    "upgrade_outputs": [
+      "server/generated/platform-role-source.json",
+      "server/composer.lock",
+      "server/generated/api-catalog.json",
+      "server/generated/openapi.json",
+      "web/src/generated/openapi.d.ts",
+      "modules.lock",
+      "RELEASE_SBOM.spdx.json",
+      "pnpm-lock.yaml",
+      "package-lock.json",
+      "yarn.lock",
+      "web/pnpm-lock.yaml",
+      "web/package-lock.json",
+      "web/yarn.lock",
+      "platform/pnpm-lock.yaml",
+      "platform/package-lock.json",
+      "platform/yarn.lock",
+      "pc/pnpm-lock.yaml",
+      "pc/package-lock.json",
+      "pc/yarn.lock",
+      "uniapp/pnpm-lock.yaml",
+      "uniapp/package-lock.json",
+      "uniapp/yarn.lock"
+    ],
     "managed": {
       "paths": [
         "server/app/AppService.php",
@@ -291,7 +315,9 @@
         "deploy/local-stack.env.example"
       ],
       "prefixes": [
-        "server/runtime/installation/",
+        "server/private/",
+        "server/runtime/",
+        "server/public/uploads/",
         "server/private/installation/",
         "server/private/collaboration/",
         "server/docker/tls/",
@@ -350,6 +376,7 @@
         "resources/project-resources.json"
       ],
       "prefixes": [
+        "modules/custom/",
         "server/app/modules/custom/",
         "web/src/modules/custom/",
         "platform/src/modules/custom/",

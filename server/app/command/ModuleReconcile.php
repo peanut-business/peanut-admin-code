@@ -36,7 +36,7 @@ final class ModuleReconcile extends ModuleContextualCommand
             ->addOption('selected-installed', null, Option::VALUE_REQUIRED | Option::VALUE_IS_ARRAY, 'Prepare and reconcile only these already installed locked package keys')
             ->addOption('replace-ai-key', null, Option::VALUE_REQUIRED, 'Reconcile the supported old AI installation into this already prepared target key')
             ->addOption('plan-only', null, Option::VALUE_NONE, 'Read the locked Plugin plans without lifecycle changes')
-            ->addOption('maintenance-backup', null, Option::VALUE_REQUIRED, 'Local paired backup receipt for this maintenance window')
+            ->addOption('maintenance-backup', null, Option::VALUE_REQUIRED, 'SQL backup file for pending local migrations')
             ->addOption('release-maintenance', null, Option::VALUE_NONE, 'Review or apply prepared release module migrations on a registered local development database')
             ->addOption('development-prepared', null, Option::VALUE_NONE, 'Adopt prepared active development Modules without pending migrations')
             ->addOption('confirm-development-plan', null, Option::VALUE_REQUIRED, 'Exact digest of the reviewed development adoption plan');
@@ -70,7 +70,6 @@ final class ModuleReconcile extends ModuleContextualCommand
                 return 1;
             }
             return $this->runModuleOperation($output, function ($service) use ($input, $confirmation, $maintenance, $backup): array {
-                // A paired backup proves recoverability, not permission to mutate this instance.
                 $this->assertDevelopmentInstanceMaintenanceAccess();
                 $database = $this->assertDevelopmentDatabase();
                 $plan = $this->lockedPlan($service, true);
@@ -94,8 +93,8 @@ final class ModuleReconcile extends ModuleContextualCommand
                 // The existing lifecycle verifies installed dependencies, locks
                 // each package and revalidates its native migration plan.
                 self::assertDevelopmentConfirmation($digest, $confirmation, $changes !== []);
-                if ($maintenance && $changes !== []) {
-                    self::assertMaintenanceBackup($backup, $database);
+                if ($maintenance) {
+                    self::assertMaintenanceBackup($backup, $pendingMigrations);
                 }
                 $assertInputs = function () use ($database, $inputs): void {
                     if ($this->assertDevelopmentDatabase() !== $database || $this->developmentInputs() !== $inputs) {
@@ -459,38 +458,10 @@ final class ModuleReconcile extends ModuleContextualCommand
         return $inputs;
     }
 
-    /** Reuse the application's existing native resource/connection admission. */
-    private static function assertMaintenanceBackup(mixed $path, array $database): void
+    private static function assertMaintenanceBackup(mixed $path, array $pendingMigrations): void
     {
-        $deny = static function (): never {
-            throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED', 'Verified local paired backup required.');
-        };
-        if (!is_string($path) || basename($path) !== 'receipt.json' || realpath($path) !== $path
-            || !is_file($path) || filesize($path) > 2097152 || (fileperms($path) & 0777) !== 0600
-            || (fileperms(dirname($path)) & 0777) !== 0700 || !function_exists('posix_geteuid')
-            || fileowner($path) !== posix_geteuid() || fileowner(dirname($path)) !== posix_geteuid()) {
-            $deny();
-        }
-        $receipt = json_decode((string) file_get_contents($path), true);
-        $snapshot = $receipt['database'] ?? [];
-        if (($receipt['status'] ?? null) !== 'snapshot_verified' || ($snapshot['status'] ?? null) !== 'verified'
-            || ($snapshot['tables'] ?? 0) < 1 || !is_string($snapshot['sha256'] ?? null)
-            || ($receipt['artifacts']['database.sql']['sha256'] ?? null) !== $snapshot['sha256']) {
-            $deny();
-        }
-        foreach (['database', 'resource_id', 'server_uuid', 'registry_sha256'] as $key) {
-            if (($snapshot[$key] ?? null) !== $database[$key]) {
-                $deny();
-            }
-        }
-        foreach (['database.sql', 'source.tar.gz', 'instance-files.tar.gz'] as $file) {
-            $artifact = dirname($path) . '/' . $file;
-            if (!is_file($artifact) || is_link($artifact) || fileowner($artifact) !== posix_geteuid()
-                || (fileperms($artifact) & 0777) !== 0600 || filesize($artifact) < 1
-                || ($receipt['artifacts'][$file]['bytes'] ?? null) !== filesize($artifact)
-                || ($receipt['artifacts'][$file]['sha256'] ?? null) !== hash_file('sha256', $artifact)) {
-                $deny();
-            }
+        if ($pendingMigrations && (!is_string($path) || !is_file($path) || filesize($path) < 1)) {
+            throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED', 'Nonempty SQL backup required for pending migrations.');
         }
     }
 
