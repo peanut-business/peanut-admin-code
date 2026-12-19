@@ -6,9 +6,12 @@ declare(strict_types=1);
 try {
     if (PHP_SAPI !== 'cli' || count($argv) !== 2) throw new RuntimeException();
     $directory = $argv[1];
-    $stat = lstat($directory);
-    if (!$stat || realpath($directory) !== $directory || !is_dir($directory)
-        || $stat['uid'] !== posix_geteuid() || ($stat['mode'] & 0777) !== 0700) throw new RuntimeException();
+    $checkOnly = $directory === '--check';
+    if (!$checkOnly) {
+        $stat = lstat($directory);
+        if (!$stat || realpath($directory) !== $directory || !is_dir($directory)
+            || $stat['uid'] !== posix_geteuid() || ($stat['mode'] & 0777) !== 0700) throw new RuntimeException();
+    }
     require_once __DIR__ . '/environment-guard.php';
     $config = guardedDatabaseConfig();
     $resource = registeredDatabase(projectResourceRegistry($registrySha), $config['resource_id']);
@@ -25,6 +28,17 @@ try {
             && (fileperms($real) & 0022) === 0) { $client = $real; break; }
     }
     if ($client === null) throw new RuntimeException();
+    if ($checkOnly) {
+        if ($config['resource_id'] !== getenv('PEANUT_DATABASE_RESOURCE_ID')) throw new RuntimeException();
+        try {
+            $connection->query('SHOW EVENTS')->closeCursor();
+        } catch (PDOException $error) {
+            if (in_array($error->errorInfo[1] ?? null, [1044, 1142], true)) exit(42);
+            throw $error;
+        }
+        echo json_encode(['status' => 'ready', 'resource_id' => $config['resource_id']], JSON_THROW_ON_ERROR);
+        exit(0);
+    }
     umask(0077);
     $file = $directory . '/database.sql';
     $output = fopen($file, 'xb');

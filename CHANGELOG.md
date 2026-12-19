@@ -2,6 +2,11 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.55] - 2026-12-19
+
+- Inspect upgrade admission and recovery through the native engine, including verified successors of legacy installations.
+- Expose pending migrations and read-only development backup checks through the existing maintenance commands.
+
 ## [5.1.54] - 2026-12-19
 
 - Record the verified installation plan under the maintenance lock and check migration and module identities.

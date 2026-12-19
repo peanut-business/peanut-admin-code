@@ -527,6 +527,27 @@ try {
     $batchPath = $batchProject . '/' . $batchPlan['plan_path'];
     $batchLedger = $batchProject . '/.peanut/upgrades/ledger.ndjson';
     $contentBytes = file_get_contents($batchPath);
+    // A stale flat apply can only be superseded by a verified successor and
+    // the current installation fingerprint. Numbered executions never qualify.
+    $legacyCheck = new ReflectionMethod($runner, 'supersededLegacyApply');
+    $old = ['operation'=>'apply', 'status'=>'applied', 'candidate'=>'old', 'to'=>['version'=>'0.9.0'],
+        'post_sha256'=>'sha256:' . str_repeat('1', 64)];
+    $legacyPlan = $batchPlan;
+    $legacyPlan['identity']['from']['source_identity'] = $localIdentity;
+    $successor = ['candidate'=>'next', 'plan_sha256'=>$legacyPlan['plan_sha256'],
+        'from'=>$old['to'], 'to'=>$legacyPlan['identity']['from']];
+    $sequence = [$old, ['operation'=>'apply','status'=>'started'] + $successor,
+        ['operation'=>'apply','status'=>'applied','post_sha256'=>$legacyPlan['identity']['managed_pre_sha256']] + $successor,
+        ['operation'=>'verify','status'=>'verified','post_sha256'=>$legacyPlan['identity']['managed_pre_sha256']] + $successor];
+    scaffoldExpect($legacyCheck->invoke($runner, $old, $sequence, $legacyPlan), 'Verified successor rejected.');
+    foreach ([['execution_id'=>'exec_' . str_repeat('9', 32)], ['status'=>'failed'], ['status'=>'started']] as $change) {
+        scaffoldExpect(!$legacyCheck->invoke($runner, $change + $old, $sequence, $legacyPlan), 'Unsafe legacy supersession.');
+    }
+    $restored = [...$sequence, ['operation'=>'recover', 'status'=>'recovered', 'execution_id'=>'exec_' . str_repeat('7', 32),
+        'post_sha256'=>$legacyPlan['identity']['managed_pre_sha256']]];
+    scaffoldExpect($legacyCheck->invoke($runner, $old, $restored, $legacyPlan), 'Restored installation rejected.');
+    $sequence[3]['post_sha256'] = $old['post_sha256'];
+    scaffoldExpect(!$legacyCheck->invoke($runner, $old, $sequence, $legacyPlan), 'Current tree mismatch accepted.');
     $id1 = 'exec_' . str_repeat('1', 32);
     $id2 = 'exec_' . str_repeat('2', 32);
     $id3 = 'exec_' . str_repeat('3', 32);
@@ -631,9 +652,14 @@ try {
         scaffoldExpect($states === ['ready', 'started', 'applied', 'verified', 'recovered'], 'Execution history lost a lifecycle transition.');
     }
     // A faulted execution must not be re-authorized until it has actually recovered.
+    scaffoldExpect($runner->inspectAdmission($batchProject, $batchPath)['status'] === 'settled', 'Recovered execution still blocks admission.');
     $three = $authorize($id3);
     $threePath = $batchProject . '/' . $three['plan_path'];
     scaffoldFails(fn() => (new ScaffoldUpgradeRunner(1))->apply($batchProject, $threePath), 'SCAFFOLD_FAULT_INJECTED');
+    scaffoldExpect($runner->inspectAdmission($batchProject, $batchPath)['status'] === 'unsettled', 'Failed execution was admitted.');
+    $beforeInspection = file_get_contents($batchLedger);
+    scaffoldExpect($runner->recover($batchProject, $threePath, true)['status'] === 'recoverable'
+        && file_get_contents($batchLedger) === $beforeInspection, 'Recovery inspection changed the ledger.');
     scaffoldFails(fn() => $authorize('exec_' . str_repeat('4', 32)), 'SCAFFOLD_EXECUTION_UNSETTLED');
     scaffoldFails(fn() => $runner->apply($batchProject, $threePath), 'SCAFFOLD_EXECUTION_REPLAY');
     scaffoldExpect($runner->recover($batchProject, $threePath)['status'] === 'recovered'
