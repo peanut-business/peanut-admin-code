@@ -70,9 +70,8 @@ final class ModuleReconcile extends ModuleContextualCommand
                 return 1;
             }
             return $this->runModuleOperation($output, function ($service) use ($input, $confirmation, $maintenance, $backup): array {
-                if (!$maintenance) {
-                    $this->assertDevelopmentInstanceMaintenanceAccess();
-                }
+                // A paired backup proves recoverability, not permission to mutate this instance.
+                $this->assertDevelopmentInstanceMaintenanceAccess();
                 $database = $this->assertDevelopmentDatabase();
                 $plan = $this->lockedPlan($service, true);
                 $changes = self::preparedDevelopmentChanges($plan, $maintenance);
@@ -324,7 +323,7 @@ final class ModuleReconcile extends ModuleContextualCommand
             $scope = $package['migration_scope'] ?? [];
             if (($package['may_apply'] ?? false) !== true || ($package['planning_complete'] ?? false) !== true
                 || !in_array($package['action'] ?? null, ['planned_unchanged', 'planned_upgrade', 'preserve_disabled'], true)
-                || !is_string($package['key'] ?? null) || ($package['missing_schema_tables'] ?? null) !== []
+                || !is_string($package['key'] ?? null) || !is_array($package['missing_schema_tables'] ?? null)
                 || ($scope['blockers'] ?? null) !== [] || !is_array($package['application_migrations'] ?? null)
                 || !is_array($scope['host_migrations'] ?? null) || !is_array($scope['migrations'] ?? null)) {
                 $deny();
@@ -337,6 +336,7 @@ final class ModuleReconcile extends ModuleContextualCommand
                     $deny();
                 }
             }
+            $pendingTables = [];
             foreach ($scope['migrations'] as $migration) {
                 if (($migration['disposition'] ?? null) === 'already_applied') {
                     continue;
@@ -349,6 +349,15 @@ final class ModuleReconcile extends ModuleContextualCommand
                     || !preg_match('/^[a-f0-9]{64}$/D', (string) ($migration['sha256'] ?? ''))) {
                     $deny();
                 }
+                foreach ($migration['declared_tables'] ?? [] as $table) {
+                    if (!is_string($table) || $table === '') $deny();
+                    $pendingTables[$table] = true;
+                }
+            }
+            // Only the pending migration's own registered module may supply a missing table.
+            // Activation rechecks the actual schema before marking that module active.
+            foreach ($package['missing_schema_tables'] as $table) {
+                if (!is_string($table) || !isset($pendingTables[$table])) $deny();
             }
             if ($package['action'] === 'planned_upgrade') {
                 $changes[] = $package['key'];

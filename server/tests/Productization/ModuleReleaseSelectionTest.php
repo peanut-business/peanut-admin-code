@@ -73,7 +73,13 @@ $maintenancePlan = array_replace($plan, ['packages'=>[$upgrade]]);
 if (ModuleReconcile::preparedDevelopmentChanges($maintenancePlan, true) !== ['acme.active']) {
     throw new RuntimeException('Reviewed release migration not selected');
 }
-foreach ([[$upgrade,false], [array_replace($upgrade,['modules'=>[]]),true],
+$newTable = $upgrade;
+$newTable['missing_schema_tables'] = ['pa_fixture'];
+$newTable['migration_scope']['migrations'] = $newTable['application_migrations'] = [$pending + ['declared_tables' => ['pa_fixture']]];
+if (ModuleReconcile::preparedDevelopmentChanges(['packages' => [$newTable]] + $plan, true) !== ['acme.active']) {
+    throw new RuntimeException('Declared pending table rejected');
+}
+foreach ([[array_replace($newTable, ['missing_schema_tables' => ['pa_other']]), true], [$newTable, false], [$upgrade,false], [array_replace($upgrade,['modules'=>[]]),true],
     [array_replace($upgrade,['action'=>'preserve_disabled']),true], [array_replace($upgrade,['action'=>'planned_unchanged']),true]] as [$candidate,$maintenance]) {
     try {
         ModuleReconcile::preparedDevelopmentChanges(array_replace($plan,['packages'=>[$candidate]]), $maintenance);
