@@ -113,12 +113,10 @@ final class ModuleReconcile extends ModuleContextualCommand
                             throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED', 'Nontransactional tables require native local maintenance.');
                         }
                     },
-                    function () use ($service, $assertInputs): void {
+                    function () use ($service, $assertInputs, $plan): void {
                         $assertInputs();
                         $after = $this->lockedPlan($service, true);
-                        if (self::preparedDevelopmentChanges($after) !== []) {
-                            throw new ModuleLifecycleException('PLUGIN_RECONCILE_RESULT_INVALID', 'Locked development installation has not converged.');
-                        }
+                        self::assertPreparedResult($plan, $after);
                     },
                     $maintenance,
                 );
@@ -364,6 +362,33 @@ final class ModuleReconcile extends ModuleContextualCommand
             }
         }
         return $changes;
+    }
+
+    public static function assertPreparedResult(array $reviewed, array $after): void
+    {
+        if (self::preparedDevelopmentChanges($after) !== []) {
+            throw new ModuleLifecycleException('PLUGIN_RECONCILE_RESULT_INVALID', 'Locked development installation has not converged.');
+        }
+        // A missing package or migration can also produce an empty change list.
+        $expected = [];
+        foreach ($reviewed['packages'] as $package) {
+            $rows = $package['application_migrations'];
+            foreach ($rows as $index => $row) {
+                $rows[$index]['disposition'] = 'already_applied';
+            }
+            $action = $package['action'] === 'planned_upgrade' ? 'planned_unchanged' : $package['action'];
+            $expected[$package['key']] = [$action, $rows];
+        }
+        foreach ($after['packages'] as $package) {
+            $key = $package['key'];
+            if (($expected[$key] ?? null) !== [$package['action'], $package['application_migrations']]) {
+                throw new ModuleLifecycleException('PLUGIN_RECONCILE_RESULT_INVALID', 'Migration evidence differs from the reviewed plan.');
+            }
+            unset($expected[$key]);
+        }
+        if ($expected !== []) {
+            throw new ModuleLifecycleException('PLUGIN_RECONCILE_RESULT_INVALID', 'Reviewed package missing after adoption.');
+        }
     }
 
     /** Local digest binds the native plan to the exact source inputs and registered database.

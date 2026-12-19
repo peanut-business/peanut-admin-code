@@ -8,7 +8,7 @@
         },
         {
             "path": "release-versions.json",
-            "sha256": "6ff7f7038d4bdb20466b0c83a383a128f6ab4e63ceff097435ed07375785a941"
+            "sha256": "0bd47931e70979e2bf80d61b37b62cb93e10571f3c27f802582c6634df463ed7"
         },
         {
             "path": "server/app/api/metadata/application/adminapi.php",

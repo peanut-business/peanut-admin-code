@@ -1,6 +1,6 @@
 {
     "schema_version": 2,
-    "template_version": "5.1.52",
+    "template_version": "5.1.53",
     "protocol": "peanut.create-app-inventory.v2",
     "application": {
         "version": "0.1.0"
@@ -282,7 +282,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "1b6fb670a2e526f8c0fa74e290c41ae98dbbec6e2b52593b9525df642b992291"
+            "source_sha256": "587300b5a43e34bd3c43767886f4e530c346595c209216b9c7f68b037724c1d0"
         },
         {
             "path": "THIRD_PARTY_NOTICES.md",
@@ -296,7 +296,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b36b453b9923db70ed4b9fe4fa886cb299027069df6d95166f62ac7a362fe90c"
+            "source_sha256": "2dbd39fa77baef1134f6a306813eb1b13356aa20e71252e5c0b2e6b03c6aa317"
         },
         {
             "path": "compose.yaml",
@@ -1363,7 +1363,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "eff921d1cb7040540d0c43aa296d7bef1f5f66ef393f6a1d89f9a5f4c1d7ce7e"
+            "source_sha256": "005a4b70e673d17781c01eaa3ddc41d8b076bb097cb474c0fb94b53ef9619674"
         },
         {
             "path": "pc/pages/about.vue",
@@ -1809,7 +1809,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "a99b2b26bbd8ce4a027e50f047650f10c9b0b54e7e170285c9462602690347cf"
+            "source_sha256": "443af1073691109465624b3496bf9252d4f696a74bf3ee18331f73a40ad5f1b7"
         },
         {
             "path": "platform/pnpm-lock.yaml",
@@ -5687,7 +5687,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "5f95f3b2f36cb50f0f727bf263c8cb5a65a06c36f77a9a183d8099bb856bd409"
+            "source_sha256": "863a565a66c44ea5824610f4d2d243e3691a022d8a07beb83d5aeded14bad077"
         },
         {
             "path": "server/app/command/ModuleReleaseComposition.php",
@@ -11751,7 +11751,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "2ca4d76ca8dd1130f17bbade7dad842449b777d26d8fe4941af269657bea4bf7"
+            "source_sha256": "adf95a6722735a42671d3c9a479a9597acc49d8a6e2cd76a224fa299ff8b54e2"
         },
         {
             "path": "server/generated/openapi.json",
@@ -11765,7 +11765,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "831cd22e014593b6f093a6bef08db2f95f5e6e29a452618503b7b1291aa16581"
+            "source_sha256": "353255a2146b7d366a390dc738db682b33b94ad6897c59244226301fbc24f307"
         },
         {
             "path": "server/generated/platform-role-source.json",
@@ -16463,7 +16463,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "03f903e7667009049f78666ebef866c93a0cb24218cc6e3d027318bfea62da58"
+            "source_sha256": "f973228838df01de5fd2cf0d192623d4707776d6d8b03a13c56b403a0982b9a5"
         },
         {
             "path": "uniapp/pages.base.json",
@@ -17002,7 +17002,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "76660456000e434a2e2dcd7df26d1e335148c5220c7a5d53fcb2e3c464aa062c"
+            "source_sha256": "4f97a65462777236de6e1865445471be03b2197ec78d0d232c55eb89882e8eb2"
         },
         {
             "path": "web/pnpm-lock.yaml",
