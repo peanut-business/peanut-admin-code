@@ -89,6 +89,23 @@ foreach ([[array_replace($newTable, ['missing_schema_tables' => ['pa_other']]), 
         ++$assertions;
     }
 }
+$applied = array_replace($pending, ['disposition'=>'already_applied']);
+$installed = array_replace($upgrade, ['action'=>'planned_unchanged']);
+$installed['migration_scope']['migrations'] = $installed['application_migrations'] = [$applied];
+ModuleReconcile::assertPreparedResult($maintenancePlan, ['packages'=>[$installed]] + $plan);
+++ $assertions;
+$missing = $changed = $installed;
+$missing['migration_scope']['migrations'] = $missing['application_migrations'] = [];
+$changed['migration_scope']['migrations'] = $changed['application_migrations'] = [array_replace($applied, ['sha256'=>str_repeat('b', 64)])];
+foreach ([[], [$missing], [$changed], [array_replace($installed, ['action'=>'preserve_disabled'])]] as $packages) {
+    try {
+        ModuleReconcile::assertPreparedResult($maintenancePlan, ['packages'=>$packages] + $plan);
+        throw new RuntimeException('Unverified migration accepted');
+    } catch (ModuleLifecycleException $exception) {
+        if ($exception->errorCode !== 'PLUGIN_RECONCILE_RESULT_INVALID') throw $exception;
+        ++$assertions;
+    }
+}
 $database = ['resource_id'=>'fixture-db','server_uuid'=>'fixture-server'];
 $inputs = ['modules.lock'=>str_repeat('a',64)];
 $digest = ModuleReconcile::developmentPlanDigest($plan,$database,$inputs);
