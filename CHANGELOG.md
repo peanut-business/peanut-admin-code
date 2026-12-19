@@ -2,6 +2,11 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.54] - 2026-12-19
+
+- Record the verified installation plan under the maintenance lock and check migration and module identities.
+- Preserve project-only dependencies when compatible upstream Composer records can be applied and verified offline.
+
 ## [5.1.53] - 2026-12-19
 
 - Verify that every reviewed module and migration remains accounted for after prepared adoption, including disabled modules and migration content.
