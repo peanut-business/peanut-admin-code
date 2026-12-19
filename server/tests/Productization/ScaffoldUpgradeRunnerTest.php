@@ -481,6 +481,16 @@ try {
     scaffoldExpect(!$sameInputs(['platform'=>['php'=>'^8.4']] + $target), 'Platform change lost.');
     $target['packages'][0]['version'] = '1.1.0';
     scaffoldExpect(!$sameInputs($target), 'Dependency update silently discarded.');
+    $projectPackages = new ReflectionMethod(ScaffoldUpgradeRunner::class, 'projectComposerPackages');
+    $localLock = $lock;
+    $localLock['packages'][] = ['name'=>'acme/custom', 'version'=>'3.4.0', 'extra'=>(object) []];
+    $formatLock = static fn(array $value): string => json_encode($value,
+        JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
+    $updatedLock = $projectPackages->invoke($runner, $formatLock($localLock), $formatLock($target), ['a/b']);
+    $localLock['packages'][0]['version'] = '1.1.0';
+    scaffoldExpect($updatedLock === $formatLock($localLock), 'Lost project packages or upstream update.');
+    scaffoldExpect($projectPackages->invoke($runner, json_encode($localLock), $formatLock($target), ['a/b']) === null,
+        'Noncanonical lock was rewritten.');
     // An independent dev checkout exercises batch identity without any business app or runtime database.
     $batchProject = $temporary . '/batch-application';
     $batchFrom = $manifest('1.20.0', 'a', ['managed.txt' => "before\n"]);

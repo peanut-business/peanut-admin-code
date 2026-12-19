@@ -97,7 +97,11 @@ ModuleReconcile::assertPreparedResult($maintenancePlan, ['packages'=>[$installed
 $missing = $changed = $installed;
 $missing['migration_scope']['migrations'] = $missing['application_migrations'] = [];
 $changed['migration_scope']['migrations'] = $changed['application_migrations'] = [array_replace($applied, ['sha256'=>str_repeat('b', 64)])];
-foreach ([[], [$missing], [$changed], [array_replace($installed, ['action'=>'preserve_disabled'])]] as $packages) {
+foreach ([[], [$missing], [$changed], [array_replace($installed, ['action'=>'preserve_disabled'])],
+    [array_replace($installed, ['lock_digest'=>str_repeat('c', 64)])],
+    [array_replace($installed, ['modules'=>[['module_key'=>'acme.other']]])],
+    [array_replace($installed, ['migration_scope'=>array_replace($installed['migration_scope'],
+        ['host_migrations'=>[$applied]])])]] as $packages) {
     try {
         ModuleReconcile::assertPreparedResult($maintenancePlan, ['packages'=>$packages] + $plan);
         throw new RuntimeException('Unverified migration accepted');

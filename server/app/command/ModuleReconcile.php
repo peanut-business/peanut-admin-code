@@ -97,6 +97,7 @@ final class ModuleReconcile extends ModuleContextualCommand
                         throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_PLAN_CHANGED', 'Development source or database identity changed.');
                     }
                 };
+                $verifiedDigest = null;
                 $results = $service->reconcilePreparedDevelopment($plan['packages'],
                     function () use ($service, $database, $inputs, $digest, $assertInputs, $changes, $maintenance): void {
                         $assertInputs();
@@ -113,15 +114,20 @@ final class ModuleReconcile extends ModuleContextualCommand
                             throw new ModuleLifecycleException('PLUGIN_DEVELOPMENT_MAINTENANCE_REQUIRED', 'Nontransactional tables require native local maintenance.');
                         }
                     },
-                    function () use ($service, $assertInputs, $plan): void {
+                    function () use ($service, $assertInputs, $plan, $maintenance, $database, $inputs, &$verifiedDigest): void {
                         $assertInputs();
                         $after = $this->lockedPlan($service, true);
                         self::assertPreparedResult($plan, $after);
+                        if ($maintenance) {
+                            $after['release_maintenance'] = true;
+                        }
+                        $verifiedDigest = self::developmentPlanDigest($after, $database, $inputs);
                     },
                     $maintenance,
                 );
                 return ['development_prepared' => true, 'status' => $changes === [] ? 'unchanged' : 'adopted',
-                    'change_count' => count($changes), 'development_plan_sha256' => $digest, 'packages' => $results];
+                    'change_count' => count($changes), 'development_plan_sha256' => $digest,
+                    'verified_plan_sha256' => $verifiedDigest, 'packages' => $results];
             });
         }
         if (is_string($replaceAiKey)) {
@@ -370,6 +376,9 @@ final class ModuleReconcile extends ModuleContextualCommand
             throw new ModuleLifecycleException('PLUGIN_RECONCILE_RESULT_INVALID', 'Locked development installation has not converged.');
         }
         // A missing package or migration can also produce an empty change list.
+        if (($reviewed['preserved_uninstalled'] ?? []) !== ($after['preserved_uninstalled'] ?? [])) {
+            throw new ModuleLifecycleException('PLUGIN_RECONCILE_RESULT_INVALID', 'Retired module selection changed during adoption.');
+        }
         $expected = [];
         foreach ($reviewed['packages'] as $package) {
             $rows = $package['application_migrations'];
@@ -377,12 +386,22 @@ final class ModuleReconcile extends ModuleContextualCommand
                 $rows[$index]['disposition'] = 'already_applied';
             }
             $action = $package['action'] === 'planned_upgrade' ? 'planned_unchanged' : $package['action'];
-            $expected[$package['key']] = [$action, $rows];
+            $package['action'] = $action;
+            $package['application_migrations'] = $rows;
+            $expected[$package['key']] = $package;
         }
         foreach ($after['packages'] as $package) {
             $key = $package['key'];
-            if (($expected[$key] ?? null) !== [$package['action'], $package['application_migrations']]) {
+            $original = $expected[$key] ?? null;
+            if ($original === null || $original['action'] !== $package['action']
+                || $original['application_migrations'] !== $package['application_migrations']
+                || $original['migration_scope']['host_migrations'] !== $package['migration_scope']['host_migrations']) {
                 throw new ModuleLifecycleException('PLUGIN_RECONCILE_RESULT_INVALID', 'Migration evidence differs from the reviewed plan.');
+            }
+            foreach (['version', 'lock_digest', 'artifact_sha256', 'manifest_sha256', 'modules'] as $field) {
+                if (($original[$field] ?? null) !== ($package[$field] ?? null)) {
+                    throw new ModuleLifecycleException('PLUGIN_RECONCILE_RESULT_INVALID', 'Module identity differs from the reviewed plan.');
+                }
             }
             unset($expected[$key]);
         }
