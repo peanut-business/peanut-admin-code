@@ -46,6 +46,19 @@ $reject = static function (string $case) use ($check, $server, $accept): void {
     throw new RuntimeException('MODULE_RECONCILE_CATALOG_EXPECTED_REJECTION_' . $case);
 };
 try {
+    $sqlCheck = new ReflectionMethod(ModuleReconcile::class, 'assertMaintenanceBackup');
+    $sqlCheck->invoke(null, null, []);
+    $sql = $root . '/database.sql';
+    touch($sql);
+    foreach ([null, $sql] as $bad) {
+        try {
+            $sqlCheck->invoke(null, $bad, ['pending']);
+            throw new RuntimeException('Missing SQL accepted');
+        } catch (ModuleLifecycleException) {}
+    }
+    file_put_contents($sql, 'CREATE TABLE demo (id INT);');
+    clearstatcache();
+    $sqlCheck->invoke(null, $sql, ['pending']);
     $lock = $root . '/modules.lock';
     file_put_contents($lock, '{"modules":[{"key":"peanut.file","version":"1.0.0"}]}' . "\n");
     $catalog = $server . '/generated/api-catalog.json';
