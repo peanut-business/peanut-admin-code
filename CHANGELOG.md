@@ -2,6 +2,11 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.56] - 2026-12-19
+
+- Merge dependency declarations by package and preserve application-owned lockfiles and generated API outputs during template upgrades.
+- Restore generated outputs with native recovery, retire unused baselines and require a development SQL backup only for pending migrations.
+
 ## [5.1.55] - 2026-12-19
 
 - Inspect upgrade admission and recovery through the native engine, including verified successors of legacy installations.
