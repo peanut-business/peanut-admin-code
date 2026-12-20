@@ -67,6 +67,9 @@ try {
     $passes(true, 'original_mirror_valid');
     file_put_contents($source . '/src/Service.php', '<?php return "revised";');
     $reject('changed_existing_file');
+    $stale = [];
+    $method->invokeArgs(new Dependencies($server), [['acme.demo' => $source], $repositories, [], &$stale]);
+    $passes($stale === ['acme/demo'], 'only_stale_package_selected');
     file_put_contents($target . '/src/Service.php', '<?php return "revised";');
     $check();
     $passes(true, 'identical_reprepared');

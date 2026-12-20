@@ -94,6 +94,8 @@ try {
     $app->config->set(['environment' => 'development'], 'peanut');
     $database = new class {
         public int $calls = 0;
+        public function name(string $table): self { ++$this->calls; return $this; }
+        public function column(string $name, string $key): array { return []; }
         public function __call(string $method, array $arguments): never
         {
             ++$this->calls;
@@ -112,6 +114,7 @@ try {
         $expect($plan['source'] === null && $plan['lock']['before_sha256'] === null, 'Fresh plan invented an installed identity');
         $expect($plan['dependency_order'] === ['acme.delivery-record'] && count($plan['migrations']) === 1, 'Native graph/migration plan missing');
         $expect($plan['target']['archive_sha256'] === $sha && $plan['files'] !== [], 'Plan lost the audited identity');
+        $expect($plan['runtime']['migration_ledger'] === 'not-checked', 'Empty installation reported a ledger check');
         $expect($plan['runtime']['status'] === 'not-checked' && $snapshot($consumer) === $before && $database->calls === 0, 'Dry run changed application or accessed DB');
         $expect($installer->install($package, $sha, null, true) === $plan, 'Read-only plan is not repeatable');
         // Equivalent relocated application paths must not depend on cwd or DB.
@@ -220,6 +223,10 @@ try {
     $older['version'] = '0.9.0';
     [$badPath, $badSha] = $pack($older, 'downgrade');
     $rejects(fn() => $installer->install($badPath, $badSha, null, true), 'MODULE_PACKAGE_TARGET_CONFLICT');
+    mkdir($consumer . '/server/private/installation', 0700, true);
+    file_put_contents($consumer . '/server/private/installation/installed.json', '{}');
+    $installedPlan = $installer->install($package, $sha, null, true);
+    $expect($database->calls === 1 && $installedPlan['runtime']['migration_ledger'] === 'checked', 'Installed ledger check missing');
     echo "MODULE-INSTALL-PACKAGE-DRY-RUN {$checks} assertions PASS\n";
 } finally {
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($temporary, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $entry) {

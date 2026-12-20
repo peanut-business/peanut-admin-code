@@ -14,6 +14,12 @@ HERE = Path(__file__).resolve().parent
 META = ['.peanut/application-manifest.json', 'release-versions.json', 'RELEASE_METADATA.json', 'modules.lock']
 
 
+def local_server_file(rel):
+    return (rel.parent == Path('database') and rel.name.lower().endswith('.sql')
+            or rel.parts[:2] in {('config','local'), ('public','storage'), ('public','uploads')}
+            or str(rel) in ('config/peanut.local.php','public/router.php'))
+
+
 def check_client(app, client, public):
     root = app/'server/public'/public
     html = (root/'index.html').read_text()
@@ -99,9 +105,8 @@ def pack(app, version, output):
                         or (len(rel.parts) > 1 and rel.parts[0] == 'public' and rel.parts[1] in disabled)
                         or rel.name.lower().endswith(('.sql.gz','.crt','.p12','.pfx','.bak','.pem','.key'))
                         or set(rel.parts) & {'.git','tests','node_modules','__pycache__','.DS_Store'}
-                        or path.name.startswith('.env') or path.name.endswith(('~','.tmp','.log','.bak','.pem','.key'))
-                        or str(rel).startswith(('config/local/', 'public/storage/', 'public/uploads/'))
-                        or str(rel) in ('config/peanut.local.php','public/storage','public/router.php')):
+                        or path.name.startswith('.env') or path.name.endswith(('~','.tmp','.log'))
+                        or local_server_file(rel)):
                     continue
                 add(path, 'server/' + str(rel))
         for path in [HERE / 'deploy.sh', HERE / 'deploy.py', HERE / 'configure.php', *sorted((HERE/'docker').glob('*'))]:

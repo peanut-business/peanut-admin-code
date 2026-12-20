@@ -377,6 +377,13 @@ final readonly class Dependencies
         $this->write($composerPath, $composer);
         if ($composerNames !== []) {
             $operations[] = $this->run(['composer', 'update', ...array_keys($composerNames), '--with-all-dependencies', '--minimal-changes', '--no-interaction', '--no-progress', '--no-scripts'], $this->serverRoot);
+            if ($this->localCoreSelection() === null) {
+                $stale = [];
+                $this->assertPreparedPathMirrors($moduleRoots, $composer, [], $stale);
+                if ($stale !== []) {
+                    $operations[] = $this->run(['composer', 'reinstall', ...$stale, '--no-interaction', '--no-progress', '--no-scripts'], $this->serverRoot);
+                }
+            }
         }
         $this->refreshAutoload();
         foreach ($clients as $client => $plan) {
@@ -405,7 +412,7 @@ final readonly class Dependencies
      * @param array<string,mixed> $composer
      * @param array<string,?string> $localCore
      */
-    private function assertPreparedPathMirrors(array $moduleRoots, array $composer, array $localCore): void
+    private function assertPreparedPathMirrors(array $moduleRoots, array $composer, array $localCore, ?array &$stale = null): void
     {
         $repositories = $composer['repositories'] ?? [];
         if (!is_array($repositories)) {
@@ -443,6 +450,10 @@ final readonly class Dependencies
                 || is_link($target) || !is_dir($source) || !is_dir($target)
                 || realpath($source) !== $source || realpath($target) !== $target
                 || self::preparedMirrorDigests($source) !== self::preparedMirrorDigests($target)) {
+                if ($stale !== null && !is_link($installed) && realpath($source) === $source && realpath($target) === $target) {
+                    $stale[] = $name;
+                    continue;
+                }
                 throw new ModulePackageException(
                     'MODULE_DEPENDENCY_SOURCE_MIRROR_CHANGED',
                     "Selected Module {$key} differs from its installed Composer path mirror. Reprepare the selected locked package dependencies.",

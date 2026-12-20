@@ -419,12 +419,14 @@ final class ModulePackageInstaller
                 'kernel_constraint' => $constraint, 'dependencies' => $module['dependencies'],
                 'composer_requirements' => $requirements, 'frontend_contributions' => $module['frontend_contributions']];
         }
+        $ledger = 'not-checked';
         $sources = ModuleMigrationRun::sources($incoming, $this->serverRoot);
         if ($sources !== []) {
             ModuleMigrationRun::assertCompatibleComposition($incoming, $composition, $this->serverRoot, true);
             if (is_file($this->serverRoot . '/private/installation/installed.json')
                 || is_file($this->serverRoot . '/runtime/installation/installed.json')) {
                 $this->checkLedger($sources);
+                $ledger = 'checked';
             }
         }
         $migrations = array_map(static fn(array $source): array => array_intersect_key($source,
@@ -471,7 +473,7 @@ final class ModulePackageInstaller
                 'before_sha256' => is_file($this->projectRoot() . '/modules.lock') ? hash_file('sha256', $this->projectRoot() . '/modules.lock') : null],
             'migrations' => $migrations,
             'runtime' => ['status' => 'not-checked', 'installation' => 'not-checked',
-                'dependencies_active' => 'not-checked', 'migration_ledger' => 'not-checked',
+                'dependencies_active' => 'not-checked', 'migration_ledger' => $ledger,
                 'backup' => 'required-before-runtime-migrations', 'native_dependency_preparation' => 'required-at-execution',
                 'activation' => 'not-performed'],
         ];
