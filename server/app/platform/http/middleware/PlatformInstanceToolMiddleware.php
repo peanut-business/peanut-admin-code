@@ -18,13 +18,17 @@ final class PlatformInstanceToolMiddleware
         private readonly PlatformOperatorSessionService $sessions,
     ) {}
 
+    public static function mutationsDisabled(): bool
+    {
+        return strtolower(trim((string) Config::get('peanut.environment', ''))) !== 'development'
+            || !app()->isDebug();
+    }
+
     public function handle($request, \Closure $next)
     {
         $permission = InstanceToolAccessGuard::fromConfiguredValue(Config::get('deployment.mode'))
             ->platformModulePermission($this->execution);
-        if (strtolower(trim((string) Config::get('peanut.environment', ''))) !== 'development'
-            || !app()->isDebug()
-            || $permission === null) {
+        if (self::mutationsDisabled() || $permission === null) {
             throw \app\common\http\ApiProblem::fromEnvelope(
                 'Runtime Module mutation is disabled.',
                 ['error_code' => 'MODULE_RUNTIME_MUTATION_DISABLED'],

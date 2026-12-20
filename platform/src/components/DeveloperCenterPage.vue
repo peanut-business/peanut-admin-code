@@ -39,7 +39,8 @@
             officialUpdates.scaffold.available_version || '暂无'
           }}。</p
         >
-        <p
+        <p v-if="readOnlyCatalog">当前目录仅供查看。生产实例请通过应用整包升级更新模块。</p>
+        <p v-else
           >脚手架升级使用
           <code>peanut upgrade --check</code>
           和原生升级计划；模块升级不会替换应用自有代码。</p
@@ -48,7 +49,7 @@
           此官方目录未提供撤回名单，不能据此确认版本尚未撤回。
         </p>
         <el-tabs class="platform-page-tabs">
-          <el-tab-pane label="可安装目录">
+          <el-tab-pane :label="readOnlyCatalog ? '官方目录' : '可安装目录'">
             <div class="pa-page-toolbar pa-page-query developer-toolbar">
               <el-input
                 v-model="catalogSearch"
@@ -83,7 +84,7 @@
               catalogDependencies(row)
             }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="120" fixed="right">
+          <el-table-column v-if="canInstallOfficial" label="操作" width="120" fixed="right">
             <template #default="{ row }">
               <el-button
                 v-if="canInstallOfficial"
@@ -120,7 +121,7 @@
               updateLabels[row.status] || row.status
             }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="120" fixed="right">
+          <el-table-column v-if="canUpdateOfficial" label="操作" width="120" fixed="right">
             <template #default="{ row }">
               <el-button
                 v-if="canUpdateOfficial && row.status === 'update_available'"
@@ -135,7 +136,7 @@
             </section>
           </el-tab-pane>
         </el-tabs>
-        <p class="text-secondary"
+        <p v-if="!readOnlyCatalog" class="text-secondary"
           >发现新版不代表已兼容或已安装。已采用源码的模块仍可预检安装；预检核对源码、依赖、Edition
           和迁移计划，任务执行时再次核对安装状态。版本及 SHA-256 始终固定。</p
         >
@@ -288,7 +289,7 @@
     <el-drawer
       v-if="section === 'official'"
       v-model="operationsDrawer"
-      title="模块预检、离线包与任务"
+      :title="readOnlyCatalog ? '查询模块任务' : '模块预检、离线包与任务'"
       direction="rtl"
       size="min(680px, 94vw)"
     >
@@ -745,6 +746,9 @@
     canReadTasks: boolean;
   }>();
   const emit = defineEmits<{ 'open-operations': []; navigate: [view: string] }>();
+  const readOnlyCatalog = computed(() =>
+    !props.canInstall && !props.canUpdate && !props.canInstallOfficial && !props.canUpdateOfficial
+  );
   const operationsDrawer = ref(false);
   const authorView = ref<'catalog' | 'diagnostics'>(
     props.section === 'diagnostics' ? 'diagnostics' : 'catalog'

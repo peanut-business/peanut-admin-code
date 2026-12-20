@@ -2654,7 +2654,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description 在有限等待时间内只读发现官方候选和源码锁版本。需要平台模块读取权限及开发实例工具权限。 */
+        /** @description 在有限等待时间内只读发现官方候选和源码锁版本。需要平台模块读取权限，生产实例仅可查看。 */
         get: operations["checkOfficialModuleUpdates"];
         put?: never;
         post?: never;

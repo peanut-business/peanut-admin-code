@@ -8,7 +8,7 @@
         },
         {
             "path": "release-versions.json",
-            "sha256": "72b4e17c0a8e99ad0e34b27a4c83743b333dcf2d7743fa6140a06bcca81d273e"
+            "sha256": "eae91079e255ad0bd80e13a095f996e07ef1c0e9b6b36e5cd6157652955a0619"
         },
         {
             "path": "server/app/api/metadata/application/adminapi.php",
@@ -32,7 +32,7 @@
         },
         {
             "path": "server/app/api/metadata/application/platform.php",
-            "sha256": "6779a759af79bfc926a3a11f762c468f4770108cc2b03dbebb478dd5a4a7c08e"
+            "sha256": "91a4d73cfaf22b897cf2941691517da645fefd58a0577ac4ace60cdae179f905"
         },
         {
             "path": "server/app/api/metadata/application/shared.php",
@@ -60,7 +60,7 @@
         },
         {
             "path": "server/route/platform.php",
-            "sha256": "580112806b13a7decdf1d0097d5846b964959d36098a1c3dfa394e0fe8843f01"
+            "sha256": "e86376444b7ac403d2a4b2bc5eee71aec8c1ef5a67d8c84e8b20ce9717bf819b"
         },
         {
             "path": "server/route/public_api.php",
@@ -5367,7 +5367,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 283
+                "line": 282
             },
             "documented": true,
             "openapi_operation_id": "getTenantLicense",
@@ -5439,7 +5439,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 274
+                "line": 273
             },
             "documented": true,
             "openapi_operation_id": "listTenantPlans",
@@ -6549,7 +6549,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 184
+                "line": 183
             },
             "documented": true,
             "openapi_operation_id": "getInstanceModuleTask",
@@ -6585,7 +6585,7 @@
             "controller": "app\\platform\\controller\\PlatformModuleLifecycleController",
             "action": "updates",
             "summary": null,
-            "description": "在有限等待时间内只读发现官方候选和源码锁版本。需要平台模块读取权限及开发实例工具权限。",
+            "description": "在有限等待时间内只读发现官方候选和源码锁版本。需要平台模块读取权限，生产实例仅可查看。",
             "auth": {
                 "mode": "platform_permission",
                 "exception_registration": null
@@ -6617,10 +6617,6 @@
                     "arguments": [
                         "platform.module.read"
                     ]
-                },
-                {
-                    "class": "app\\platform\\http\\middleware\\PlatformInstanceToolMiddleware",
-                    "arguments": []
                 }
             ],
             "source": {
@@ -6697,7 +6693,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 255
+                "line": 254
             },
             "documented": true,
             "openapi_operation_id": "listPlatformBackups",
@@ -6779,7 +6775,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 228
+                "line": 227
             },
             "documented": true,
             "openapi_operation_id": "downloadPlatformDiagnostics",
@@ -6862,7 +6858,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 217
+                "line": 216
             },
             "documented": true,
             "openapi_operation_id": "listPlatformOpsLogs",
@@ -6933,7 +6929,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 214
+                "line": 213
             },
             "documented": true,
             "openapi_operation_id": "getPlatformMaintenance",
@@ -7004,7 +7000,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 249
+                "line": 248
             },
             "documented": true,
             "openapi_operation_id": "listPlatformModuleOperations",
@@ -7076,7 +7072,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 211
+                "line": 210
             },
             "documented": true,
             "openapi_operation_id": "getPlatformOpsProviders",
@@ -7147,7 +7143,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 205
+                "line": 204
             },
             "documented": true,
             "openapi_operation_id": "getPlatformOpsStatus",
@@ -7218,7 +7214,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 258
+                "line": 257
             },
             "documented": true,
             "openapi_operation_id": "getPlatformOpsTask",
@@ -7289,7 +7285,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 208
+                "line": 207
             },
             "documented": true,
             "openapi_operation_id": "getPlatformUpgradeReadiness",
@@ -7360,7 +7356,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 252
+                "line": 251
             },
             "documented": true,
             "openapi_operation_id": "listPlatformUpgrades",
@@ -7430,7 +7426,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 341
+                "line": 340
             },
             "documented": true,
             "openapi_operation_id": "getPlatformPublicMemberRoleNodes",
@@ -7500,7 +7496,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 333
+                "line": 332
             },
             "documented": true,
             "openapi_operation_id": "listPlatformRoleAuthorizationRows",
@@ -7584,7 +7580,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 336
+                "line": 335
             },
             "documented": true,
             "openapi_operation_id": "getPlatformTenantRoleNodes",
@@ -7679,7 +7675,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 349
+                "line": 348
             },
             "documented": true,
             "openapi_operation_id": "getPlatformRoleNodes",
@@ -7819,7 +7815,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 199
+                "line": 198
             },
             "documented": true,
             "openapi_operation_id": "listPlatformTenantEntryBindings",
@@ -8029,7 +8025,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 289
+                "line": 288
             },
             "documented": true,
             "openapi_operation_id": "listPlatformTenants",
@@ -12298,7 +12294,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 277
+                "line": 276
             },
             "documented": true,
             "openapi_operation_id": "createTenantPlan",
@@ -12368,7 +12364,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 301
+                "line": 300
             },
             "documented": true,
             "openapi_operation_id": "activatePlatformOperator",
@@ -12438,7 +12434,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 316
+                "line": 315
             },
             "documented": true,
             "openapi_operation_id": "archivePlatformRole",
@@ -12508,7 +12504,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 307
+                "line": 306
             },
             "documented": true,
             "openapi_operation_id": "closePlatformOperator",
@@ -12578,7 +12574,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 292
+                "line": 291
             },
             "documented": true,
             "openapi_operation_id": "createPlatformOperator",
@@ -12648,7 +12644,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 310
+                "line": 309
             },
             "documented": true,
             "openapi_operation_id": "createPlatformRole",
@@ -12718,7 +12714,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 298
+                "line": 297
             },
             "documented": true,
             "openapi_operation_id": "replacePlatformOperatorRoles",
@@ -12788,7 +12784,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 370
+                "line": 369
             },
             "documented": true,
             "openapi_operation_id": "replacePlatformRolePermissions",
@@ -12858,7 +12854,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 304
+                "line": 303
             },
             "documented": true,
             "openapi_operation_id": "suspendPlatformOperator",
@@ -12928,7 +12924,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 295
+                "line": 294
             },
             "documented": true,
             "openapi_operation_id": "updatePlatformOperator",
@@ -12998,7 +12994,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 313
+                "line": 312
             },
             "documented": true,
             "openapi_operation_id": "updatePlatformRole",
@@ -13092,7 +13088,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 326
+                "line": 325
             },
             "documented": true,
             "openapi_operation_id": "auditPlatformRoleAuthorizationCatalog",
@@ -13186,7 +13182,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 319
+                "line": 318
             },
             "documented": true,
             "openapi_operation_id": "previewPlatformRoleAuthorization",
@@ -13260,7 +13256,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 172
+                "line": 171
             },
             "documented": true,
             "openapi_operation_id": "createInstanceModule",
@@ -13334,7 +13330,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 191
+                "line": 190
             },
             "documented": true,
             "openapi_operation_id": "disableInstanceModule",
@@ -13408,7 +13404,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 176
+                "line": 175
             },
             "documented": true,
             "openapi_operation_id": "installInstanceModule",
@@ -13485,7 +13481,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 164
+                "line": 163
             },
             "documented": true,
             "openapi_operation_id": "installOfficialInstanceModule",
@@ -13562,7 +13558,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 168
+                "line": 167
             },
             "documented": true,
             "openapi_operation_id": "updateOfficialInstanceModule",
@@ -13636,7 +13632,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 195
+                "line": 194
             },
             "documented": true,
             "openapi_operation_id": "syncInstanceModuleCatalog",
@@ -13710,7 +13706,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 187
+                "line": 186
             },
             "documented": true,
             "openapi_operation_id": "uninstallInstanceModule",
@@ -13784,7 +13780,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 180
+                "line": 179
             },
             "documented": true,
             "openapi_operation_id": "updateInstanceModule",
@@ -13855,7 +13851,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 233
+                "line": 232
             },
             "documented": true,
             "openapi_operation_id": "submitPlatformBackup",
@@ -13926,7 +13922,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 225
+                "line": 224
             },
             "documented": true,
             "openapi_operation_id": "closePlatformMaintenance",
@@ -14009,7 +14005,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 244
+                "line": 243
             },
             "documented": true,
             "openapi_operation_id": "submitPlatformModuleOperation",
@@ -14080,7 +14076,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 236
+                "line": 235
             },
             "documented": true,
             "openapi_operation_id": "submitPlatformRestore",
@@ -14163,7 +14159,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 239
+                "line": 238
             },
             "documented": true,
             "openapi_operation_id": "submitPlatformUpgrade",
@@ -14258,7 +14254,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 355
+                "line": 354
             },
             "documented": true,
             "openapi_operation_id": "preparePlatformRoleNodes",
@@ -14364,7 +14360,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 362
+                "line": 361
             },
             "documented": true,
             "openapi_operation_id": "savePlatformRoleNodes",
@@ -14503,7 +14499,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 261
+                "line": 260
             },
             "documented": true,
             "openapi_operation_id": "disablePlatformTenantEntryBinding",
@@ -14573,7 +14569,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 202
+                "line": 201
             },
             "documented": true,
             "openapi_operation_id": "enablePlatformTenantEntryBinding",
@@ -14923,7 +14919,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 264
+                "line": 263
             },
             "documented": true,
             "openapi_operation_id": "activatePlatformTenant",
@@ -14993,7 +14989,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 270
+                "line": 269
             },
             "documented": true,
             "openapi_operation_id": "closePlatformTenant",
@@ -15063,7 +15059,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 267
+                "line": 266
             },
             "documented": true,
             "openapi_operation_id": "suspendPlatformTenant",
@@ -15679,7 +15675,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 280
+                "line": 279
             },
             "documented": true,
             "openapi_operation_id": "updateTenantPlan",
@@ -15751,7 +15747,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 286
+                "line": 285
             },
             "documented": true,
             "openapi_operation_id": "updateTenantLicense",
@@ -16142,7 +16138,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 222
+                "line": 221
             },
             "documented": true,
             "openapi_operation_id": "schedulePlatformMaintenance",
@@ -16225,7 +16221,7 @@
             ],
             "source": {
                 "file": "server/route/platform.php",
-                "line": 344
+                "line": 343
             },
             "documented": true,
             "openapi_operation_id": "replacePlatformPublicMemberRoleNodes",
