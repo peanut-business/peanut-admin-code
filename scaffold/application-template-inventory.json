@@ -24,7 +24,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "c36c2698172d8d58c5ca07be361afac87d0f4cf4c56eabc0781af81217a96efc"
+            "source_sha256": "56cd2496e861c38aeabc9f809b794c5570548e0d90db90d3ac6cc11c85467d33"
         },
         {
             "path": ".editorconfig",
@@ -475,7 +475,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "021f71451d89d8cdf2bf553ae79455aaca235256809005373e54b4df674b4938"
+            "source_sha256": "67ba9de9e96191784ded2f9e7925bd0812990b399026678dddcac1e1112edf12"
         },
         {
             "path": "deploy/docker/read-backend-enum.sh",

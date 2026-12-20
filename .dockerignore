@@ -57,3 +57,5 @@ server/public/uploads
 server/public/production-health.php
 server/config/peanut.local.php
 server/docker/secrets
+server/public/router.php
+server/config/local

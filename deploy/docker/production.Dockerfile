@@ -44,15 +44,17 @@ RUN pnpm run build:h5
 FROM client-base AS platform-builder
 
 WORKDIR /build/platform
-COPY web/src/assets/style/admin-foundation.css web/src/assets/style/admin-palette.ts /build/web/src/assets/style/
 COPY platform/ ./
 RUN pnpm install --frozen-lockfile
-RUN pnpm run build
+COPY web/src /build/web/src
+RUN ln -s /build/platform/node_modules /build/web/node_modules && pnpm run build
 
 FROM client-base AS pc-builder
 
 WORKDIR /build/pc
 COPY pc/ ./
+COPY modules.lock /build/modules.lock
+COPY scripts/module-frontend-entries.mjs /build/scripts/
 RUN pnpm install --frozen-lockfile
 RUN pnpm run build \
     && mv .output /build/pc-ssr-output \
@@ -139,7 +141,7 @@ RUN if [ -n "$PEANUT_DEPLOYMENT_RECEIPT_BASE64" ]; then \
         'APP_ENV=production' \
         'APP_DEBUG=false' \
         'PEANUT_DATABASE_RESOURCE_ID=peanut-admin-build-only' \
-        'DEPLOYMENT_MODE=standalone' \
+        "DEPLOYMENT_MODE=$(php -r 'echo json_decode(file_get_contents("../.peanut/application-manifest.json"), true, 512, JSON_THROW_ON_ERROR)["application"]["edition"];')" \
         'DB_HOST=build-only.invalid' \
         'DB_PORT=3306' \
         'DB_NAME=build_only' \
