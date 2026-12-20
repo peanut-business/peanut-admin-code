@@ -2,7 +2,9 @@
 """Pack a local application with built clients and locked production vendor."""
 import hashlib
 import json
+import os
 import re
+import subprocess
 import sys
 import zipfile
 from datetime import datetime, timezone
@@ -33,6 +35,9 @@ def pack(app, version, output):
         return {p['name']: p['version'] for p in packages}
     if installed['dev'] or versions(installed['packages']) != versions(locked['packages']):
         raise ValueError('prepare locked production vendor')
+    subprocess.run(['php', str(HERE/'health.php')], cwd=server, check=True,
+                   env=dict(os.environ, PHP_DEPLOYMENT_MODE=identity['edition'],
+                            PHP_APP_ENV='production', PHP_APP_DEBUG='false'))
     output.mkdir(parents=True, exist_ok=True)
     target = output / f'server-{version}.zip'
     with zipfile.ZipFile(target, 'x', zipfile.ZIP_DEFLATED, compresslevel=5) as archive:

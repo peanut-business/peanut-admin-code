@@ -2,6 +2,11 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.58] - 2026-12-20
+
+- Check production autoload and brand configuration before packaging.
+- Plan migrations on the target instance, report deployment diagnostics and verify tenant endpoints before completing upgrades.
+
 ## [5.1.57] - 2026-12-20
 
 - Display the deployed release version in the tenant workspace and platform developer center.
