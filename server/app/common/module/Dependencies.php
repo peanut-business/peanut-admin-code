@@ -43,9 +43,9 @@ final readonly class Dependencies
     }
 
     /** Verify release-machine output without changing native manifests or invoking build tools. */
-    public function verifyInstalled(ModuleDescriptor $plugin, ModuleLockResolver $resolver, array $installed): array
+    public function verifyInstalled(ModuleDescriptor $plugin, ModuleLockResolver $resolver, array $installed, bool $developmentOnly = false): array
     {
-        return $this->prepare($plugin->moduleRoots, $resolver, $installed, verifyOnly: true);
+        return $this->prepare($plugin->moduleRoots, $resolver, $installed, verifyOnly: true, developmentOnly: $developmentOnly);
     }
 
     /** Verify the complete already prepared initial-install graph once without invoking package managers.
@@ -53,7 +53,7 @@ final readonly class Dependencies
      * @param array<string,array{version:string,status:string}> $installed
      * @return array<string,mixed>
      */
-    public function verifyPreparedSelection(ModuleLockResolver $resolver, array $packageKeys, array $installed): array
+    public function verifyPreparedSelection(ModuleLockResolver $resolver, array $packageKeys, array $installed, bool $developmentOnly = false): array
     {
         $roots = [];
         foreach ($packageKeys as $key) {
@@ -61,7 +61,7 @@ final readonly class Dependencies
                 $roots[$moduleKey] = $root;
             }
         }
-        return $this->prepare($roots, $resolver, $installed, verifyOnly: true);
+        return $this->prepare($roots, $resolver, $installed, verifyOnly: true, developmentOnly: $developmentOnly);
     }
 
     /** Prepare admitted real Module nodes once; a native consumer may reuse that result under the same lock.
@@ -353,6 +353,13 @@ final readonly class Dependencies
             }
             $frontend = [];
             foreach (array_keys($clients) as $client) {
+                if ($developmentOnly && ($developmentCli ?? false)) {
+                    // Vite consumes the workspace directly during reviewed development reconciliation.
+                    if (!is_file($project . '/' . $client . '/package.json') || !is_dir($project . '/' . $client . '/node_modules')) {
+                        throw new ModulePackageException('MODULE_RELEASE_PREPARATION_REQUIRED', "Install development dependencies for {$client}.");
+                    }
+                    continue;
+                }
                 $publicEntry = $this->frontendEntry($client, true);
                 $entry = is_file($project . '/' . $publicEntry) ? $publicEntry : $this->frontendEntry($client);
                 if (!is_file($project . '/' . $entry)) {
