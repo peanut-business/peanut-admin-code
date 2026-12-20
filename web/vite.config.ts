@@ -25,6 +25,8 @@ import {
   type UserConfig,
 } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import Components from 'unplugin-vue-components/vite';
+import { ElementPlusResolver } from 'unplugin-vue-components/resolvers';
 import vueJsx from '@vitejs/plugin-vue-jsx';
 import svgLoader from 'vite-svg-loader';
 import eslint from 'vite-plugin-eslint';
@@ -330,6 +332,12 @@ export function createBaseConfig(
       instanceToolRouteManifest(instanceToolsCompiled, moduleAuthorGeneratorCompiled),
       vue(),
       vueJsx(),
+      Components({
+        dirs: [],
+        dts: false,
+        directives: false,
+        resolvers: [ElementPlusResolver({ importStyle: false })],
+      }),
       svgLoader({ svgoConfig: {} }),
     ],
     resolve: {
@@ -502,6 +510,20 @@ export default defineConfig((configEnv) => {
     build: {
       manifest: true,
       chunkSizeWarningLimit: 2000,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (
+              /\/node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?(?:vue|@vue\/|pinia|vue-router|vue-i18n|@intlify\/|lodash-es|@floating-ui\/|@popperjs\/|async-validator|dayjs|axios|@vueuse\/)/.test(
+                id
+              )
+            ) {
+              return 'vendor';
+            }
+            return undefined;
+          },
+        },
+      },
     },
   };
 });

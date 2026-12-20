@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch, Mock
 import deploy as d
 from deploy import plan, health
+from pack import check_client
 
 
 class Deployment(unittest.TestCase):
@@ -19,7 +20,7 @@ class Deployment(unittest.TestCase):
         self.new = root/'releases/v2'
         self.old.mkdir(parents=True)
         (self.old/'production.json').write_text('{"application":"app","edition":"standalone"}')
-        context = patch.multiple(d, SITE=root, CURRENT=root/'current', WINDOW=root/'maintenance.json',
+        context = patch.multiple(d, SITE=root, DOCKER=root/'docker', INSIDE=False, CURRENT=root/'current', WINDOW=root/'maintenance.json',
                                  SHARED=root/'shared', module=Mock(), php=Mock(), reload_fpm=Mock(),
                                  plan=Mock(return_value=(1, False)), health=Mock(), backup=Mock(return_value='snapshot'),
                                  restore=Mock())
@@ -27,6 +28,113 @@ class Deployment(unittest.TestCase):
         self.addCleanup(context.stop)
         d.switch(self.old)
         d.module.return_value = dict(readonly=True, may_apply=True, packages=[])
+
+    def nginx_site(self):
+        d.DOCKER.mkdir()
+        (d.DOCKER/'compose.yaml').touch()
+        (self.new/'docker').mkdir(parents=True)
+        (self.new/'docker/nginx.conf.template').write_text('root @SITE@;\nfastcgi_pass @FPM@;\n')
+        config = d.DOCKER/'default.conf'
+        config.write_text('fastcgi_pass unix:/run/custom.sock;\n')
+        return config
+
+    def test_host_refresh_after_child(self):
+        config = self.nginx_site()
+        inode = config.stat().st_ino
+        def child(*args, **kwargs):
+            d.switch(self.new)
+            return Mock(returncode=0, stdout=b'{"migrations_applied":2}\n')
+        result = {}
+        with patch.object(d.sys,'argv',['deploy.py',str(d.SITE/'v2.zip'),'v2']), \
+             patch.object(d.subprocess,'run',side_effect=child), patch.object(d,'run') as run:
+            d.main(result)
+        self.assertEqual(result['migrations_applied'], 2)
+        self.assertEqual(config.stat().st_ino, inode)
+        self.assertEqual(config.read_text(), f'root {d.SITE};\nfastcgi_pass php:9000;\n')
+        self.assertEqual((d.DOCKER/'default.conf.bak').read_text(), 'fastcgi_pass unix:/run/custom.sock;\n')
+        cmd = d.compose('exec','-T','nginx','nginx')
+        self.assertEqual([c.args[0] for c in run.call_args_list], [cmd+['-t'], cmd+['-s','reload']])
+
+    def test_nginx_unchanged(self):
+        config = self.nginx_site()
+        config.write_text(d.nginx_config(self.new,'php:9000'))
+        with patch.object(d,'run') as run, patch.object(Path,'write_bytes') as write:
+            d.refresh_nginx(self.new, True)
+        run.assert_not_called()
+        write.assert_not_called()
+        self.assertFalse((d.DOCKER/'default.conf.bak').exists())
+
+    def test_nginx_invalid(self):
+        config = self.nginx_site()
+        old = config.read_bytes()
+        with patch.object(d,'run',side_effect=RuntimeError('invalid')) as run:
+            with self.assertRaisesRegex(RuntimeError,'invalid'):
+                d.refresh_nginx(self.new, True)
+        run.assert_called_once_with(d.compose('exec','-T','nginx','nginx','-t'))
+        self.assertEqual(config.read_bytes(), old)
+
+    def test_native_preserves_socket(self):
+        config = self.nginx_site()
+        (d.DOCKER/'compose.yaml').unlink()
+        with patch.object(d.sys,'argv',['deploy.py','v2.zip','v2','--native','--sha256','test']), \
+             patch.object(d,'unpack',return_value=self.new), patch.object(d,'upgrade'), patch.object(d,'run') as run:
+            d.main({})
+        self.assertIn('fastcgi_pass unix:/run/custom.sock;',config.read_text())
+        self.assertEqual([c.args[0] for c in run.call_args_list], [['nginx','-t'],['nginx','-s','reload']])
+
+    def test_native_nginx_failure(self):
+        config = self.nginx_site()
+        (d.DOCKER/'compose.yaml').unlink()
+        original = config.read_bytes()
+        with patch.object(d.sys,'argv',['deploy.py','v2.zip','v2','--native','--sha256','test']), \
+             patch.object(d,'unpack',return_value=self.new), patch.object(d,'upgrade',side_effect=lambda *a, **kw: d.switch(self.new)), \
+             patch.object(d,'run',side_effect=RuntimeError('invalid config')), \
+             patch.object(d.sys,'stdout',io.StringIO()) as out, patch.object(d.sys,'stderr',io.StringIO()):
+            self.assertEqual(d.cli(),1)
+        result = json.loads(out.getvalue())
+        self.assertEqual(result['failed_step'],'deploy')
+        self.assertEqual(config.read_bytes(),original)
+        self.assertIn('nginx:',result['error_detail'])
+
+    def test_docker_worker_poll(self):
+        self.nginx_site()
+        d.switch(self.new)
+        with patch.object(d.sys,'argv',['deploy.py','--poll']), patch.object(d,'run',return_value=b'succeeded') as run:
+            with self.assertRaises(SystemExit) as exit_status:
+                d.main({})
+            self.assertEqual(exit_status.exception.code,0)
+        self.assertEqual(run.call_count,3)
+        self.assertEqual(run.call_args.args[0][-2:],['-s','reload'])
+
+    def test_poll_idle_or_failed_skips_nginx(self):
+        self.nginx_site()
+        with patch.object(d.sys,'argv',['deploy.py','--poll']), patch.object(d,'run') as run, \
+             patch.object(d,'refresh_nginx') as refresh:
+            run.return_value = b'idle'
+            with self.assertRaises(SystemExit) as idle:
+                d.main({})
+            self.assertEqual(idle.exception.code,0)
+            run.side_effect = RuntimeError('worker failed')
+            with self.assertRaisesRegex(RuntimeError,'worker failed'):
+                d.main({})
+            refresh.assert_not_called()
+
+    def test_missing_published_chunks(self):
+        public = d.SITE/'server/public/admin'
+        (public/'assets').mkdir(parents=True)
+        (public/'index.html').write_text('<link rel="modulepreload" href="/admin/assets/vendor-12345678.js">')
+        with self.assertRaisesRegex(ValueError,'vendor-12345678'):
+            check_client(d.SITE,'web','admin')
+        (public/'assets/vendor-12345678.js').touch()
+        dist = d.SITE/'web/dist'
+        (dist/'assets').mkdir(parents=True)
+        (dist/'index.html').touch()
+        (public/'index.html').touch()
+        (dist/'assets/lazy.js').touch()
+        with self.assertRaisesRegex(ValueError,'lazy.js'):
+            check_client(d.SITE,'web','admin')
+        (public/'assets/lazy.js').touch()
+        check_client(d.SITE,'web','admin')
 
     def test_checksum_and_traversal(self):
         archive = d.SITE/'test.zip'

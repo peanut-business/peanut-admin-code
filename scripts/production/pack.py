@@ -14,6 +14,22 @@ HERE = Path(__file__).resolve().parent
 META = ['.peanut/application-manifest.json', 'release-versions.json', 'RELEASE_METADATA.json', 'modules.lock']
 
 
+def check_client(app, client, public):
+    dist = app/client/'dist'
+    published = app/'server/public'/public
+    index = published/'index.html'
+    # A fresh HTML timestamp alone cannot prove vendor and lazy chunks were copied.
+    if (dist/'index.html').is_file():
+        if (dist/'index.html').stat().st_mtime > index.stat().st_mtime:
+            raise ValueError(f'publish the new {client}/dist into server/public/{public} before packaging')
+        for asset in (dist/'assets').glob('*'):
+            if asset.suffix in ('.js', '.css') and not (published/'assets'/asset.name).is_file():
+                raise ValueError(f'missing published chunk {public}/assets/{asset.name}')
+    for name in re.findall(rf"""(?:src|href)=["']/{public}/assets/([^/"'?#]+\.(?:js|css))""", index.read_text()):
+        if not (published/'assets'/name).is_file():
+            raise ValueError(f'missing published chunk {public}/assets/{name}')
+
+
 def pack(app, version, output):
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.+-]{0,79}', version):
         raise ValueError('invalid version')
@@ -22,13 +38,12 @@ def pack(app, version, output):
     required = ['public/index.php', 'public/admin/index.html', 'vendor/autoload.php', 'vendor/services.php', 'composer.lock']
     if identity['edition'] == 'multi-tenant':
         required.append('public/platform/index.html')
-    for client, public in [('platform','platform'),('web','admin')]:
-        built = app/client/'dist/index.html'
-        if built.is_file() and built.stat().st_mtime > (server/'public'/public/'index.html').stat().st_mtime:
-            raise ValueError(f'publish the new {client}/dist into server/public/{public} before packaging')
     for name in required:
         if not (server / name).is_file():
             raise ValueError(f'missing prepared input {name}')
+    check_client(app, 'web', 'admin')
+    if identity['edition'] == 'multi-tenant':
+        check_client(app, 'platform', 'platform')
     installed = json.loads((server / 'vendor/composer/installed.json').read_text())
     locked = json.loads((server / 'composer.lock').read_text())
     def versions(packages):

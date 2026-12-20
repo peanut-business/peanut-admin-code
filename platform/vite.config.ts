@@ -3,6 +3,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import Components from 'unplugin-vue-components/vite';
+import { ElementPlusResolver } from 'unplugin-vue-components/resolvers';
 import { developmentApiProxy } from '../scripts/development-https-proxy.mjs';
 
 function standaloneOpsFallbackPlugin(rootDir: string): Plugin {
@@ -59,7 +61,16 @@ export default defineConfig(({ mode, command, isPreview }) => {
   );
   return {
     base: command === 'serve' && !isPreview ? '/' : '/platform/',
-    plugins: [standaloneOpsFallbackPlugin(rootDir), vue()],
+    plugins: [
+      standaloneOpsFallbackPlugin(rootDir),
+      vue(),
+      Components({
+        dirs: [],
+        dts: false,
+        directives: false,
+        resolvers: [ElementPlusResolver({ importStyle: false })],
+      }),
+    ],
     resolve: { dedupe: ['vue', 'pinia', 'element-plus'] },
     define: {
       '__VUE_PROD_HYDRATION_MISMATCH_DETAILS__': false,
