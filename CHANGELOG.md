@@ -2,6 +2,11 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.60] - 2026-12-21
+
+- Build production clients from source and reject unsafe package entries.
+- Check installed migration identities and refresh stale Composer path mirrors during dependency preparation.
+
 ## [5.1.59] - 2026-12-20
 
 - Load Element Plus components on demand in Admin and Platform and preload workspace dependencies.
