@@ -10,6 +10,9 @@ try {
     require $root . '/vendor/autoload.php';
     $app = new think\App($root);
     $app->initialize();
+    if ($preflight && ($app->config->get('peanut.environment') !== 'production' || $app->isDebug())) {
+        throw new RuntimeException('Production preflight requires APP_ENV=production and APP_DEBUG=false');
+    }
     $app->make(CompiledModuleRegistry::class);
     $brand = json_decode(file_get_contents($root . '/config/brand.json'), true, 64, JSON_THROW_ON_ERROR);
     if (empty($brand['website']) || BrandDefaults::website() !== $brand['website']) {

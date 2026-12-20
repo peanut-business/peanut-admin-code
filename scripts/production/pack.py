@@ -52,7 +52,7 @@ def pack(app, version, output):
         raise ValueError('prepare locked production vendor')
     subprocess.run(['php', str(HERE/'health.php')], cwd=server, check=True,
                    env=dict(os.environ, PHP_DEPLOYMENT_MODE=identity['edition'],
-                            PHP_APP_ENV='production', PHP_APP_DEBUG='false'))
+                            PHP_ENV_NAME='production', PHP_APP_ENV='production', PHP_APP_DEBUG='false'))
     output.mkdir(parents=True, exist_ok=True)
     target = output / f'server-{version}.zip'
     with zipfile.ZipFile(target, 'x', zipfile.ZIP_DEFLATED, compresslevel=5) as archive:

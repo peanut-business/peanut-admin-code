@@ -38,3 +38,17 @@ pc/tests
 uniapp/tests
 # Module-owned fixtures remain part of the canonical Plugin source digest.
 # Do not strip files under */src/modules independently of ModuleArtifactWriter.
+server/public/platform
+platform/dist
+server/private
+server/storage
+server/docker/tls
+.peanut/upgrades
+**/*.sql.gz
+**/*.bak
+**/*.p12
+**/*.pfx
+**/*.key
+**/*.pem
+**/*.crt
+server/database/*.sql
