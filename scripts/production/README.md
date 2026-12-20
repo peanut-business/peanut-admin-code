@@ -6,9 +6,7 @@
     php server/docker/scripts/prepare-vendor.php
     peanut module compile
 
-保留优化后的类映射。制包前使用实际 autoload 引导生产应用、解析模块注册表和品牌配置。研发升级按计划对变更端执行 pnpm install 并保留应用锁文件。构建机按锁安装含开发依赖，
-分别执行 pnpm run build，将 web/dist/ 完整同步到 server/public/admin/，多租户还需将
-platform/dist/ 完整同步到 server/public/platform/，保留 dist 供分块检查。pack.py 不代为构建或同步。从本目录用 Python 3.11 以上执行以下命令。
+保留优化后的类映射。制包前使用实际 autoload 引导生产应用、解析模块注册表和品牌配置。研发升级按计划对变更端执行 pnpm install 并保留应用锁文件。构建机在应用根目录执行 scripts/deploy-update.sh --prepare-release，原生入口按 Edition 和现有客户端直接构建到 server/public。随后按上述命令准备生产依赖并编译模块，再从本目录执行以下命令。
 
 ```sh
 ./pack.py /path/to/application v1 /path/to/output

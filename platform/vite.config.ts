@@ -61,6 +61,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
   );
   return {
     base: command === 'serve' && !isPreview ? '/' : '/platform/',
+    build: { manifest: true },
     plugins: [
       standaloneOpsFallbackPlugin(rootDir),
       vue(),

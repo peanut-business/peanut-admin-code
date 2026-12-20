@@ -10,7 +10,7 @@ server {
     absolute_redirect off;
     root @SITE@/current/public;
     index index.html;
-    client_max_body_size 34m;
+    client_max_body_size 210m;
     location = /production-health.php {
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
@@ -40,5 +40,9 @@ server {
     location /platform/ { try_files $uri $uri/ /platform/index.html; }
     location /pc/ { try_files $uri $uri/ /pc/index.html; }
     location /mobile/ { try_files $uri $uri/ /mobile/index.html; }
-    location / { try_files $uri $uri/ /pc/index.html; }
+    location = / { try_files /pc/index.html /admin/index.html; }
+    location ~ ^/(admin|platform|mobile|pc)$ { return 302 /$1/; }
+    location ~ ^/(?:admin/)?installation(?:/|$) { return 404; }
+    location /_nuxt/ { try_files /pc$uri =404; }
+    location / { try_files $uri $uri/ /pc/index.html =404; }
 }

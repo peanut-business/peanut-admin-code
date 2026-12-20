@@ -347,10 +347,12 @@ def upgrade(dest, old, expected_count=None, result=None):
 
 
 def refresh_docker_nginx(result):
-    result['failed_step'] = 'nginx'
+    result.update(failed_step='nginx', nginx_refresh='failed', retry='--sync-nginx')
     with (SITE/'.deploy.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         refresh_nginx(CURRENT, True)
+    result.pop("retry", None)
+    result["nginx_refresh"] = "succeeded"
 
 
 def main(result):
@@ -365,7 +367,7 @@ def main(result):
                 print('idle')
                 sys.exit(0)
         refresh_docker_nginx(result)
-        print('succeeded')
+        print(json.dumps(dict(result, failed_step=None, status='succeeded')))
         sys.exit(0)
     parser = argparse.ArgumentParser()
     parser.add_argument('package',type=Path)
