@@ -14,20 +14,39 @@ HERE = Path(__file__).resolve().parent
 META = ['.peanut/application-manifest.json', 'release-versions.json', 'RELEASE_METADATA.json', 'modules.lock']
 
 
+def local_server_file(rel):
+    return (rel.parent == Path('database') and rel.name.lower().endswith('.sql')
+            or rel.parts[:2] in {('config','local'), ('public','storage'), ('public','uploads')}
+            or str(rel) in ('config/peanut.local.php','public/router.php'))
+
+
 def check_client(app, client, public):
-    dist = app/client/'dist'
-    published = app/'server/public'/public
-    index = published/'index.html'
-    # A fresh HTML timestamp alone cannot prove vendor and lazy chunks were copied.
-    if (dist/'index.html').is_file():
-        if (dist/'index.html').stat().st_mtime > index.stat().st_mtime:
-            raise ValueError(f'publish the new {client}/dist into server/public/{public} before packaging')
-        for asset in (dist/'assets').glob('*'):
-            if asset.suffix in ('.js', '.css') and not (published/'assets'/asset.name).is_file():
-                raise ValueError(f'missing published chunk {public}/assets/{asset.name}')
-    for name in re.findall(rf"""(?:src|href)=["']/{public}/assets/([^/"'?#]+\.(?:js|css))""", index.read_text()):
-        if not (published/'assets'/name).is_file():
-            raise ValueError(f'missing published chunk {public}/assets/{name}')
+    root = app/'server/public'/public
+    html = (root/'index.html').read_text()
+
+    def asset(name):
+        if not name or '..' in Path(name).parts or Path(name).is_absolute() or not (root/name).is_file():
+            raise ValueError(f'missing or unsafe {public} asset: {name}')
+
+    refs = re.findall(r"""(?:src|href)=["']([^"'?#]+\.(?:m?js|css))(?:[?#][^"']*)?["']""", html)
+    local = [r for r in refs if not r.startswith(('https://', 'http://', '//'))]
+    prefix = f'/{public}/'
+    if client in ('web', 'platform'):
+        manifest = json.loads((root/'.vite/manifest.json').read_text())
+        if not any(v.get('isEntry') and prefix+v['file'] in local for v in manifest.values()):
+            raise ValueError(f'{public} entry does not match production manifest')
+        for item in manifest.values():
+            for name in [item['file'], *item.get('css', []), *item.get('assets', [])]:
+                asset(name)
+            for key in item.get('imports', []) + item.get('dynamicImports', []):
+                if key not in manifest:
+                    raise ValueError(f'missing {public} chunk {key}')
+        if any(r.startswith('/assets/') for r in local) or '@vite/client' in html:
+            raise ValueError(f'invalid {public} production base')
+    elif not any(r.endswith(('.js','.mjs')) and (client != 'pc' or '_nuxt/' in r) for r in local):
+        raise ValueError(f'missing {public} build entry')
+    for ref in local:
+        asset(ref.removeprefix(prefix).lstrip('/'))
 
 
 def pack(app, version, output):
@@ -44,6 +63,12 @@ def pack(app, version, output):
     check_client(app, 'web', 'admin')
     if identity['edition'] == 'multi-tenant':
         check_client(app, 'platform', 'platform')
+    disabled = set() if identity['edition'] == 'multi-tenant' else {'platform'}
+    for client, public in [('pc','pc'), ('uniapp','mobile')]:
+        if (app/client/'package.json').is_file():
+            check_client(app, client, public)
+        else:
+            disabled.add(public)
     installed = json.loads((server / 'vendor/composer/installed.json').read_text())
     locked = json.loads((server / 'composer.lock').read_text())
     def versions(packages):
@@ -52,7 +77,7 @@ def pack(app, version, output):
         raise ValueError('prepare locked production vendor')
     subprocess.run(['php', str(HERE/'health.php')], cwd=server, check=True,
                    env=dict(os.environ, PHP_DEPLOYMENT_MODE=identity['edition'],
-                            PHP_APP_ENV='production', PHP_APP_DEBUG='false'))
+                            PHP_ENV_NAME='production', PHP_APP_ENV='production', PHP_APP_DEBUG='false'))
     output.mkdir(parents=True, exist_ok=True)
     target = output / f'server-{version}.zip'
     with zipfile.ZipFile(target, 'x', zipfile.ZIP_DEFLATED, compresslevel=5) as archive:
@@ -76,10 +101,12 @@ def pack(app, version, output):
             base = server / name
             for path in [base] if not base.is_dir() else [base, *base.rglob('*')]:
                 rel = path.relative_to(server)
-                if (set(rel.parts) & {'.git','tests','node_modules','__pycache__','.DS_Store'}
-                        or path.name.startswith('.env') or path.name.endswith(('~','.tmp','.log','.bak','.pem','.key'))
-                        or str(rel).startswith(('config/local/', 'public/storage/', 'public/uploads/'))
-                        or str(rel) in ('config/peanut.local.php','public/storage','public/router.php')):
+                if (str(rel) == 'public/production-health.php'
+                        or (len(rel.parts) > 1 and rel.parts[0] == 'public' and rel.parts[1] in disabled)
+                        or rel.name.lower().endswith(('.sql.gz','.crt','.p12','.pfx','.bak','.pem','.key'))
+                        or set(rel.parts) & {'.git','tests','node_modules','__pycache__','.DS_Store'}
+                        or path.name.startswith('.env') or path.name.endswith(('~','.tmp','.log'))
+                        or local_server_file(rel)):
                     continue
                 add(path, 'server/' + str(rel))
         for path in [HERE / 'deploy.sh', HERE / 'deploy.py', HERE / 'configure.php', *sorted((HERE/'docker').glob('*'))]:

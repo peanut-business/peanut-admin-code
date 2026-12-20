@@ -119,14 +119,16 @@ write_bootstrap_env() {
     edition=$(release_field edition)
     case "$edition" in standalone|multi-tenant) ;; *) echo "server release edition is invalid" >&2; exit 1 ;; esac
     bootstrap_environment=production
+    bootstrap_debug=false
     # release_field already strictly verified the runtime declaration above.
     if [ -e "$SERVER_ROOT/.peanut/development-runtime.json" ] || [ -L "$SERVER_ROOT/.peanut/development-runtime.json" ]; then
         bootstrap_environment=development
+        bootstrap_debug=true
     fi
     tmp="$SERVER_ROOT/.env.bootstrap.tmp-$$"
     umask 077
     {
-        printf 'APP_ENV=%s\nAPP_DEBUG=false\n' "$bootstrap_environment"
+        printf 'APP_ENV=%s\nAPP_DEBUG=%s\n' "$bootstrap_environment" "$bootstrap_debug"
         printf 'DEPLOYMENT_MODE=%s\n' "$edition"
         printf 'PEANUT_INSTALLATION_MODE=guided\nPEANUT_INSTALLATION_SETUP_TOKEN=%s\n' "$token"
         printf 'JWT_SECRET=%s\nTENANT_IDENTIFIER_HMAC_KEY=%s\nPLATFORM_IDENTIFIER_HMAC_KEY=%s\n' "$(secret)" "$(secret)" "$(secret)"

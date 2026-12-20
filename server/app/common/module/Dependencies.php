@@ -43,9 +43,9 @@ final readonly class Dependencies
     }
 
     /** Verify release-machine output without changing native manifests or invoking build tools. */
-    public function verifyInstalled(ModuleDescriptor $plugin, ModuleLockResolver $resolver, array $installed): array
+    public function verifyInstalled(ModuleDescriptor $plugin, ModuleLockResolver $resolver, array $installed, bool $developmentOnly = false): array
     {
-        return $this->prepare($plugin->moduleRoots, $resolver, $installed, verifyOnly: true);
+        return $this->prepare($plugin->moduleRoots, $resolver, $installed, verifyOnly: true, developmentOnly: $developmentOnly);
     }
 
     /** Verify the complete already prepared initial-install graph once without invoking package managers.
@@ -53,7 +53,7 @@ final readonly class Dependencies
      * @param array<string,array{version:string,status:string}> $installed
      * @return array<string,mixed>
      */
-    public function verifyPreparedSelection(ModuleLockResolver $resolver, array $packageKeys, array $installed): array
+    public function verifyPreparedSelection(ModuleLockResolver $resolver, array $packageKeys, array $installed, bool $developmentOnly = false): array
     {
         $roots = [];
         foreach ($packageKeys as $key) {
@@ -61,7 +61,7 @@ final readonly class Dependencies
                 $roots[$moduleKey] = $root;
             }
         }
-        return $this->prepare($roots, $resolver, $installed, verifyOnly: true);
+        return $this->prepare($roots, $resolver, $installed, verifyOnly: true, developmentOnly: $developmentOnly);
     }
 
     /** Prepare admitted real Module nodes once; a native consumer may reuse that result under the same lock.
@@ -69,7 +69,7 @@ final readonly class Dependencies
      * @param null|callable(array<string,mixed>):array<string,mixed> $consume
      */
     public function prepareRelease(ModuleLockResolver $resolver, array $clients, ?array $selectedModuleKeys = null,
-        array $installed = [], ?callable $consume = null, bool $publicRelease = false): array
+        array $installed = [], ?callable $consume = null, bool $publicRelease = false, bool $developmentOnly = false, array $additionalPackages = []): array
     {
         if (PHP_SAPI !== 'cli') {
             throw new ModulePackageException('MODULE_RELEASE_PREPARATION_REQUIRED', 'Release preparation requires the deployment CLI.');
@@ -85,8 +85,11 @@ final readonly class Dependencies
             }
             $roots = $selected;
         }
-        return $this->withLock(function () use ($roots, $resolver, $installed, $clients, $consume, $publicRelease): array {
-            $prepared = $this->prepare($roots, $resolver, $installed, $clients, publicRelease: $publicRelease);
+        return $this->withLock(function () use ($roots, $resolver, $installed, $clients, $consume, $publicRelease, $developmentOnly, $additionalPackages): array {
+            if ($developmentOnly && ($publicRelease || env('APP_ENV') !== 'development' || env('APP_DEBUG') !== true)) {
+                throw new ModulePackageException('MODULE_RUNTIME_MUTATION_DISABLED', 'Development dependencies require debug mode.');
+            }
+            $prepared = $this->prepare($roots, $resolver, $installed, $clients, publicRelease: $publicRelease, developmentOnly: $developmentOnly, additionalPackages: $additionalPackages);
             return $consume === null ? $prepared : $consume($prepared);
         });
     }
@@ -205,7 +208,7 @@ final readonly class Dependencies
         }
     }
 
-    private function prepare(array $moduleRoots, ModuleLockResolver $resolver, array $installed, ?array $releaseClients = null, bool $verifyOnly = false, bool $publicRelease = false): array
+    private function prepare(array $moduleRoots, ModuleLockResolver $resolver, array $installed, ?array $releaseClients = null, bool $verifyOnly = false, bool $publicRelease = false, bool $developmentOnly = false, array $additionalPackages = []): array
     {
         $project = dirname($this->serverRoot);
         $known = [];
@@ -218,6 +221,12 @@ final readonly class Dependencies
         $composer = $this->json($composerPath);
         $localCore = (PHP_SAPI !== 'cli' || $verifyOnly) ? $this->localCoreProjection() : null;
         $composerNames = [];
+        foreach ($additionalPackages as $name) {
+            if (!$developmentOnly || !is_string($name) || !preg_match('~^[a-z0-9_.-]+/[a-z0-9_.-]+$~D', $name)) {
+                throw new ModulePackageException('MODULE_DEPENDENCY_INVALID', 'Invalid development Composer package.');
+            }
+            $composerNames[$name] = true;
+        }
         $runtimeRequirements = [];
         $clients = [];
         $optional = [];
@@ -344,6 +353,13 @@ final readonly class Dependencies
             }
             $frontend = [];
             foreach (array_keys($clients) as $client) {
+                if ($developmentOnly && ($developmentCli ?? false)) {
+                    // Vite consumes the workspace directly during reviewed development reconciliation.
+                    if (!is_file($project . '/' . $client . '/package.json') || !is_dir($project . '/' . $client . '/node_modules')) {
+                        throw new ModulePackageException('MODULE_RELEASE_PREPARATION_REQUIRED', "Install development dependencies for {$client}.");
+                    }
+                    continue;
+                }
                 $publicEntry = $this->frontendEntry($client, true);
                 $entry = is_file($project . '/' . $publicEntry) ? $publicEntry : $this->frontendEntry($client);
                 if (!is_file($project . '/' . $entry)) {
@@ -361,6 +377,13 @@ final readonly class Dependencies
         $this->write($composerPath, $composer);
         if ($composerNames !== []) {
             $operations[] = $this->run(['composer', 'update', ...array_keys($composerNames), '--with-all-dependencies', '--minimal-changes', '--no-interaction', '--no-progress', '--no-scripts'], $this->serverRoot);
+            if ($this->localCoreSelection() === null) {
+                $stale = [];
+                $this->assertPreparedPathMirrors($moduleRoots, $composer, [], $stale);
+                if ($stale !== []) {
+                    $operations[] = $this->run(['composer', 'reinstall', ...$stale, '--no-interaction', '--no-progress', '--no-scripts'], $this->serverRoot);
+                }
+            }
         }
         $this->refreshAutoload();
         foreach ($clients as $client => $plan) {
@@ -376,7 +399,7 @@ final readonly class Dependencies
                     'unavailable_reason' => $present ? null : 'OPTIONAL_PACKAGE_NOT_INSTALLED'];
             }
         }
-        $frontend = $this->adoptFrontend(array_keys($clients), $publicRelease);
+        $frontend = $this->adoptFrontend($developmentOnly ? [] : array_keys($clients), $publicRelease);
         return ['status' => 'dependencies-installed', 'operations' => $operations, 'optional_modules' => $optional, 'optional_packages' => $optionalPackages, 'frontend_adoption' => $frontend];
     }
 
@@ -389,7 +412,7 @@ final readonly class Dependencies
      * @param array<string,mixed> $composer
      * @param array<string,?string> $localCore
      */
-    private function assertPreparedPathMirrors(array $moduleRoots, array $composer, array $localCore): void
+    private function assertPreparedPathMirrors(array $moduleRoots, array $composer, array $localCore, ?array &$stale = null): void
     {
         $repositories = $composer['repositories'] ?? [];
         if (!is_array($repositories)) {
@@ -427,6 +450,10 @@ final readonly class Dependencies
                 || is_link($target) || !is_dir($source) || !is_dir($target)
                 || realpath($source) !== $source || realpath($target) !== $target
                 || self::preparedMirrorDigests($source) !== self::preparedMirrorDigests($target)) {
+                if ($stale !== null && !is_link($installed) && realpath($source) === $source && realpath($target) === $target) {
+                    $stale[] = $name;
+                    continue;
+                }
                 throw new ModulePackageException(
                     'MODULE_DEPENDENCY_SOURCE_MIRROR_CHANGED',
                     "Selected Module {$key} differs from its installed Composer path mirror. Reprepare the selected locked package dependencies.",

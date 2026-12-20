@@ -146,7 +146,7 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
                 }
             }
             $dependencies = $preparedRelease
-                ? $this->verifyInstalledDependencies($this->resolver->require($pluginKey))
+                ? $this->verifyInstalledDependencies($this->resolver->require($pluginKey), $reviewedPlan !== null)
                 : null;
             return $this->reconcileLocked($pluginKey, $dependencies, $withoutMigrations);
         });
@@ -163,7 +163,7 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
             }
         }
         return (new Dependencies(rtrim(app()->getRootPath(), '/')))->verifyPreparedSelection(
-            $this->resolver, $pluginKeys, $this->installedModules(),
+            $this->resolver, $pluginKeys, $this->installedModules(), developmentOnly: true,
         );
     }
 
@@ -591,10 +591,10 @@ final class ModuleLifecycleService implements ModuleLifecycleCommands
         }
     }
 
-    private function verifyInstalledDependencies(ModuleDescriptor $plugin): array
+    private function verifyInstalledDependencies(ModuleDescriptor $plugin, bool $developmentOnly = false): array
     {
         return (new Dependencies(rtrim(app()->getRootPath(), '/')))->verifyInstalled(
-            $plugin, $this->resolver, $this->installedModules(),
+            $plugin, $this->resolver, $this->installedModules(), developmentOnly: $developmentOnly,
         );
     }
 

@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch, Mock
 import deploy as d
 from deploy import plan, health
-from pack import check_client
+from pack import check_client, local_server_file
 
 
 class Deployment(unittest.TestCase):
@@ -123,22 +123,35 @@ class Deployment(unittest.TestCase):
         public = d.SITE/'server/public/admin'
         (public/'assets').mkdir(parents=True)
         (public/'index.html').write_text('<link rel="modulepreload" href="/admin/assets/vendor-12345678.js">')
+        (public/'.vite').mkdir()
+        (public/'.vite/manifest.json').write_text('{"index":{"file":"assets/vendor-12345678.js","isEntry":true,"dynamicImports":["lazy"]},"lazy":{"file":"assets/lazy.js"}}')
         with self.assertRaisesRegex(ValueError,'vendor-12345678'):
             check_client(d.SITE,'web','admin')
         (public/'assets/vendor-12345678.js').touch()
-        dist = d.SITE/'web/dist'
-        (dist/'assets').mkdir(parents=True)
-        (dist/'index.html').touch()
-        (public/'index.html').touch()
-        (dist/'assets/lazy.js').touch()
         with self.assertRaisesRegex(ValueError,'lazy.js'):
             check_client(d.SITE,'web','admin')
         (public/'assets/lazy.js').touch()
         check_client(d.SITE,'web','admin')
 
+    def test_local_exclusions(self):
+        server = d.SITE/'server'
+        (server/'database/schema').mkdir(parents=True)
+        for name in ['database/schema/baseline-schema.sql','database/dump.sql']:
+            (server/name).write_text('fixture')
+        self.assertEqual([f.name for f in server.rglob('*.sql') if not local_server_file(f.relative_to(server))],
+                         ['baseline-schema.sql'])
+        for name in ['database/dump.sql','config/local/dev.php','public/storage','public/uploads/a','public/router.php']:
+            self.assertTrue(local_server_file(Path(name)))
+        archive = d.SITE/'duplicate.zip'
+        with zipfile.ZipFile(archive,'w') as z, self.assertWarns(UserWarning):
+            for _ in range(2):
+                z.writestr('production.json','{}')
+        with self.assertRaisesRegex(ValueError,'unsafe archive'):
+            d.unpack(archive,hashlib.sha256(archive.read_bytes()).hexdigest(),'v2')
+
     def test_checksum_and_traversal(self):
         archive = d.SITE/'test.zip'
-        for name in ['../bad','/absolute','server/.env','server/private/data','link']:
+        for name in ['../bad','/absolute','server/.env','server/private/data','link','server/database/dump.sql','server/public/storage','server/public/storage/a','server/public/uploads/a','server/config/local/a','server/public/router.php']:
             with zipfile.ZipFile(archive,'w') as z:
                 entry = zipfile.ZipInfo(name)
                 if name == 'link':

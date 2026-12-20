@@ -10,13 +10,13 @@ MT 薄模板不携带官方模块作者源码。使用支持组合的 CLI，以�
 
 首次准备在报告成功前，还会使用本应用锁定的 Core 和 Identity 执行权限目录同步、核对权限键及菜单定义；该检查使用内存仓储，不读取实例环境或连接数据库。`INSTALL_SEED_CONTRACT_SOURCE_REQUIRED` 表示必需源码或锁身份不完整，`INSTALL_SEED_CONTRACT_UNAVAILABLE` 表示当前组合未通过初始化合同。应采用兼容的固定模块归档并重新准备，再继续首次安装。已经出现部分安装状态的实例继续遵守原生状态与恢复合同，保留数据库和安装记录。
 
-生产首次安装从产品已定版 `main` 的固定提交取得程序和已受管的后台静态文件，在全新空目录、空库准备 PHP 锁定依赖和生产配置，启动后走同一安装页面向导。前端在开发／发行机器的定版环节构建并随 Git 提交；生产不需要 Node、npm、pnpm 或前端压缩包。正式准备／更新命令见[交付合同](application-release.md#1-产品定版与前端准备)。
+生产首次安装使用交付中心整包或 Docker 镜像，在全新空目录、空库按随包说明安装。
 
 生成 APP 的网页首次配置支持 `development` 与 `production`，使用有效 Setup Token；来源身份由 `.peanut/application-manifest.json` 与 `release-versions.json` 校验，Edition、版本及两份声明的摘要绑定到私有配置回执。Docker 中网页只提交 pending 输入，原生入口关闭流量并停止 PHP 后重新核对身份和 token，再由 owner 发布配置。非 Docker 部署由同一 PHP 用户写入和读取首配私有文件，源码目录可以由独立部署用户持有。已有配置、安装身份和部分失败继续阻止重复首次配置。带 `development-runtime.json` 的开发运行布局与内部候选仍只允许 `development`，不能用于生产。
 
 ## 1. 准备独立实例
 
-核对产品程序身份、后端插件锁、`server/composer.lock` 和受管的 `server/public/admin`、MT `server/public/platform`。这些普通 HTML/JS/CSS 已在发版机器按锁构建，与后端属于同一个固定 Git 提交；生产只由 Nginx/public 提供。PC/H5 后置。
+检查应用身份、依赖锁和包内各启用客户端入口。
 
 按该版本准备Docker Compose、Python、OpenSSL、shell和固定PHP/Nginx镜像。PHP及扩展须满足Composer锁。Compose挂载实例源码、vendor、配置与持久目录；普通更新不构建应用镜像，环境变化另行准备和验证。
 
@@ -76,13 +76,13 @@ server/private/installation/installed.json是完成回执和防重装身份。�
 
 安装完成后安装页面应关闭。数据库为空、不可达或回执损坏不产生重装授权；不得删锁、删账本、手填成功或用旧空库备份替代当前partial保全。原执行记录中的模块选择仍有效，且原生迁移、所选表、核心身份和种子健康已完成时，状态返回 `INSTALL_RESUME_READY` 和 `safe_retry=true`。修复具体失败后，通过同一安装向导或原自动安装入口继续模块安装、租户配置和完成回执；保留原数据库和账号，不再初始化身份或执行 Host `InitialSeeder`。尚未首次激活的模块会继续其声明的幂等初始种子，已激活模块不重跑种子。无法确认这些事实时继续保留现场，不自动续作。
 
-HTTP 安装只使用已安装的 PHP／模块依赖和已构建的客户端文件。首次开发安装按上文准备；产品 Git 定版运行 `scripts/deploy-update.sh --prepare-release`；生产从产品 Git 采用这些文件并按 PHP 锁准备依赖。缺少模块依赖或客户端入口时返回 `MODULE_RELEASE_PREPARATION_REQUIRED`，HTTP 不启动 Composer、Node 或前端构建。普通模块安装／升级仍通过 Ops 后台任务完成其原生依赖及前端采用。
+开发安装使用 --prepare-first-install。生产不在线安装依赖或构建前端。
 
 HTTP worker 的执行时限须覆盖首次迁移和所选模块安装；本地开发可为该实例设置有限的 PHP `max_execution_time`（本次八模块安装使用180秒），保留默认扩展加载，不修改其他实例的全局配置。超时后先核对原请求和 worker 已终止；结果未知时先对原执行对账，不重发。再读取原安装状态，仅 `INSTALL_RESUME_READY` 且 `safe_retry=true` 时继续原模块选择，不能清库或重置身份。模板 source apply 后仍须完成[模块运行准备](module-development.md)；仅 PHP/API 输入变化时可单独刷新最终 API 目录，复用未变客户端构建。
 
 旧安装状态不提供自动兼容、迁移或重装；需要处理旧现场时单独核定来源、数据和恢复边界。
 
-安装状态、服务启动、管理员登录、权限和业务分别确认。静态检查不替代运行结果；已有实例的更新、备份和回退见[产品 Git 交付](application-release.md)。
+安装状态、服务启动、管理员登录、权限和业务分别确认。静态检查不替代运行结果；已有实例的更新、备份和回退见[应用生产交付](application-release.md)。
 
 结构使用官方 `migrate:run`，动态管理员和默认租户初始化后由官方 `seed:run --seed=InitialSeeder` 写入宿主品牌，所选模块激活时写入自己的默认数据与权限目录。不要在网页安装成功后再执行 seed。初始迁移不支持回滚；种子发生部分失败后明确拒绝重复执行。原生版本表默认 pa_migrations；旧数据库基线和自研账本不再参与安装。
 

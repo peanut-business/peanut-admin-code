@@ -94,8 +94,7 @@ final class ModulePackageInstaller
             if ($operation === 'install' && $dryRun) {
                 return $plan + ['operation' => 'install', 'dry_run' => true];
             }
-            // Runtime checks remain authoritative at execution time. Planning
-            // does not require or create the application schema.
+            // Execution rechecks under the application lock.
             $this->assertApplicationInstalled();
             if ($dryRun) {
                 $plan = $this->updatePlan($package, $current);
@@ -358,8 +357,7 @@ final class ModulePackageInstaller
         if ($sources === []) {
             return;
         }
-        $table = (string) config('database.migration_table', 'migrations');
-        ModuleMigrationRun::assertLedgerIdentity($sources, Db::name($table)->column('migration_name', 'version'));
+        $this->checkLedger($sources);
 
         $loader = new \PeanutAdmin\Kernel\Module\ManifestLoader();
         $composition = $incoming;
@@ -371,7 +369,13 @@ final class ModulePackageInstaller
         ModuleMigrationRun::assertCompatibleComposition($incoming, $composition, $this->serverRoot, true);
     }
 
-    /** Source preflight shared by first-install planning and execution; no Runtime state is read.
+    private function checkLedger(array $sources): void
+    {
+        $table = (string) config('database.migration_table', 'migrations');
+        ModuleMigrationRun::assertLedgerIdentity($sources, Db::name($table)->column('migration_name', 'version'));
+    }
+
+    /** Before first installation, plan without a database.
      * @param array<string,ModuleDescriptor> $current @return array<string,mixed>
      */
     private function installPlan(VerifiedModulePackage $package, array $current): array
@@ -415,9 +419,15 @@ final class ModulePackageInstaller
                 'kernel_constraint' => $constraint, 'dependencies' => $module['dependencies'],
                 'composer_requirements' => $requirements, 'frontend_contributions' => $module['frontend_contributions']];
         }
+        $ledger = 'not-checked';
         $sources = ModuleMigrationRun::sources($incoming, $this->serverRoot);
         if ($sources !== []) {
             ModuleMigrationRun::assertCompatibleComposition($incoming, $composition, $this->serverRoot, true);
+            if (is_file($this->serverRoot . '/private/installation/installed.json')
+                || is_file($this->serverRoot . '/runtime/installation/installed.json')) {
+                $this->checkLedger($sources);
+                $ledger = 'checked';
+            }
         }
         $migrations = array_map(static fn(array $source): array => array_intersect_key($source,
             array_flip(['migration_key', 'name', 'sha256', 'module_key'])),
@@ -463,7 +473,7 @@ final class ModulePackageInstaller
                 'before_sha256' => is_file($this->projectRoot() . '/modules.lock') ? hash_file('sha256', $this->projectRoot() . '/modules.lock') : null],
             'migrations' => $migrations,
             'runtime' => ['status' => 'not-checked', 'installation' => 'not-checked',
-                'dependencies_active' => 'not-checked', 'migration_ledger' => 'not-checked',
+                'dependencies_active' => 'not-checked', 'migration_ledger' => $ledger,
                 'backup' => 'required-before-runtime-migrations', 'native_dependency_preparation' => 'required-at-execution',
                 'activation' => 'not-performed'],
         ];

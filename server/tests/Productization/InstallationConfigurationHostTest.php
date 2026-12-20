@@ -76,7 +76,7 @@ if (($argv[1] ?? null) === 'export-release') {
 // fixture scenario in its own process instead of replacing that selector in tests.
 $scenario = $argv[1] ?? null;
 if ($scenario === null) {
-    foreach (['standalone', 'multi', 'partial', 'pending'] as $case) {
+    foreach (['standalone', 'development', 'multi', 'partial', 'pending'] as $case) {
         $process = proc_open([PHP_BINARY, __FILE__, $case], [0 => ['pipe', 'r'], 1 => STDOUT, 2 => STDERR], $pipes);
         if (!is_resource($process)) { throw new RuntimeException('cannot start isolated configuration contract'); }
         fclose($pipes[0]);
@@ -85,7 +85,7 @@ if ($scenario === null) {
     echo "INSTALLATION-CONFIGURATION-HOST all ordinary scenarios passed\n";
     exit(0);
 }
-if (!in_array($scenario, ['standalone', 'multi', 'partial', 'pending', 'mounted'], true)) {
+if (!in_array($scenario, ['standalone', 'development', 'multi', 'partial', 'pending', 'mounted'], true)) {
     throw new RuntimeException('unknown isolated configuration scenario');
 }
 
@@ -151,7 +151,7 @@ $token = str_repeat('t', 64);
 $secret = str_repeat('a', 64);
 
 try {
-    if ($scenario === 'standalone') {
+    if ($scenario === 'standalone' || $scenario === 'development') {
     $standalone = new InstallationConfigurationHost(
         $server,
         null,
@@ -184,7 +184,7 @@ try {
     unlink($envPath);
 
     $configured = $standalone->configure($token, $token, [
-        'app_env' => 'production',
+        'app_env' => $scenario === 'development' ? 'development' : 'production',
         'database_name' => 'fixture_app',
     ]);
     installationConfigExpect($configured['state'] === 'configured', 'standalone configuration must complete');
@@ -200,6 +200,7 @@ try {
     installationConfigExpect(str_contains($env, "DB_NAME=fixture_app\n"), 'chosen DB name must be stored');
     installationConfigExpect(str_contains($env, "DB_PASS={$secret}\n"), 'generated business password must be stored only in env');
     $privateEnvironment = parse_ini_file($envPath, false, INI_SCANNER_RAW);
+    installationConfigExpect($privateEnvironment['APP_DEBUG'] === ($scenario === 'development' ? 'true' : 'false'), 'debug must follow the selected environment');
     installationConfigExpect(($privateEnvironment['PEANUT_INSTALLATION_SETUP_TOKEN'] ?? null) === $token, 'private final environment must retain the configuration-to-guided-install token handoff');
     installationConfigExpect(lstat($envPath)['nlink'] === 1 && fileowner($envPath) === posix_geteuid(), 'token handoff must remain in an ordinary owner-held private environment');
     installationConfigExpect(!str_contains($env, 'MYSQL_ROOT_PASSWORD'), 'MySQL root secret must not enter app env');
@@ -232,7 +233,7 @@ try {
     } catch (InstallationExecutionException $exception) {
         installationConfigExpect($exception->errorCode === 'INSTALL_CONFIGURATION_HOSTS_REQUIRED', 'multi-tenant hosts must be required');
     }
-    file_put_contents($server . '/.env', "; retain this setting\nAPP_ENV=production\nDB_NAME=\nDB_USER=\nDB_PASS=\nDB_PREFIX=fixture_\nCUSTOM_OPTION=yes\nJWT_SECRET=\n");
+    file_put_contents($server . '/.env', "; retain this setting\nAPP_ENV=production\nAPP_DEBUG=true\nDB_NAME=\nDB_USER=\nDB_PASS=\nDB_PREFIX=fixture_\nCUSTOM_OPTION=yes\nJWT_SECRET=\n");
     $localSetup = $multi->status(null, true);
     installationConfigExpect($localSetup['state'] === 'unconfigured'
         && $localSetup['code'] === 'INSTALL_CONFIGURATION_LOCAL_DATABASE_REQUIRED'
@@ -249,6 +250,7 @@ try {
     ], allowLocalSetup: true);
     installationConfigExpect($multiResult['state'] === 'configured', 'multi-tenant configuration with hosts must complete');
     $multiEnv = (string) file_get_contents($server . '/.env');
+    installationConfigExpect(str_contains($multiEnv, "APP_DEBUG=false\n"), 'production setup must disable debug');
     installationConfigExpect(str_contains($multiEnv, "PLATFORM_HOSTS=pa-platform.example.test\n"), 'platform hosts must persist');
     installationConfigExpect(str_contains($multiEnv, "DB_HOST=private-mysql.example.test\nDB_PORT=3307\nDB_NAME=fixture_existing\nDB_USER=fixture_user\n"),
         'first configuration must publish the submitted existing connection without opening it');

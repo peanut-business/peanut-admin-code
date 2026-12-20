@@ -1,6 +1,6 @@
 # 发行渠道、来源与版本
 
-完整生命周期见[产品开发与定版流程](README.md#产品开发与定版)。脚手架保留 ST、MT 两种模板包；创建和吸收模板升级继续由 Peanut CLI 完成。产品源码在自己的 Git `dev` 分支开发，定版需人工审核后进入 `main` 并打 tag。生产采用产品 `main` 的固定提交，尚未完整接通；边界见[产品 Git 交付](application-release.md)。
+完整生命周期见[产品开发与定版流程](README.md#产品开发与定版)。脚手架保留 ST、MT 两种模板包；创建和吸收模板升级继续由 Peanut CLI 完成。产品源码在自己的 Git `dev` 分支开发，定版需人工审核后进入 `main` 并打 tag。生产使用[交付中心整包或 Docker 镜像](application-release.md)。
 
 ## 1. 从哪里取得产品
 
@@ -44,12 +44,12 @@ PEANUT_INSTALLATION_ENV_FILE=/absolute/private/initial-admin.env php server/data
 php server/database/install.php --status
 ```
 
-产品在发布机通过 `scripts/deploy-update.sh --prepare-release` 准备所选 Edition 的前端资源；审核后将产品源码、锁和静态资源一同定版。已安装产品用同一脚本选择经过审核的 Git 提交执行更新。详情见[产品 Git 交付合同](application-release.md)。
+产品在构建机通过 scripts/deploy-update.sh --prepare-release 生成所选客户端静态资源。仅源码和依赖锁进入 Git。安装与更新见[应用生产交付](application-release.md)。
 
 ## 4. 来源与失败保护
 
 取得来源后先核可信摘要与路径安全，再核APP/Edition/版本、逐文件清单和依赖。未知包旁自行计算的摘要不是可信来源。不要执行未认证目标包的更新入口，不复制其他APP的vendor或作无约束依赖更新。
 
-脚手架源码升级沿 `scaffold-upgrade` 的原计划与 journal 恢复。已安装产品的 Git 更新中断后，应先核 `.peanut/deploy-update.pending` 中的原目标、分支和 Compose 项目，再按同一组参数续跑。数据库恢复须核对原实例及配对备份。历史 server-update 事务使用对应已验证版本的原生恢复入口和原 workspace。
+脚手架源码升级沿原计划和 journal 恢复。生产更新中断时先核对随包部署结果、维护状态和配对备份。历史事务只使用对应已验证版本的原生恢复入口和原工作区。
 
 上游Core发布、候选封存、main/tag证明和资格工具在源码仓docs/maintenance中维护，不属于普通APP教程。本文不授予正式发行、生产、客户数据或费用操作权限。

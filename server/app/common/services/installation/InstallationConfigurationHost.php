@@ -301,7 +301,7 @@ final class InstallationConfigurationHost
 
         $environmentValues = [
             'APP_ENV' => $environment,
-            'APP_DEBUG' => 'false',
+            'APP_DEBUG' => $environment === 'development' ? 'true' : 'false',
             'DEPLOYMENT_MODE' => $edition,
             'DB_DRIVER' => 'mysql',
             'DB_TYPE' => 'mysql',
@@ -520,7 +520,7 @@ final class InstallationConfigurationHost
     {
         $original = array_change_key_case(parse_ini_string($bytes, true, INI_SCANNER_RAW), CASE_UPPER);
         $replace = array_intersect_key($values, array_flip([
-            'DB_DRIVER', 'DB_TYPE', 'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASS',
+            'APP_DEBUG', 'DB_DRIVER', 'DB_TYPE', 'DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASS',
             'DEPLOYMENT_MODE', 'PEANUT_INSTALLATION_MODE', 'PEANUT_INSTALLATION_SETUP_TOKEN',
         ]));
         $replace += array_diff_key($values, array_filter($original, static fn(string $value): bool => $value !== ''));

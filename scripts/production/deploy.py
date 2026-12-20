@@ -37,12 +37,19 @@ def unpack(package, expected, version):
         if digest.hexdigest() != expected:
             raise ValueError('checksum')
         with zipfile.ZipFile(stream) as z:
+            seen = set()
             for item in z.infolist():
                 name = item.filename
                 if ('\\' in name or set(name.split('/')) & {'','..','.'}
                         or stat.S_IFMT(item.external_attr >> 16) not in (0, stat.S_IFREG)
-                        or name.startswith(('server/.env','server/private/','server/runtime/','server/storage/','server/config/peanut.local.php'))):
+                        or name in seen or name.lower().endswith(('.sql.gz','.bak','.crt','.p12','.pfx','.pem','.key'))
+                        or name.startswith('server/.env')
+                        or any(name == x or name.startswith(x + '/') for x in (
+                            'server/private','server/runtime','server/storage','server/config/peanut.local.php',
+                            'server/public/storage','server/public/uploads','server/public/router.php','server/config/local'))
+                        or (Path(name).parent == Path('server/database') and name.lower().endswith('.sql'))):
                     raise ValueError('unsafe archive')
+                seen.add(name)
             meta = json.loads(z.read('production.json'))
             if meta['version'] != version:
                 raise ValueError('version mismatch')
@@ -347,10 +354,12 @@ def upgrade(dest, old, expected_count=None, result=None):
 
 
 def refresh_docker_nginx(result):
-    result['failed_step'] = 'nginx'
+    result.update(failed_step='nginx', nginx_refresh='failed', retry='--sync-nginx')
     with (SITE/'.deploy.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         refresh_nginx(CURRENT, True)
+    result.pop("retry", None)
+    result["nginx_refresh"] = "succeeded"
 
 
 def main(result):
@@ -365,7 +374,7 @@ def main(result):
                 print('idle')
                 sys.exit(0)
         refresh_docker_nginx(result)
-        print('succeeded')
+        print(json.dumps(dict(result, failed_step=None, status='succeeded')))
         sys.exit(0)
     parser = argparse.ArgumentParser()
     parser.add_argument('package',type=Path)

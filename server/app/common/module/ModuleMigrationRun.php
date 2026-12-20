@@ -71,7 +71,7 @@ final class ModuleMigrationRun extends Run
                 $class = Util::mapFileNameToClassName($name);
                 $classKey = strtolower($class);
                 if (strlen($class) > 100 || isset($sources[$version]) || isset($classes[$classKey])) {
-                    throw new ModuleLifecycleException('MODULE_MIGRATION_IDENTITY_CONFLICT', "Duplicate migration version or class: {$file}");
+                    throw new ModuleLifecycleException('MODULE_MIGRATION_IDENTITY_CONFLICT', "Duplicate migration version or class: {$version} {$owner} {$file}. Resolve conflicting sources before retrying.");
                 }
                 $source = file_get_contents($file);
                 if (!is_string($source)) {
@@ -128,17 +128,19 @@ final class ModuleMigrationRun extends Run
         foreach ($sources as $source) {
             $version = $source['migration_key'];
             $name = $source['name'];
+            $owner = ($source['module_key'] ?? 'host') . '/' . basename($source['file'] ?? $name);
+
             if (isset($applied[$version]) && $applied[$version] !== $name) {
                 throw new ModuleLifecycleException(
                     'MODULE_MIGRATION_IDENTITY_CONFLICT',
-                    "Migration {$version} is already recorded as {$applied[$version]}; package declares {$name}.",
+                    "{$owner}: verify migration history before retrying. Migration {$version} is already recorded as {$applied[$version]}; package declares {$name}.",
                 );
             }
             $appliedVersion = $appliedNames[strtolower($name)] ?? null;
             if ($appliedVersion !== null && $appliedVersion !== $version) {
                 throw new ModuleLifecycleException(
                     'MODULE_MIGRATION_IDENTITY_CONFLICT',
-                    "Migration {$name} is already recorded at {$appliedVersion}; package declares {$version}.",
+                    "{$owner}: verify migration history before retrying. Migration {$name} is already recorded at {$appliedVersion}; package declares {$version}.",
                 );
             }
         }

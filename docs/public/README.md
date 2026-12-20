@@ -6,7 +6,7 @@
 | --- | --- |
 | 选择来源、理解版本与升级对象 | [发行渠道与版本身份](release-channels.md) |
 | 首次配置并安装新实例 | [安装指南](installation.md) |
-| 产品定版、部署更新与保护 | [产品 Git 交付](application-release.md) |
+| 产品定版、部署更新与保护 | [应用生产交付](application-release.md) |
 | 查接口、刷新SDK | [API合同与SDK](api-and-sdk.md) |
 | 编写和交付业务模块 | [模块开发](module-development.md) |
 | 了解界面组件与应用覆盖边界 | [Core能力与应用覆盖](../architecture/core-capabilities-and-application-overrides.md) |
@@ -20,7 +20,7 @@
 
 既有产品保留固定目录、专库、Git、配置、上传、安装身份和业务数据。CLI `upgrade` 按旧模板 baseline、当前定制和目标模板做三方比较，审阅并解决冲突后应用同一计划；依赖准备、前端构建和迁移按变化另行处理。它不等于 Git 分支合并或生产更新，不通过重建产品消除冲突。
 
-产品定版环节在开发／发行机器按锁安装前端构建依赖，运行现有 `scripts/deploy-update.sh --prepare-release --version=<产品声明版本>`，将普通 admin、MT platform 静态文件与源码一起提交，经维护者审核合入产品 `main` 并创建 tag。生产首次从固定 `main` 在全新空目录、空库安装，后续在原目录更新固定 Git 提交；只准备 PHP 依赖和配置、应用尚未应用的迁移并确认访问，不要求 Node/npm/pnpm 或再传前端压缩包。PC/H5后置。具体入口和保护见[产品 Git 交付](application-release.md)；源码交付不等于实际安装或更新完成。
+按[应用生产交付](application-release.md)在构建机生成整包或 Docker 镜像。前端产物不提交 Git。
 
 ### 从业务需求到交付：按变化选择最短路径
 
