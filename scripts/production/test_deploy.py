@@ -123,14 +123,11 @@ class Deployment(unittest.TestCase):
         public = d.SITE/'server/public/admin'
         (public/'assets').mkdir(parents=True)
         (public/'index.html').write_text('<link rel="modulepreload" href="/admin/assets/vendor-12345678.js">')
+        (public/'.vite').mkdir()
+        (public/'.vite/manifest.json').write_text('{"index":{"file":"assets/vendor-12345678.js","isEntry":true,"dynamicImports":["lazy"]},"lazy":{"file":"assets/lazy.js"}}')
         with self.assertRaisesRegex(ValueError,'vendor-12345678'):
             check_client(d.SITE,'web','admin')
         (public/'assets/vendor-12345678.js').touch()
-        dist = d.SITE/'web/dist'
-        (dist/'assets').mkdir(parents=True)
-        (dist/'index.html').touch()
-        (public/'index.html').touch()
-        (dist/'assets/lazy.js').touch()
         with self.assertRaisesRegex(ValueError,'lazy.js'):
             check_client(d.SITE,'web','admin')
         (public/'assets/lazy.js').touch()
