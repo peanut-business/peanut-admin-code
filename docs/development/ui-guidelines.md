@@ -6,6 +6,8 @@
 
 ## 设计参考与组件边界
 
+管理端 Web 的 Vue 模板由 Vite 按需引入 Element Plus 组件，宿主保留全局样式和 `v-loading`。动态组件、渲染函数和服务调用应显式导入所需组件或服务，不依赖全量注册。
+
 参考蚂蚁集团 Ant Design 的[价值观](https://ant.design/docs/spec/values)、[布局](https://ant.design/docs/spec/layout)、[色彩](https://ant.design/docs/spec/colors)、[字体](https://ant.design/docs/spec/font)（查阅：2026-11-08；参考项目 MIT 许可）。借鉴空间节奏、语义色和排版原则；下述参数属于 Peanut 项目约定，不是 Ant 原文。
 
 管理框架配置另参考 [Vue Vben Admin 的 preferences](https://github.com/vbenjs/vue-vben-admin/blob/main/packages/%40core/preferences/src/config.ts)（2026-11-08 查阅，MIT）：布局、导航、主题和标签缓存分别配置。采用其职责分离思路，不复制整套配置、组件、状态管理或依赖；Peanut 的实际入口仍是下文现有 Shell、Page 和 Element Plus 合同。折叠图标栏与子菜单浮层沿用 [Element Plus Menu](https://element-plus.org/en-US/component/menu.html) 的 collapse / SubMenu 能力；不为收缩模式重建菜单数据或独立Popover导航。

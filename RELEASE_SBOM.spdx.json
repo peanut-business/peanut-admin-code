@@ -2,8 +2,8 @@
   "spdxVersion": "SPDX-2.3",
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
-  "name": "Peanut Admin 5.1.58 dependency SBOM",
-  "documentNamespace": "https://github.com/peanut-business/peanut-admin-code/releases/tag/v5.1.58/sbom",
+  "name": "Peanut Admin 5.1.59 dependency SBOM",
+  "documentNamespace": "https://github.com/peanut-business/peanut-admin-code/releases/tag/v5.1.59/sbom",
   "creationInfo": {
     "created": "2026-12-20T00:00:00Z",
     "creators": [
@@ -34,7 +34,7 @@
     {
       "name": "Peanut Admin",
       "SPDXID": "SPDXRef-Package-Peanut-Admin",
-      "versionInfo": "5.1.58",
+      "versionInfo": "5.1.59",
       "downloadLocation": "https://github.com/peanut-business/peanut-admin-code",
       "filesAnalyzed": false,
       "licenseConcluded": "Apache-2.0",
@@ -45,7 +45,7 @@
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:github/peanut-business/peanut-admin-code@5.1.58"
+          "referenceLocator": "pkg:github/peanut-business/peanut-admin-code@5.1.59"
         }
       ]
     },
@@ -17207,6 +17207,63 @@
       ]
     },
     {
+      "name": "@jridgewell/gen-mapping",
+      "SPDXID": "SPDXRef-Package-platform-6b2890e806fea9ebfe02",
+      "versionInfo": "0.3.13",
+      "downloadLocation": "https://registry.npmjs.org/%40jridgewell%2Fgen-mapping/0.3.13",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/%40jridgewell/gen-mapping@0.3.13"
+        }
+      ]
+    },
+    {
+      "name": "@jridgewell/remapping",
+      "SPDXID": "SPDXRef-Package-platform-19470270d64481bc0940",
+      "versionInfo": "2.3.5",
+      "downloadLocation": "https://registry.npmjs.org/%40jridgewell%2Fremapping/2.3.5",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/%40jridgewell/remapping@2.3.5"
+        }
+      ]
+    },
+    {
+      "name": "@jridgewell/resolve-uri",
+      "SPDXID": "SPDXRef-Package-platform-42fade2df7fece51b1a3",
+      "versionInfo": "3.1.3",
+      "downloadLocation": "https://registry.npmjs.org/%40jridgewell%2Fresolve-uri/3.1.3",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/%40jridgewell/resolve-uri@3.1.3"
+        }
+      ]
+    },
+    {
       "name": "@jridgewell/sourcemap-codec",
       "SPDXID": "SPDXRef-Package-platform-3ea663454b91617af7e1",
       "versionInfo": "1.5.5",
@@ -17222,6 +17279,25 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:npm/%40jridgewell/sourcemap-codec@1.5.5"
+        }
+      ]
+    },
+    {
+      "name": "@jridgewell/trace-mapping",
+      "SPDXID": "SPDXRef-Package-platform-9ea48f70482083b4b5f3",
+      "versionInfo": "0.3.31",
+      "downloadLocation": "https://registry.npmjs.org/%40jridgewell%2Ftrace-mapping/0.3.31",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/%40jridgewell/trace-mapping@0.3.31"
         }
       ]
     },
@@ -18214,6 +18290,25 @@
       ]
     },
     {
+      "name": "acorn",
+      "SPDXID": "SPDXRef-Package-platform-befe7ff7cbef4919ea3d",
+      "versionInfo": "8.19.2",
+      "downloadLocation": "https://registry.npmjs.org/acorn/8.19.2",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/acorn@8.19.2"
+        }
+      ]
+    },
+    {
       "name": "alien-signals",
       "SPDXID": "SPDXRef-Package-platform-a0414866456832b4ac0a",
       "versionInfo": "3.2.1",
@@ -18229,6 +18324,25 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:npm/alien-signals@3.2.1"
+        }
+      ]
+    },
+    {
+      "name": "anymatch",
+      "SPDXID": "SPDXRef-Package-platform-5b51ff466e824696cfea",
+      "versionInfo": "3.1.3",
+      "downloadLocation": "https://registry.npmjs.org/anymatch/3.1.3",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "ISC",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/anymatch@3.1.3"
         }
       ]
     },
@@ -18290,6 +18404,44 @@
       ]
     },
     {
+      "name": "binary-extensions",
+      "SPDXID": "SPDXRef-Package-platform-964e1b8c5d7b5c04fd14",
+      "versionInfo": "2.3.0",
+      "downloadLocation": "https://registry.npmjs.org/binary-extensions/2.3.0",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/binary-extensions@2.3.0"
+        }
+      ]
+    },
+    {
+      "name": "braces",
+      "SPDXID": "SPDXRef-Package-platform-565fdf364d159143ac98",
+      "versionInfo": "3.0.3",
+      "downloadLocation": "https://registry.npmjs.org/braces/3.0.3",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/braces@3.0.3"
+        }
+      ]
+    },
+    {
       "name": "call-bind-apply-helpers",
       "SPDXID": "SPDXRef-Package-platform-06627900743cc10fbdca",
       "versionInfo": "1.0.2",
@@ -18309,6 +18461,25 @@
       ]
     },
     {
+      "name": "chokidar",
+      "SPDXID": "SPDXRef-Package-platform-bf39ffd44af732e9e064",
+      "versionInfo": "3.6.0",
+      "downloadLocation": "https://registry.npmjs.org/chokidar/3.6.0",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/chokidar@3.6.0"
+        }
+      ]
+    },
+    {
       "name": "combined-stream",
       "SPDXID": "SPDXRef-Package-platform-f80d4f7b814145c58f54",
       "versionInfo": "1.0.8",
@@ -18324,6 +18495,44 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:npm/combined-stream@1.0.8"
+        }
+      ]
+    },
+    {
+      "name": "confbox",
+      "SPDXID": "SPDXRef-Package-platform-acc5ecc4da7843512a5c",
+      "versionInfo": "0.1.8",
+      "downloadLocation": "https://registry.npmjs.org/confbox/0.1.8",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/confbox@0.1.8"
+        }
+      ]
+    },
+    {
+      "name": "confbox",
+      "SPDXID": "SPDXRef-Package-platform-762f33b8b30a238a50bb",
+      "versionInfo": "0.3.2",
+      "downloadLocation": "https://registry.npmjs.org/confbox/0.3.2",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/confbox@0.3.2"
         }
       ]
     },
@@ -18362,6 +18571,25 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:npm/dayjs@1.11.21"
+        }
+      ]
+    },
+    {
+      "name": "debug",
+      "SPDXID": "SPDXRef-Package-platform-3a470fe837afd2a29df8",
+      "versionInfo": "4.4.3",
+      "downloadLocation": "https://registry.npmjs.org/debug/4.4.3",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/debug@4.4.3"
         }
       ]
     },
@@ -18556,6 +18784,25 @@
       ]
     },
     {
+      "name": "exsolve",
+      "SPDXID": "SPDXRef-Package-platform-18e65aa1d8c5db3b80a4",
+      "versionInfo": "1.3.1",
+      "downloadLocation": "https://registry.npmjs.org/exsolve/1.3.1",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/exsolve@1.3.1"
+        }
+      ]
+    },
+    {
       "name": "fdir",
       "SPDXID": "SPDXRef-Package-platform-6b4b6b2afd33fe792cb9",
       "versionInfo": "6.5.0",
@@ -18571,6 +18818,25 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:npm/fdir@6.5.0"
+        }
+      ]
+    },
+    {
+      "name": "fill-range",
+      "SPDXID": "SPDXRef-Package-platform-da435f94876b7cfdc3aa",
+      "versionInfo": "7.1.1",
+      "downloadLocation": "https://registry.npmjs.org/fill-range/7.1.1",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/fill-range@7.1.1"
         }
       ]
     },
@@ -18689,6 +18955,25 @@
       ]
     },
     {
+      "name": "glob-parent",
+      "SPDXID": "SPDXRef-Package-platform-67ca1747445e5ae56458",
+      "versionInfo": "5.1.2",
+      "downloadLocation": "https://registry.npmjs.org/glob-parent/5.1.2",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "ISC",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/glob-parent@5.1.2"
+        }
+      ]
+    },
+    {
       "name": "gopd",
       "SPDXID": "SPDXRef-Package-platform-8df121df08f2accb4ab8",
       "versionInfo": "1.2.0",
@@ -18761,6 +19046,101 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:npm/hasown@2.0.4"
+        }
+      ]
+    },
+    {
+      "name": "is-binary-path",
+      "SPDXID": "SPDXRef-Package-platform-d7f8bbbc4e37b0e39e49",
+      "versionInfo": "2.1.0",
+      "downloadLocation": "https://registry.npmjs.org/is-binary-path/2.1.0",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/is-binary-path@2.1.0"
+        }
+      ]
+    },
+    {
+      "name": "is-extglob",
+      "SPDXID": "SPDXRef-Package-platform-82c151974669365ade01",
+      "versionInfo": "2.1.1",
+      "downloadLocation": "https://registry.npmjs.org/is-extglob/2.1.1",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/is-extglob@2.1.1"
+        }
+      ]
+    },
+    {
+      "name": "is-glob",
+      "SPDXID": "SPDXRef-Package-platform-736a33522d987da710d1",
+      "versionInfo": "4.0.3",
+      "downloadLocation": "https://registry.npmjs.org/is-glob/4.0.3",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/is-glob@4.0.3"
+        }
+      ]
+    },
+    {
+      "name": "is-number",
+      "SPDXID": "SPDXRef-Package-platform-28888f0cf3d8c56194d1",
+      "versionInfo": "7.0.0",
+      "downloadLocation": "https://registry.npmjs.org/is-number/7.0.0",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/is-number@7.0.0"
+        }
+      ]
+    },
+    {
+      "name": "local-pkg",
+      "SPDXID": "SPDXRef-Package-platform-7f4664440c52d00370c7",
+      "versionInfo": "1.2.1",
+      "downloadLocation": "https://registry.npmjs.org/local-pkg/1.2.1",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/local-pkg@1.2.1"
         }
       ]
     },
@@ -18917,6 +19297,44 @@
       ]
     },
     {
+      "name": "mlly",
+      "SPDXID": "SPDXRef-Package-platform-52fab507f85f03afae44",
+      "versionInfo": "1.8.2",
+      "downloadLocation": "https://registry.npmjs.org/mlly/1.8.2",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/mlly@1.8.2"
+        }
+      ]
+    },
+    {
+      "name": "ms",
+      "SPDXID": "SPDXRef-Package-platform-d63b9e7dc53a17626cf4",
+      "versionInfo": "2.1.3",
+      "downloadLocation": "https://registry.npmjs.org/ms/2.1.3",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/ms@2.1.3"
+        }
+      ]
+    },
+    {
       "name": "muggle-string",
       "SPDXID": "SPDXRef-Package-platform-8857b109a04150ef80af",
       "versionInfo": "0.4.1",
@@ -18951,6 +19369,25 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:npm/nanoid@3.3.18"
+        }
+      ]
+    },
+    {
+      "name": "normalize-path",
+      "SPDXID": "SPDXRef-Package-platform-c389959068a2d0375bfb",
+      "versionInfo": "3.0.0",
+      "downloadLocation": "https://registry.npmjs.org/normalize-path/3.0.0",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/normalize-path@3.0.0"
         }
       ]
     },
@@ -19031,6 +19468,25 @@
       ]
     },
     {
+      "name": "pathe",
+      "SPDXID": "SPDXRef-Package-platform-8acd857f423f3ed76b73",
+      "versionInfo": "2.0.3",
+      "downloadLocation": "https://registry.npmjs.org/pathe/2.0.3",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/pathe@2.0.3"
+        }
+      ]
+    },
+    {
       "name": "picocolors",
       "SPDXID": "SPDXRef-Package-platform-863023614b04b61f8f29",
       "versionInfo": "1.1.1",
@@ -19046,6 +19502,25 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:npm/picocolors@1.1.1"
+        }
+      ]
+    },
+    {
+      "name": "picomatch",
+      "SPDXID": "SPDXRef-Package-platform-45c353806b7b90362266",
+      "versionInfo": "2.3.2",
+      "downloadLocation": "https://registry.npmjs.org/picomatch/2.3.2",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/picomatch@2.3.2"
         }
       ]
     },
@@ -19088,6 +19563,44 @@
       ]
     },
     {
+      "name": "pkg-types",
+      "SPDXID": "SPDXRef-Package-platform-f0f1cecc72d9f0f1c2d9",
+      "versionInfo": "1.3.1",
+      "downloadLocation": "https://registry.npmjs.org/pkg-types/1.3.1",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/pkg-types@1.3.1"
+        }
+      ]
+    },
+    {
+      "name": "pkg-types",
+      "SPDXID": "SPDXRef-Package-platform-f0d6a722ae83554db4b7",
+      "versionInfo": "2.4.0",
+      "downloadLocation": "https://registry.npmjs.org/pkg-types/2.4.0",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/pkg-types@2.4.0"
+        }
+      ]
+    },
+    {
       "name": "postcss",
       "SPDXID": "SPDXRef-Package-platform-89c158516a7d5bd0456b",
       "versionInfo": "8.5.26",
@@ -19122,6 +19635,44 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:npm/proxy-from-env@1.1.0"
+        }
+      ]
+    },
+    {
+      "name": "quansync",
+      "SPDXID": "SPDXRef-Package-platform-06dceccddb96b983fd69",
+      "versionInfo": "0.2.11",
+      "downloadLocation": "https://registry.npmjs.org/quansync/0.2.11",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/quansync@0.2.11"
+        }
+      ]
+    },
+    {
+      "name": "readdirp",
+      "SPDXID": "SPDXRef-Package-platform-05ea36e1b17891f6bf6e",
+      "versionInfo": "3.6.0",
+      "downloadLocation": "https://registry.npmjs.org/readdirp/3.6.0",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/readdirp@3.6.0"
         }
       ]
     },
@@ -19183,6 +19734,25 @@
       ]
     },
     {
+      "name": "to-regex-range",
+      "SPDXID": "SPDXRef-Package-platform-7c14642241c3dbd1eb89",
+      "versionInfo": "5.0.1",
+      "downloadLocation": "https://registry.npmjs.org/to-regex-range/5.0.1",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/to-regex-range@5.0.1"
+        }
+      ]
+    },
+    {
       "name": "typescript",
       "SPDXID": "SPDXRef-Package-platform-a38b745b0c7c406544dc",
       "versionInfo": "5.9.3",
@@ -19198,6 +19768,82 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:npm/typescript@5.9.3"
+        }
+      ]
+    },
+    {
+      "name": "ufo",
+      "SPDXID": "SPDXRef-Package-platform-88a9c9f55b7c734ca8be",
+      "versionInfo": "1.6.4",
+      "downloadLocation": "https://registry.npmjs.org/ufo/1.6.4",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/ufo@1.6.4"
+        }
+      ]
+    },
+    {
+      "name": "unplugin",
+      "SPDXID": "SPDXRef-Package-platform-9725536bc26a6ee4354f",
+      "versionInfo": "2.3.11",
+      "downloadLocation": "https://registry.npmjs.org/unplugin/2.3.11",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/unplugin@2.3.11"
+        }
+      ]
+    },
+    {
+      "name": "unplugin-utils",
+      "SPDXID": "SPDXRef-Package-platform-dad2b182b6346967a6b6",
+      "versionInfo": "0.2.5",
+      "downloadLocation": "https://registry.npmjs.org/unplugin-utils/0.2.5",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/unplugin-utils@0.2.5"
+        }
+      ]
+    },
+    {
+      "name": "unplugin-vue-components",
+      "SPDXID": "SPDXRef-Package-platform-6bb59a9a33f3a2f06c3b",
+      "versionInfo": "28.8.0",
+      "downloadLocation": "https://registry.npmjs.org/unplugin-vue-components/28.8.0",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/unplugin-vue-components@28.8.0"
         }
       ]
     },
@@ -19331,6 +19977,25 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:npm/vue-tsc@3.2.5"
+        }
+      ]
+    },
+    {
+      "name": "webpack-virtual-modules",
+      "SPDXID": "SPDXRef-Package-platform-da06116e181c4bf472f7",
+      "versionInfo": "0.6.2",
+      "downloadLocation": "https://registry.npmjs.org/webpack-virtual-modules/0.6.2",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin platform locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/webpack-virtual-modules@0.6.2"
         }
       ]
     },
@@ -37860,6 +38525,25 @@
       ]
     },
     {
+      "name": "anymatch",
+      "SPDXID": "SPDXRef-Package-web-ebf871074c71d8c720fb",
+      "versionInfo": "3.1.3",
+      "downloadLocation": "https://registry.npmjs.org/anymatch/3.1.3",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "ISC",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin web locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/anymatch@3.1.3"
+        }
+      ]
+    },
+    {
       "name": "arg",
       "SPDXID": "SPDXRef-Package-web-4b9b3481a2fd7aa2aa97",
       "versionInfo": "4.1.3",
@@ -38240,6 +38924,25 @@
       ]
     },
     {
+      "name": "binary-extensions",
+      "SPDXID": "SPDXRef-Package-web-f98d5441bc2c19d4d1f2",
+      "versionInfo": "2.3.0",
+      "downloadLocation": "https://registry.npmjs.org/binary-extensions/2.3.0",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin web locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/binary-extensions@2.3.0"
+        }
+      ]
+    },
+    {
       "name": "boolbase",
       "SPDXID": "SPDXRef-Package-web-5ad3c4d3a90f7a34bb81",
       "versionInfo": "1.0.0",
@@ -38525,6 +39228,25 @@
       ]
     },
     {
+      "name": "chokidar",
+      "SPDXID": "SPDXRef-Package-web-8f52996307fe140006e2",
+      "versionInfo": "3.6.0",
+      "downloadLocation": "https://registry.npmjs.org/chokidar/3.6.0",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin web locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/chokidar@3.6.0"
+        }
+      ]
+    },
+    {
       "name": "cli-cursor",
       "SPDXID": "SPDXRef-Package-web-13acf09168e360c90240",
       "versionInfo": "4.0.0",
@@ -38768,6 +39490,44 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:npm/concat-map@0.0.1"
+        }
+      ]
+    },
+    {
+      "name": "confbox",
+      "SPDXID": "SPDXRef-Package-web-2e92e9cc81645341837f",
+      "versionInfo": "0.1.8",
+      "downloadLocation": "https://registry.npmjs.org/confbox/0.1.8",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin web locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/confbox@0.1.8"
+        }
+      ]
+    },
+    {
+      "name": "confbox",
+      "SPDXID": "SPDXRef-Package-web-0ba4559689a2599edbce",
+      "versionInfo": "0.3.2",
+      "downloadLocation": "https://registry.npmjs.org/confbox/0.3.2",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin web locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/confbox@0.3.2"
         }
       ]
     },
@@ -40539,6 +41299,25 @@
       ]
     },
     {
+      "name": "exsolve",
+      "SPDXID": "SPDXRef-Package-web-1c2a8f61ef9c5ee0b889",
+      "versionInfo": "1.3.1",
+      "downloadLocation": "https://registry.npmjs.org/exsolve/1.3.1",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin web locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/exsolve@1.3.1"
+        }
+      ]
+    },
+    {
       "name": "fast-deep-equal",
       "SPDXID": "SPDXRef-Package-web-e04939c42ce228fa3fac",
       "versionInfo": "3.1.3",
@@ -42040,6 +42819,25 @@
       ]
     },
     {
+      "name": "is-binary-path",
+      "SPDXID": "SPDXRef-Package-web-93cd9d060833f9701f62",
+      "versionInfo": "2.1.0",
+      "downloadLocation": "https://registry.npmjs.org/is-binary-path/2.1.0",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin web locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/is-binary-path@2.1.0"
+        }
+      ]
+    },
+    {
       "name": "is-boolean-object",
       "SPDXID": "SPDXRef-Package-web-161ef3f66fb8d8486717",
       "versionInfo": "1.2.2",
@@ -43218,6 +44016,25 @@
       ]
     },
     {
+      "name": "local-pkg",
+      "SPDXID": "SPDXRef-Package-web-e30ccc223de7c2f268fe",
+      "versionInfo": "1.2.1",
+      "downloadLocation": "https://registry.npmjs.org/local-pkg/1.2.1",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin web locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/local-pkg@1.2.1"
+        }
+      ]
+    },
+    {
       "name": "locate-path",
       "SPDXID": "SPDXRef-Package-web-c6a9e122d35be540480c",
       "versionInfo": "5.0.0",
@@ -44050,6 +44867,25 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:npm/mitt@3.0.1"
+        }
+      ]
+    },
+    {
+      "name": "mlly",
+      "SPDXID": "SPDXRef-Package-web-5a6141c00428b58d40f2",
+      "versionInfo": "1.8.2",
+      "downloadLocation": "https://registry.npmjs.org/mlly/1.8.2",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin web locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/mlly@1.8.2"
         }
       ]
     },
@@ -45042,6 +45878,25 @@
       ]
     },
     {
+      "name": "pathe",
+      "SPDXID": "SPDXRef-Package-web-fcb6e7dbea37eaea7016",
+      "versionInfo": "2.0.3",
+      "downloadLocation": "https://registry.npmjs.org/pathe/2.0.3",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin web locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/pathe@2.0.3"
+        }
+      ]
+    },
+    {
       "name": "picocolors",
       "SPDXID": "SPDXRef-Package-web-02480456a4d3c6f9e258",
       "versionInfo": "1.1.1",
@@ -45133,6 +45988,44 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:npm/pinia@2.3.1"
+        }
+      ]
+    },
+    {
+      "name": "pkg-types",
+      "SPDXID": "SPDXRef-Package-web-57ac2e5c31c8cad6d3f2",
+      "versionInfo": "1.3.1",
+      "downloadLocation": "https://registry.npmjs.org/pkg-types/1.3.1",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin web locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/pkg-types@1.3.1"
+        }
+      ]
+    },
+    {
+      "name": "pkg-types",
+      "SPDXID": "SPDXRef-Package-web-a15573bbbef32001b58e",
+      "versionInfo": "2.4.0",
+      "downloadLocation": "https://registry.npmjs.org/pkg-types/2.4.0",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin web locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/pkg-types@2.4.0"
         }
       ]
     },
@@ -45479,6 +46372,25 @@
       ]
     },
     {
+      "name": "quansync",
+      "SPDXID": "SPDXRef-Package-web-1aa6cbbec08df423c3b8",
+      "versionInfo": "0.2.11",
+      "downloadLocation": "https://registry.npmjs.org/quansync/0.2.11",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin web locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/quansync@0.2.11"
+        }
+      ]
+    },
+    {
       "name": "queue-microtask",
       "SPDXID": "SPDXRef-Package-web-4595c34a199250704613",
       "versionInfo": "1.2.3",
@@ -45570,6 +46482,25 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:npm/readable-stream@3.6.2"
+        }
+      ]
+    },
+    {
+      "name": "readdirp",
+      "SPDXID": "SPDXRef-Package-web-7e6705e7f257ed00dbf2",
+      "versionInfo": "3.6.0",
+      "downloadLocation": "https://registry.npmjs.org/readdirp/3.6.0",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin web locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/readdirp@3.6.0"
         }
       ]
     },
@@ -47645,6 +48576,25 @@
       ]
     },
     {
+      "name": "ufo",
+      "SPDXID": "SPDXRef-Package-web-5955d0aac9e257ad86aa",
+      "versionInfo": "1.6.4",
+      "downloadLocation": "https://registry.npmjs.org/ufo/1.6.4",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin web locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/ufo@1.6.4"
+        }
+      ]
+    },
+    {
       "name": "unbox-primitive",
       "SPDXID": "SPDXRef-Package-web-18b7468d73da7bfa1abc",
       "versionInfo": "1.1.0",
@@ -47679,6 +48629,63 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:npm/universalify@2.0.1"
+        }
+      ]
+    },
+    {
+      "name": "unplugin",
+      "SPDXID": "SPDXRef-Package-web-8ef59f63333fad1b45af",
+      "versionInfo": "2.3.11",
+      "downloadLocation": "https://registry.npmjs.org/unplugin/2.3.11",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin web locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/unplugin@2.3.11"
+        }
+      ]
+    },
+    {
+      "name": "unplugin-utils",
+      "SPDXID": "SPDXRef-Package-web-a02822e3d6573d80b31b",
+      "versionInfo": "0.2.5",
+      "downloadLocation": "https://registry.npmjs.org/unplugin-utils/0.2.5",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin web locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/unplugin-utils@0.2.5"
+        }
+      ]
+    },
+    {
+      "name": "unplugin-vue-components",
+      "SPDXID": "SPDXRef-Package-web-5ffa742ab5b84aa1d0d1",
+      "versionInfo": "28.8.0",
+      "downloadLocation": "https://registry.npmjs.org/unplugin-vue-components/28.8.0",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin web locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/unplugin-vue-components@28.8.0"
         }
       ]
     },
@@ -48078,6 +49085,25 @@
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
           "referenceLocator": "pkg:npm/vue-tsc@3.2.5"
+        }
+      ]
+    },
+    {
+      "name": "webpack-virtual-modules",
+      "SPDXID": "SPDXRef-Package-web-bbadac2cf3ab7c8abab2",
+      "versionInfo": "0.6.2",
+      "downloadLocation": "https://registry.npmjs.org/webpack-virtual-modules/0.6.2",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "primaryPackagePurpose": "SOURCE",
+      "packageComment": "Peanut Admin web locked dependency; release scope: static-build-input.",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/webpack-virtual-modules@0.6.2"
         }
       ]
     },
@@ -53941,7 +54967,31 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-6b2890e806fea9ebfe02",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-19470270d64481bc0940",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-42fade2df7fece51b1a3",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-platform-3ea663454b91617af7e1",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-9ea48f70482083b4b5f3",
       "comment": "platform; static-build-input"
     },
     {
@@ -54259,7 +55309,19 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-befe7ff7cbef4919ea3d",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-platform-a0414866456832b4ac0a",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-5b51ff466e824696cfea",
       "comment": "platform; static-build-input"
     },
     {
@@ -54283,13 +55345,43 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-964e1b8c5d7b5c04fd14",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-565fdf364d159143ac98",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-platform-06627900743cc10fbdca",
       "comment": "platform; static-build-input"
     },
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-bf39ffd44af732e9e064",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-platform-f80d4f7b814145c58f54",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-acc5ecc4da7843512a5c",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-762f33b8b30a238a50bb",
       "comment": "platform; static-build-input"
     },
     {
@@ -54302,6 +55394,12 @@
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-platform-0241866c4f1bf7cc9c35",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-3a470fe837afd2a29df8",
       "comment": "platform; static-build-input"
     },
     {
@@ -54367,7 +55465,19 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-18e65aa1d8c5db3b80a4",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-platform-6b4b6b2afd33fe792cb9",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-da435f94876b7cfdc3aa",
       "comment": "platform; static-build-input"
     },
     {
@@ -54409,6 +55519,12 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-67ca1747445e5ae56458",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-platform-8df121df08f2accb4ab8",
       "comment": "platform; static-build-input"
     },
@@ -54428,6 +55544,36 @@
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-platform-74c2fdc3e5ab36478d14",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-d7f8bbbc4e37b0e39e49",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-82c151974669365ade01",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-736a33522d987da710d1",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-28888f0cf3d8c56194d1",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-7f4664440c52d00370c7",
       "comment": "platform; static-build-input"
     },
     {
@@ -54481,6 +55627,18 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-52fab507f85f03afae44",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-d63b9e7dc53a17626cf4",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-platform-8857b109a04150ef80af",
       "comment": "platform; static-build-input"
     },
@@ -54488,6 +55646,12 @@
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-platform-b60eb15feb7eb947b57a",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-c389959068a2d0375bfb",
       "comment": "platform; static-build-input"
     },
     {
@@ -54517,7 +55681,19 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-8acd857f423f3ed76b73",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-platform-863023614b04b61f8f29",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-45c353806b7b90362266",
       "comment": "platform; static-build-input"
     },
     {
@@ -54535,6 +55711,18 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-f0f1cecc72d9f0f1c2d9",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-f0d6a722ae83554db4b7",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-platform-89c158516a7d5bd0456b",
       "comment": "platform; static-build-input"
     },
@@ -54542,6 +55730,18 @@
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-platform-d8f6e522dab717517577",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-06dceccddb96b983fd69",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-05ea36e1b17891f6bf6e",
       "comment": "platform; static-build-input"
     },
     {
@@ -54565,7 +55765,37 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-7c14642241c3dbd1eb89",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-platform-a38b745b0c7c406544dc",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-88a9c9f55b7c734ca8be",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-9725536bc26a6ee4354f",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-dad2b182b6346967a6b6",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-6bb59a9a33f3a2f06c3b",
       "comment": "platform; static-build-input"
     },
     {
@@ -54608,6 +55838,12 @@
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-platform-8016d70e6f9560da85b7",
+      "comment": "platform; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-platform-da06116e181c4bf472f7",
       "comment": "platform; static-build-input"
     },
     {
@@ -60463,6 +61699,12 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-web-ebf871074c71d8c720fb",
+      "comment": "web; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-web-4b9b3481a2fd7aa2aa97",
       "comment": "web; static-build-input"
     },
@@ -60583,6 +61825,12 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-web-f98d5441bc2c19d4d1f2",
+      "comment": "web; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-web-5ad3c4d3a90f7a34bb81",
       "comment": "web; static-build-input"
     },
@@ -60673,6 +61921,12 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-web-8f52996307fe140006e2",
+      "comment": "web; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-web-13acf09168e360c90240",
       "comment": "web; static-build-input"
     },
@@ -60746,6 +62000,18 @@
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-web-b4d088d9ba912d8c82ee",
+      "comment": "web; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-web-2e92e9cc81645341837f",
+      "comment": "web; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-web-0ba4559689a2599edbce",
       "comment": "web; static-build-input"
     },
     {
@@ -61309,6 +62575,12 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-web-1c2a8f61ef9c5ee0b889",
+      "comment": "web; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-web-e04939c42ce228fa3fac",
       "comment": "web; static-build-input"
     },
@@ -61783,6 +63055,12 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-web-93cd9d060833f9701f62",
+      "comment": "web; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-web-161ef3f66fb8d8486717",
       "comment": "web; static-build-input"
     },
@@ -62155,6 +63433,12 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-web-e30ccc223de7c2f268fe",
+      "comment": "web; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-web-c6a9e122d35be540480c",
       "comment": "web; static-build-input"
     },
@@ -62414,6 +63698,12 @@
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-web-3d4db7606fbd541beffd",
+      "comment": "web; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-web-5a6141c00428b58d40f2",
       "comment": "web; static-build-input"
     },
     {
@@ -62731,6 +64021,12 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-web-fcb6e7dbea37eaea7016",
+      "comment": "web; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-web-02480456a4d3c6f9e258",
       "comment": "web; static-build-input"
     },
@@ -62756,6 +64052,18 @@
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-web-b7fdf680c0aa334c595c",
+      "comment": "web; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-web-57ac2e5c31c8cad6d3f2",
+      "comment": "web; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-web-a15573bbbef32001b58e",
       "comment": "web; static-build-input"
     },
     {
@@ -62869,6 +64177,12 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-web-1aa6cbbec08df423c3b8",
+      "comment": "web; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-web-4595c34a199250704613",
       "comment": "web; static-build-input"
     },
@@ -62894,6 +64208,12 @@
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-web-597a575a17bc514fb94f",
+      "comment": "web; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-web-7e6705e7f257ed00dbf2",
       "comment": "web; static-build-input"
     },
     {
@@ -63553,6 +64873,12 @@
     {
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-web-5955d0aac9e257ad86aa",
+      "comment": "web; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-web-18b7468d73da7bfa1abc",
       "comment": "web; static-build-input"
     },
@@ -63560,6 +64886,24 @@
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-web-e060667f5c9230a06ac4",
+      "comment": "web; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-web-8ef59f63333fad1b45af",
+      "comment": "web; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-web-a02822e3d6573d80b31b",
+      "comment": "web; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-web-5ffa742ab5b84aa1d0d1",
       "comment": "web; static-build-input"
     },
     {
@@ -63686,6 +65030,12 @@
       "spdxElementId": "SPDXRef-Package-Peanut-Admin",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-Package-web-e5e775fa30b4e4b54194",
+      "comment": "web; static-build-input"
+    },
+    {
+      "spdxElementId": "SPDXRef-Package-Peanut-Admin",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-Package-web-bbadac2cf3ab7c8abab2",
       "comment": "web; static-build-input"
     },
     {

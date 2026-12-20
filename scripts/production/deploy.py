@@ -105,14 +105,45 @@ def switch(dest):
     link.replace(CURRENT)
 
 
+def nginx_config(dest, fpm):
+    template = (dest/'docker/nginx.conf.template').read_text()
+    return template.replace('@SITE@', str(SITE)).replace('@FPM@', fpm)
+
+
+def refresh_nginx(dest, docker, fpm=None):
+    config = DOCKER/'default.conf'
+    original = config.read_bytes()
+    if docker:
+        fpm = 'php:9000'
+    elif not fpm:
+        # Native upgrades from the delivery worker have no --fpm argument.
+        addresses = set(re.findall(r'(?m)^\s*fastcgi_pass\s+([^;\s]+)\s*;', original.decode()))
+        if len(addresses) != 1:
+            raise ValueError('specify --fpm for this native site')
+        fpm = addresses.pop()
+    updated = nginx_config(dest, fpm).encode()
+    if original == updated:
+        return
+    command = compose('exec','-T','nginx','nginx') if docker else ['nginx']
+    # Compose bind-mounts a single file. Renaming would leave the old inode mounted.
+    shutil.copy2(config, DOCKER/'default.conf.bak')
+    try:
+        config.write_bytes(updated)
+        run(command + ['-t'])
+        run(command + ['-s','reload'])
+    except BaseException:
+        config.write_bytes(original)
+        raise
+
+
 def install(dest, args):
     for path in ['runtime/upgrade','runtime/cache','runtime/log','runtime/session','runtime/temp',
                  'runtime/storage','runtime/generator','runtime/file','private/installation',
                  'private/resources/pending','storage/public','storage/private','config']:
         (SHARED/path).mkdir(parents=True, exist_ok=True)
     shutil.copytree(dest/'docker', DOCKER)
-    template = (DOCKER/'nginx.conf.template').read_text()
-    (DOCKER/'default.conf').write_text(template.replace('@SITE@',str(SITE)).replace('@FPM@',args.fpm if args.native else 'php:9000'))
+    fpm = (args.fpm or '127.0.0.1:9000') if args.native else 'php:9000'
+    (DOCKER/'default.conf').write_text(nginx_config(dest, fpm))
     if not args.native:
         password = secrets.token_hex(32)
         (DOCKER/'.env').write_text(f'SITE={SITE}\nPORT={args.port}\nCOMPOSE_PROJECT_NAME=peanut-{args.port}\n')
@@ -315,7 +346,27 @@ def upgrade(dest, old, expected_count=None, result=None):
     return result
 
 
+def refresh_docker_nginx(result):
+    result['failed_step'] = 'nginx'
+    with (SITE/'.deploy.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        refresh_nginx(CURRENT, True)
+
+
 def main(result):
+    if sys.argv[1:] in (['--poll'], ['--sync-nginx']):
+        if INSIDE or not (DOCKER/'compose.yaml').exists():
+            raise ValueError('run from the Docker site root on the host')
+        if sys.argv[1] == '--poll':
+            # This worker invokes deploy.sh inside PHP without a host deploy parent.
+            result['failed_step'] = 'poll'
+            status = run(compose('exec','-T','php','php',str(CURRENT/'server/app/modules/peanut/ops/upgrade.php')))
+            if status.strip() == b'idle':
+                print('idle')
+                sys.exit(0)
+        refresh_docker_nginx(result)
+        print('succeeded')
+        sys.exit(0)
     parser = argparse.ArgumentParser()
     parser.add_argument('package',type=Path)
     parser.add_argument('version')
@@ -324,13 +375,19 @@ def main(result):
     parser.add_argument('--host',default='')
     parser.add_argument('--port',type=int,default=18092)
     parser.add_argument('--native',action='store_true')
-    parser.add_argument('--fpm',default='127.0.0.1:9000')
+    parser.add_argument('--fpm')
     args = parser.parse_args()
-    if not INSIDE and (DOCKER/'compose.yaml').exists() and CURRENT.exists():
+    if not INSIDE and not args.native and (DOCKER/'compose.yaml').exists() and CURRENT.exists():
         args.package.resolve().relative_to(SITE)
         child = subprocess.run(compose('exec','-T','-w',str(SITE),'php','sh',str(CURRENT/'deploy.sh'),
-                               str(args.package.resolve()),*sys.argv[2:]))
-        sys.exit(child.returncode)
+                               str(args.package.resolve()),*sys.argv[2:]), stdout=subprocess.PIPE)
+        if child.returncode:
+            sys.stdout.buffer.write(child.stdout)
+            sys.exit(child.returncode)
+        if child.stdout.strip():
+            result.update(json.loads(child.stdout.splitlines()[-1]))
+        refresh_docker_nginx(result)
+        return
     with (SITE/'.deploy.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX|fcntl.LOCK_NB)
         old = CURRENT.resolve(strict=True) if CURRENT.is_symlink() else None
@@ -341,13 +398,19 @@ def main(result):
             return
         try:
             upgrade(dest,old,result=result)
+            if not INSIDE:
+                result['failed_step'] = 'deploy'
+                try:
+                    refresh_nginx(dest, False, args.fpm)
+                except Exception as exc:
+                    raise RuntimeError(f'nginx: {exc}') from exc
         except BaseException:
             if CURRENT.resolve() == old and not WINDOW.exists():
                 shutil.rmtree(dest)
             raise
 
 
-if __name__ == '__main__':
+def cli():
     result = dict(failed_step='unpack', migrations_applied=0, backup_created=False,
                   rollback_status='not_needed', maintenance_locked=False)
     try:
@@ -358,4 +421,8 @@ if __name__ == '__main__':
         result['error_detail'] = diagnostic(f'{type(exc).__name__}: {exc}')
         print(json.dumps(result, ensure_ascii=False), file=sys.stderr)
     print(json.dumps(result, ensure_ascii=False))
-    sys.exit(int('error_detail' in result))
+    return int('error_detail' in result)
+
+
+if __name__ == '__main__':
+    sys.exit(cli())

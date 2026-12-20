@@ -441,9 +441,11 @@ try {
     $runner->recover($project, $nativePlanPath);
     $dependencyProject = $temporary . '/dependencies';
     $dependencyOld = ['server/composer.json' => '{"require":{"a/b":"1"}}', 'server/composer.lock' => 'template',
+        'platform/package.json' => '{}',
         'web/package.json' => '{"dependencies":{"vue":"1"}}'];
     $dependencyNew = ['server/composer.json' => '{"require-dev":{"a/b":"2"},"provide":{"peanut-admin/module-composition-host":"2"}}',
-        'web/package.json' => '{"dependencies":{"vue":"2"}}'];
+        'platform/package.json' => '{"devDependencies":{"unplugin-vue-components":"28.8.0"}}',
+        'web/package.json' => '{"dependencies":{"vue":"2"},"devDependencies":{"unplugin-vue-components":"28.8.0"}}'];
     $depFrom = $manifest('1.18.0', 'a', $dependencyOld);
     $depTo = $manifest('1.19.0', 'b', $dependencyNew);
     $depApp = json_decode($beforeManifest, true);
@@ -467,11 +469,16 @@ try {
     $client = "$dependencyProject/web/src/modules/business/generated/openapi.ts";
     scaffoldWrite($client, 'original');
     $depPlan = $runner->preflight($dependencyProject,$depFrom,$depTo);
-    scaffoldExpect($depPlan['status'] === 'ready' && $depPlan['frontend_dependencies_changed'] === ['web']
+    scaffoldExpect($depPlan['status'] === 'ready' && $depPlan['frontend_dependencies_changed'] === ['platform', 'web']
         && in_array('a/b', $depPlan['composer_dependencies_changed'], true), 'Business dependency or lock blocked upgrade.');
     $depPath = "$dependencyProject/" . $depPlan['plan_path'];
     $runner->apply($dependencyProject, $depPath);
     $runner->verify($dependencyProject, $depPath);
+    foreach (['web', 'platform'] as $frontend) {
+        $packageJson = json_decode(file_get_contents("$dependencyProject/$frontend/package.json"), true);
+        scaffoldExpect(($packageJson['devDependencies']['unplugin-vue-components'] ?? null) === '28.8.0',
+            "Missing component resolver for $frontend");
+    }
     $merged = json_decode(file_get_contents("$dependencyProject/server/composer.json"),true);
     scaffoldExpect($merged['require'] === ['extra/project'=>'3'] && $merged['require-dev']['a/b'] === '2'
         && count($merged['provide']) === 2 && file_get_contents("$dependencyProject/server/composer.lock") === 'business lock'

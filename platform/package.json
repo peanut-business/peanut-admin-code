@@ -1,6 +1,6 @@
 {
   "name": "peanut-admin-platform",
-  "version": "5.1.58",
+  "version": "5.1.59",
   "private": true,
   "description": "Peanut Admin instance platform control plane",
   "author": "花生科技",
@@ -31,6 +31,7 @@
   "devDependencies": {
     "@vitejs/plugin-vue": "5.2.4",
     "typescript": "5.9.3",
+    "unplugin-vue-components": "28.8.0",
     "vite": "6.4.4",
     "vue-tsc": "3.2.5"
   },

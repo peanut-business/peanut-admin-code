@@ -392,8 +392,10 @@ test('generated static/dynamic imports resolve to declared production dependenci
 
 test('actual generated template components exist in the installed and registered UI', () => {
   const main = read(path.join(webRoot, 'src/main.ts'));
-  assert.match(main, /import ElementPlus from 'element-plus'/);
-  assert.match(main, /app\.use\(ElementPlus\)/);
+  const config = read(path.join(webRoot, 'vite.config.ts'));
+  assert.match(config, /resolvers: \[ElementPlusResolver\(/);
+  assert.match(main, /app\.use\(ElLoading\)/);
+  assert.doesNotMatch(main, /app\.use\(ElementPlus\)/);
   const ui = native('element-plus');
   const missing = [];
   const tags = [];

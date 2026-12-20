@@ -1,4 +1,5 @@
 <template>
+  <el-config-provider :locale="zhCn">
   <section v-if="invitationToken" class="pa-blank-layout pa-blank-layout--centered login-shell">
     <el-card class="login-card pa-auth-card" v-loading="loading">
       <p class="brand">PEANUT ADMIN</p>
@@ -1613,9 +1614,11 @@
       ></template
     ></el-dialog
   >
+  </el-config-provider>
 </template>
 
 <script setup lang="ts">
+  import zhCn from 'element-plus/es/locale/lang/zh-cn';
   import {
     computed,
     h,
