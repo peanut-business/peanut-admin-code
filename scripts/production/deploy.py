@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+from urllib.parse import urljoin
 import zipfile
 from pathlib import Path
 
@@ -66,11 +67,20 @@ def unpack(package, expected, version):
     return dest
 
 
+def diagnostic(text):
+    lines = []
+    for line in re.sub(r'(?s)-----BEGIN [^-]*PRIVATE KEY-----.*', '[redacted]', text).splitlines():
+        line = re.sub(r'(?i)(?:\b[a-z][\w+.-]*://|[\w.-]+\s*["\x27]?\s*=|password|passwd|secret|token|authorization|bearer|cookie|api[_-]?key|private[_-]?key|db_pass|mysql_pwd|access[_-]?key|credential|(?:DB|MYSQL|REDIS|AWS|APP)_[A-Z_]+["\x27]?\s*:|--?p\S+|\b[A-Za-z0-9_/-]{32,}).*', '[redacted]', line)
+        lines.append(' '.join(line.split()))
+    return ' '.join(lines)[-500:]
+
+
 def run(cmd, **kwargs):
     result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kwargs)
     if result.returncode:
-        code = re.search(rb'"error":"([A-Z_]+)"', result.stdout)
-        raise RuntimeError(code[1].decode() if code else Path(cmd[0]).name+' failed')
+        detail = ' '.join(diagnostic(stream.decode(errors='replace'))[-230:]
+                          for stream in (result.stdout, result.stderr) if stream)
+        raise RuntimeError(f'{Path(cmd[0]).name} failed: {detail}')
     return result.stdout
 
 
@@ -109,7 +119,7 @@ def install(dest, args):
         secret = DOCKER/'mysql.env'
         secret.touch(mode=0o600)
         secret.write_text(f'MYSQL_ROOT_PASSWORD={secrets.token_hex(32)}\nMYSQL_DATABASE=peanut\nMYSQL_USER=peanut\nMYSQL_PASSWORD={password}\n')
-        subprocess.run(compose('up','-d','--build','php'), check=True)
+        run(compose('up','-d','--build','php'))
         connection = dict(database_host='mysql', database_name='peanut', database_user='peanut', database_password=password)
     else:
         (DOCKER/'compose.yaml').unlink()
@@ -121,7 +131,7 @@ def install(dest, args):
         run(compose('exec','-T','php','chown','-R','www-data:www-data',str(SHARED)))
     switch(dest)
     if not args.native:
-        subprocess.run(compose('up','-d','nginx'), check=True)
+        run(compose('up','-d','nginx'))
 
 
 def database(old):
@@ -144,12 +154,11 @@ def plan(dest, old):
     done = set(query(f'SELECT version FROM `{table}`')) if exists else set()
     pending = [p for p in (dest/'server/database/migrations').glob('*.php') if p.name.split('_')[0].encode() not in done]
     changed = (dest/'modules.lock').read_bytes() != (old/'modules.lock').read_bytes()
-    if changed:
-        review = module(dest,'reconcile',SCOPE+['--plan-only'])
-        if not review['readonly'] or not review['may_apply']:
-            raise RuntimeError('module plan blocked')
-        pending.extend(m for p in review['packages'] for m in p['application_migrations'] if m['disposition']=='pending')
-    return len(pending), changed
+    review = module(dest,'reconcile',SCOPE+['--plan-only'])
+    if not review['readonly'] or not review['may_apply']:
+        raise RuntimeError('module plan blocked')
+    module_count = sum(m['disposition']=='pending' for p in review['packages'] for m in p['application_migrations'])
+    return len(pending) + module_count, changed or module_count > 0
 
 
 def backup(old):
@@ -158,8 +167,10 @@ def backup(old):
     folder.mkdir(mode=0o700, exist_ok=True)
     path = folder/f'{time.time_ns()}.sql'
     with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'wb') as stream:
-        subprocess.run(['mysqldump','--single-transaction','--no-tablespaces','--skip-lock-tables',*args],
-                       env=env, stdout=stream, stderr=subprocess.PIPE, check=True)
+        dump = subprocess.run(['mysqldump','--single-transaction','--no-tablespaces','--skip-lock-tables',*args],
+                       env=env, stdout=stream, stderr=subprocess.PIPE)
+        if dump.returncode:
+            raise RuntimeError('mysqldump failed: '+diagnostic(dump.stderr.decode(errors='replace')))
     if not path.stat().st_size:
         raise RuntimeError('empty backup')
     return path
@@ -190,61 +201,121 @@ def reload_fpm():
 
 def health(version):
     url = 'http://nginx/production-health.php' if INSIDE else os.environ['HEALTH_URL']
-    for _ in range(10):
+    headers = {'X-Forwarded-Proto':'https'}
+
+    def check(path, kind):
         try:
-            with urllib.request.urlopen(url, timeout=3) as response:
-                if json.load(response)['version'] == version:
-                    return
-        except (OSError, ValueError, KeyError):
-            pass
-        time.sleep(.3)
-    raise RuntimeError('version health check failed')
+            probe(path, kind)
+        except (OSError, ValueError, AttributeError) as error:
+            raise RuntimeError(f'{path or "/production-health.php"}: {error}') from error
+
+    def probe(path, kind):
+        target = urljoin(url, path)
+        request = urllib.request.Request(target, headers=headers)
+        with urllib.request.urlopen(request, timeout=5) as response:
+            if response.status != 200 or response.geturl() != target:
+                raise RuntimeError(f'{path} unexpected response')
+            if kind == 'html':
+                if 'text/html' not in response.headers.get('Content-Type','') or not response.read(256):
+                    raise RuntimeError(f'{path} invalid HTML')
+            else:
+                data = json.load(response)
+                if kind == 'version' and data.get('version') != version:
+                    raise RuntimeError('version health check failed')
+                if kind == 'brand' and (data.get('code') != 20000 or not data.get('data',{}).get('website')):
+                    raise RuntimeError('brand API invalid response')
+
+    for _ in range(2):
+        check('', 'version')
+    check('/admin/', 'html')
+    if json.loads((CURRENT/'production.json').read_text())['edition'] == 'multi-tenant':
+        check('/platform/', 'html')
+        args, env, prefix = database(CURRENT)
+        if not re.fullmatch(r'[A-Za-z0-9_]*', prefix):
+            raise ValueError('invalid DB_PREFIX')
+        sql = (f"SELECT b.host FROM {prefix}tenant_entry_binding b JOIN {prefix}tenant t ON t.id=b.tenant_id "
+               "WHERE b.client_key='admin-web' AND b.status='active' AND t.status='active' ORDER BY b.id LIMIT 1")
+        host = run(['mysql','-BN',*args], input=sql.encode(), env=env).decode().strip()
+        if not host:
+            raise RuntimeError('no active tenant admin host')
+        headers['Host'] = host
+    check('/adminapi/v1/config/config/brand', 'brand')
 
 
-def upgrade(dest, old, expected_count):
+def maintenance():
+    with WINDOW.open('x') as stream:
+        json.dump(dict(schema_version=1, protocol='peanut.server-update-maintenance.v1',
+                       status='active', maintenance_key='maintenance_'+secrets.token_hex(16),
+                       reason_key='upgrade'), stream)
+
+
+def upgrade(dest, old, expected_count=None, result=None):
+    if result is None:
+        result = {}
+    result.update(failed_step='plan', migrations_applied=0, backup_created=False,
+                  rollback_status='not_needed', maintenance_locked=False)
     if WINDOW.exists() or WINDOW.is_symlink():
         raise RuntimeError('maintenance already active')
     module(dest,'compile')
     count, changed = plan(dest, old)
-    if expected_count is not None and count != expected_count:
-        raise RuntimeError('migration count changed')
     snapshot = None
     switched = False
-    if count:
-        with WINDOW.open('x') as stream:
-            json.dump({'reason':'upgrade'},stream)
     try:
         if count:
+            result['failed_step'] = 'backup'
+            maintenance()
+            result['maintenance_locked'] = True
             snapshot = backup(old)
+            result['backup_created'] = True
+            result['failed_step'] = 'migrate'
             php(dest,'think','migrate:run')
         if changed:
+            result['failed_step'] = 'reconcile'
             module(dest,'reconcile',SCOPE)
+        result['migrations_applied'] = count
+        result['failed_step'] = 'switch'
         php(dest,'think','clear','--cache')
         switch(dest)
         switched = True
         reload_fpm()
+        result['failed_step'] = 'health'
         health(dest.name)
-    except BaseException:
-        if switched:
-            switch(old)
-        if snapshot:
-            restore(old,snapshot)
-        if switched or snapshot:
-            php(old,'think','clear','--cache')
-            reload_fpm()
-            health(old.name)
         if count:
             WINDOW.unlink()
+            result['maintenance_locked'] = False
+    except BaseException as cause:
+        try:
+            if switched:
+                switch(old)
+            if snapshot:
+                restore(old,snapshot)
+                result['migrations_applied'] = 0
+            if switched or snapshot:
+                php(old,'think','clear','--cache')
+                reload_fpm()
+                health(old.name)
+                result['rollback_status'] = 'rolled_back'
+            if result['maintenance_locked']:
+                WINDOW.unlink()
+                result['maintenance_locked'] = False
+        except BaseException as rollback:
+            original = result['failed_step']
+            result['failed_step'] = 'rollback'
+            result['rollback_status'] = 'rollback_failed'
+            if not WINDOW.exists():
+                maintenance()
+            result.update(maintenance_locked=True, rollback_status='rollback_failed_maintenance_locked')
+            raise RuntimeError(f'{original}: {cause}; rollback: {rollback}') from rollback
         raise
-    if count:
-        WINDOW.unlink()
+    result['failed_step'] = None
     previous = sorted((p for p in dest.parent.iterdir() if not p.is_symlink() and p not in (dest,old)
                        and (p/'production.json').is_file()), key=lambda p:p.stat().st_mtime, reverse=True)
     for stale in previous[1:]:
-        shutil.rmtree(stale)
+        shutil.rmtree(stale, ignore_errors=True)
+    return result
 
 
-def main():
+def main(result):
     parser = argparse.ArgumentParser()
     parser.add_argument('package',type=Path)
     parser.add_argument('version')
@@ -257,9 +328,9 @@ def main():
     args = parser.parse_args()
     if not INSIDE and (DOCKER/'compose.yaml').exists() and CURRENT.exists():
         args.package.resolve().relative_to(SITE)
-        subprocess.run(compose('exec','-T','-w',str(SITE),'php','sh',str(CURRENT/'deploy.sh'),
-                               str(args.package.resolve()),*sys.argv[2:]),check=True)
-        return
+        child = subprocess.run(compose('exec','-T','-w',str(SITE),'php','sh',str(CURRENT/'deploy.sh'),
+                               str(args.package.resolve()),*sys.argv[2:]))
+        sys.exit(child.returncode)
     with (SITE/'.deploy.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX|fcntl.LOCK_NB)
         old = CURRENT.resolve(strict=True) if CURRENT.is_symlink() else None
@@ -269,7 +340,7 @@ def main():
             install(dest,args)
             return
         try:
-            upgrade(dest,old,args.migrations)
+            upgrade(dest,old,result=result)
         except BaseException:
             if CURRENT.resolve() == old and not WINDOW.exists():
                 shutil.rmtree(dest)
@@ -277,8 +348,14 @@ def main():
 
 
 if __name__ == '__main__':
+    result = dict(failed_step='unpack', migrations_applied=0, backup_created=False,
+                  rollback_status='not_needed', maintenance_locked=False)
     try:
-        main()
+        main(result)
+        result['failed_step'] = None
     except Exception as exc:
-        print('Deployment failed:', str(exc) if isinstance(exc,RuntimeError) else type(exc).__name__,file=sys.stderr)
-        sys.exit(1)
+        result['maintenance_locked'] = WINDOW.exists() or WINDOW.is_symlink()
+        result['error_detail'] = diagnostic(f'{type(exc).__name__}: {exc}')
+        print(json.dumps(result, ensure_ascii=False), file=sys.stderr)
+    print(json.dumps(result, ensure_ascii=False))
+    sys.exit(int('error_detail' in result))

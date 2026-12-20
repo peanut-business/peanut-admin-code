@@ -1,4 +1,9 @@
 map $http_x_forwarded_proto $verified_https { default 0; https 1; }
+# Only this exact anonymous GET can be checked while writes remain locked.
+map "$request_method:$request_uri" $maintenance_marker {
+    default @SITE@/shared/runtime/upgrade/maintenance.json;
+    "GET:/adminapi/v1/config/config/brand" "";
+}
 server {
     listen 80;
     server_name _;
@@ -13,7 +18,7 @@ server {
         fastcgi_pass @FPM@;
     }
     location = /index.php {
-        if (-f @SITE@/shared/runtime/upgrade/maintenance.json) { return 503; }
+        if (-f $maintenance_marker) { return 503; }
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
         fastcgi_param DOCUMENT_ROOT $realpath_root;
