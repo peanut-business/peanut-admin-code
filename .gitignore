@@ -7,7 +7,11 @@
 **/node_modules
 
 # Production deployment secrets
-# Released static files under server/public are tracked in each product Git release.
+# Built client static files under server/public/{admin,platform,pc,mobile} are generated on build and packaged by production pack.py, not tracked in Git.
+/server/public/admin/
+/server/public/platform/
+/server/public/pc/
+/server/public/mobile/
 deploy/production.env
 /.env
 /.local/
