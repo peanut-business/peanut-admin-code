@@ -69,7 +69,7 @@ final readonly class Dependencies
      * @param null|callable(array<string,mixed>):array<string,mixed> $consume
      */
     public function prepareRelease(ModuleLockResolver $resolver, array $clients, ?array $selectedModuleKeys = null,
-        array $installed = [], ?callable $consume = null, bool $publicRelease = false, bool $developmentOnly = false): array
+        array $installed = [], ?callable $consume = null, bool $publicRelease = false, bool $developmentOnly = false, array $additionalPackages = []): array
     {
         if (PHP_SAPI !== 'cli') {
             throw new ModulePackageException('MODULE_RELEASE_PREPARATION_REQUIRED', 'Release preparation requires the deployment CLI.');
@@ -85,11 +85,11 @@ final readonly class Dependencies
             }
             $roots = $selected;
         }
-        return $this->withLock(function () use ($roots, $resolver, $installed, $clients, $consume, $publicRelease, $developmentOnly): array {
+        return $this->withLock(function () use ($roots, $resolver, $installed, $clients, $consume, $publicRelease, $developmentOnly, $additionalPackages): array {
             if ($developmentOnly && ($publicRelease || env('APP_ENV') !== 'development' || env('APP_DEBUG') !== true)) {
                 throw new ModulePackageException('MODULE_RUNTIME_MUTATION_DISABLED', 'Development dependencies require debug mode.');
             }
-            $prepared = $this->prepare($roots, $resolver, $installed, $clients, publicRelease: $publicRelease, developmentOnly: $developmentOnly);
+            $prepared = $this->prepare($roots, $resolver, $installed, $clients, publicRelease: $publicRelease, developmentOnly: $developmentOnly, additionalPackages: $additionalPackages);
             return $consume === null ? $prepared : $consume($prepared);
         });
     }
@@ -208,7 +208,7 @@ final readonly class Dependencies
         }
     }
 
-    private function prepare(array $moduleRoots, ModuleLockResolver $resolver, array $installed, ?array $releaseClients = null, bool $verifyOnly = false, bool $publicRelease = false, bool $developmentOnly = false): array
+    private function prepare(array $moduleRoots, ModuleLockResolver $resolver, array $installed, ?array $releaseClients = null, bool $verifyOnly = false, bool $publicRelease = false, bool $developmentOnly = false, array $additionalPackages = []): array
     {
         $project = dirname($this->serverRoot);
         $known = [];
@@ -221,6 +221,12 @@ final readonly class Dependencies
         $composer = $this->json($composerPath);
         $localCore = (PHP_SAPI !== 'cli' || $verifyOnly) ? $this->localCoreProjection() : null;
         $composerNames = [];
+        foreach ($additionalPackages as $name) {
+            if (!$developmentOnly || !is_string($name) || !preg_match('~^[a-z0-9_.-]+/[a-z0-9_.-]+$~D', $name)) {
+                throw new ModulePackageException('MODULE_DEPENDENCY_INVALID', 'Invalid development Composer package.');
+            }
+            $composerNames[$name] = true;
+        }
         $runtimeRequirements = [];
         $clients = [];
         $optional = [];
