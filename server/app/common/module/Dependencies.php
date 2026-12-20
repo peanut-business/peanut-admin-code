@@ -69,7 +69,7 @@ final readonly class Dependencies
      * @param null|callable(array<string,mixed>):array<string,mixed> $consume
      */
     public function prepareRelease(ModuleLockResolver $resolver, array $clients, ?array $selectedModuleKeys = null,
-        array $installed = [], ?callable $consume = null, bool $publicRelease = false): array
+        array $installed = [], ?callable $consume = null, bool $publicRelease = false, bool $developmentOnly = false): array
     {
         if (PHP_SAPI !== 'cli') {
             throw new ModulePackageException('MODULE_RELEASE_PREPARATION_REQUIRED', 'Release preparation requires the deployment CLI.');
@@ -85,8 +85,11 @@ final readonly class Dependencies
             }
             $roots = $selected;
         }
-        return $this->withLock(function () use ($roots, $resolver, $installed, $clients, $consume, $publicRelease): array {
-            $prepared = $this->prepare($roots, $resolver, $installed, $clients, publicRelease: $publicRelease);
+        return $this->withLock(function () use ($roots, $resolver, $installed, $clients, $consume, $publicRelease, $developmentOnly): array {
+            if ($developmentOnly && ($publicRelease || env('APP_ENV') !== 'development' || env('APP_DEBUG') !== true)) {
+                throw new ModulePackageException('MODULE_RUNTIME_MUTATION_DISABLED', 'Development dependencies require debug mode.');
+            }
+            $prepared = $this->prepare($roots, $resolver, $installed, $clients, publicRelease: $publicRelease, developmentOnly: $developmentOnly);
             return $consume === null ? $prepared : $consume($prepared);
         });
     }
@@ -205,7 +208,7 @@ final readonly class Dependencies
         }
     }
 
-    private function prepare(array $moduleRoots, ModuleLockResolver $resolver, array $installed, ?array $releaseClients = null, bool $verifyOnly = false, bool $publicRelease = false): array
+    private function prepare(array $moduleRoots, ModuleLockResolver $resolver, array $installed, ?array $releaseClients = null, bool $verifyOnly = false, bool $publicRelease = false, bool $developmentOnly = false): array
     {
         $project = dirname($this->serverRoot);
         $known = [];
@@ -376,7 +379,7 @@ final readonly class Dependencies
                     'unavailable_reason' => $present ? null : 'OPTIONAL_PACKAGE_NOT_INSTALLED'];
             }
         }
-        $frontend = $this->adoptFrontend(array_keys($clients), $publicRelease);
+        $frontend = $this->adoptFrontend($developmentOnly ? [] : array_keys($clients), $publicRelease);
         return ['status' => 'dependencies-installed', 'operations' => $operations, 'optional_modules' => $optional, 'optional_packages' => $optionalPackages, 'frontend_adoption' => $frontend];
     }
 
