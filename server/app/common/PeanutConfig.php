@@ -45,7 +45,7 @@ final class PeanutConfig extends Config
     private function peanut(): array
     {
         $defaults = require $this->path . 'peanut.php';
-        $path = $this->path . 'peanut.local.php';
+        $path = \app\common\services\installation\SharedPath::resolve(dirname($this->path), 'config/peanut.local.php');
         if (!is_file($path)) {
             return $defaults;
         }
