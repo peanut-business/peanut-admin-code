@@ -29,20 +29,25 @@ server {
         fastcgi_pass @FPM@;
     }
     location ~ ^/(?:admin/)?install(?:/|$) { rewrite ^ /index.php?s=/installapi/v1/installation/page last; }
-    location ~ ^/(?:adminapi|api|platformapi|installapi|production)/ { rewrite ^/(.*)$ /index.php?s=/$1 last; }
+    location ~ ^/(?:adminapi|api|platformapi|installapi|production)(?:/|$) { rewrite ^/(.*)$ /index.php?s=/$1 last; }
     location ~ /\.|\.php|^/(?:storage|private|runtime|vendor|docker)(?:/|$) { return 404; }
     # Only content-hashed Vite assets may outlive a deployment.
     location ~ "^/(?:admin|platform)/assets/[^/]+-[A-Za-z0-9_-]{8}\.(?:js|css)$" {
         add_header Cache-Control "public, max-age=31536000, immutable";
         try_files $uri =404;
     }
+    location = /admin/module-assets { return 404; }
+    location /admin/module-assets/ { add_header Cache-Control "no-store" always; try_files $uri =404; }
+    location /brand/ { try_files $uri /pc$uri =404; }
+    location = /favicon.svg { try_files /admin/favicon.svg =404; }
+    location ~* \.(?:m?js|cjs|css|json|wasm|woff2?|map)$ { try_files $uri =404; }
     location /admin/ { try_files $uri $uri/ /admin/index.html; }
-    location /platform/ { try_files $uri $uri/ /platform/index.html; }
-    location /pc/ { try_files $uri $uri/ /pc/index.html; }
-    location /mobile/ { try_files $uri $uri/ /mobile/index.html; }
+    location /platform/ { try_files $uri $uri/ /platform/index.html =404; }
+    location /pc/ { try_files $uri $uri/ /pc/index.html =404; }
+    location /mobile/ { try_files $uri $uri/ /mobile/index.html =404; }
     location = / { try_files /pc/index.html /admin/index.html; }
     location ~ ^/(admin|platform|mobile|pc)$ { return 302 /$1/; }
     location ~ ^/(?:admin/)?installation(?:/|$) { return 404; }
-    location /_nuxt/ { try_files /pc$uri =404; }
+    location ^~ /_nuxt/ { try_files /pc$uri =404; }
     location / { try_files $uri $uri/ /pc/index.html =404; }
 }

@@ -6,27 +6,20 @@ cd "$ROOT"
 fail() { printf 'deploy-update: %s\n' "$*" >&2; exit 1; }
 
 main() {
-  target=''
   clients=''
-  compose_project='-'
   prepare_release=false
   prepare_first_install=false
   version=''
-  branch=main
   for argument in "$@"; do
     case "$argument" in
       --target=*) fail 'Git deployment retired. Use production pack.py or Docker.' ;;
-      --compose-project=*) compose_project="${argument#*=}" ;;
       --prepare-release) prepare_release=true ;;
       --prepare-first-install) prepare_first_install=true ;;
       --version=*) version="${argument#*=}" ;;
-      --branch=*) branch="${argument#*=}" ;;
       *) fail 'Git deployment retired. Use production pack.py or Docker.' ;;
     esac
   done
   $prepare_release || $prepare_first_install || fail 'select --prepare-release or --prepare-first-install'
-  [[ -z "$target" || "$target" =~ ^[a-f0-9]{40}$ ]] || fail 'target must be a full commit hash'
-  [[ "$compose_project" == - || "$compose_project" =~ ^[a-z0-9][a-z0-9_-]{0,62}$ ]] || fail 'invalid Compose project'
   if $prepare_first_install; then
     [[ "$#" == 1 ]] || fail '--prepare-first-install takes no deployment or release options'
     for marker in server/{private,runtime}/installation/{installed,executing}.json; do
@@ -34,8 +27,6 @@ main() {
     done
   else
     export PHP_ENV_NAME=production PHP_APP_ENV=production PHP_APP_DEBUG=false
-    git check-ref-format "refs/heads/$branch" >/dev/null || fail 'invalid product branch'
-    [[ "$(git rev-parse --show-toplevel)" == "$ROOT" ]] || fail 'run from the product Git checkout'
   fi
   edition="$(python3 -c 'import json; print(json.load(open(".peanut/application-manifest.json"))["application"]["edition"])')"
   if $prepare_release; then export PHP_DEPLOYMENT_MODE="$edition"; fi
@@ -46,7 +37,6 @@ main() {
     export PHP_DEPLOYMENT_MODE="$edition"
   fi
   if $prepare_release || $prepare_first_install; then
-    [[ -z "$target" && "$compose_project" == - && "$branch" == main ]] || fail 'release preparation runs on the development/release machine'
     declared_version="$(python3 -c 'import json; print(json.load(open(".peanut/application-manifest.json"))["application"]["version"])')"
     [[ -z "$version" || "$version" == "$declared_version" ]] || fail 'version differs from the product declaration'
     # Raw archives are build inputs. PHP runtime identity readers do not consume them.
