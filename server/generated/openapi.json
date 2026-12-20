@@ -6,7 +6,7 @@
     },
     "info": {
         "title": "Peanut Admin HTTP API",
-        "version": "5.1.56",
+        "version": "5.1.57",
         "description": "Application HTTP contract for the identity, Tenant, article, file and notification entry points. Runtime authorization and Tenant binding remain enforced by the server middleware.",
         "x-peanut-contract-generator": {
             "name": "scripts/generate-api-contracts.php",
@@ -442,7 +442,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 255
+                        "line": 254
                     }
                 },
                 "x-peanut-permissions": [
@@ -520,7 +520,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 208
+                        "line": 207
                     }
                 },
                 "x-peanut-permissions": [
@@ -598,7 +598,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 252
+                        "line": 251
                     }
                 },
                 "x-peanut-permissions": [
@@ -676,7 +676,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 249
+                        "line": 248
                     }
                 },
                 "x-peanut-permissions": [
@@ -780,7 +780,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 211
+                        "line": 210
                     }
                 },
                 "x-peanut-permissions": [
@@ -858,7 +858,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 214
+                        "line": 213
                     }
                 },
                 "x-peanut-permissions": [
@@ -972,7 +972,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 222
+                        "line": 221
                     }
                 },
                 "x-peanut-permissions": [
@@ -1078,7 +1078,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 225
+                        "line": 224
                     }
                 },
                 "x-peanut-permissions": [
@@ -1179,7 +1179,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 233
+                        "line": 232
                     }
                 },
                 "x-peanut-permissions": [
@@ -1291,7 +1291,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 236
+                        "line": 235
                     }
                 },
                 "x-peanut-permissions": [
@@ -1385,7 +1385,7 @@
                     "permission": "platform.ops.upgrade.manage",
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 239
+                        "line": 238
                     }
                 },
                 "x-peanut-permissions": [
@@ -1490,7 +1490,7 @@
                     "permission": "platform.ops.module.manage",
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 244
+                        "line": 243
                     }
                 },
                 "x-peanut-permissions": [
@@ -1582,7 +1582,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 258
+                        "line": 257
                     }
                 },
                 "x-peanut-permissions": [
@@ -12342,7 +12342,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 289
+                        "line": 288
                     }
                 },
                 "x-peanut-permissions": [
@@ -12618,7 +12618,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 264
+                        "line": 263
                     }
                 },
                 "x-peanut-permissions": [
@@ -12706,7 +12706,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 267
+                        "line": 266
                     }
                 },
                 "x-peanut-permissions": [
@@ -12794,7 +12794,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 270
+                        "line": 269
                     }
                 },
                 "x-peanut-permissions": [
@@ -13577,7 +13577,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 292
+                        "line": 291
                     }
                 },
                 "x-peanut-permissions": [
@@ -13687,7 +13687,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 295
+                        "line": 294
                     }
                 },
                 "x-peanut-permissions": [
@@ -13801,7 +13801,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 298
+                        "line": 297
                     }
                 },
                 "x-peanut-permissions": [
@@ -13906,7 +13906,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 301
+                        "line": 300
                     }
                 },
                 "x-peanut-permissions": [
@@ -14011,7 +14011,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 304
+                        "line": 303
                     }
                 },
                 "x-peanut-permissions": [
@@ -14116,7 +14116,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 307
+                        "line": 306
                     }
                 },
                 "x-peanut-permissions": [
@@ -14221,7 +14221,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 310
+                        "line": 309
                     }
                 },
                 "x-peanut-permissions": [
@@ -14335,7 +14335,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 313
+                        "line": 312
                     }
                 },
                 "x-peanut-permissions": [
@@ -14440,7 +14440,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 316
+                        "line": 315
                     }
                 },
                 "x-peanut-permissions": [
@@ -14553,7 +14553,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 370
+                        "line": 369
                     }
                 },
                 "x-peanut-permissions": [
@@ -14644,7 +14644,7 @@
                     "permission": "platform.role.read",
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 355
+                        "line": 354
                     }
                 },
                 "x-peanut-permissions": [
@@ -14743,7 +14743,7 @@
                     "permission": "platform.role.permission.assign",
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 362
+                        "line": 361
                     }
                 },
                 "x-peanut-permissions": [
@@ -14854,7 +14854,7 @@
                     "permission": "platform.role.read",
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 349
+                        "line": 348
                     }
                 },
                 "x-peanut-permissions": [
@@ -14969,7 +14969,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 333
+                        "line": 332
                     }
                 },
                 "x-peanut-permissions": [
@@ -15067,7 +15067,7 @@
                     "permission": "platform.tenant.read",
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 336
+                        "line": 335
                     }
                 },
                 "x-peanut-permissions": [
@@ -15146,7 +15146,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 341
+                        "line": 340
                     }
                 },
                 "x-peanut-permissions": [
@@ -15234,7 +15234,7 @@
                     "permission": "platform.tenant.public-role.nodes.save",
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 344
+                        "line": 343
                     }
                 },
                 "x-peanut-permissions": [
@@ -15326,7 +15326,7 @@
                     "permission": "platform.role.read",
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 319
+                        "line": 318
                     }
                 },
                 "x-peanut-permissions": [
@@ -15422,7 +15422,7 @@
                     "permission": "platform.role.read",
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 326
+                        "line": 325
                     }
                 },
                 "x-peanut-permissions": [
@@ -16062,7 +16062,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 199
+                        "line": 198
                     }
                 },
                 "x-peanut-permissions": [
@@ -16183,7 +16183,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 202
+                        "line": 201
                     }
                 },
                 "x-peanut-permissions": [
@@ -16288,7 +16288,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 261
+                        "line": 260
                     }
                 },
                 "x-peanut-permissions": [
@@ -16368,7 +16368,6 @@
                     }
                 },
                 "x-peanut-errors": [
-                    "MODULE_RUNTIME_MUTATION_DISABLED",
                     "MODULE_RELEASE_CHANNEL_INVALID",
                     "MODULE_RELEASE_POLICY_INVALID",
                     "MODULE_RELEASE_POLICY_REGRESSION",
@@ -16377,7 +16376,7 @@
                     "MODULE_RELEASE_CATALOG_UNAVAILABLE",
                     "PLATFORM_UNEXPECTED_FAILURE"
                 ],
-                "description": "在有限等待时间内只读发现官方候选和源码锁版本。需要平台模块读取权限及开发实例工具权限。",
+                "description": "在有限等待时间内只读发现官方候选和源码锁版本。需要平台模块读取权限，生产实例仅可查看。",
                 "security": [
                     {
                         "bearerAuth": {}
@@ -16519,7 +16518,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 164
+                        "line": 163
                     }
                 },
                 "x-peanut-permissions": [
@@ -16644,7 +16643,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 168
+                        "line": 167
                     }
                 },
                 "x-peanut-permissions": [
@@ -16869,7 +16868,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 176
+                        "line": 175
                     }
                 },
                 "x-peanut-permissions": [
@@ -16988,7 +16987,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 180
+                        "line": 179
                     }
                 },
                 "x-peanut-permissions": [
@@ -17076,7 +17075,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 184
+                        "line": 183
                     }
                 },
                 "x-peanut-permissions": [
@@ -17186,7 +17185,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 172
+                        "line": 171
                     }
                 },
                 "x-peanut-permissions": [
@@ -17287,7 +17286,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 191
+                        "line": 190
                     }
                 },
                 "x-peanut-permissions": [
@@ -17379,7 +17378,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 195
+                        "line": 194
                     }
                 },
                 "x-peanut-permissions": [
@@ -17552,7 +17551,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 187
+                        "line": 186
                     }
                 },
                 "x-peanut-permissions": [
@@ -17734,7 +17733,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 205
+                        "line": 204
                     }
                 },
                 "x-peanut-permissions": [
@@ -17865,7 +17864,7 @@
                     "permission": "platform.ops.logs.read",
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 217
+                        "line": 216
                     }
                 },
                 "x-peanut-permissions": [
@@ -17965,7 +17964,7 @@
                     "permission": "platform.ops.logs.read",
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 228
+                        "line": 227
                     }
                 },
                 "x-peanut-permissions": [
@@ -18088,7 +18087,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 274
+                        "line": 273
                     }
                 },
                 "x-peanut-permissions": [
@@ -18179,7 +18178,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 277
+                        "line": 276
                     }
                 },
                 "x-peanut-permissions": [
@@ -18406,7 +18405,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 280
+                        "line": 279
                     }
                 },
                 "x-peanut-permissions": [
@@ -18523,7 +18522,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 283
+                        "line": 282
                     }
                 },
                 "x-peanut-permissions": [
@@ -18614,7 +18613,7 @@
                     "permission": null,
                     "source": {
                         "file": "server/route/platform.php",
-                        "line": 286
+                        "line": 285
                     }
                 },
                 "x-peanut-permissions": [

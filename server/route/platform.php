@@ -159,8 +159,7 @@ Route::get('v1/platform-developer-center/catalog', [PlatformDeveloperCenterContr
     ->middleware(PlatformPermissionMiddleware::class, 'platform.module.read');
 Route::get('v1/platform-module-lifecycle/updates', [PlatformModuleLifecycleController::class, 'updates'])
     ->middleware(PlatformLoginMiddleware::class)
-    ->middleware(PlatformPermissionMiddleware::class, 'platform.module.read')
-    ->middleware(PlatformInstanceToolMiddleware::class);
+    ->middleware(PlatformPermissionMiddleware::class, 'platform.module.read');
 Route::post('v1/platform-module-lifecycle/official-install', [PlatformModuleLifecycleController::class, 'officialInstall'])
     ->middleware(PlatformLoginMiddleware::class)
     ->middleware(PlatformPermissionMiddleware::class, 'platform.module.install')

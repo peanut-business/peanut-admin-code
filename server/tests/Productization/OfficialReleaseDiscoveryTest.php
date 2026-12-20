@@ -184,12 +184,13 @@ try {
     foreach ([['get', 'updates', 'updates', 'read'], ['post', 'official-update', 'officialUpdate', 'update'], ['post', 'official-install', 'officialInstall', 'install']] as [$method, $suffix, $action, $permission]) {
         $pattern = "~Route::{$method}\\('v1/platform-module-lifecycle/{$suffix}', \\[PlatformModuleLifecycleController::class, '{$action}'\\]\\)\\s*"
             . "->middleware\\(PlatformLoginMiddleware::class\\)\\s*->middleware\\(PlatformPermissionMiddleware::class, 'platform.module.{$permission}'\\)\\s*"
-            . "->middleware\\(PlatformInstanceToolMiddleware::class\\);~";
-        $expect(preg_match($pattern, $routes) === 1, 'Lost developer-only exact route protection');
+            . ($method === 'get' ? ';~' : "->middleware\\(PlatformInstanceToolMiddleware::class\\);~");
+        $expect(preg_match($pattern, $routes) === 1, "Incorrect module access boundary: {$suffix}");
         $expect(str_contains($guard, "'http.platform.{$method}.v1/platform-module-lifecycle/{$suffix}' => 'platform.module.{$permission}'"), 'Lost route-specific instance permission');
     }
     $middleware = (string) file_get_contents($code . '/server/app/platform/http/middleware/PlatformInstanceToolMiddleware.php');
     $expect(str_contains($middleware, "!== 'development'") && str_contains($middleware, '!app()->isDebug()')
+        && str_contains($middleware, 'if (self::mutationsDisabled() || $permission === null)')
         && str_contains($middleware, '$this->sessions->assertAllowed('), 'Developer gate weakened');
 
     // An already claimed Ops request must be recoverable before native source

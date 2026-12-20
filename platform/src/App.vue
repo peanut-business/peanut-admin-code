@@ -2462,7 +2462,7 @@
     [platformAuditPage.view]: '按时间、操作结果或请求 ID 检索追踪平台治理与运维事件。',
     [platformDeveloperPage.view]: '查看本机模块源码合同、路由、权限、打包预览及编译与注册阶段证据。',
     [platformDeveloperPages.installations.view]: '查看已安装模块的版本、依赖和引用套餐数。可在套餐管理中选择模块提供的菜单。',
-    [platformDeveloperPages.official.view]: '按发行渠道浏览官方模块与可用更新，并在当前页完成预检、离线包安装升级与任务查询。',
+    [platformDeveloperPages.official.view]: '按发行渠道查看官方模块、可用更新和任务进度。',
     [platformDeveloperPages.operations.view]: '提交固定模块包的安装或升级任务，并按任务编号查询结果。',
     [platformDeveloperPages.diagnostics.view]: '查看模块源码发现、注册和生成 API 各阶段的运行证据。',
     [platformDeveloperCachePage.view]: '查看源码登记的缓存键模板、数据依赖和失效规则。',

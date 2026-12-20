@@ -22,7 +22,11 @@ final class InstallationConfigurationHost
         private readonly ?Closure $identityLoader = null,
         private readonly ?Closure $secretGenerator = null,
         private readonly bool $deferPublication = false,
-    ) {}
+    ) {
+        foreach (['private', 'storage', 'runtime', 'config/peanut.local.php'] as $name) {
+            SharedPath::resolve($serverRoot, $name);
+        }
+    }
 
     /**
      * @param array{host:string,port:string,database:string}|null $localDatabase
@@ -31,7 +35,7 @@ final class InstallationConfigurationHost
     public function status(?array $localDatabase = null, bool $useBaseEnvironment = false): array
     {
         $identity = $this->identity();
-        $env = $this->serverRoot . '/.env';
+        $env = SharedPath::resolve($this->serverRoot, '.env');
         $registry = $this->registryPath();
         $record = $this->serverRoot . '/private/resources/configuration.json';
         $lock = $this->serverRoot . '/private/resources/configuration.lock';
@@ -340,7 +344,7 @@ final class InstallationConfigurationHost
                 503,
             );
         }
-        if (!$publishingPending && file_exists($lockPath) && !(is_file($this->serverRoot . '/.env')
+        if (!$publishingPending && file_exists($lockPath) && !(is_file(SharedPath::resolve($this->serverRoot, '.env'))
             && is_file($stateDirectory . '/configuration.json'))) {
             throw new InstallationExecutionException(
                 'INSTALL_CONFIGURATION_PARTIAL',
@@ -365,7 +369,8 @@ final class InstallationConfigurationHost
             $this->assertFreshConfigurationState($localEnvironment !== null);
 
             $configurationCache = $this->serverRoot . '/runtime/config.php';
-            if (is_link($this->serverRoot . '/runtime') || is_link($configurationCache)
+            SharedPath::resolve($this->serverRoot, 'runtime');
+            if (is_link($configurationCache)
                 || (file_exists($configurationCache)
                     && (!is_file($configurationCache) || lstat($configurationCache)['nlink'] !== 1))) {
                 throw new RuntimeException('INSTALL_CONFIGURATION_CACHE_UNSAFE');
@@ -377,7 +382,7 @@ final class InstallationConfigurationHost
             if (file_exists($configurationCache) && !unlink($configurationCache)) {
                 throw new RuntimeException('INSTALL_CONFIGURATION_CACHE_INVALIDATION_FAILED');
             }
-            $this->writeAtomic($this->serverRoot . '/.env', $environmentBytes, $localEnvironment);
+            $this->writeAtomic(SharedPath::resolve($this->serverRoot, '.env'), $environmentBytes, $localEnvironment);
             $record = [
                 'schema_version' => 1,
                 'protocol' => 'peanut.installation-configuration.v1',
@@ -413,7 +418,7 @@ final class InstallationConfigurationHost
             throw new RuntimeException('INSTALL_CONFIGURATION_SETUP_TOKEN_INVALID');
         }
         foreach (['private', 'private/resources', 'private/resources/pending'] as $relative) {
-            if (is_link($this->serverRoot . '/' . $relative) || !is_dir($this->serverRoot . '/' . $relative)) {
+            if (is_link(SharedPath::resolve($this->serverRoot, $relative)) || !is_dir($this->serverRoot . '/' . $relative)) {
                 throw new RuntimeException('INSTALL_CONFIGURATION_PENDING_PATH_INVALID');
             }
         }
@@ -479,7 +484,7 @@ final class InstallationConfigurationHost
     /** Only the ordinary, owner-held base dotenv can be completed in place. */
     private function editableLocalEnvironment(): ?string
     {
-        $path = $this->serverRoot . '/.env';
+        $path = SharedPath::resolve($this->serverRoot, '.env');
         clearstatcache(true, $path);
         if ($this->deferPublication || is_link($path) || !is_file($path) || !is_readable($path)) {
             return null;
@@ -534,7 +539,7 @@ final class InstallationConfigurationHost
     private function assertFreshConfigurationState(bool $allowBaseEnvironment = false): void
     {
         foreach ([
-            ...($allowBaseEnvironment ? [] : [$this->serverRoot . '/.env']),
+            ...($allowBaseEnvironment ? [] : [SharedPath::resolve($this->serverRoot, '.env')]),
             $this->registryPath(),
             $this->serverRoot . '/private/resources/configuration.json',
             ...$this->installationStatePaths(),

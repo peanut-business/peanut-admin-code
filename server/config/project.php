@@ -7,8 +7,7 @@ $defaultImage = is_array($brandManifest['default_image'] ?? null)
 $configuredVersion = trim((string) env('project.version', ''));
 
 return [
-    'version' => $configuredVersion !== '' ? $configuredVersion
-        : \app\common\value\installation\ApplicationReleaseVersions::runningVersion(dirname(__DIR__)),
+    'version' => \app\common\value\installation\ApplicationReleaseVersions::runningVersion(dirname(__DIR__), $configuredVersion),
     'based' => 'Vue 3.x、Element Plus、ThinkPHP 8、MySQL',
     // 用途化的中性默认资源；品牌 logo/favicon 由 config/brand.json 拥有。
     'default_image' => [

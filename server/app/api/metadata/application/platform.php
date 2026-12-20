@@ -1007,10 +1007,10 @@ $add($paths, 'GET', '/platformapi/v1/platform-module-lifecycle/updates', $operat
     'PlatformModules',
     $responses('PlatformOfficialUpdateSnapshot') + ['500' => $error, '503' => $error],
     [$query('channel', $officialChannel + ['default' => 'stable'])],
-    errors: ['MODULE_RUNTIME_MUTATION_DISABLED', 'MODULE_RELEASE_CHANNEL_INVALID', 'MODULE_RELEASE_POLICY_INVALID',
+    errors: ['MODULE_RELEASE_CHANNEL_INVALID', 'MODULE_RELEASE_POLICY_INVALID',
         'MODULE_RELEASE_POLICY_REGRESSION', 'MODULE_RELEASE_ASSET_DIGEST_MISMATCH', 'MODULE_RELEASE_CATALOG_TIMEOUT',
         'MODULE_RELEASE_CATALOG_UNAVAILABLE', 'PLATFORM_UNEXPECTED_FAILURE'],
-    description: '在有限等待时间内只读发现官方候选和源码锁版本。需要平台模块读取权限及开发实例工具权限。',
+    description: '在有限等待时间内只读发现官方候选和源码锁版本。需要平台模块读取权限，生产实例仅可查看。',
 ));
 foreach (['install' => '安装', 'update' => '升级'] as $officialOperation => $label) {
     $add($paths, 'POST', '/platformapi/v1/platform-module-lifecycle/official-' . $officialOperation, $operation(

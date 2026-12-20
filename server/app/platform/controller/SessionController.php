@@ -7,6 +7,7 @@ namespace app\platform\controller;
 use think\App;
 
 use app\platform\http\PlatformRequest;
+use app\platform\http\middleware\PlatformInstanceToolMiddleware;
 use app\platform\services\developer\DeveloperCacheCatalog;
 use app\platform\services\PlatformOperatorSessionService;
 use app\platform\validate\PlatformLoginValidate;
@@ -85,6 +86,11 @@ final class SessionController extends BasePlatformController
             $apiAccess = array_values(array_filter($apiAccess, static fn(array $api): bool =>
                 !str_starts_with($api['path'], '/platformapi/v1/platform-ops/')
                 && !preg_match('#^/platformapi/v1/platform-module-lifecycle/(?:official-install|official-update|install|update|uninstall|task)(?:/|$)#D', $api['path'])
+            ));
+        }
+        if (PlatformInstanceToolMiddleware::mutationsDisabled()) {
+            $apiAccess = array_values(array_filter($apiAccess, static fn(array $api): bool =>
+                $api['method'] === 'GET' || !str_starts_with($api['path'], '/platformapi/v1/platform-module-lifecycle/')
             ));
         }
         $readable = array_column(array_filter($apiAccess, static fn(array $api): bool => $api['method'] === 'GET'), 'path');

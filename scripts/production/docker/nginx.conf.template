@@ -1,0 +1,34 @@
+map $http_x_forwarded_proto $verified_https { default 0; https 1; }
+server {
+    listen 80;
+    server_name _;
+    absolute_redirect off;
+    root @SITE@/current/public;
+    index index.html;
+    client_max_body_size 34m;
+    location = /production-health.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        fastcgi_param DOCUMENT_ROOT $realpath_root;
+        fastcgi_pass @FPM@;
+    }
+    location = /index.php {
+        if (-f @SITE@/shared/runtime/upgrade/maintenance.json) { return 503; }
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        fastcgi_param DOCUMENT_ROOT $realpath_root;
+        fastcgi_param HTTP_PROXY "";
+        fastcgi_param HTTP_AUTHORIZATION $http_authorization;
+        fastcgi_param PEANUT_VERIFIED_FORWARDED_HTTPS $verified_https;
+        fastcgi_read_timeout 600s;
+        fastcgi_pass @FPM@;
+    }
+    location ~ ^/(?:admin/)?install(?:/|$) { rewrite ^ /index.php?s=/installapi/v1/installation/page last; }
+    location ~ ^/(?:adminapi|api|platformapi|installapi|production)/ { rewrite ^/(.*)$ /index.php?s=/$1 last; }
+    location ~ /\.|\.php|^/(?:storage|private|runtime|vendor|docker)(?:/|$) { return 404; }
+    location /admin/ { try_files $uri $uri/ /admin/index.html; }
+    location /platform/ { try_files $uri $uri/ /platform/index.html; }
+    location /pc/ { try_files $uri $uri/ /pc/index.html; }
+    location /mobile/ { try_files $uri $uri/ /mobile/index.html; }
+    location / { try_files $uri $uri/ /pc/index.html; }
+}

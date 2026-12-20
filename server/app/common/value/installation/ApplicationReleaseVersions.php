@@ -100,8 +100,22 @@ final readonly class ApplicationReleaseVersions
     }
 
     /** Read the running instance version from the declared server or source layout. */
-    public static function runningVersion(string $serverRoot): string
+    public static function runningVersion(string $serverRoot, string $configuredVersion = ''): string
     {
+        // Production heartbeats and the workbench must identify the same active package.
+        $manifest = dirname($serverRoot) . '/production.json';
+        if (is_file($manifest)) {
+            $identity = json_decode((string) file_get_contents($manifest), true, 16, JSON_THROW_ON_ERROR);
+            $version = $identity['version'] ?? null;
+            if (!is_string($version) || preg_match(self::STRICT_SEMVER, $version) !== 1) {
+                throw new RuntimeException('APPLICATION_RELEASE_VERSION_INVALID');
+            }
+            return $version;
+        }
+        if ($configuredVersion !== '') {
+            return $configuredVersion;
+        }
+
         if (ApplicationSourceIdentity::hasRuntime($serverRoot)) {
             // Version presentation is not deployment admission. CLI maintenance still
             // verifies the complete identity; HTTP only reads its version declaration.

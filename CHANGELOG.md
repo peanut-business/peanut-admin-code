@@ -2,6 +2,11 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.57] - 2026-12-20
+
+- Display the deployed release version in the tenant workspace and platform developer center.
+- Support full production packages, shared installation configuration and rollback on failure.
+
 ## [5.1.56] - 2026-12-19
 
 - Merge dependency declarations by package and preserve application-owned lockfiles and generated API outputs during template upgrades.
