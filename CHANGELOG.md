@@ -2,6 +2,11 @@
 
 Peanut Admin, PHP Core, Web Core, the CLI and downstream applications have independent release versions.
 
+## [5.1.59] - 2026-12-20
+
+- Load Element Plus components on demand in Admin and Platform and preload workspace dependencies.
+- Cache hashed assets for one year, verify published chunks and refresh Nginx on upgrades with configuration recovery.
+
 ## [5.1.58] - 2026-12-20
 
 - Check production autoload and brand configuration before packaging.

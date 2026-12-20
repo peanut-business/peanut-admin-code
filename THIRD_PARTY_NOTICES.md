@@ -1,6 +1,6 @@
 # Peanut Admin Third-Party Notices
 
-Generated for Peanut Admin 5.1.58 on 2026-12-20.
+Generated for Peanut Admin 5.1.59 on 2026-12-20.
 
 Peanut Admin is licensed under Apache-2.0: Copyright 2026 花生科技. Third-party components remain governed by their own licenses.
 
@@ -55,8 +55,8 @@ Peanut Admin is licensed under Apache-2.0: Copyright 2026 花生科技. Third-pa
 | platform | `Apache-2.0` | 4 |
 | platform | `BSD-2-Clause` | 1 |
 | platform | `BSD-3-Clause` | 2 |
-| platform | `ISC` | 1 |
-| platform | `MIT` | 139 |
+| platform | `ISC` | 3 |
+| platform | `MIT` | 172 |
 | quality-composer | `BSD-3-Clause` | 2 |
 | quality-composer | `MIT` | 36 |
 | quality-js | `Apache-2.0` | 3 |
@@ -84,8 +84,8 @@ Peanut Admin is licensed under Apache-2.0: Copyright 2026 花生科技. Third-pa
 | web | `CC-BY-3.0` | 1 |
 | web | `CC-BY-4.0` | 1 |
 | web | `CC0-1.0` | 3 |
-| web | `ISC` | 48 |
-| web | `MIT` | 673 |
+| web | `ISC` | 49 |
+| web | `MIT` | 691 |
 | web | `MIT OR Apache-2.0` | 1 |
 | web | `MIT OR CC0-1.0` | 6 |
 | web | `MPL-2.0 OR Apache-2.0` | 1 |

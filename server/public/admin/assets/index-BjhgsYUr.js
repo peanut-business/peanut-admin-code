@@ -1,0 +1,1 @@
+import{z as o,an as a,aq as r,A as s,B as n}from"./vendor-BPQsYR72.js";const i=o({__name:"index",setup(c){const e=a(),t=r().params.path;return e.replace(t),(p,_)=>(s(),n("div"))}});export{i as default};
