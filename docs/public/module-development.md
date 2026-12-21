@@ -21,11 +21,11 @@
 
 多个已安装包需要联立更新原生依赖图时，原生 `reconcile` 调用可重复指定 `--selected-installed=<package_key>`，选择包含其必要依赖的已安装锁定图。该调用按真实 Module 节点准备一次 Composer／workspace 依赖和客户端输出，在同一依赖锁内按依赖顺序恢复选中包的 active／failed 安装状态；同批生命周期消费这次已经完成的准备结果，客户端各构建一次。
 
-产品 Git 更新已按锁准备 PHP 依赖并采用静态文件后，使用 `reconcile --release-locked --prepared-release`：复用运行依赖与客户端入口校验，通过原生生命周期采用已有 active 包，不调用依赖解析或客户端构建。开发时已完成必要准备且只采用部分模块，可重复指定 `reconcile --selected-installed=<package_key> --prepared-release`；选中模块须全部已安装且 active，按依赖顺序采用，其他模块不进入生命周期操作。声明变化先走 `module lock --write` 刷新原生锁和编译目录，API metadata变化走原生生成，前端变化才运行对应客户端构建；普通PHP方法修改不要求反复执行这些步骤。未准备的依赖或静态入口仍明确拒绝，原生迁移、状态、租户及权限校验继续生效。
+生产整包或开发准备已按锁准备 PHP 依赖并就绪静态入口后，使用 `reconcile --release-locked --prepared-release`：复用运行依赖与客户端入口校验，通过原生生命周期采用已有 active 包，不调用依赖解析或客户端构建。开发时已完成必要准备且只采用部分模块，可重复指定 `reconcile --selected-installed=<package_key> --prepared-release`；选中模块须全部已安装且 active，按依赖顺序采用，其他模块不进入生命周期操作。声明变化先走 `module lock --write` 刷新原生锁和编译目录，API metadata变化走原生生成，前端变化才运行对应客户端构建；普通PHP方法修改不要求反复执行这些步骤。未准备的依赖或静态入口仍明确拒绝，原生迁移、状态、租户及权限校验继续生效。
 
 同一 prepared 入口也支持曾成功激活、随后升级失败的已安装模块：先修复原失败原因，再由原生升级恢复；`reconcile --release-locked --prepared-release --plan-only` 使用相同选择范围，并复用实际升级的只读恢复判定，包括同版本内容变化，不套用首次安装的身份规则。首次安装失败、停用及卸载状态不会因此自动进入发行采用。锁更新后须先通过 API 生成入口刷新目录的来源摘要，再执行采用。
 
-完整调用是 `peanut module reconcile --release-locked --plan-only`，审阅后再按实际准备状态采用。该命令由 CLI 经 `server/module` 桥接，不登记为 `php think module:reconcile`；`ops-module:request` / `ops-module:task` 管理制品交付任务，不代替锁定源码采用。源码更新后须先按应用原生锁准备实际依赖，再编译声明并完成已安装模块采用；仅更新 Git 或运行 compile 不会更新数据库安装身份。具体 Git 更新顺序见[产品更新入口](application-release.md)。
+完整调用是 `peanut module reconcile --release-locked --plan-only`，审阅后再按实际准备状态采用。该命令由 CLI 经 `server/module` 桥接，不登记为 `php think module:reconcile`；`ops-module:request` / `ops-module:task` 管理制品交付任务，不代替锁定源码采用。源码更新后须先按应用原生锁准备实际依赖，再编译声明并完成已安装模块采用；仅更新源码或运行 compile 不会更新数据库安装身份。生产发布流程见[应用生产交付](application-release.md)。
 
 ### Admin Web 模块静态资源
 
@@ -51,10 +51,6 @@
 | 已有应用采用模板 | 完整保全已有 WIP；当前模块源码与锁有差异时，先用 `module lock --write` 固定实际源码，再 `peanut upgrade --plan` 审阅精确写集并决定真实冲突，最后 `--apply-plan`；CLI 已执行 verify。仅按采用后的实际变化补依赖、模块或客户端准备 |
 
 模块作者在原有 `resources/menus.json` 中登记租户按钮（`action`）或操作（`operation`），指定稳定 `key`、`parent_key` 和 `api_bindings`。每条关联写为 `["方法", "/adminapi/v1/路径模板"]`，引用同一模块已登记的受控租户 API。设置 `api_bindings: []` 可清除作者默认。同步保留各租户的显式关联及显式清空。按钮和操作进入菜单管理目录，侧栏仅展示可导航节点。
-
-开发实例已采用对应 Core 和 Identity 菜单迁移后，可先执行 `peanut module sync --module=<key> --menu-step=menus` 登记菜单。核实菜单并确认 API 已登记后，执行 `peanut module sync --module=<key> --menu-step=api-defaults` 采用作者默认关联。两个步骤都沿用已安装包身份校验，角色授权由角色管理处理。普通 `peanut module sync` 及安装、升级继续完整同步。
-
-模块作者在原有 `resources/menus.json` 中登记租户按钮（`action`）或操作（`operation`），指定稳定 `key`、`parent_key` 和 `api_bindings`。每条关联写为 `["方法", "/adminapi/路径模板"]`，引用同一模块已登记的受控租户 API。设置 `api_bindings: []` 可清除作者默认。同步保留各租户的显式关联及显式清空。按钮和操作进入菜单管理目录，侧栏仅展示可导航节点。
 
 开发实例已采用对应 Core 和 Identity 菜单迁移后，可先执行 `peanut module sync --module=<key> --menu-step=menus` 登记菜单。核实菜单并确认 API 已登记后，执行 `peanut module sync --module=<key> --menu-step=api-defaults` 采用作者默认关联。两个步骤都沿用已安装包身份校验，角色授权由角色管理处理。普通 `peanut module sync` 及安装、升级继续完整同步。
 

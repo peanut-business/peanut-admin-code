@@ -10,7 +10,7 @@
 | --- | --- |
 | 脚手架模板 | 官方固定发行来源，用于创建APP及提供上游升级输入 |
 | APP开发源码 | APP自己的Git仓，承载业务、自有版本和上游baseline |
-| APP生产来源 | APP自己的定版 `main` 提交/tag；原目录更新链尚待工程接通 |
+| APP生产来源 | 交付中心生产整包（`scripts/production/pack.py` 生成的 `server-{version}.zip`）或 Docker 镜像 |
 | Core包 | Composer/npm固定公开版本及锁定摘要；开发联调不冒充正式包 |
 | CLI | 独立工具版本，不等同脚手架或APP版本 |
 
@@ -34,7 +34,7 @@ php /absolute/my-app/scripts/scaffold-upgrade plan --instance-root=/absolute/my-
 
 ## 3. APP发行与生产更新
 
-生产首次在固定空目录、空库取得产品定版 `main`，准备锁定依赖、必要构建、配置并通过[安装页面向导](installation.md)完成安装；已有实例在原目录更新固定 `main`，按变化处理依赖、构建和未应用迁移。具体程序/数据边界、恢复和实现差距见[交付合同](application-release.md)。
+生产首次安装与已有实例升级统一使用交付中心生产整包（由 `scripts/deploy-update.sh --prepare-release` 准备依赖与静态产物、`scripts/production/pack.py` 打包为 `server-{version}.zip`）或 Docker 镜像，不在生产服务器拉取 Git 提交或在线构建。具体交付与恢复边界见[应用生产交付](application-release.md)。
 
 首次安装通常使用网页向导。已有原生控制台安装入口供已准备依赖与配置、明确采用该方式的维护场景使用；从 APP 根目录运行，先执行预检且仅在结果为 ready 时安装。依赖、一次性管理员凭据文件及完整命令见[安装说明](installation.md#3-安装)。
 
