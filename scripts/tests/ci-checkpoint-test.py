@@ -29,13 +29,7 @@ const fs = require('node:fs');
 const {script, fixture: f} = JSON.parse(fs.readFileSync(0, 'utf8'));
 Object.assign(process.env, f.env);
 const outputs = {};
-const github = {rest: {git: {
-  getRef: async ({ref}) => ({data: ref === 'heads/main' ? f.main : f.tagRef}),
-  getTag: async () => ({data: f.annotated}),
-}, repos: {getContent: async ({path, ref}) => {
-  if (ref !== f.context.sha) throw new Error('Metadata source changed');
-  return {data: {type: 'file', encoding: 'base64', content: Buffer.from(JSON.stringify(f.files[path])).toString('base64')}};
-}}, actions: {
+const github = {rest: {actions: {
   getWorkflowRun: async ({run_id}) => ({data: f.runs[run_id]}),
   listJobsForWorkflowRunAttempt: 'jobs', listWorkflowRunArtifacts: 'artifacts',
 }}, paginate: async (method, args) => {
@@ -54,66 +48,34 @@ const AsyncFunction = Object.getPrototypeOf(async function() {}).constructor;
         return subprocess.run(['node', '-e', harness], input=json.dumps({'script': script, 'fixture': fixture}),
                               text=True, capture_output=True, timeout=10)
 
-    def release_fixture(self, manual=False):
+    def release_fixture(self):
         source, repository = 'a'*40, 'peanut-business/peanut-admin-code'
-        event = 'workflow_dispatch' if manual else 'push'
+        event = 'workflow_dispatch'
         return {
-            'context': {'eventName': event, 'sha': source, 'runId': 12 if manual else 11,
-                        'ref': 'refs/heads/main' if manual else 'refs/tags/v1.2.3',
+            'context': {'eventName': event, 'sha': source, 'runId': 12,
+                        'ref': 'refs/heads/main',
                         'repo': {'owner': 'peanut-business', 'repo': 'peanut-admin-code'},
                         'payload': {'repository': {'full_name': repository}}},
             'env': {'SOURCE': source, 'EXPECTED_SOURCE': source, 'BUILD_RUN': '11', 'CI_RUN': '',
-                    'RUN_TESTS': 'false', 'TRANSPORT_SHA256': 'b'*64, 'PRODUCER_RESULT': 'success',
-                    'PRODUCER_ATTEMPT': '2', 'PRODUCER_ARTIFACT_ID': '21', 'GITHUB_RUN_ATTEMPT': '2'},
+                    'RUN_TESTS': 'false', 'TRANSPORT_SHA256': 'b'*64},
             'runs': {'11': {'id': 11, 'head_sha': source, 'head_repository': {'full_name': repository},
-                            'status': 'completed' if manual else 'in_progress',
-                            'conclusion': 'success' if manual else None, 'event': event,
+                            'status': 'completed',
+                            'conclusion': 'success', 'event': event,
                             'path': '.github/workflows/scaffold-release.yml', 'run_attempt': 2}},
             # Jobs deliberately have no run_attempt field: the native endpoint binds it.
             'jobs': [{'name': 'templates', 'id': 31, 'run_id': 11, 'head_sha': source,
                       'status': 'completed', 'conclusion': 'success'}],
             'artifacts': [{'id': 21, 'name': f'scaffold-template-qualification-{source}-11-2', 'expired': False}],
-            'tagRef': {'object': {'type': 'tag', 'sha': 'c'*40}},
-            'annotated': {'tag': 'v1.2.3', 'object': {'type': 'commit', 'sha': source}},
-            'main': {'object': {'type': 'commit', 'sha': source}},
-            'files': {'RELEASE_METADATA.json': {'expected_tag': 'v1.2.3', 'source_product_version': '1.2.3'},
-                      'release-versions.json': {'scaffold_template': '1.2.3', 'source_product_version': '1.2.3'}},
         }
 
-    def test_tag_source_requires_annotated_stable_or_rc_at_current_main(self):
+    def test_dispatch_requires_exact_source(self):
         step = 'Require the exact production source'
-        for tag in ('v1.2.3', 'v1.2.3-rc.1'):
-            f = self.release_fixture()
-            f['context']['ref'] = 'refs/tags/' + tag
-            f['annotated']['tag'] = tag
-            f['files']['RELEASE_METADATA.json'] = {'expected_tag': tag, 'source_product_version': tag[1:]}
-            f['files']['release-versions.json'] = {'scaffold_template': tag[1:], 'source_product_version': tag[1:]}
-            result = self.release_script(step, f)
-            self.assertEqual(result.returncode, 0, result.stderr)
-        negatives = [
-            ('lightweight', lambda f: f['tagRef']['object'].update(type='commit')),
-            ('nested-tag', lambda f: f['annotated']['object'].update(type='tag')),
-            ('other-source', lambda f: f['annotated']['object'].update(sha='d'*40)),
-            ('not-main', lambda f: f['main']['object'].update(sha='d'*40)),
-            ('tag-name', lambda f: f['annotated'].update(tag='v1.2.4')),
-            ('metadata-version', lambda f: f['files']['RELEASE_METADATA.json'].update(source_product_version='1.2.4')),
-            ('metadata-tag', lambda f: f['files']['RELEASE_METADATA.json'].update(expected_tag='v1.2.4')),
-            ('scaffold-version', lambda f: f['files']['release-versions.json'].update(scaffold_template='1.2.4')),
-            ('source-version', lambda f: f['files']['release-versions.json'].update(source_product_version='1.2.4')),
-        ]
-        for tag in ('v01.2.3', 'v1.2.3-rc.01', 'v1.2.3-beta.1', 'v1.2.3+build'):
-            negatives.append((tag, lambda f, t=tag: f['context'].update(ref='refs/tags/' + t)))
-        for name, change in negatives:
-            with self.subTest(rejected=name):
-                f = self.release_fixture()
-                change(f)
-                self.assertNotEqual(self.release_script(step, f).returncode, 0)
-        f = self.release_fixture(manual=True)
+        f = self.release_fixture()
         self.assertEqual(self.release_script(step, f).returncode, 0)
         f['env']['EXPECTED_SOURCE'] = 'd'*40
         self.assertNotEqual(self.release_script(step, f).returncode, 0)
 
-    def test_same_run_authenticates_completed_producing_job_and_original_artifact(self):
+    def test_dispatch_authenticates_completed_producing_job_and_original_artifact(self):
         step = 'Authenticate the original CI build and enforce the selected test requirement'
         f = self.release_fixture()
         result = self.release_script(step, f)
@@ -124,14 +86,11 @@ const AsyncFunction = Object.getPrototypeOf(async function() {}).constructor;
         self.assertEqual(output['transport_sha256'], f['env']['TRANSPORT_SHA256'])
         self.assertEqual(output['build_run'], '11')
         negatives = [
-            ('other-run', lambda f: f['context'].update(runId=12)),
             ('other-source', lambda f: f['runs']['11'].update(head_sha='d'*40)),
             ('other-repository', lambda f: f['runs']['11']['head_repository'].update(full_name='foreign/repo')),
-            ('other-event', lambda f: f['runs']['11'].update(event='workflow_dispatch')),
+            ('other-event', lambda f: f['runs']['11'].update(event='push')),
             ('other-workflow', lambda f: f['runs']['11'].update(path='.github/workflows/ci.yml')),
-            ('old-output-attempt', lambda f: f['env'].update(PRODUCER_ATTEMPT='1')),
             ('old-run-attempt', lambda f: f['runs']['11'].update(run_attempt=1)),
-            ('failed-needs', lambda f: f['env'].update(PRODUCER_RESULT='failure')),
             ('missing-job', lambda f: f.update(jobs=[])),
             ('duplicate-job', lambda f: f['jobs'].append(dict(f['jobs'][0]))),
             ('running-job', lambda f: f['jobs'][0].update(status='in_progress')),
@@ -144,10 +103,9 @@ const AsyncFunction = Object.getPrototypeOf(async function() {}).constructor;
             ('duplicate-artifact', lambda f: f['artifacts'].append(dict(f['artifacts'][0]))),
             ('expired-artifact', lambda f: f['artifacts'][0].update(expired=True)),
             ('old-artifact', lambda f: f['artifacts'][0].update(name=f'scaffold-template-qualification-{"a"*40}-11-1')),
-            ('wrong-artifact-id', lambda f: f['env'].update(PRODUCER_ARTIFACT_ID='22')),
             ('missing-sha', lambda f: f['env'].update(TRANSPORT_SHA256='')),
             ('current-run-as-ci', lambda f: f['env'].update(CI_RUN='11')),
-            ('tag-test-request', lambda f: f['env'].update(RUN_TESTS='true')),
+            ('missing-test-evidence', lambda f: f['env'].update(RUN_TESTS='true')),
         ]
         for name, change in negatives:
             with self.subTest(rejected=name):
@@ -158,14 +116,14 @@ const AsyncFunction = Object.getPrototypeOf(async function() {}).constructor;
 
     def test_manual_recovery_keeps_completed_run_and_explicit_ci_requirement(self):
         step = 'Authenticate the original CI build and enforce the selected test requirement'
-        f = self.release_fixture(manual=True)
+        f = self.release_fixture()
         self.assertEqual(self.release_script(step, f).returncode, 0)
         for status, conclusion in [('in_progress', None), ('completed', 'failure'), ('completed', 'cancelled')]:
             with self.subTest(status=status, conclusion=conclusion):
-                f = self.release_fixture(manual=True)
+                f = self.release_fixture()
                 f['runs']['11'].update(status=status, conclusion=conclusion)
                 self.assertNotEqual(self.release_script(step, f).returncode, 0)
-        f = self.release_fixture(manual=True)
+        f = self.release_fixture()
         f['env']['RUN_TESTS'] = 'true'
         self.assertNotEqual(self.release_script(step, f).returncode, 0)
         f['jobs'].extend({'name': 'Full CI / ' + name, 'id': 40 + i, 'status': 'completed',
@@ -181,7 +139,7 @@ const AsyncFunction = Object.getPrototypeOf(async function() {}).constructor;
             self.assertNotEqual(self.release_script(step, f).returncode, 0)
 
     def test_partial_green_summary_cannot_be_claimed_as_full_release_qualification(self):
-        f = self.release_fixture(manual=True)
+        f = self.release_fixture()
         f['env']['RUN_TESTS'] = 'true'
         f['jobs'].append({'name': 'Full CI / CI summary', 'id': 32, 'status': 'completed',
                           'conclusion': 'success', 'run_id': 11, 'head_sha': 'a' * 40})
@@ -233,7 +191,7 @@ const AsyncFunction = Object.getPrototypeOf(async function() {}).constructor;
         release = (ROOT / '.github/workflows/scaffold-release.yml').read_text()
         self.assertIn('validation_scope: full', release)
 
-    def test_release_job_conditions_with_missing_tag_inputs_and_skipped_dependencies(self):
+    def test_release_job_conditions_reject_push_and_handle_skipped_dependencies(self):
         text = (ROOT/'.github/workflows/scaffold-release.yml').read_text()
         conditions = {}
         for job in ('full-tests', 'templates', 'publish'):
@@ -250,8 +208,8 @@ const evaluate = (job, event, inputs, result, full = 'skipped', cancelled = fals
 };
 const cases = [
   ['full-tests', 'push', {}, 'skipped', 'skipped', false, false],
-  ['templates', 'push', {}, 'skipped', 'skipped', false, true],
-  ['publish', 'push', {}, 'success', 'skipped', false, true],
+  ['templates', 'push', {}, 'skipped', 'skipped', false, false],
+  ['publish', 'push', {}, 'success', 'skipped', false, false],
   ...['failure', 'cancelled', 'skipped'].map(result => ['publish', 'push', {}, result, 'skipped', false, false]),
   ['templates', 'push', {}, 'skipped', 'skipped', true, false],
   ['templates', 'workflow_dispatch', {run_tests: false}, 'skipped', 'skipped', false, true],
@@ -266,7 +224,7 @@ const cases = [
 for (const [job, event, inputs, result, full, cancelled, expected] of cases) {
   if (evaluate(job, event, inputs, result, full, cancelled) !== expected) throw new Error(JSON.stringify({job, event, inputs, result, full}));
 }
-if (evaluate('publish', 'push', {}, 'success', 'skipped', false, 'foreign/repo')) throw new Error('Foreign publication');
+if (evaluate('publish', 'workflow_dispatch', {publish: true}, 'success', 'skipped', false, 'foreign/repo')) throw new Error('Foreign publication');
 process.stdout.write(String(cases.length + 1));
 '''
         result = subprocess.run(['node', '-e', harness], input=json.dumps(conditions), text=True, capture_output=True, timeout=10)
@@ -350,7 +308,7 @@ process.stdout.write(String(cases.length + 1));
                     self.assertNotIn('push:', triggers)
                     self.assertNotIn('tags:', triggers)
                     templates = text.split('\n  templates:\n', 1)[1].split('\n  publish:\n', 1)[0]
-                    self.assertIn("github.event_name == 'push' && !github.event.deleted", templates)
+                    self.assertNotIn("github.event_name == 'push'", text)
                     self.assertIn("github.event_name == 'workflow_dispatch' && !inputs.publish", templates)
                     self.assertIn("!inputs.run_tests && needs.full-tests.result == 'skipped'", templates)
                     self.assertNotIn('dispatch-tag:', text)
@@ -359,15 +317,14 @@ process.stdout.write(String(cases.length + 1));
                     self.assertIn("inputs.workflow || 'runtime'", templates)
                     self.assertIn("inputs.candidate_cli_commit || 'main'", templates)
                     self.assertIn("RUN_TESTS: ${{ inputs.run_tests && 'true' || 'false' }}", templates)
-                    self.assertIn('transport_sha256: ${{ steps.preserve_candidate.outputs.sha256 }}', templates)
+                    self.assertIn('steps.preserve_candidate.outputs.sha256', templates)
                     # Only the publisher writes release content, after its producer succeeds.
                     before_publish, publish = text.split('\n  publish:\n', 1)
                     self.assertNotIn('contents: write', before_publish)
-                    self.assertIn('    needs: templates\n', publish)
-                    self.assertIn("needs.templates.result == 'success'", publish)
+                    self.assertNotIn("needs.templates.result == 'success'", publish)
                     self.assertIn("inputs.publish && github.ref == 'refs/heads/main'", publish)
                     self.assertIn('          ref: main\n', publish)
-                    self.assertIn('needs.templates.outputs.transport_sha256', publish)
+                    self.assertIn('inputs.build_transport_sha256', publish)
                     self.assertIn('run-id: ${{ steps.candidate.outputs.build_run }}', publish)
                     self.assertIn('--transport-sha256="$TRANSPORT_SHA256" --source-commit="$SOURCE"', publish)
                     self.assertEqual(publish.count('contents: write'), 1)

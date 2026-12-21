@@ -9,7 +9,7 @@ cat >&2 <<'EOF'
 The original server-update recovery tool is absent. For an interrupted server-update
 transaction, use the matching verified original release and its original update.sh
 recover --workspace=<absolute-original-workspace> with its paired backup and journal.
-For a Git product update, reconcile the existing .peanut/deploy-update.pending first,
-then resume scripts/deploy-update.sh with the same target, branch and Compose project.
+For production packages built with scripts/production/pack.py or Docker images,
+follow the matching recovery instructions in scripts/production/README.md.
 EOF
 exit 1

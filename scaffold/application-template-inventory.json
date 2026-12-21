@@ -24,7 +24,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "56cd2496e861c38aeabc9f809b794c5570548e0d90db90d3ac6cc11c85467d33"
+            "source_sha256": "899580a4aae48960209962e2a00a5ad5e4894073cef87ed8534a303fbd5c35c3"
         },
         {
             "path": ".editorconfig",
@@ -779,7 +779,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "89cf8cdeda61039581a4bc9f20b7163670d6184655ab81423d9a94d9c12d5642"
+            "source_sha256": "ef75bcf5099204f45ab469c0532ed9124d58a1df6d4f13dc8957e509f6635143"
         },
         {
             "path": "docs/architecture/overview.md",
@@ -835,7 +835,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "0ca15fd212cab9e148b639d045fb3a53b15a7d607cdbad9a42795676f542810d"
+            "source_sha256": "d8a1e63dce26d1cdb448bd2ec581b696cb555564a0a3ee2861e7b42615ce780c"
         },
         {
             "path": "docs/development/application-conventions.md",
@@ -904,7 +904,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "d7d86250e458983cac2c15fcbb46b54334a1a1860e30323d96f692f7c3aba610"
+            "source_sha256": "f9b08ee1e863d6a6ba7ce36d655ef4f88bea71d528853535b612e753e22eb845"
         },
         {
             "path": "docs/development/developer-center-and-documentation.md",
@@ -988,7 +988,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "b912917d3af7674b1140532ed0b8c7b21950cd0c7e3536c30c4fcf66583f01d5"
+            "source_sha256": "1234aa0ac27992de34ff17e1103182b8a13dd67692c64a404243eacb2edaf640"
         },
         {
             "path": "docs/development/ui-components.md",
@@ -1109,7 +1109,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "bb58d34257466c2c1e1c5a3a1701c6b5296ff24a9d5aa9bbc8a3b9e95d5f82d4"
+            "source_sha256": "7c68825400c09240aefc0cad73de853427d458cfd09e7ce132bc2046c9fe48ff"
         },
         {
             "path": "docs/public/api-and-sdk.md",
@@ -1151,7 +1151,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "afcd08ca696ab0429d5d8486f35f4b607f8eafafc65e4ac00b8a8616cdf23c78"
+            "source_sha256": "127f32171b12fce8ad44474184008365946a57a93ad8ff5c90c4a76f6f9aa8fb"
         },
         {
             "path": "docs/public/module-development.md",
@@ -1165,7 +1165,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "e1e13613bb326712e568254e7a4f66add20c0924efb16b8dd51f3ed7172771a8"
+            "source_sha256": "2e7054b5e5925f63666597d1cd7eb97fa673a89d9b7c7a904fe9bd87809e0b1f"
         },
         {
             "path": "docs/public/release-channels.md",
@@ -1179,7 +1179,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "3137db55100c068153db0656edad21f00e02b5fe4824cc5e36bd7d61540474f6"
+            "source_sha256": "cfcb3d1839ed5ac6363d818a2c7fda10b897c2c871bce7defe324c23deef891f"
         },
         {
             "path": "docs/public/support.md",
@@ -4302,20 +4302,6 @@
                 "full"
             ],
             "source_sha256": "aba5dc5c75639e5a69cd85be88452795f53a8914f0781063ec893a403e5f6b34"
-        },
-        {
-            "path": "server/.travis.yml",
-            "target": "server/.travis.yml",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "minimal",
-                "standard",
-                "full"
-            ],
-            "source_sha256": "bcce9d249ec29d51eb2b4b49b05b697f1105d4e7cf59237faafef61a73955127"
         },
         {
             "path": "server/LICENSE.txt",
@@ -11010,7 +10996,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "f02a23271f0bb5881d2c60fda952f157c4896e7cf008095b7313f6a3b5deceba"
+            "source_sha256": "81971d37e9abc9748e38fda570cb552e8a39d5865fbbcb776109136ee771dc46"
         },
         {
             "path": "server/docker/scripts/schedule.sh",
@@ -11038,7 +11024,7 @@
                 "standard",
                 "full"
             ],
-            "source_sha256": "0f19e1f11e468f7a3b02265933b2bde2608ccd103ce0ad7923e6c62a584a5cbe"
+            "source_sha256": "5af377656d5dd57029adde468a0c7d9cb6d4e48ccf00265cf7ac4e2a7d6ad679"
         },
         {
             "path": "server/docker/scripts/stop.sh",
@@ -11123,34 +11109,6 @@
                 "full"
             ],
             "source_sha256": "359ddb778fe4be8b0a06b40fd800ad494b42ebda49c23cc8e1afde94c2be554f"
-        },
-        {
-            "path": "server/docker/tests/test_update_preparation.py",
-            "target": "server/docker/tests/test_update_preparation.py",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "copy",
-            "mode": 420,
-            "profiles": [
-                "minimal",
-                "standard",
-                "full"
-            ],
-            "source_sha256": "9d1c467a8e622205f926193574283bdb87206210e578e064ebeae4a487f3b758"
-        },
-        {
-            "path": "server/docker/tests/test_update_recovery.py",
-            "target": "server/docker/tests/test_update_recovery.py",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "copy",
-            "mode": 420,
-            "profiles": [
-                "minimal",
-                "standard",
-                "full"
-            ],
-            "source_sha256": "ad9965a4c6d29035caa1688c88bff68d36215a5c611f4f45b113bf89bf53dbfe"
         },
         {
             "path": "server/extend/.gitignore",
@@ -17057,20 +17015,6 @@
                 "full"
             ],
             "source_sha256": "c7877ccd2ebbfdea5a1697f54f88ce252087a6efaece74744144d2e2f4458617"
-        },
-        {
-            "path": "web/babel.config.js",
-            "target": "web/babel.config.js",
-            "classification": "managed",
-            "owner": "scaffold",
-            "transform": "text",
-            "mode": 420,
-            "profiles": [
-                "minimal",
-                "standard",
-                "full"
-            ],
-            "source_sha256": "72ffedf08e60a22f7b033c5e942a20b85461e01a204648dacebcad9e042cc96b"
         },
         {
             "path": "web/commitlint.config.js",

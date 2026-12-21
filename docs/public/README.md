@@ -37,3 +37,22 @@
 同一批输入已经通过的检查直接复用；本地开发先发现和修正问题，再固定候选。CI 是正式制品生产与必要资格验证，不是开发试错环境。创建源码、首次安装、源码升级、模块采用、应用发行、实例部署分别报告，不把上一环节的 PASS 当成下一环节完成。工作完成条件取当次用户目标，而不是工具或子任务自行“停止”。
 
 完整使用手册阅读同一APP来源版本，不把开发分支的新说明当作旧实例已经具备的能力。既有包和更新器保留其实际消费者与技术合同，B 包、`peanut package`、`release/apps` 不再列为日常生产步骤。
+
+## 六类文件归属速查表
+
+| 类别 | 谁维护、怎么处理 |
+| --- | --- |
+| 人工源码 | 开发者提交源码和配置模板，实例私有配置不入 Git。 |
+| 必提交锁 | 应用提交工具生成的 `modules.lock`、`composer.lock` 和 `pnpm-lock.yaml`，升级时由原工具更新。 |
+| 必提交生成清单 | 脚手架维护者用 `scripts/build-application-template-inventory` 刷新并提交 `scaffold/application-template-inventory.json`。 |
+| 可重建产物 | 构建机生成四端静态资源，随整包或镜像交付，不提交到 Git。 |
+| 升级恢复材料 | 应用保留已跟踪的 `.peanut/scaffold-baseline/` 基线，历史版本只走原生退役。实例备份不入 Git。 |
+| 可清缓存 | 开发者可清理本地 `node_modules/.vite/`，下次启动自动重建。 |
+
+## 三类 Docker 分工表
+
+| 要做什么 | 用哪里 |
+| --- | --- |
+| 构建正式应用镜像 | `deploy/docker/production.Dockerfile` |
+| 运行生产整包 | `scripts/production/docker/` |
+| 使用协同等专项容器或准备首装依赖 | `server/docker/` |

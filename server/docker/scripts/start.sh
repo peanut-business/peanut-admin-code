@@ -45,7 +45,7 @@ module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
 arguments = module.compose_arguments(server) + sys.argv[2:]
 if any(not path.is_symlink() and path.is_dir() for path in (server / 'public/storage', server / 'private/storage')):
     if module.run(server, arguments + ['ps', '--status', 'running', '-q', 'php']).strip():
-        sys.exit('legacy storage has a running PHP writer; use scripts/deploy-update.sh with this Compose project to stop writers before migration')
+        sys.exit('legacy storage has a running PHP writer; stop writers in this Compose project before migration. For production use a scripts/production/pack.py package or Docker image')
 print('existing' if module.registered_database_services(server, arguments) else 'bundled')
 PY
 )

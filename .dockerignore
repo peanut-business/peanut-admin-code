@@ -2,6 +2,7 @@
 .github
 .codegraph
 .ops
+/backups/
 deploy/production.env
 node_modules
 output

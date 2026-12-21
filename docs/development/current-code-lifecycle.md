@@ -111,7 +111,7 @@ app/event.php保留AppInit、HttpRun、HttpEnd、LogLevel和LogWrite项，但默
 
 ## 9. 应用生成、安装与升级
 
-本节解释已有源码能力。APP在自己的Git开发、定版，生产采用固定main提交；[产品Git交付](../public/application-release.md)说明目标流程、保护与尚未接通的部分。安装、迁移及源码三方升级各用正式入口；维护资料位于源码仓 docs/maintenance，历史回执按原版本解释。
+应用在自己的 Git 仓开发和定版。[生产交付](../public/application-release.md)说明整包与镜像的使用方式。首装、迁移和开发源码升级各用对应入口。
 
 开发联调明确选择本地 PHP/Web Core：PHP 使用真实 Composer path link，普通 PHP 源码修改直接由开发消费者读取，不以逐次提交、固定包、发布或重新封装 development-runtime 为前提；依赖声明、路径或配置合同变化才刷新相应原生依赖/服务登记。Web Core 保留 dist 导出，维护者在所选 Core 工作区单独运行原生 `pnpm run watch`，只启动一个编译写者；客户端启动不再托管 Core 编译器。开发链接与候选、正式 APP 的固定依赖分别使用，不把维护者目录或活链接放进交付 APP。
 
@@ -162,7 +162,7 @@ python3 "$code_root/scripts/project-env" --root "$web_core" --state-root "$code_
 
 开发 APP 吸收脚手架源码仍使用 CLI `peanut upgrade` 或 `scripts/scaffold-upgrade` 的固定模板、完整 inventory、来源摘要、三方比较、归属与显式冲突决策。源码 apply 不安装依赖、不构建客户端、不迁移数据库、不部署。`.peanut/scaffold-baseline` 是有效源码比较元数据，与已删除的数据库基线目录无关；APP 自有业务、秘密、配置与持久文件不进入自动覆盖。
 
-产品在自己的 Git dev 开发，经审核定版 main/tag。已有产品用 `scripts/deploy-update.sh [--target=<full-commit>]` 在原 main 目录 ff-only 更新 origin/main，按变化准备锁定依赖和前端构建，再执行原生迁移与清缓存。运行前准备真实恢复材料和所需停写，运行后按环境刷新进程并确认访问和本次业务；脚本失败保留现场，不自动 reset、回灌旧数据库或重装。该入口的源码实现、必要静态检查与真实生产验收分别记录。
+生产使用已构建的真实应用，通过 `scripts/production/pack.py` 制作整包，或构建 Docker 镜像。部署前确认备份与恢复条件，部署后检查服务健康和业务访问。
 
 ## 10. SSR与两种形态
 
