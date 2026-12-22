@@ -302,6 +302,7 @@ function fixture(t, adapter, { withWebLocks = true } = {}) {
     createPlatformOpsTransport: platform.createPlatformOpsTransport,
     session: platform.getPlatformSessionSnapshot,
     onSessionChange: platform.onPlatformSessionChange,
+    onAccessDenied: platform.onPlatformAccessDenied,
     contract,
     revoke: () => { allowed = false; },
     async mount(useOfficialDirectory = false, mode = 'manual') {
@@ -1157,6 +1158,25 @@ test('operator, candidate, source, role selection, and closing cancel or ignore 
     assert.equal(panel.result.value, undefined);
     assert.equal(panel.previewError.value, null);
   }
+});
+
+test('only business denials invalidate platform access, never session/info itself', async (t) => {
+  let denials = 0;
+  const { api, onAccessDenied } = fixture(t, async (config) => {
+    if (config.url === '/platformapi/v1/session/login')
+      return reply(config, { access_token: 'synthetic' });
+    if (config.url.endsWith('/operators')) return reply(config, null, 40300, 200);
+    throw new axios.AxiosError('denied', 'ERR_BAD_REQUEST', config, undefined,
+      reply(config, null, 40300, 403));
+  });
+  t.after(onAccessDenied(() => { denials += 1; }));
+  await api.login('operator@example.test', 'synthetic');
+  await assert.rejects(api.roles(1));
+  assert.equal(denials, 1);
+  await assert.rejects(api.operators(1));
+  assert.equal(denials, 2);
+  await assert.rejects(api.sessionInfo());
+  assert.equal(denials, 2);
 });
 
 test('malformed responses and refusal do not show success or retry', async (t) => {

@@ -42,6 +42,8 @@ test('developer navigation declares five independently guarded routes and a lega
   assert.match(app, /redirectLegacyDeveloper\(name: string\)/);
   assert.match(app, /authorizedDeveloperEntrance\(\)/);
   assert.match(app, /window\.history\.replaceState/);
-  assert.match(app, /if \(!canView\(allowedView\)\)/);
+  const navigation = app.slice(app.indexOf('async function selectNavigation('), app.indexOf('function navigateFromLocation('));
+  assert.match(navigation, /if \(!canView\(next\)\)[\s\S]*showView\(next\);\s+await loadView\(\)/);
+  assert.doesNotMatch(navigation, /loadSessionInfo\(/);
   assert.match(app, /:section="developerSection\(view\)"/);
 });

@@ -745,7 +745,7 @@
     canUpdate: boolean;
     canReadTasks: boolean;
   }>();
-  const emit = defineEmits<{ 'open-operations': []; navigate: [view: string] }>();
+  const emit = defineEmits<{ 'open-operations': []; 'modules-changed': []; navigate: [view: string] }>();
   const readOnlyCatalog = computed(() =>
     !props.canInstall && !props.canUpdate && !props.canInstallOfficial && !props.canUpdateOfficial
   );
@@ -807,6 +807,11 @@
   const packageLoading = ref(false);
   const packageError = ref('');
   const packageTask = ref<ModuleOperationTask | null>(null);
+  watch(packageTask, (task, previous) => {
+    if (task?.status === 'succeeded' &&
+        (previous?.task_key !== task.task_key || previous.status !== 'succeeded'))
+      emit('modules-changed');
+  });
   const taskLookupKey = ref('');
   const lookedUpTask = ref<ModuleOperationTask | null>(null);
   let packageIdempotency = '';

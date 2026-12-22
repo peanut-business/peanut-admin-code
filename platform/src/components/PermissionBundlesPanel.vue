@@ -454,6 +454,7 @@
     platformPermissionMenuBindingUpdate,
   } from '../core/platform-shell-definitions';
 
+  const emit = defineEmits<{ 'access-changed': [] }>();
   const props = defineProps<{
     title: string;
     section: 'bundles' | 'apis' | 'menus';
@@ -797,6 +798,8 @@
         row,
       ];
       editing.value = false;
+      if (row.audience === 'platform' && bundle && bundle.status !== row.status)
+        emit('access-changed');
       ElMessage.success('权限包已保存');
     });
     if (result.status === 'failed') definitionError.value = result.error;
@@ -845,6 +848,7 @@
       bundles.value = bundles.value.map((item) =>
         item.key === row.key ? row : item
       );
+      if (row.audience === 'platform') emit('access-changed');
       ElMessage.success('API 关联已保存');
       visible.value = false;
     });

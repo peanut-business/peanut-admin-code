@@ -840,6 +840,33 @@ function isPlatformResponseCurrent(
     isPlatformIdentityCurrent(snapshot) && !!getPlatformSessionSnapshot().token;
 }
 
+const accessChangeReasons = new Set([
+  'API_PERMISSION_DENIED',
+  'PLATFORM_AUTHORIZATION_CHANGED',
+  'PLATFORM_DIRECT_CATALOG_STALE',
+  'PLATFORM_DIRECT_API_CATALOG_DRIFT',
+  'PLATFORM_ROLE_API_CATALOG_DRIFT',
+  'PLATFORM_ROLE_MENU_CATALOG_DRIFT',
+]);
+const accessDeniedListeners = new Set<() => void>();
+
+export function onPlatformAccessDenied(listener: () => void): () => void {
+  accessDeniedListeners.add(listener);
+  return () => accessDeniedListeners.delete(listener);
+}
+
+function notifyAccessDenied(response: AxiosResponse<Envelope<unknown>>) {
+  const config = response.config as SessionRequestConfig;
+  const snapshot = config.platformSession;
+  // Never retry a write or recursively refresh a denied session/info request.
+  if (isSessionEndpoint(config.url) || !snapshot?.token || !isPlatformSessionCurrent(snapshot)) return;
+  const reason = (response.data?.data as { error_code?: string } | null)?.error_code;
+  if (response.status === 403 || response.data?.code === 40300 ||
+      (reason && accessChangeReasons.has(reason))) {
+    accessDeniedListeners.forEach((listener) => listener());
+  }
+}
+
 const handleResponse = async (response: AxiosResponse<Envelope<unknown>>) => {
   const envelope = response.data as Envelope<unknown>;
   const config = response.config as SessionRequestConfig;
@@ -864,6 +891,7 @@ const handleResponse = async (response: AxiosResponse<Envelope<unknown>>) => {
     (!canRefresh && !isPlatformResponseCurrent(config, envelope?.code))
   )
     throw new Error('The platform session has changed.');
+  notifyAccessDenied(response);
   if (canRefresh) {
     config.platformRefreshRetried = true;
     const refreshedToken = await platformRefreshCoordinator.coordinate({
@@ -933,6 +961,7 @@ client.interceptors.response.use(handleResponse, (error) => {
   if (axios.isCancel(error)) return Promise.reject(error);
   if (response?.data && typeof response.data.code === 'number')
     return handleResponse(response);
+  if (response?.status === 403) notifyAccessDenied(response);
   if (axios.isAxiosError(error)) {
     let message = '平台请求失败，请稍后重试';
     if (!response) {

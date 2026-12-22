@@ -275,10 +275,10 @@
         :aria-label="title"
       >
         <PageContent class="pa-page-stack platform-page">
-        <PageHeader v-if="navigationChecking || navigationError || (!opsSections[view] && !panelHeaderViews.has(view))">
+        <PageHeader v-if="!opsSections[view] && !panelHeaderViews.has(view)">
           <h1>{{ title }}</h1>
           <p v-if="pageDescriptions[view]" class="pa-page-header__description">{{ pageDescriptions[view] }}</p>
-          <template v-if="!navigationChecking && !navigationError" #actions>
+          <template #actions>
             <el-button
               v-if="view === platformTenantsPage.view && can(platformTenantCreate.key)"
               type="primary"
@@ -321,17 +321,13 @@
           </template>
         </PageHeader>
         <el-alert
-          v-if="!navigationChecking && !navigationError && error && view !== platformAuditPage.view"
+          v-if="error && view !== platformAuditPage.view"
           :title="error"
           type="error"
           show-icon
           @close="error = ''"
         />
-        <el-skeleton v-if="navigationChecking" :rows="4" animated aria-label="正在确认页面访问权限" />
-        <el-alert v-else-if="navigationError" :title="navigationError" type="error" :closable="false" show-icon>
-          <el-button link type="primary" @click="selectView(view)">重试打开页面</el-button>
-        </el-alert>
-        <template v-else-if="view === 'overview'">
+        <template v-if="view === 'overview'">
           <div class="metric-grid">
             <el-card v-if="canApi(...platformTenantsPage.endpoints[0])"
               ><span>租户总数</span><strong>{{ overviewTenantTotal ?? (loading ? '…' : '未取得') }}</strong></el-card
@@ -1180,6 +1176,7 @@
           @saved="refreshRoleAuthorization"
         />
         <PermissionBundlesPanel
+          @access-changed="refreshRoleAuthorization"
           v-else-if="
             view === platformPermissionBundlesPage.view &&
             platformAuthorizationSource !== 'direct'
@@ -1190,6 +1187,7 @@
           :can-api="canApi"
         />
         <PermissionBundlesPanel
+          @access-changed="refreshRoleAuthorization"
           v-else-if="view === platformPermissionApisPage.view"
           :key="platformPermissionApisPage.view"
           :title="title"
@@ -1312,7 +1310,8 @@
             :can-read-updates="canApi(...platformDeveloperOfficialUpdatesRead.endpoints[0])"
             :can-read-runtime="canApi(...platformDeveloperRuntimeRead.endpoints[0])"
             :can-read-tasks="canApi(...platformModuleTaskRead.endpoints[0])"
-            @open-operations="view !== platformDeveloperPages.official.view && selectView(platformDeveloperPages.operations.view, true)"
+            @modules-changed="refreshRoleAuthorization"
+            @open-operations="view !== platformDeveloperPages.official.view && selectView(platformDeveloperPages.operations.view)"
             @navigate="selectView($event)"
         /></template>
         </PageContent>
@@ -1658,6 +1657,7 @@
     createPlatformOpsTransport,
     hasPlatformSession,
     isPlatformSessionCurrent,
+    onPlatformAccessDenied,
     onPlatformSessionChange,
     type AuditEvent,
     type EntryBinding,
@@ -1954,17 +1954,16 @@
     null
   );
   const providerQualificationsLoading = ref(false);
-  const navigationChecking = ref(false);
-  const navigationError = ref('');
-  let navigationRequest = 0;
   let requestedSessionInfo = 0;
   let appliedSessionInfo = 0;
-  let navigationSession: AbortController | undefined;
+  let accessRefresh: Promise<void> | undefined;
+  const stopAccessSync = onPlatformAccessDenied(() => {
+    accessRefresh ??= refreshRoleAuthorization().finally(() => {
+      accessRefresh = undefined;
+    });
+  });
   const stopPlatformSessionSync = onPlatformSessionChange((present) => {
-    navigationRequest += 1;
-    navigationSession?.abort();
-    navigationChecking.value = false;
-    navigationError.value = '';
+    appliedSessionInfo = ++requestedSessionInfo;
     if (!present) error.value = '';
     authenticated.value = present;
     platformPermissions.value = [];
@@ -2596,13 +2595,17 @@
   function message(cause: unknown) {
     return cause instanceof Error ? cause.message : '请求失败，请稍后重试';
   }
-  async function run(action: () => Promise<unknown>, success: string) {
+  async function run(
+    action: () => Promise<unknown>,
+    success: string,
+    refreshSession = false
+  ) {
     loading.value = true;
     error.value = '';
     try {
       await action();
       ElMessage.success(success);
-      await loadSessionInfo();
+      if (refreshSession) await loadSessionInfo();
       await loadView();
     } catch (cause) {
       if (hasPlatformSession()) error.value = message(cause);
@@ -2650,10 +2653,10 @@
       tenantTotal.value = result.count;
     }
   }
-  async function loadSessionInfo(isCurrent = () => true, signal?: AbortSignal) {
+  async function loadSessionInfo() {
     const request = ++requestedSessionInfo;
-    const info = await api.sessionInfo(signal);
-    if (!isCurrent() || request < appliedSessionInfo) return;
+    const info = await api.sessionInfo();
+    if (request < appliedSessionInfo) return;
     appliedSessionInfo = request;
     const fingerprint = (items: PlatformApiAccess[]) =>
       items
@@ -2665,6 +2668,7 @@
       platformAccount.value !== info.account_id
     ) {
       clearProtectedData();
+      loading.value = false;
       accessRevision.value += 1;
     }
     platformAccount.value = info.account_id;
@@ -2930,10 +2934,6 @@
     if (result.status === 'failed') ElMessage.error(result.error);
   }
   async function refreshView() {
-    if (navigationChecking.value || navigationError.value) {
-      await selectView(view.value);
-      return;
-    }
     try {
       await loadSessionInfo();
       await loadView();
@@ -3002,6 +3002,7 @@
     }
   }
   async function selectNavigation(next: string) {
+    if (!hasPlatformSession()) return;
     const link = platformNavigationLinks.value.get(next);
     if (!link || link.navigation_mode === 'iframe') {
       await selectView(next);
@@ -3009,31 +3010,10 @@
     }
 
     platformMenu.value?.updateActiveIndex(view.value);
-    const newWindow = link.navigation_mode === 'external-new-window';
-    const popup = newWindow ? window.open('', '_blank') : null;
-    if (newWindow && !popup) {
-      error.value = '浏览器阻止了新窗口，请允许弹出窗口后重试';
-      return;
-    }
-    if (popup) popup.opener = null;
-
-    let opened = false;
-    try {
-      await loadSessionInfo();
-      const current = platformNavigationLinks.value.get(next);
-      if (!current || current.navigation_mode !== link.navigation_mode) {
-        error.value = '当前账号无权访问此链接，或打开方式已更改';
-        return;
-      }
-      closeNavigation();
-      if (popup) popup.location.replace(current.route_path);
-      else window.location.assign(current.route_path);
-      opened = true;
-    } catch (cause) {
-      if (hasPlatformSession()) error.value = message(cause);
-    } finally {
-      if (!opened) popup?.close();
-    }
+    closeNavigation();
+    if (link.navigation_mode === 'external-new-window')
+      window.open(link.route_path, '_blank', 'noopener');
+    else window.location.assign(link.route_path);
   }
   function showView(next: string) {
     if (next === platformAuditPage.view && view.value !== next) auditPage.value = 1;
@@ -3046,51 +3026,17 @@
     if (window.location.hash !== hash) window.history.pushState({}, '', hash);
     closeNavigation();
   }
-  async function selectView(requested: string, afterOfficialPreview = false) {
-    navigationSession?.abort();
-    const session = new AbortController();
-    navigationSession = session;
-    const request = ++navigationRequest;
-    const isCurrent = () => request === navigationRequest && !session.signal.aborted;
+  async function selectView(requested: string) {
+    if (!hasPlatformSession()) return;
     const next = redirectLegacyDeveloper(requested);
-    const official = platformDeveloperPages.official.view;
-    const hadProvisionalView = navigationChecking.value || !!navigationError.value;
-    const canSwitchImmediately = !afterOfficialPreview && hasPlatformSession() && canView(next)
-      && (hadProvisionalView || view.value === official || next === official);
-    navigationError.value = '';
-    error.value = '';
-    if (canSwitchImmediately) {
-      navigationChecking.value = true;
-      replaceLegacyDeveloperUrl(requested, next);
-      showView(next);
+    if (!canView(next)) {
+      window.history.replaceState({}, '', platformViewHash(view.value));
+      error.value = '当前账号无权访问此页面';
+      return;
     }
-    try {
-      await loadSessionInfo(isCurrent, session.signal);
-      if (!isCurrent()) return;
-      navigationChecking.value = false;
-      const allowedView = redirectLegacyDeveloper(requested);
-      if (!canView(allowedView)) {
-        window.history.replaceState({}, '', platformViewHash(view.value));
-        error.value = '当前账号无权访问此页面';
-        return;
-      }
-      if (!canSwitchImmediately || view.value !== allowedView) {
-        replaceLegacyDeveloperUrl(requested, allowedView);
-        showView(allowedView);
-      }
-      await loadView();
-    } catch (cause) {
-      if (!isCurrent() || !hasPlatformSession()) return;
-      navigationChecking.value = false;
-      if (canSwitchImmediately || hadProvisionalView) {
-        window.history.replaceState({}, '', platformViewHash(view.value));
-        navigationError.value = message(cause);
-      } else {
-        error.value = message(cause);
-      }
-    } finally {
-      if (navigationSession === session) navigationSession = undefined;
-    }
+    replaceLegacyDeveloperUrl(requested, next);
+    showView(next);
+    await loadView();
   }
   function navigateFromLocation() {
     void selectView(locationView());
@@ -3758,7 +3704,7 @@
       await api.replaceOperatorRoles(item, selected, reason);
       operatorRoleDialog.value = false;
       assigningOperator.value = null;
-    }, '角色分配已更新');
+    }, '角色分配已更新', String(item.account_id) === platformAccount.value);
   }
   async function transitionOperator(
     item: Operator,
@@ -3775,7 +3721,8 @@
       );
       await run(
         () => api.transitionOperator(action, item, reason.value),
-        '操作员状态已更新'
+        '操作员状态已更新',
+        String(item.account_id) === platformAccount.value
       );
     } catch (cause) {
       if (cause !== 'cancel' && cause !== 'close') error.value = message(cause);
@@ -3854,7 +3801,7 @@
         inputPattern: /\S+/,
         inputErrorMessage: '必须填写原因',
       });
-      await run(() => api.archiveRole(item, reason.value), '平台角色已归档');
+      await run(() => api.archiveRole(item, reason.value), '平台角色已归档', true);
     } catch (cause) {
       if (cause !== 'cancel' && cause !== 'close') error.value = message(cause);
     }
@@ -3883,7 +3830,7 @@
       handleNavigationViewportChange
     );
     stopPlatformSessionSync();
-    navigationSession?.abort();
+    stopAccessSync();
     opsRuntime.dispose();
   });
 </script>
